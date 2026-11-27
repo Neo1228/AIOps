@@ -6,7 +6,7 @@ COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 COPY libs ./libs
 COPY services/chat-api ./services/chat-api
-RUN --mount=type=cache,target=/root/.gradle \
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon --console=plain :services:chat-api:bootJar
 
 FROM eclipse-temurin:21-jre

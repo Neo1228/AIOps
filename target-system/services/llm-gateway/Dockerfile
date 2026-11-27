@@ -6,7 +6,7 @@ COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 COPY libs ./libs
 COPY services/llm-gateway ./services/llm-gateway
-RUN --mount=type=cache,target=/root/.gradle \
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon --console=plain :services:llm-gateway:bootJar
 
 FROM eclipse-temurin:21-jre

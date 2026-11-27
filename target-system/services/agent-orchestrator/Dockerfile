@@ -6,7 +6,7 @@ COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 COPY libs ./libs
 COPY services/agent-orchestrator ./services/agent-orchestrator
-RUN --mount=type=cache,target=/root/.gradle \
+RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon --console=plain :services:agent-orchestrator:bootJar
 
 FROM eclipse-temurin:21-jre
