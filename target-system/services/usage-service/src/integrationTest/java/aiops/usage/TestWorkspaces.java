@@ -36,9 +36,14 @@ public final class TestWorkspaces {
         return workspaceId;
     }
 
-    /** 생성한 워크스페이스의 이력·예약·쿼터 행 삭제. */
+    /** 생성한 워크스페이스의 처리 이벤트·이력·예약·쿼터 행 삭제. */
     public void deleteAll() {
         for (WorkspaceId workspaceId : created) {
+            jdbcClient.sql("""
+                            DELETE FROM processed_event
+                            WHERE reservation_id IN (
+                                SELECT reservation_id FROM quota_reservation WHERE workspace_id = :workspaceId)
+                            """).param("workspaceId", workspaceId.value()).update();
             jdbcClient.sql("""
                             DELETE FROM quota_reservation_status_history
                             WHERE reservation_id IN (

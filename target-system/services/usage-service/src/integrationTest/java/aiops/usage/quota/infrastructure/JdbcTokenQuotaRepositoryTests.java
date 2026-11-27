@@ -106,4 +106,16 @@ class JdbcTokenQuotaRepositoryTests {
                         new WorkspaceId(UUID.randomUUID()), TokenCount.of(1), TokenCount.of(1), NOW))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void addUsedTokensMatchesDomainRuleAndAllowsUsageBeyondLimit() {
+        WorkspaceId workspace = workspaces.create(100);
+        TokenQuota expected =
+                repository.findByWorkspaceId(workspace).orElseThrow().addUsage(TokenCount.of(130));
+
+        repository.addUsedTokens(workspace, TokenCount.of(130), NOW);
+
+        assertThat(repository.findByWorkspaceId(workspace)).contains(expected);
+        assertThat(expected.remainingTokens()).isEqualTo(TokenCount.ZERO);
+    }
 }

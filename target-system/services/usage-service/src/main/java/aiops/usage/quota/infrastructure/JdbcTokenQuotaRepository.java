@@ -96,6 +96,23 @@ public class JdbcTokenQuotaRepository implements TokenQuotaRepository {
         requireSingleRow(updated, workspaceId);
     }
 
+    @Override
+    public void addUsedTokens(WorkspaceId workspaceId, TokenCount used, Instant now) {
+        int updated = jdbcClient
+                .sql("""
+                        UPDATE token_quota
+                        SET used_tokens = used_tokens + :used,
+                            version = version + 1,
+                            updated_at = :now
+                        WHERE workspace_id = :workspaceId
+                        """)
+                .param("used", used.value())
+                .param("now", utc(now))
+                .param("workspaceId", workspaceId.value())
+                .update();
+        requireSingleRow(updated, workspaceId);
+    }
+
     private static void requireSingleRow(int updated, WorkspaceId workspaceId) {
         if (updated != 1) {
             throw new IllegalStateException("token_quota row missing for workspace " + workspaceId);

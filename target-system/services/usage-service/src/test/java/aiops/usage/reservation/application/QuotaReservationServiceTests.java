@@ -195,6 +195,33 @@ class QuotaReservationServiceTests {
     }
 
     @Test
+    void releaseChargesUsageRecordedFromEventsBeforeRelease() {
+        ReservationId id = service.reserveQuota(command("k1", 400));
+        QuotaReservation reservation = reservations.findById(id).orElseThrow();
+        reservation.recordUsage(TokenCount.of(35));
+        reservations.updateUsage(reservation);
+
+        service.releaseReservation(id);
+
+        assertThat(quota().reservedTokens()).isEqualTo(TokenCount.ZERO);
+        assertThat(quota().usedTokens()).isEqualTo(TokenCount.of(35));
+        assertThat(service.getReservation(id).usedTokens()).isEqualTo(TokenCount.of(35));
+    }
+
+    @Test
+    void captureChargesRecordedUsageWhenReportedUsageIsLower() {
+        ReservationId id = service.reserveQuota(command("k1", 400));
+        QuotaReservation reservation = reservations.findById(id).orElseThrow();
+        reservation.recordUsage(TokenCount.of(120));
+        reservations.updateUsage(reservation);
+
+        service.captureReservation(id, TokenCount.of(100));
+
+        assertThat(quota().usedTokens()).isEqualTo(TokenCount.of(120));
+        assertThat(quota().reservedTokens()).isEqualTo(TokenCount.ZERO);
+    }
+
+    @Test
     void unsettledIdempotencyKeyContentionIsReportedAsInProgress() {
         QuotaReservationRepository contended = new QuotaReservationRepository() {
             @Override
@@ -214,6 +241,11 @@ class QuotaReservationServiceTests {
 
             @Override
             public boolean update(QuotaReservation reservation, QuotaReservationStatus expectedStatus, String reason) {
+                return false;
+            }
+
+            @Override
+            public boolean updateUsage(QuotaReservation reservation) {
                 return false;
             }
 

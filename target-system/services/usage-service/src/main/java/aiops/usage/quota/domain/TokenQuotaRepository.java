@@ -24,4 +24,7 @@ public interface TokenQuotaRepository {
 
     /** 해제·만료: 예약량 차감. */
     void releaseTokens(WorkspaceId workspaceId, TokenCount reserved, Instant now);
+
+    /** 예약 밖 사용량 가산 ({@link TokenQuota#addUsage}). 한도 초과 허용 (이미 소비된 토큰). */
+    void addUsedTokens(WorkspaceId workspaceId, TokenCount used, Instant now);
 }

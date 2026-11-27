@@ -64,6 +64,22 @@ public final class InMemoryQuotaReservationRepository
     }
 
     @Override
+    public boolean updateUsage(QuotaReservation reservation) {
+        QuotaReservation stored = rows.get(reservation.id());
+        if (stored == null || stored.status() != reservation.status() || stored.version() != reservation.version()) {
+            return false;
+        }
+        rows.put(reservation.id(), copy(reservation, stored.version() + 1));
+        return true;
+    }
+
+    /** 동시 갱신 재현: 저장 행의 버전만 증가 (다른 트랜잭션의 선행 커밋). */
+    public void bumpVersion(ReservationId id) {
+        QuotaReservation stored = rows.get(id);
+        rows.put(id, copy(stored, stored.version() + 1));
+    }
+
+    @Override
     public List<ReservationId> listExpiredReservationIds(Instant now, int limit) {
         return rows.values().stream()
                 .filter(r -> r.status() == QuotaReservationStatus.RESERVED
@@ -104,6 +120,7 @@ public final class InMemoryQuotaReservationRepository
                 r.status(),
                 r.reservedTokens(),
                 r.usedTokens(),
+                r.recordedTokens(),
                 r.expiresAt(),
                 r.createdAt(),
                 r.closedAt().orElse(null),

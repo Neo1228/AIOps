@@ -9,7 +9,7 @@ import java.util.Objects;
  * <p>잔여량 규칙의 기준 정의. 저장소 구현은 같은 규칙을 원자 갱신 조건으로 적용 (ADR-0004).
  *
  * @param limitTokens 기간 내 토큰 한도
- * @param usedTokens 확정(capture)된 실제 사용량 합계
+ * @param usedTokens 종료 예약의 쿼터 반영 사용량 합계 (확정 사용량, 이벤트 사용량. ADR-0010)
  * @param reservedTokens RESERVED 상태 예약 합계
  */
 public record TokenQuota(
@@ -63,6 +63,11 @@ public record TokenQuota(
     /** 해제·만료: 예약량 전량 반환. */
     public TokenQuota release(TokenCount reserved) {
         return withAmounts(usedTokens, reservedTokens.minus(reserved));
+    }
+
+    /** 예약 밖 사용량 가산: 해제·만료 예약의 이벤트 사용량, 종료 예약에 지연 도착한 이벤트 사용량 (ADR-0010). */
+    public TokenQuota addUsage(TokenCount used) {
+        return withAmounts(usedTokens.plus(used), reservedTokens);
     }
 
     private TokenQuota withAmounts(TokenCount used, TokenCount reserved) {
