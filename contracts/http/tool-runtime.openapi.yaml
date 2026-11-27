@@ -1,0 +1,142 @@
+openapi: 3.1.0
+info:
+  title: tool-runtime
+  version: 1.0.0
+  description: |
+    툴 레지스트리와 실행. 허용 목록, 입력 스키마 검증, 실행 timeout.
+    - 툴 사용 여부 판단: agent-orchestrator 책임
+    - 실행 오류: 502 TOOL_EXECUTION_FAILED, 실행 timeout: 504 TOOL_EXECUTION_TIMEOUT
+servers:
+  - url: http://localhost:8084
+tags:
+  - name: tools
+  - name: tool-executions
+paths:
+  /v1/tools:
+    get:
+      tags: [tools]
+      operationId: listTools
+      summary: 등록 툴 목록
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: 툴 정의 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ToolDefinition'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
+  /v1/tool-executions:
+    post:
+      tags: [tool-executions]
+      operationId: executeTool
+      summary: 툴 실행
+      description: |
+        - 미등록 툴: 404 TOOL_NOT_FOUND
+        - 입력 스키마 불일치: 422 INVALID_TOOL_INPUT
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+        - $ref: './common.yaml#/components/parameters/Baggage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteToolRequest'
+      responses:
+        '201':
+          description: 실행 성공 (COMPLETED)
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolExecution'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '502':
+          $ref: './common.yaml#/components/responses/BadGateway'
+        '504':
+          $ref: './common.yaml#/components/responses/GatewayTimeout'
+
+components:
+  schemas:
+    ToolDefinition:
+      type: object
+      required: [tool_name, input_schema, timeout_ms]
+      properties:
+        tool_name:
+          type: string
+          pattern: '^[a-z0-9_\-]{1,64}$'
+        description:
+          type: string
+        input_schema:
+          description: JSON Schema 객체
+          type: object
+        timeout_ms:
+          type: integer
+          minimum: 1
+    ExecuteToolRequest:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, run_id, tool_call_id, tool_name, arguments]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        tool_call_id:
+          description: 모델 응답의 툴 호출 ID
+          type: string
+          minLength: 1
+          maxLength: 64
+        tool_name:
+          type: string
+          pattern: '^[a-z0-9_\-]{1,64}$'
+        arguments:
+          description: 툴 입력. ToolDefinition.input_schema 기준 검증
+          type: object
+    ToolExecution:
+      type: object
+      required: [invocation_id, run_id, tool_call_id, tool_name, status, output, started_at, completed_at]
+      properties:
+        invocation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        tool_call_id:
+          type: string
+        tool_name:
+          type: string
+        status:
+          $ref: './common.yaml#/components/schemas/InvocationStatus'
+        output:
+          description: 툴 결과 (JSON 객체)
+          type: object
+        started_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        completed_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'

@@ -1,0 +1,295 @@
+openapi: 3.1.0
+info:
+  title: AIP 공통 계약
+  version: 1.0.0
+  description: |
+    서비스 HTTP 계약 공통 요소. 각 서비스 계약에서 `./common.yaml#/components/...`로 참조.
+    - 오류 응답: RFC 9457 Problem Details (`application/problem+json`) + 확장 멤버 `code`, `category`, `request_id`, `trace_id`
+    - 상태 enum: 소유 서비스 표시 후 이 파일 한 곳에 집중 (변경 지점 단일화)
+    - JSON 필드 snake_case, 시각 ISO-8601 UTC, 식별자 UUID 문자열
+paths: {}
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 생성 요청 멱등 키. 같은 키·같은 본문 → 같은 결과, 같은 키·다른 본문 → 422 IDEMPOTENCY_KEY_REUSED, 같은 키 첫 요청 처리 중 → 409 IDEMPOTENCY_REQUEST_IN_PROGRESS
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: 요청 식별자. 누락 시 서버 생성, 응답 헤더와 오류 본문 request_id로 반환
+      schema:
+        type: string
+        maxLength: 128
+    Traceparent:
+      name: traceparent
+      in: header
+      required: false
+      description: W3C Trace Context
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+    Baggage:
+      name: baggage
+      in: header
+      required: false
+      description: W3C Baggage. workspace_id 전파 용도
+      schema:
+        type: string
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    PageToken:
+      name: page_token
+      in: query
+      required: false
+      description: 직전 응답의 next_page_token
+      schema:
+        type: string
+
+  headers:
+    XRequestId:
+      description: 요청 식별자
+      schema:
+        type: string
+    Location:
+      description: 생성 리소스 URI
+      schema:
+        type: string
+        format: uri-reference
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    Timestamp:
+      type: string
+      format: date-time
+      description: ISO-8601 UTC
+    TokenCount:
+      type: integer
+      minimum: 0
+    TokenUsage:
+      type: object
+      required: [input_tokens, output_tokens]
+      properties:
+        input_tokens:
+          $ref: '#/components/schemas/TokenCount'
+        output_tokens:
+          $ref: '#/components/schemas/TokenCount'
+
+    # ── 오류 ──────────────────────────────────────────────
+    ErrorCategory:
+      type: string
+      enum: [POLICY_REJECTION, SYSTEM_FAILURE]
+      description: |
+        POLICY_REJECTION: 정상 정책 거절, HTTP 400·404·409·422·429
+        SYSTEM_FAILURE: 시스템 장애, HTTP 500·502·503·504
+    ErrorCode:
+      type: string
+      pattern: '^[A-Z][A-Z0-9_]+[A-Z0-9]$'
+      maxLength: 63
+      description: 오류 코드 목록 (UPPER_SNAKE, 63자 이하). 한 번 정한 코드 변경 금지, 추가만 허용
+      enum:
+        # POLICY_REJECTION
+        - INVALID_REQUEST            # 400 요청 형식 오류
+        - INVALID_MESSAGE            # 400 메시지 입력 오류 (chat-api)
+        - CONVERSATION_NOT_FOUND     # 404
+        - AGENT_NOT_FOUND            # 404
+        - AGENT_RUN_NOT_FOUND        # 404
+        - RESERVATION_NOT_FOUND      # 404
+        - WORKSPACE_NOT_FOUND        # 404
+        - MODEL_NOT_FOUND            # 404 모델 별칭 부재
+        - TOOL_NOT_FOUND             # 404
+        - IDEMPOTENCY_REQUEST_IN_PROGRESS # 409 같은 키 첫 요청 처리 중
+        - ILLEGAL_STATUS_TRANSITION  # 409 상태 전이 표 밖 요청
+        - IDEMPOTENCY_KEY_REUSED     # 422 같은 키, 다른 본문
+        - INVALID_TOOL_INPUT         # 422 툴 입력 스키마 불일치
+        - QUOTA_EXCEEDED             # 429 워크스페이스 토큰 쿼터 부족
+        # SYSTEM_FAILURE
+        - INTERNAL_ERROR             # 500
+        - UPSTREAM_UNAVAILABLE       # 502·503 하위 서비스·제공자 응답 오류
+        - TOOL_EXECUTION_FAILED      # 502 툴 실행 오류 (tool-runtime)
+        - UPSTREAM_TIMEOUT           # 504 하위 서비스·제공자 응답 시간 초과
+        - TOOL_EXECUTION_TIMEOUT     # 504 툴 실행 시간 초과 (tool-runtime)
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details + AIP 확장 멤버. `detail`에는 증상만 기재, 원인 추측 금지
+      required: [type, title, status, code, category]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: 오류 종류 URI. 기본 `about:blank`
+          default: about:blank
+        title:
+          type: string
+          description: 오류 종류 요약. 같은 code → 같은 title
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          description: 이번 발생 건 설명 (증상)
+        instance:
+          type: string
+          format: uri-reference
+          description: 관련 리소스 URI. 예 `/v1/agent-runs/{run_id}`
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        category:
+          $ref: '#/components/schemas/ErrorCategory'
+        request_id:
+          type: string
+        trace_id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+      examples:
+        - type: about:blank
+          title: Too Many Requests
+          status: 429
+          detail: workspace quota exceeded
+          code: QUOTA_EXCEEDED
+          category: POLICY_REJECTION
+          request_id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
+          trace_id: 4bf92f3577b34da6a3ce929d0e0e4736
+    ErrorDetail:
+      type: object
+      description: 리소스에 기록되는 최종 오류. DB·로그 키 `error_code`
+      required: [code, message]
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          description: 증상 요약, 원인 추측 금지
+
+    # ── 상태 enum (소유 서비스별) ──────────────────────────
+    MessageRole:
+      description: chat-api
+      type: string
+      enum: [USER, ASSISTANT]
+    MessageStatus:
+      description: chat-api. 사용자 메시지 ACCEPTED, 어시스턴트 메시지 IN_PROGRESS → COMPLETED | FAILED
+      type: string
+      enum: [ACCEPTED, IN_PROGRESS, COMPLETED, FAILED]
+    AgentRunStatus:
+      description: agent-orchestrator. 종료 상태 COMPLETED, FAILED, INCOMPLETE, REJECTED, CANCELLED
+      type: string
+      enum: [QUEUED, QUOTA_RESERVED, IN_PROGRESS, OUTCOME_UNKNOWN, COMPLETED, FAILED, INCOMPLETE, REJECTED, CANCELLED]
+    AgentRunIncompleteReason:
+      description: agent-orchestrator. status=INCOMPLETE 전용. 보상은 실제 사용량 capture
+      type: string
+      enum: [MAX_STEPS_EXCEEDED]
+    AgentStepKind:
+      description: agent-orchestrator
+      type: string
+      enum: [MODEL_CALL, TOOL_CALL]
+    AgentStepStatus:
+      description: agent-orchestrator. 재시도 시 새 스텝 생성, 기존 스텝 상태 불변
+      type: string
+      enum: [IN_PROGRESS, COMPLETED, FAILED, TIMED_OUT]
+    QuotaReservationStatus:
+      description: usage-service. 종료 상태 CAPTURED, RELEASED, EXPIRED
+      type: string
+      enum: [RESERVED, CAPTURED, RELEASED, EXPIRED]
+    InvocationStatus:
+      description: llm-gateway ModelInvocation, tool-runtime ToolExecution 공용
+      type: string
+      enum: [IN_PROGRESS, COMPLETED, FAILED, TIMED_OUT]
+
+  responses:
+    BadRequest:
+      description: 요청 형식 오류 (POLICY_REJECTION)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 리소스 부재 (POLICY_REJECTION)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 멱등 요청 처리 중 또는 허용되지 않는 상태 전이 (POLICY_REJECTION)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnprocessableContent:
+      description: 의미 검증 실패 또는 멱등 키 재사용 (POLICY_REJECTION)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: 쿼터 부족 (POLICY_REJECTION, QUOTA_EXCEEDED)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: 내부 오류 (SYSTEM_FAILURE, INTERNAL_ERROR)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadGateway:
+      description: 하위 호출 오류 응답 (SYSTEM_FAILURE, UPSTREAM_UNAVAILABLE)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: 일시적 처리 불가 (SYSTEM_FAILURE, UPSTREAM_UNAVAILABLE)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    GatewayTimeout:
+      description: 하위 호출 시간 초과 (SYSTEM_FAILURE, UPSTREAM_TIMEOUT)
+      headers:
+        X-Request-Id:
+          $ref: '#/components/headers/XRequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

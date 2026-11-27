@@ -1,0 +1,225 @@
+openapi: 3.1.0
+info:
+  title: usage-service
+  version: 1.0.0
+  description: |
+    워크스페이스 토큰 쿼터. 예약·확정(capture)·해제, ModelUsageRecorded 이벤트 소비(SQS model-usage-events).
+    - 예약 상태: RESERVED → CAPTURED | RELEASED | EXPIRED
+    - EXPIRED 전이: 정리 작업(sweeper) 전용, API 미제공
+    - 같은 종료 상태로의 재요청: 200 현재 상태 반환 (멱등), 다른 종료 상태에서의 요청: 409 ILLEGAL_STATUS_TRANSITION
+servers:
+  - url: http://localhost:8083
+tags:
+  - name: quota-reservations
+  - name: quotas
+paths:
+  /v1/quota-reservations:
+    post:
+      tags: [quota-reservations]
+      operationId: reserveQuota
+      summary: 쿼터 예약
+      description: |
+        - 잔여 토큰(remaining_tokens) < requested_tokens: 429 QUOTA_EXCEEDED
+        - 워크스페이스 부재: 404 WORKSPACE_NOT_FOUND
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+        - $ref: './common.yaml#/components/parameters/Baggage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveQuotaRequest'
+      responses:
+        '201':
+          description: 예약 완료 (RESERVED)
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaReservation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+
+  /v1/quota-reservations/{reservation_id}/capture:
+    parameters:
+      - $ref: '#/components/parameters/ReservationId'
+    post:
+      tags: [quota-reservations]
+      operationId: captureReservation
+      summary: 예약 확정 (실제 사용량 차감, 남은 토큰 반환)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureReservationRequest'
+      responses:
+        '200':
+          description: 확정 완료 (CAPTURED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaReservation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+
+  /v1/quota-reservations/{reservation_id}/release:
+    parameters:
+      - $ref: '#/components/parameters/ReservationId'
+    post:
+      tags: [quota-reservations]
+      operationId: releaseReservation
+      summary: 예약 해제 (보상, 전부 반환)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: 해제 완료 (RELEASED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuotaReservation'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+
+  /v1/workspaces/{workspace_id}/quota:
+    parameters:
+      - name: workspace_id
+        in: path
+        required: true
+        schema:
+          $ref: './common.yaml#/components/schemas/Uuid'
+    get:
+      tags: [quotas]
+      operationId: getTokenQuota
+      summary: 워크스페이스 토큰 쿼터 조회 (현재 기간)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: 현재 기간 쿼터
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenQuota'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
+components:
+  parameters:
+    ReservationId:
+      name: reservation_id
+      in: path
+      required: true
+      schema:
+        $ref: './common.yaml#/components/schemas/Uuid'
+  schemas:
+    ReserveQuotaRequest:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, run_id, requested_tokens]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        requested_tokens:
+          description: 예상 토큰 수 (입력 + 출력)
+          type: integer
+          minimum: 1
+    CaptureReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [input_tokens, output_tokens]
+      description: Agent Run 전체 모델 호출 토큰 합계 (오케스트레이터 집계)
+      properties:
+        input_tokens:
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        output_tokens:
+          $ref: './common.yaml#/components/schemas/TokenCount'
+    QuotaReservation:
+      type: object
+      required: [reservation_id, workspace_id, run_id, status, reserved_tokens, used_tokens, expires_at, created_at]
+      properties:
+        reservation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        status:
+          $ref: './common.yaml#/components/schemas/QuotaReservationStatus'
+        reserved_tokens:
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        used_tokens:
+          description: 확정·이벤트 반영 실제 사용량 (입력 + 출력)
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        expires_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        closed_at:
+          description: 종료 상태(CAPTURED·RELEASED·EXPIRED) 도달 시각
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Timestamp'
+            - type: 'null'
+    TokenQuota:
+      type: object
+      required: [workspace_id, period_start, period_end, limit_tokens, used_tokens, reserved_tokens, remaining_tokens]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        period_start:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        period_end:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        limit_tokens:
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        used_tokens:
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        reserved_tokens:
+          description: RESERVED 상태 예약 합계
+          $ref: './common.yaml#/components/schemas/TokenCount'
+        remaining_tokens:
+          description: limit_tokens - used_tokens - reserved_tokens (0 미만 불가)
+          $ref: './common.yaml#/components/schemas/TokenCount'

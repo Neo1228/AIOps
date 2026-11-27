@@ -1,0 +1,224 @@
+openapi: 3.1.0
+info:
+  title: chat-api
+  version: 1.0.0
+  description: |
+    엣지/BFF. 대화·메시지 API, 입력 검증, 멱등성.
+    - 메시지 1건 = Agent Run 1건 (agent-orchestrator 동기 호출)
+    - 하위 정책 거절(QUOTA_EXCEEDED) 그대로 전달, 하위 시스템 장애는 UPSTREAM_TIMEOUT·UPSTREAM_UNAVAILABLE로 변환
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: conversations
+paths:
+  /v1/conversations:
+    post:
+      tags: [conversations]
+      operationId: createConversation
+      summary: 대화 생성
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+      responses:
+        '201':
+          description: 생성 완료
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
+  /v1/conversations/{conversation_id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [conversations]
+      operationId: sendMessage
+      summary: 사용자 메시지 전송, 어시스턴트 응답 반환
+      description: |
+        동기 처리. 사용자 메시지 ACCEPTED 저장 → Agent Run 실행 → 어시스턴트 메시지 COMPLETED 저장 후 201.
+        오류 시 어시스턴트 메시지 FAILED 저장 후 Problem 응답.
+        - 400 INVALID_MESSAGE: 빈 내용, 길이 초과
+        - 404 CONVERSATION_NOT_FOUND, AGENT_NOT_FOUND
+        - 409 IDEMPOTENCY_REQUEST_IN_PROGRESS: 같은 멱등 키 첫 요청 처리 중
+        - 422 IDEMPOTENCY_KEY_REUSED: 같은 멱등 키, 다른 본문
+        - 429 QUOTA_EXCEEDED: 쿼터 부족 (Agent Run REJECTED)
+        - 502·503 UPSTREAM_UNAVAILABLE, 504 UPSTREAM_TIMEOUT: 하위 장애 (위치는 span 속성 server.service.name에만 기록)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: 어시스턴트 응답 완료
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendMessageResponse'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '502':
+          $ref: './common.yaml#/components/responses/BadGateway'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './common.yaml#/components/responses/GatewayTimeout'
+    get:
+      tags: [conversations]
+      operationId: listMessages
+      summary: 대화 메시지 목록 (생성 시각 오름차순)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/PageSize'
+        - $ref: './common.yaml#/components/parameters/PageToken'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: 메시지 페이지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
+components:
+  parameters:
+    ConversationId:
+      name: conversation_id
+      in: path
+      required: true
+      schema:
+        $ref: './common.yaml#/components/schemas/Uuid'
+  schemas:
+    CreateConversationRequest:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, agent_id]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        agent_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        title:
+          type: string
+          maxLength: 200
+    Conversation:
+      type: object
+      required: [conversation_id, workspace_id, agent_id, created_at]
+      properties:
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        agent_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        title:
+          type: [string, 'null']
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+    SendMessageRequest:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 8000
+          description: 공백만 있는 내용은 400 INVALID_MESSAGE
+    SendMessageResponse:
+      type: object
+      required: [user_message, assistant_message]
+      properties:
+        user_message:
+          $ref: '#/components/schemas/Message'
+        assistant_message:
+          $ref: '#/components/schemas/Message'
+    Message:
+      type: object
+      required: [message_id, conversation_id, role, status, created_at]
+      properties:
+        message_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        role:
+          $ref: './common.yaml#/components/schemas/MessageRole'
+        status:
+          $ref: './common.yaml#/components/schemas/MessageStatus'
+        content:
+          type: [string, 'null']
+          description: 어시스턴트 메시지 IN_PROGRESS·FAILED 상태에서 null
+        run_id:
+          description: 어시스턴트 메시지를 만든 Agent Run
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Uuid'
+            - type: 'null'
+        error:
+          description: status=FAILED 전용
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/ErrorDetail'
+            - type: 'null'
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        completed_at:
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Timestamp'
+            - type: 'null'
+    MessagePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        next_page_token:
+          type: [string, 'null']

@@ -1,0 +1,252 @@
+openapi: 3.1.0
+info:
+  title: agent-orchestrator
+  version: 1.0.0
+  description: |
+    Agent Run 실행 (오케스트레이션 사가). 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 또는 보상(쿼터 해제).
+    - POST /v1/agent-runs: 동기 실행, 종료 상태 도달 또는 run timeout까지 대기
+    - 실패 응답 Problem의 instance: `/v1/agent-runs/{run_id}` (Run 생성 이후 실패 한정)
+    - 상태 전이: docs/architecture/target-system.md §5
+servers:
+  - url: http://localhost:8081
+tags:
+  - name: agent-runs
+paths:
+  /v1/agent-runs:
+    post:
+      tags: [agent-runs]
+      operationId: createAgentRun
+      summary: Agent Run 생성·실행
+      description: |
+        - 201: status COMPLETED 또는 INCOMPLETE (incomplete_reason MAX_STEPS_EXCEEDED, 실제 사용량 capture)
+        - 429 QUOTA_EXCEEDED: status REJECTED
+        - 504 UPSTREAM_TIMEOUT: status OUTCOME_UNKNOWN 또는 FAILED
+        - 502·503 UPSTREAM_UNAVAILABLE, 500 INTERNAL_ERROR: status FAILED (쿼터 해제 완료)
+        - 409 IDEMPOTENCY_REQUEST_IN_PROGRESS, 422 IDEMPOTENCY_KEY_REUSED: 멱등 키 충돌
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+        - $ref: './common.yaml#/components/parameters/Baggage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentRunRequest'
+      responses:
+        '201':
+          description: Run 종료 (COMPLETED 또는 INCOMPLETE)
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '502':
+          $ref: './common.yaml#/components/responses/BadGateway'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './common.yaml#/components/responses/GatewayTimeout'
+
+  /v1/agent-runs/{run_id}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [agent-runs]
+      operationId: getAgentRun
+      summary: Agent Run 조회 (스텝 포함)
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: Run 현재 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
+  /v1/agent-runs/{run_id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [agent-runs]
+      operationId: cancelAgentRun
+      summary: Agent Run 취소
+      description: |
+        QUEUED·QUOTA_RESERVED·IN_PROGRESS → CANCELLED, 예약 쿼터 해제(보상).
+        - 이미 CANCELLED: 200 (멱등)
+        - 그 밖의 종료 상태, OUTCOME_UNKNOWN: 409 ILLEGAL_STATUS_TRANSITION
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      responses:
+        '200':
+          description: 취소 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRun'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '502':
+          $ref: './common.yaml#/components/responses/BadGateway'
+        '504':
+          $ref: './common.yaml#/components/responses/GatewayTimeout'
+
+components:
+  parameters:
+    RunId:
+      name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: './common.yaml#/components/schemas/Uuid'
+  schemas:
+    CreateAgentRunRequest:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, agent_id, conversation_id, message_id, input_messages]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        agent_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        message_id:
+          description: Run을 시작한 사용자 메시지
+          $ref: './common.yaml#/components/schemas/Uuid'
+        input_messages:
+          description: 대화 맥락. 마지막 항목이 이번 사용자 메시지
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/InputMessage'
+    InputMessage:
+      type: object
+      additionalProperties: false
+      required: [role, content]
+      properties:
+        role:
+          $ref: './common.yaml#/components/schemas/MessageRole'
+        content:
+          type: string
+          minLength: 1
+          maxLength: 8000
+    AgentRun:
+      type: object
+      required: [run_id, workspace_id, agent_id, conversation_id, message_id, status, steps, created_at]
+      properties:
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        agent_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        message_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        status:
+          $ref: './common.yaml#/components/schemas/AgentRunStatus'
+        incomplete_reason:
+          description: status=INCOMPLETE 전용
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/AgentRunIncompleteReason'
+            - type: 'null'
+        error:
+          description: status=FAILED 전용. 최종 오류
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/ErrorDetail'
+            - type: 'null'
+        reservation_id:
+          description: QUOTA_RESERVED 이후 값 존재
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Uuid'
+            - type: 'null'
+        output:
+          description: status=COMPLETED·INCOMPLETE 전용
+          oneOf:
+            - $ref: '#/components/schemas/AgentRunOutput'
+            - type: 'null'
+        usage:
+          description: 모든 MODEL_CALL 스텝 토큰 합계
+          $ref: './common.yaml#/components/schemas/TokenUsage'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentStep'
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        completed_at:
+          description: 종료 상태 도달 시각
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Timestamp'
+            - type: 'null'
+    AgentRunOutput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+    AgentStep:
+      type: object
+      required: [step_id, sequence, kind, status, started_at]
+      properties:
+        step_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        sequence:
+          type: integer
+          minimum: 1
+        kind:
+          $ref: './common.yaml#/components/schemas/AgentStepKind'
+        status:
+          $ref: './common.yaml#/components/schemas/AgentStepStatus'
+        model:
+          description: kind=MODEL_CALL 전용. 응답 모델 (업스트림 모델 이름)
+          type: [string, 'null']
+        tool_name:
+          description: kind=TOOL_CALL 전용
+          type: [string, 'null']
+        invocation_id:
+          description: llm-gateway·tool-runtime 호출 ID
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Uuid'
+            - type: 'null'
+        error:
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/ErrorDetail'
+            - type: 'null'
+        started_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        completed_at:
+          oneOf:
+            - $ref: './common.yaml#/components/schemas/Timestamp'
+            - type: 'null'

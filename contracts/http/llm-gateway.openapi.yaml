@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: llm-gateway
+  version: 1.0.0
+  description: |
+    LLM 게이트웨이. 모델 별칭 → 배포 선택, 제공자 호출(timeout), 토큰 사용량 측정, ModelUsageRecorded 이벤트 발행.
+    - 제공자 API(Chat Completions 호환 형태)를 AIP 내부 계약으로 변환
+    - Phase 0 모델 호출 재시도 0회 (중복 과금 방지)
+    - 제공자 timeout: 504 UPSTREAM_TIMEOUT, 제공자 오류 응답: 502·503 UPSTREAM_UNAVAILABLE
+servers:
+  - url: http://localhost:8082
+tags:
+  - name: model-invocations
+paths:
+  /v1/model-invocations:
+    post:
+      tags: [model-invocations]
+      operationId: invokeModel
+      summary: 모델 호출
+      parameters:
+        - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+        - $ref: './common.yaml#/components/parameters/Baggage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvokeModelRequest'
+      responses:
+        '201':
+          description: 호출 성공 (COMPLETED)
+          headers:
+            Location:
+              $ref: './common.yaml#/components/headers/Location'
+            X-Request-Id:
+              $ref: './common.yaml#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelInvocation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+        '502':
+          $ref: './common.yaml#/components/responses/BadGateway'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: './common.yaml#/components/responses/GatewayTimeout'
+
+components:
+  schemas:
+    InvokeModelRequest:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, run_id, reservation_id, model, messages]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        reservation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        model:
+          description: 요청 모델 별칭. 미등록 시 404 MODEL_NOT_FOUND
+          type: string
+          minLength: 1
+          maxLength: 128
+          examples: [aip-chat-small]
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 256
+          items:
+            $ref: '#/components/schemas/ModelMessage'
+        tools:
+          description: 모델에 제공할 툴 목록
+          type: array
+          maxItems: 64
+          items:
+            $ref: '#/components/schemas/ModelTool'
+        max_output_tokens:
+          type: integer
+          minimum: 1
+    ModelMessage:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [SYSTEM, USER, ASSISTANT, TOOL]
+        content:
+          description: role=ASSISTANT이고 tool_calls 존재 시 null 허용
+          type: [string, 'null']
+        tool_call_id:
+          description: role=TOOL 필수
+          type: [string, 'null']
+        tool_calls:
+          description: role=ASSISTANT 전용
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolCall'
+    ModelTool:
+      type: object
+      additionalProperties: false
+      required: [tool_name]
+      properties:
+        tool_name:
+          type: string
+          pattern: '^[a-z0-9_\-]{1,64}$'
+        description:
+          type: string
+        input_schema:
+          description: JSON Schema 객체
+          type: object
+    ToolCall:
+      type: object
+      required: [tool_call_id, tool_name, arguments]
+      properties:
+        tool_call_id:
+          type: string
+        tool_name:
+          type: string
+        arguments:
+          description: 툴 입력 (JSON 객체)
+          type: object
+    ModelInvocation:
+      type: object
+      required: [invocation_id, run_id, model, status, finish_reason, output, usage, started_at, completed_at]
+      properties:
+        invocation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        model:
+          description: 응답 모델 (업스트림 제공자가 반환한 모델 이름)
+          type: string
+        status:
+          $ref: './common.yaml#/components/schemas/InvocationStatus'
+        finish_reason:
+          type: string
+          enum: [STOP, TOOL_CALLS, LENGTH]
+        output:
+          $ref: '#/components/schemas/ModelOutput'
+        usage:
+          $ref: './common.yaml#/components/schemas/TokenUsage'
+        started_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        completed_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+    ModelOutput:
+      type: object
+      required: [content, tool_calls]
+      properties:
+        content:
+          description: finish_reason=TOOL_CALLS 시 null
+          type: [string, 'null']
+        tool_calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolCall'

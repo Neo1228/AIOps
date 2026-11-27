@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aip.local/contracts/events/model-usage-recorded.v1.schema.json",
+  "title": "ModelUsageRecorded v1",
+  "description": "모델 호출 1건의 실제 토큰 사용량. 발행: llm-gateway, 소비: usage-service. 전달: SQS model-usage-events, 메시지 속성 traceparent. 소비자는 event_id 기준 멱등 처리, 순서 보장 가정 금지",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "schema_version", "occurred_at", "producer", "payload"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "event_type": {
+      "const": "ModelUsageRecorded"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "occurred_at": {
+      "description": "모델 호출 완료 시각 (ISO-8601 UTC)",
+      "type": "string",
+      "format": "date-time"
+    },
+    "producer": {
+      "const": "llm-gateway"
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "필드 추가: 하위 호환(v1 유지). 삭제·의미 변경: v2.",
+      "required": [
+        "invocation_id",
+        "run_id",
+        "reservation_id",
+        "workspace_id",
+        "request_model",
+        "response_model",
+        "input_tokens",
+        "output_tokens"
+      ],
+      "properties": {
+        "invocation_id": { "type": "string", "format": "uuid" },
+        "run_id": { "type": "string", "format": "uuid" },
+        "reservation_id": { "type": "string", "format": "uuid" },
+        "workspace_id": { "type": "string", "format": "uuid" },
+        "request_model": { "description": "요청 모델 별칭", "type": "string", "minLength": 1, "maxLength": 128 },
+        "response_model": { "description": "응답 모델 (업스트림 모델 이름)", "type": "string", "minLength": 1, "maxLength": 128 },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "event_id": "0b6c2f5e-1d2a-4f0e-9a51-6f3d9b8e2c10",
+      "event_type": "ModelUsageRecorded",
+      "schema_version": 1,
+      "occurred_at": "2026-11-27T09:00:00Z",
+      "producer": "llm-gateway",
+      "payload": {
+        "invocation_id": "5e1f0c2a-7b3d-4c8e-9f10-2a3b4c5d6e7f",
+        "run_id": "8a7b6c5d-4e3f-4a1b-8c2d-1e0f9a8b7c6d",
+        "reservation_id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+        "workspace_id": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+        "request_model": "aip-chat-small",
+        "response_model": "qwen2.5:0.5b",
+        "input_tokens": 120,
+        "output_tokens": 45
+      }
+    }
+  ]
+}
