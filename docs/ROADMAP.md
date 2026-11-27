@@ -75,6 +75,50 @@
 
 ---
 
+## Phase 1 — 기존 반복 이슈 분석 방식 재구현 ← **현재 Phase**
+
+| 항목 | 내용 |
+| --- | --- |
+| 목표 | 기존 방식(오류 메시지·코드 위치 비교, 과거 이슈 검색, 담당자 검토)의 정확도·시간·비용 기준선 확보 |
+| 입력 | Phase 0 실험 산출물(`experiments/runs/`)과 확대 실행. 정답은 평가기만 사용 (R4) |
+| 제외 기술 | LLM 호출, 검색 엔진(Elasticsearch·pgvector), 그래프 DB, 메시징 브로커 (A3 PostgreSQL 검색까지가 이 Phase 범위) |
+
+```mermaid
+flowchart LR
+    R[experiments/runs 관측 데이터] --> I[수집·정규화<br/>Event]
+    I --> F[A1·A2 지문<br/>오류 코드·메시지·코드 위치]
+    F --> S[과거 Incident 검색<br/>PostgreSQL 정확 일치]
+    S --> J[반복 여부 판정]
+    J --> V[담당자 검토 기록]
+    J --> E[평가기<br/>정답 비교]
+    GT[evaluation/ground-truth] --> E
+```
+
+### 작업
+
+- [ ] **P1-01 Incident Intelligence 골격** (`intelligence/`)
+  - 완료 조건: uv 프로젝트 `incident_intelligence`, design-conventions §9 패키지 구조, PostgreSQL `intelligence` DB와 마이그레이션, `make check` 포함, `evaluation/` 참조 금지 검사 통과
+- [ ] **P1-02 Event 수집·정규화**
+  - 완료 조건: 실행 산출물(서비스 JSON 로그, 부하 결과)에서 오류 Event 추출. 서비스·로거·오류 코드·메시지·trace_id·시각 필드, 일반 코드로 처리 (R5)
+- [ ] **P1-03 A1·A2 지문**
+  - 완료 조건: A1(오류 코드 + 메시지 정확 일치), A2(UUID·시각·숫자·ID 정규화), 코드 위치(로거·예외 클래스) 포함 변형. 지문 함수 단위 테스트
+- [ ] **P1-04 과거 Incident 저장·검색과 반복 판정**
+  - 완료 조건: Incident 생성·지문 연결, 같은 지문의 과거 Incident 검색(PostgreSQL 정확 일치), 반복 판정 결과 저장 (PROJECT.md §5 처리 방식 표)
+- [ ] **P1-05 담당자 검토 기록**
+  - 완료 조건: 반복 판정 확정·기각 기록(CLI), 검토 결과 저장, 검토 시간 측정
+- [ ] **P1-06 평가기** (`evaluation/`)
+  - 완료 조건: 정답 파일 기준 Precision, Recall, False Merge Rate, Coverage, P95 처리 시간, 비용(LLM 토큰 0 포함) 계산 (PROJECT.md §6.5). 분석 시스템의 평가기 결과 참조 금지
+- [ ] **P1-07 평가 데이터 확대**
+  - 완료 조건: S01·S02·S03·S06 파라미터 변형 포함 30회 이상 실행, 학습·평가 분리 기준(시나리오·조건) 문서화 (PROJECT.md §13.2)
+- [ ] **P1-08 Phase 1 기준선 보고서**
+  - 완료 조건: A1·A2 방식의 정확도·시간·비용 수치와 실패 사례(S03·S06 False Merge 등), Phase 2 착수 근거
+
+### Phase 1 완료 조건 (PROJECT.md §17)
+
+- [ ] 기존 방식의 정확도·시간·비용 기준선 확보
+
+---
+
 ## 이후 Phase
 
 - Phase 시작 시 이 절을 Phase 0처럼 작업 단위로 분해
@@ -82,7 +126,6 @@
 
 | Phase | 이름 | 완료 조건 | 시작 전 기준선 |
 | --- | --- | --- | --- |
-| 1 | 기존 반복 이슈 분석 방식 재구현 | 기존 방식의 정확도·시간·비용 기준선 확보 | A1(메시지 정확 일치), A2(정규화) 분류 결과 |
 | 2 | 근본 원인 기반 반복 이슈 판별 (A) | 동일 증상의 서로 다른 원인 구분 | Phase 1의 False Merge Rate, Precision/Recall |
 | 3 | 장애 유발 변경 사항 추적 (B) | 시간상 가까운 무관한 변경과 실제 원인 변경 구분 | 시간 근접성 단독 순위의 Top-3 Accuracy |
 | 4 | Agent 실행 안정성 개선 | 분석 실패와 불완전한 근거 대응 | 도구 실패·근거 누락 주입 실행 결과 |
