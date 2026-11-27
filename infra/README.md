@@ -54,7 +54,7 @@
 | 순서 | 명령 | 비고 |
 |---|---|---|
 | 1 | `brew install ollama` | macOS |
-| 2 | `ollama serve` | 별도 터미널 상주, 기본 포트 11434. 앱 설치본이면 앱 실행으로 대체 |
+| 2 | `make llm-up` | 실험 시에만 기동(`tools/ollama.sh`, pid·로그는 `.run/`), 종료는 `make llm-down`. 상주 서비스(`brew services`) 미사용 |
 | 3 | `ollama pull qwen2.5:1.5b` | `aip-chat-small` 대상 |
 | 4 | `ollama pull qwen2.5:3b` | `aip-chat-large` 대상 |
 | 5 | `curl -s http://localhost:11434/v1/models` | 두 모델 표시 확인 |
