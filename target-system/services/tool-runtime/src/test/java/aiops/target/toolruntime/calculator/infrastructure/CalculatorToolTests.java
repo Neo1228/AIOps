@@ -1,9 +1,9 @@
-package aiops.target.toolruntime.calculator.domain;
+package aiops.target.toolruntime.calculator.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
+import aiops.target.shared.kernel.InvalidToolInputException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 

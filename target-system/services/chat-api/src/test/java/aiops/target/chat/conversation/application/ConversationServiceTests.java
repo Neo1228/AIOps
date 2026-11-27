@@ -27,7 +27,7 @@ import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryMessageRepository;
 import aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;

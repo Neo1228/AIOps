@@ -1,6 +1,5 @@
 package aiops.target.orchestrator;
 
-import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.AgentRunRequest;
@@ -9,7 +8,8 @@ import aiops.target.orchestrator.run.domain.InputMessage;
 import aiops.target.orchestrator.run.domain.MessageId;
 import aiops.target.orchestrator.run.domain.MessageRole;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.AgentId;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;

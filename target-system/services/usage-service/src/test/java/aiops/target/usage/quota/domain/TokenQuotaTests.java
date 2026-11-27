@@ -3,6 +3,8 @@ package aiops.target.usage.quota.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import aiops.target.shared.kernel.TokenCount;
+import aiops.target.shared.kernel.WorkspaceId;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

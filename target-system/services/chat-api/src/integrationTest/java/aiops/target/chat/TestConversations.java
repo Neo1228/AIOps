@@ -5,7 +5,7 @@ import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationRepository;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;

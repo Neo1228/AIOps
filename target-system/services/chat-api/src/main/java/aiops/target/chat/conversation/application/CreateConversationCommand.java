@@ -2,7 +2,7 @@ package aiops.target.chat.conversation.application;
 
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.WorkspaceId;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.Objects;
 import java.util.Optional;
 

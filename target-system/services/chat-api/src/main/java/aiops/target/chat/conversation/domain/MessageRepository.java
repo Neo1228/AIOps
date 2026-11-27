@@ -1,6 +1,6 @@
 package aiops.target.chat.conversation.domain;
 
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.List;
 import java.util.Optional;
 

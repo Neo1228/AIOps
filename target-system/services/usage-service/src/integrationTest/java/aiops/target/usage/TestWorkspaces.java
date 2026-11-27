@@ -1,6 +1,6 @@
 package aiops.target.usage;
 
-import aiops.target.usage.quota.domain.WorkspaceId;
+import aiops.target.shared.kernel.WorkspaceId;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;

@@ -1,7 +1,7 @@
 package aiops.target.llmgateway.invocation.application;
 
 import aiops.target.llmgateway.invocation.domain.ModelInvocation;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.function.Supplier;
 
 /**

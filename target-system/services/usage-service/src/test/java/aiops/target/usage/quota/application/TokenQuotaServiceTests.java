@@ -3,9 +3,9 @@ package aiops.target.usage.quota.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.usage.quota.domain.TokenCount;
+import aiops.target.shared.kernel.TokenCount;
+import aiops.target.shared.kernel.WorkspaceId;
 import aiops.target.usage.quota.domain.TokenQuota;
-import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.quota.domain.WorkspaceNotFoundException;
 import aiops.target.usage.quota.infrastructure.InMemoryTokenQuotaRepository;
 import java.time.Instant;

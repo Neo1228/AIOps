@@ -16,7 +16,7 @@ import aiops.target.orchestrator.run.infrastructure.JdbcAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
 import java.time.Duration;

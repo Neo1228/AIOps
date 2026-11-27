@@ -1,4 +1,4 @@
-package aiops.target.orchestrator.agent.domain;
+package aiops.target.shared.kernel;
 
 import java.util.Objects;
 import java.util.UUID;

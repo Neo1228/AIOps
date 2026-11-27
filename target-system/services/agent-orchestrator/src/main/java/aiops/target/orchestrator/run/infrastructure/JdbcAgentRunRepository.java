@@ -1,6 +1,5 @@
 package aiops.target.orchestrator.run.infrastructure;
 
-import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.AgentRunIncompleteReason;
@@ -16,7 +15,8 @@ import aiops.target.orchestrator.run.domain.MessageId;
 import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.AgentId;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;

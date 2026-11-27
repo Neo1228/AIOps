@@ -1,7 +1,7 @@
 package aiops.target.usage.reservation.domain;
 
-import aiops.target.usage.quota.domain.TokenCount;
-import aiops.target.usage.quota.domain.WorkspaceId;
+import aiops.target.shared.kernel.TokenCount;
+import aiops.target.shared.kernel.WorkspaceId;
 import java.time.Instant;
 import java.util.Objects;
 

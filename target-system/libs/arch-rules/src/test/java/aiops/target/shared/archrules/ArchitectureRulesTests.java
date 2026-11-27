@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,7 +43,10 @@ class ArchitectureRulesTests {
                 Arguments.of("interfacenaming", ArchitectureRules.NO_I_PREFIXED_INTERFACES),
                 Arguments.of("catchall", ArchitectureRules.NO_CATCH_ALL_PACKAGES),
                 Arguments.of("target.cycle", ArchitectureRules.NO_CYCLES_BETWEEN_FEATURES),
-                Arguments.of("crossinfra", ArchitectureRules.NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE));
+                Arguments.of("crossinfra", ArchitectureRules.NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE),
+                Arguments.of("crossdomain", ArchitectureRules.DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE),
+                Arguments.of("webleak", ArchitectureRules.DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE),
+                Arguments.of("ssmleak", ArchitectureRules.DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -52,6 +56,37 @@ class ArchitectureRulesTests {
 
         assertThat(classes).isNotEmpty();
         assertThat(rule.evaluate(classes).hasViolation()).isTrue();
+    }
+
+    @Test
+    void acceptsDomainDependencyOnKernel() {
+        JavaClasses classes = importPackage("kernelok");
+
+        assertThat(classes).isNotEmpty();
+        assertThatCode(() -> ArchitectureRules.DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE.check(classes))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void allowsOnlyJavaKernelAndOwnFeatureInDomain() {
+        Optional<String> billing = Optional.of("aiops.target.billing");
+
+        assertThat(ArchitectureRules.isAllowedDomainDependency("java.util", billing))
+                .isTrue();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.shared.kernel", billing))
+                .isTrue();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.billing.quota.domain", billing))
+                .isTrue();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.shared.web", billing))
+                .isFalse();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.shared.ssm", billing))
+                .isFalse();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.shared.kernelx", billing))
+                .isFalse();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.order.domain", billing))
+                .isFalse();
+        assertThat(ArchitectureRules.isAllowedDomainDependency("aiops.target.billing", Optional.empty()))
+                .isFalse();
     }
 
     @Test

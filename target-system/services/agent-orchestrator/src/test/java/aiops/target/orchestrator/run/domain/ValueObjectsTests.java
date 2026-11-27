@@ -3,8 +3,8 @@ package aiops.target.orchestrator.run.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.orchestrator.agent.domain.AgentId;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.AgentId;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

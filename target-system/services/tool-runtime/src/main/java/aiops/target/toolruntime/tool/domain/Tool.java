@@ -1,5 +1,7 @@
 package aiops.target.toolruntime.tool.domain;
 
+import aiops.target.shared.kernel.InvalidToolInputException;
+import aiops.target.shared.kernel.ToolName;
 import java.util.Map;
 
 /** 실행 가능한 툴 하나. 구현체의 레지스트리 등록 = 허용 목록 포함. */

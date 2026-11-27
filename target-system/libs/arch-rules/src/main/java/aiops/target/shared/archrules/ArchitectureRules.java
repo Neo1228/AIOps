@@ -31,6 +31,9 @@ public final class ArchitectureRules {
     /** 서비스 기본 패키지. */
     public static final String BASE_PACKAGE = "aiops";
 
+    /** 공용 커널 패키지. 도메인이 의존할 수 있는 유일한 공용 모듈 (libs/shared-kernel). */
+    public static final String KERNEL_PACKAGE = "aiops.target.shared.kernel";
+
     private static final Set<String> LAYERS = Set.of("api", "application", "domain", "infrastructure");
 
     private static final Pattern FORBIDDEN_SUFFIX =
@@ -82,6 +85,18 @@ public final class ArchitectureRules {
                     "javax.sql..")
             .allowEmptyShould(true)
             .because("design-conventions §2.2: domain은 순수 Java");
+
+    /**
+     * 도메인 의존 허용 목록: {@code java.*}, 공용 커널({@value #KERNEL_PACKAGE}), 자기 기능 패키지. 웹·SSM 등 기술 모듈 의존 금지
+     * (design-conventions §2.2). 허용 목록 밖 의존은 모두 위반이므로 특정 모듈을 나열하지 않는다.
+     */
+    @ArchTest
+    public static final ArchRule DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE = classes()
+            .that()
+            .resideInAPackage("..domain..")
+            .should(dependOnlyOnAllowedDomainPackages())
+            .allowEmptyShould(true)
+            .because("design-conventions §2.2: 도메인은 java.*, shared-kernel, 자기 기능 패키지만 의존");
 
     /** 책임이 드러나지 않는 클래스 이름 금지 (Manager, Helper, Impl, Base…, Abstract… 등). */
     @ArchTest
@@ -144,7 +159,8 @@ public final class ArchitectureRules {
                 NO_I_PREFIXED_INTERFACES,
                 NO_CATCH_ALL_PACKAGES,
                 NO_CYCLES_BETWEEN_FEATURES,
-                NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE);
+                NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE,
+                DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_OWN_FEATURE);
     }
 
     /** 모든 규칙의 합성 규칙. JUnit 밖에서 {@code all().check(classes)} 형태로 사용. */
@@ -170,6 +186,37 @@ public final class ArchitectureRules {
             }
         }
         return Optional.empty();
+    }
+
+    /** 도메인 패키지가 의존할 수 있는 패키지인지: java.*, 커널, 자기 기능 루트 이하. */
+    static boolean isAllowedDomainDependency(String targetPackage, Optional<String> feature) {
+        if (targetPackage.equals("java") || targetPackage.startsWith("java.")) {
+            return true;
+        }
+        if (inPackage(targetPackage, KERNEL_PACKAGE)) {
+            return true;
+        }
+        return feature.filter(root -> inPackage(targetPackage, root)).isPresent();
+    }
+
+    private static boolean inPackage(String packageName, String root) {
+        return packageName.equals(root) || packageName.startsWith(root + ".");
+    }
+
+    private static ArchCondition<JavaClass> dependOnlyOnAllowedDomainPackages() {
+        return new ArchCondition<>("depend only on java.*, " + KERNEL_PACKAGE + " and its own feature") {
+            @Override
+            public void check(JavaClass domainClass, ConditionEvents events) {
+                Optional<String> feature = featureRootOf(domainClass.getPackageName());
+                for (Dependency dependency : domainClass.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass();
+                    if (target.isPrimitive() || isAllowedDomainDependency(target.getPackageName(), feature)) {
+                        continue;
+                    }
+                    events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                }
+            }
+        };
     }
 
     private static ArchCondition<JavaClass> haveSimpleNameMatching(String description, Pattern pattern) {

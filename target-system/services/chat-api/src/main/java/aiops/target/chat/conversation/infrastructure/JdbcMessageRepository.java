@@ -12,7 +12,7 @@ import aiops.target.chat.conversation.domain.MessagePage;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;

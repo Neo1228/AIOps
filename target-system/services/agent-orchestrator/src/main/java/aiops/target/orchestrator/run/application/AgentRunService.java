@@ -48,7 +48,7 @@ public class AgentRunService {
     /**
      * Run 취소. 이미 CANCELLED면 변경 없이 예약 해제만 재시도 (usage-service 해제는 멱등).
      *
-     * @throws aiops.target.shared.web.IllegalStatusTransitionException 종료 상태·OUTCOME_UNKNOWN
+     * @throws aiops.target.shared.kernel.IllegalStatusTransitionException 종료 상태·OUTCOME_UNKNOWN
      * @throws aiops.target.orchestrator.run.domain.DownstreamFailedException CANCELLED 저장 후 예약 해제 실패
      */
     public AgentRun cancelAgentRun(AgentRunId id, Optional<String> traceparent) {

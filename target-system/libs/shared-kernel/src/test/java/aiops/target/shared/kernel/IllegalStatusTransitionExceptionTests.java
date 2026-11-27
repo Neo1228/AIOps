@@ -1,4 +1,4 @@
-package aiops.target.shared.web;
+package aiops.target.shared.kernel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

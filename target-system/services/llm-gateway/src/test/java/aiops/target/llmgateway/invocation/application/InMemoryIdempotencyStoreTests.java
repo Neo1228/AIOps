@@ -13,7 +13,7 @@ import aiops.target.llmgateway.invocation.domain.ModelPrompt;
 import aiops.target.llmgateway.invocation.domain.ReservationId;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
 import java.time.Duration;

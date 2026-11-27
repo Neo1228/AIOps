@@ -1,9 +1,9 @@
 package aiops.target.usage.quota.infrastructure;
 
-import aiops.target.usage.quota.domain.TokenCount;
+import aiops.target.shared.kernel.TokenCount;
+import aiops.target.shared.kernel.WorkspaceId;
 import aiops.target.usage.quota.domain.TokenQuota;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
-import aiops.target.usage.quota.domain.WorkspaceId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;

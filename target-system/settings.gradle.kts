@@ -2,6 +2,7 @@ rootProject.name = "aiops-target"
 
 include(":libs:shared-web")
 include(":libs:shared-ssm")
+include(":libs:shared-kernel")
 include(":libs:arch-rules")
 include(":libs:contract-test")
 

@@ -1,4 +1,4 @@
-package aiops.target.toolruntime.tool.domain;
+package aiops.target.shared.kernel;
 
 import java.util.Objects;
 import java.util.regex.Pattern;

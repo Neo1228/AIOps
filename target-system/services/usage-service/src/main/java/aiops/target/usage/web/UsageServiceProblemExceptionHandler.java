@@ -1,6 +1,6 @@
 package aiops.target.usage.web;
 
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import aiops.target.shared.web.ProblemDetail;
 import aiops.target.shared.web.ProblemExceptionHandler;
 import aiops.target.usage.quota.domain.QuotaExceededException;

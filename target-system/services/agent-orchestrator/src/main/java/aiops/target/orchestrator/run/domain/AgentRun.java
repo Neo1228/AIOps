@@ -1,8 +1,8 @@
 package aiops.target.orchestrator.run.domain;
 
-import aiops.target.orchestrator.agent.domain.AgentId;
-import aiops.target.shared.web.IdempotencyKey;
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.AgentId;
+import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;

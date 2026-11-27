@@ -7,7 +7,7 @@ import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
 import aiops.target.orchestrator.run.domain.ErrorDetail;
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import aiops.target.shared.web.ProblemDetail;
 import aiops.target.shared.web.ProblemExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;

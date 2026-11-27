@@ -3,7 +3,7 @@ package aiops.target.chat.conversation.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

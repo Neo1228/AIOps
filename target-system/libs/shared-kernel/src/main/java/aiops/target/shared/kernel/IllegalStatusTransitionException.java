@@ -1,4 +1,4 @@
-package aiops.target.shared.web;
+package aiops.target.shared.kernel;
 
 import java.io.Serial;
 import java.util.Objects;

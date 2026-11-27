@@ -27,7 +27,7 @@ import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.domain.ToolClient;
 import aiops.target.orchestrator.run.domain.ToolResult;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;

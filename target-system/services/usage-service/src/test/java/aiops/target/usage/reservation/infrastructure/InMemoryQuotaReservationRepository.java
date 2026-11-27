@@ -1,6 +1,6 @@
 package aiops.target.usage.reservation.infrastructure;
 
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.usage.fixture.InMemoryTransactions;
 import aiops.target.usage.reservation.domain.QuotaReservation;
 import aiops.target.usage.reservation.domain.QuotaReservationRepository;

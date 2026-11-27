@@ -1,7 +1,7 @@
 package aiops.target.orchestrator.run.application;
 
 import aiops.target.orchestrator.run.domain.AgentRunRequest;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.Objects;
 import java.util.Optional;
 

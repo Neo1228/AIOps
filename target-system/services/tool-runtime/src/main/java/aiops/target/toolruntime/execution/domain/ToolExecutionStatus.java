@@ -1,6 +1,6 @@
 package aiops.target.toolruntime.execution.domain;
 
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.util.Set;
 
 /**

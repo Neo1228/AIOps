@@ -14,7 +14,7 @@ import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcMessageRepository;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;

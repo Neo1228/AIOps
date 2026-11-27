@@ -1,5 +1,6 @@
 package aiops.target.toolruntime.tool.domain;
 
+import aiops.target.shared.kernel.ToolName;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;

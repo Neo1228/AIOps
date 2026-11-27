@@ -3,7 +3,7 @@ package aiops.target.usage.reservation.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.usage.quota.domain.TokenCount;
+import aiops.target.shared.kernel.TokenCount;
 import aiops.target.usage.reservation.domain.ModelUsageRecorded;
 import java.time.Instant;
 import java.util.stream.Stream;

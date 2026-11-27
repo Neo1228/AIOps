@@ -1,7 +1,7 @@
 package aiops.target.usage.quota.api;
 
+import aiops.target.shared.kernel.WorkspaceId;
 import aiops.target.usage.quota.application.TokenQuotaService;
-import aiops.target.usage.quota.domain.WorkspaceId;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

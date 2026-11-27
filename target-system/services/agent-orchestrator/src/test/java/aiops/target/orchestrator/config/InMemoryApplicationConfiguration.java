@@ -1,7 +1,6 @@
 package aiops.target.orchestrator.config;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
-import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
 import aiops.target.orchestrator.fixture.FixedClock;
 import aiops.target.orchestrator.fixture.InMemoryTransactions;
@@ -11,6 +10,7 @@ import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
+import aiops.target.shared.kernel.AgentId;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;

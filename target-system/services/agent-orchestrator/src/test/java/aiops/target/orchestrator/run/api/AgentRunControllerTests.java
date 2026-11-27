@@ -23,7 +23,7 @@ import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;

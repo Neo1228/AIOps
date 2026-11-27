@@ -19,7 +19,7 @@ import aiops.target.llmgateway.invocation.domain.Traceparent;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.RecordingModelUsageEventPublisher;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import java.time.Clock;
 import java.time.Duration;

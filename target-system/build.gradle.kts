@@ -89,6 +89,7 @@ project(":services").subprojects {
 
     dependencies {
         "implementation"(project(":libs:shared-web"))
+        "implementation"(project(":libs:shared-kernel"))
         "implementation"("org.springframework.boot:spring-boot-starter-webmvc")
         "implementation"("org.springframework.boot:spring-boot-starter-actuator")
         "implementation"("org.springframework.boot:spring-boot-starter-validation")

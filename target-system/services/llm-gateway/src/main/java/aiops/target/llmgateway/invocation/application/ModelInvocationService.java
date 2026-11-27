@@ -11,7 +11,7 @@ import aiops.target.llmgateway.invocation.domain.ModelUsageEventPublisher;
 import aiops.target.llmgateway.invocation.domain.ModelUsageRecorded;
 import aiops.target.llmgateway.invocation.domain.ProviderFailure;
 import aiops.target.llmgateway.invocation.domain.Traceparent;
-import aiops.target.shared.web.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
