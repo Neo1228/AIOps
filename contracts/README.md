@@ -31,7 +31,7 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 
 ## 오류 응답
 
-RFC 9457 Problem Details, `Content-Type: application/problem+json`. 스키마: `common.yaml#/components/schemas/Problem`.
+RFC 9457 Problem Details, `Content-Type: application/problem+json`. 스키마: `common.yaml#/components/schemas/ProblemDetail`.
 
 | 멤버 | 구분 | 내용 |
 |---|---|---|
