@@ -37,6 +37,7 @@ class IncidentView:
     labels: Mapping[str, int]
     cause: str
     repeat_of: str | None
+    error_code: str | None = None  # 첫 Event 오류 코드 (혼합 원인 분해용)
 
     @property
     def is_mixed(self) -> bool:
@@ -66,6 +67,7 @@ def build_incidents(events: Iterable[LabelledEvent]) -> dict[str, IncidentView]:
             # 다수결, 동률 시 가장 이른 Event 라벨
             cause=max(labels, key=lambda label: (labels[label], -first_seen[label])),
             repeat_of=repeat_of,
+            error_code=first.judgement.error_code,
         )
     return incidents
 
@@ -141,12 +143,19 @@ class FalseMergeScore:
     mixed: int
     total: int
     rate: float | None
+    mixed_by_error_code: Mapping[str, int] = field(default_factory=dict)
 
 
 def incident_false_merge(scored: Sequence[IncidentView]) -> FalseMergeScore:
-    """Incident 내 서로 다른 정답 라벨 혼합 비율 = 라벨 2종 이상 Incident 수 / Incident 수."""
-    mixed = sum(incident.is_mixed for incident in scored)
-    return FalseMergeScore(mixed, len(scored), _ratio(mixed, len(scored)))
+    """Incident 내 서로 다른 정답 라벨 혼합 비율 = 라벨 2종 이상 Incident 수 / Incident 수.
+
+    mixed_by_error_code: 혼합 Incident의 첫 Event 오류 코드별 개수 (코드 없음 = `-`).
+    """
+    mixed = [incident for incident in scored if incident.is_mixed]
+    by_code = Counter(incident.error_code or "-" for incident in mixed)
+    return FalseMergeScore(
+        len(mixed), len(scored), _ratio(len(mixed), len(scored)), dict(sorted(by_code.items()))
+    )
 
 
 def issue_false_merge(incidents: Mapping[str, IncidentView], split_filter: set[Split]) -> FalseMergeScore:

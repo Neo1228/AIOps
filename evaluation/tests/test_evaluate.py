@@ -45,6 +45,7 @@ def test_evaluate_reports_secondary_metrics_when_split_is_all(dataset) -> None:
 
     assert report.incidents == 5
     assert (report.false_merge.mixed, report.false_merge.total) == (1, 5)
+    assert report.false_merge.mixed_by_error_code == {"UPSTREAM_TIMEOUT": 1}
     assert (report.issue_false_merge.mixed, report.issue_false_merge.total) == (1, 1)
     assert (report.coverage.decided, report.coverage.total) == (9, 10)
     assert report.coverage.deferred_decisions == {"UNDECIDED": 1}
