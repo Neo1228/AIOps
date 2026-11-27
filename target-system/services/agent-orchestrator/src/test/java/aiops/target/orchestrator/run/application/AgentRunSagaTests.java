@@ -1,7 +1,5 @@
 package aiops.target.orchestrator.run.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import static aiops.target.orchestrator.run.infrastructure.RecordingModelClient.finalAnswer;
 import static aiops.target.orchestrator.run.infrastructure.RecordingModelClient.toolCalls;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +10,8 @@ import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
 import aiops.target.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
+import aiops.target.orchestrator.fixture.FixedClock;
+import aiops.target.orchestrator.fixture.InMemoryTransactions;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.AgentRunIncompleteReason;
@@ -41,8 +41,8 @@ import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository.H
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
-import aiops.target.orchestrator.fixture.FixedClock;
-import aiops.target.orchestrator.fixture.InMemoryTransactions;
+import aiops.target.shared.web.IdempotencyKeyReusedException;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -84,7 +84,14 @@ class AgentRunSagaTests {
 
     private static AgentDefinition agent(List<String> tools, int maxSteps) {
         return new AgentDefinition(
-                new AgentId(UUID.randomUUID()), "assistant", "aip-chat-small", "be brief", tools, maxSteps, 256, 4000);
+                new AgentId(UUID.randomUUID()),
+                "assistant",
+                "aiops-chat-small",
+                "be brief",
+                tools,
+                maxSteps,
+                256,
+                4000);
     }
 
     private static AgentRunRequest request(AgentDefinition agent, String content) {
@@ -137,7 +144,7 @@ class AgentRunSagaTests {
         assertThat(quota.released).isEmpty();
         assertThat(tools.listCalls).hasValue(0);
         ModelPrompt prompt = models.invocations.getFirst().prompt();
-        assertThat(prompt.model()).isEqualTo("aip-chat-small");
+        assertThat(prompt.model()).isEqualTo("aiops-chat-small");
         assertThat(prompt.tools()).isEmpty();
         assertThat(prompt.maxOutputTokens()).isEqualTo(256);
         assertThat(prompt.messages())

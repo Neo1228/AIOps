@@ -32,7 +32,7 @@ class ValueObjectsTests {
 
     @Test
     void modelPromptRequiresMessagesAndPositiveMaxOutputTokens() {
-        ModelAlias model = new ModelAlias("aip-chat-small");
+        ModelAlias model = new ModelAlias("aiops-chat-small");
         List<ModelMessage> messages = List.of(new ModelMessage(ModelMessageRole.USER, "hi", null, null));
 
         assertThatThrownBy(() -> new ModelPrompt(model, List.of(), List.of(), null))

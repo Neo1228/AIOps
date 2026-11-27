@@ -19,6 +19,9 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"spring.datasource.hikari.connection-timeout=3000", "aip.usage-events.consumer.enabled=false"})
+        properties = {
+            "spring.datasource.hikari.connection-timeout=3000",
+            "aiops.target.usage-events.consumer.enabled=false"
+        })
 @AutoConfigureMetrics
 public @interface UsageDatabaseTest {}

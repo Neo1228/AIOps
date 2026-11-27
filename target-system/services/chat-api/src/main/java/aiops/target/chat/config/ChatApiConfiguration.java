@@ -27,14 +27,14 @@ import software.amazon.awssdk.services.ssm.SsmClientBuilder;
  * 유스케이스 조립: 저장소 포트 구현(JDBC), agent-orchestrator HTTP 클라이언트, 트랜잭션, 시계.
  *
  * <p>agent-orchestrator read timeout: 시작 시 SSM {@value #READ_TIMEOUT_PARAMETER} 1회 조회, 실패·부재·해석 불가 시
- * {@code aip.downstream.agent-orchestrator.read-timeout} 대체값. 값 변경 반영은 재시작 필요 (ADR-0009, ADR-0006 방식).
+ * {@code aiops.target.downstream.agent-orchestrator.read-timeout} 대체값. 값 변경 반영은 재시작 필요 (ADR-0009, ADR-0006 방식).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(ChatApiProperties.class)
 public class ChatApiConfiguration {
 
     /** agent-orchestrator read timeout SSM 파라미터 이름. */
-    public static final String READ_TIMEOUT_PARAMETER = "/aip/chat-api/agent-orchestrator-read-timeout";
+    public static final String READ_TIMEOUT_PARAMETER = "/aiops/target/chat-api/agent-orchestrator-read-timeout";
 
     private static final Logger log = LoggerFactory.getLogger(ChatApiConfiguration.class);
     private static final Pattern UNITLESS_NUMBER = Pattern.compile("[-+]?\\d+");

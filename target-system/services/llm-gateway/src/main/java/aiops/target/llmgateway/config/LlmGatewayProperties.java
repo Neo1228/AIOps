@@ -5,7 +5,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * llm-gateway 설정 ({@code aip.*}). timeout 키는 SSM 파라미터 {@code /aip/llm-gateway/<key>}와 대응.
+ * llm-gateway 설정 ({@code aiops.target.*}). timeout 키는 SSM 파라미터 {@code /aiops/target/llm-gateway/<key>}와 대응.
  *
  * @param downstream 하위 호출 설정
  * @param usageEvents ModelUsageRecorded 발행 설정
@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param parameterStore SSM Parameter Store 조회 설정
  * @param idempotency 멱등 키 기록 설정
  */
-@ConfigurationProperties("aip")
+@ConfigurationProperties("aiops.target")
 public record LlmGatewayProperties(
         Downstream downstream,
         UsageEvents usageEvents,

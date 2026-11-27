@@ -28,14 +28,14 @@ import software.amazon.awssdk.services.ssm.SsmClientBuilder;
  * 유스케이스 조립: 제공자 HTTP 클라이언트, SQS·SSM 클라이언트(하위 대상별 커넥션 풀 분리), 멱등 기록, 시계.
  *
  * <p>제공자 read timeout: 시작 시 SSM {@value #READ_TIMEOUT_PARAMETER} 1회 조회, 실패·부재·해석 불가 시
- * {@code aip.downstream.llm-provider.read-timeout} 대체값. 값 변경 반영은 재시작 필요 (ADR-0006).
+ * {@code aiops.target.downstream.llm-provider.read-timeout} 대체값. 값 변경 반영은 재시작 필요 (ADR-0006).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(LlmGatewayProperties.class)
 public class LlmGatewayConfiguration {
 
     /** 제공자 read timeout SSM 파라미터 이름. */
-    public static final String READ_TIMEOUT_PARAMETER = "/aip/llm-gateway/llm-provider-read-timeout";
+    public static final String READ_TIMEOUT_PARAMETER = "/aiops/target/llm-gateway/llm-provider-read-timeout";
 
     private static final Logger log = LoggerFactory.getLogger(LlmGatewayConfiguration.class);
     private static final Pattern UNITLESS_NUMBER = Pattern.compile("[-+]?\\d+");

@@ -27,7 +27,7 @@ class ModelUsageRecordedMessageTests {
                 "run_id": "8a7b6c5d-4e3f-4a1b-8c2d-1e0f9a8b7c6d",
                 "reservation_id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
                 "workspace_id": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
-                "request_model": "aip-chat-small",
+                "request_model": "aiops-chat-small",
                 "response_model": "qwen2.5:0.5b",
                 "input_tokens": 120,
                 "output_tokens": 45
@@ -73,7 +73,7 @@ class ModelUsageRecordedMessageTests {
                 VALID.replace("\"input_tokens\": 120", "\"input_tokens\": 1.5"),
                 VALID.replace("\"output_tokens\": 45", "\"output_tokens\": null"),
                 VALID.replace("\"reservation_id\": \"1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f\",", ""),
-                VALID.replace("\"request_model\": \"aip-chat-small\"", "\"request_model\": \"\""),
+                VALID.replace("\"request_model\": \"aiops-chat-small\"", "\"request_model\": \"\""),
                 VALID.replace(
                         "\"response_model\": \"qwen2.5:0.5b\"", "\"response_model\": \"" + "m".repeat(129) + "\""),
                 "{\"event_id\": \"0b6c2f5e-1d2a-4f0e-9a51-6f3d9b8e2c10\"}",

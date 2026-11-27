@@ -24,8 +24,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
         properties = {
             "spring.flyway.enabled=false",
             "management.health.db.enabled=false",
-            "aip.parameter-store.enabled=false",
-            "aip.aws.endpoint-url=http://127.0.0.1:9"
+            "aiops.target.parameter-store.enabled=false",
+            "aiops.target.aws.endpoint-url=http://127.0.0.1:9"
         })
 @AutoConfigureMetrics
 class ObservabilityEndpointsTests {

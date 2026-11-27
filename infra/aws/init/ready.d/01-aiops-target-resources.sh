@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AIP AWS 리소스 초기화 (Floci ready 단계 훅). 재실행 안전(멱등).
+# 대상 시스템(target) AWS 리소스 초기화 (Floci ready 단계 훅). 재실행 안전(멱등).
 # - 허용 서비스: SQS, SSM Parameter Store만 (ADR-0002)
 # - Floci compat 이미지: aws CLI와 로컬 엔드포인트 사전 설정
 # - 새 리소스 추가: 아래 QUEUES 또는 PARAMETERS 배열에 한 줄 추가
@@ -18,16 +18,16 @@ QUEUES=(
   "model-usage-events model-usage-events-dlq 5 30"
 )
 
-# SSM String 파라미터: "<이름> <값>". 경로 규칙 /aip/<service>/<kebab-key>
+# SSM String 파라미터: "<이름> <값>". 경로 규칙 /aiops/target/<service>/<kebab-key>
 # timeout 초기값: docs/guides/design-conventions.md §6 (하위 timeout 합 < 상위 timeout)
 PARAMETERS=(
-  "/aip/chat-api/agent-orchestrator-read-timeout 25s"
-  "/aip/agent-orchestrator/agent-run-timeout 20s"
-  "/aip/agent-orchestrator/usage-service-read-timeout 2s"
-  "/aip/agent-orchestrator/llm-gateway-read-timeout 12s"
-  "/aip/agent-orchestrator/tool-runtime-read-timeout 5s"
-  "/aip/llm-gateway/llm-provider-read-timeout 10s"
-  "/aip/usage-service/db-max-pool-size 10"
+  "/aiops/target/chat-api/agent-orchestrator-read-timeout 25s"
+  "/aiops/target/agent-orchestrator/agent-run-timeout 20s"
+  "/aiops/target/agent-orchestrator/usage-service-read-timeout 2s"
+  "/aiops/target/agent-orchestrator/llm-gateway-read-timeout 12s"
+  "/aiops/target/agent-orchestrator/tool-runtime-read-timeout 5s"
+  "/aiops/target/llm-gateway/llm-provider-read-timeout 10s"
+  "/aiops/target/usage-service/db-max-pool-size 10"
 )
 
 queue_url() {

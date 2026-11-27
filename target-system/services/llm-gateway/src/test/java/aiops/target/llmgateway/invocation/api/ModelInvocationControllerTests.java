@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import aiops.target.llmgateway.config.FixedProviderApplicationConfiguration;
 import aiops.target.llmgateway.invocation.domain.FinishReason;
 import aiops.target.llmgateway.invocation.domain.ModelAlias;
 import aiops.target.llmgateway.invocation.domain.ModelCompletion;
@@ -19,7 +20,6 @@ import aiops.target.llmgateway.invocation.domain.TokenUsage;
 import aiops.target.llmgateway.invocation.domain.ToolCall;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.RecordingModelUsageEventPublisher;
-import aiops.target.llmgateway.config.FixedProviderApplicationConfiguration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -61,7 +61,7 @@ class ModelInvocationControllerTests {
 
     private String body(String content) {
         return """
-                {"workspace_id": "%s", "run_id": "%s", "reservation_id": "%s", "model": "aip-chat-small",
+                {"workspace_id": "%s", "run_id": "%s", "reservation_id": "%s", "model": "aiops-chat-small",
                  "messages": [{"role": "USER", "content": "%s"}],
                  "tools": [{"tool_name": "calculator", "description": "arithmetic",
                             "input_schema": {"type": "object"}}],
@@ -109,7 +109,7 @@ class ModelInvocationControllerTests {
     @Test
     void invokePassesToolCallsThroughWithNullContent() throws Exception {
         provider.respondWith(new ModelCompletion(
-                "aip-chat-small",
+                "aiops-chat-small",
                 FinishReason.TOOL_CALLS,
                 null,
                 List.of(new ToolCall("call_1", "calculator", Map.of("expression", "2+2"))),
@@ -179,7 +179,7 @@ class ModelInvocationControllerTests {
 
     @Test
     void invokeMapsUnknownModelToPolicyRejection() throws Exception {
-        provider.failWith(new ModelNotFoundException(new ModelAlias("aip-chat-small")));
+        provider.failWith(new ModelNotFoundException(new ModelAlias("aiops-chat-small")));
 
         expectProblem(invoke(key, body("2+2?")), 404, "MODEL_NOT_FOUND", "POLICY_REJECTION");
     }
@@ -215,7 +215,7 @@ class ModelInvocationControllerTests {
                 valid.replace("\"max_output_tokens\": 64", "\"max_output_tokens\": 64, \"temperature\": 1"),
                 valid.replace("[{\"role\": \"USER\", \"content\": \"2+2?\"}]", "[]"),
                 valid.replace("\"USER\"", "\"user\""),
-                valid.replace("\"aip-chat-small\"", "\"\""),
+                valid.replace("\"aiops-chat-small\"", "\"\""),
                 valid.replace("\"calculator\"", "\"Calculator!\""),
                 valid.replace("\"max_output_tokens\": 64", "\"max_output_tokens\": 0"),
                 valid.replace(

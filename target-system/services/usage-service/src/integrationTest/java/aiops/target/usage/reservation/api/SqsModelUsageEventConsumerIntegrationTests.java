@@ -123,7 +123,7 @@ class SqsModelUsageEventConsumerIntegrationTests {
                 {"event_id":"%s","event_type":"ModelUsageRecorded","schema_version":1,
                  "occurred_at":"2026-11-27T10:00:00Z","producer":"llm-gateway",
                  "payload":{"invocation_id":"%s","run_id":"%s","reservation_id":"%s","workspace_id":"%s",
-                  "request_model":"aip-chat-small","response_model":"qwen2.5:0.5b","input_tokens":120,"output_tokens":45}}
+                  "request_model":"aiops-chat-small","response_model":"qwen2.5:0.5b","input_tokens":120,"output_tokens":45}}
                 """.formatted(eventId, UUID.randomUUID(), reservation.runId(), target, reservation.workspaceId());
     }
 

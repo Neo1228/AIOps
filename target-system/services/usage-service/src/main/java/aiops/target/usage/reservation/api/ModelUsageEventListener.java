@@ -22,12 +22,12 @@ import tools.jackson.databind.json.JsonMapper;
  * {@link MessageDisposition#RETAIN}: 큐의 maxReceiveCount(5) 초과 시 DLQ 이동.
  *
  * <p>지표: {@code messaging.process.duration{error.type}} (실패 건수 = error.type 값 있는 count), 중복 전달
- * {@code aip.usage_events.duplicates}. error.type 빈 값 = 성공.
+ * {@code aiops.usage.event.duplicates}. error.type 빈 값 = 성공.
  */
 public class ModelUsageEventListener {
 
     static final String PROCESS_DURATION = "messaging.process.duration";
-    static final String DUPLICATES = "aip.usage_events.duplicates";
+    static final String DUPLICATES = "aiops.usage.event.duplicates";
     static final String INVALID_REQUEST = "INVALID_REQUEST";
     static final String RESERVATION_NOT_FOUND = "RESERVATION_NOT_FOUND";
     static final String INTERNAL_ERROR = "INTERNAL_ERROR";

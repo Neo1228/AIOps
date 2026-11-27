@@ -5,13 +5,13 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * chat-api 설정 ({@code aip.*}). timeout 키는 SSM 파라미터 {@code /aip/chat-api/<key>}와 대응.
+ * chat-api 설정 ({@code aiops.target.*}). timeout 키는 SSM 파라미터 {@code /aiops/target/chat-api/<key>}와 대응.
  *
  * @param downstream 하위 호출 설정
  * @param aws AWS SDK 클라이언트 공통 설정 (Floci 엔드포인트)
  * @param parameterStore SSM Parameter Store 조회 설정
  */
-@ConfigurationProperties("aip")
+@ConfigurationProperties("aiops.target")
 public record ChatApiProperties(Downstream downstream, Aws aws, ParameterStore parameterStore) {
 
     /** @param agentOrchestrator agent-orchestrator 호출 설정 */

@@ -2,7 +2,7 @@
 
 ## Timeout budget
 
-Each downstream timeout is shorter than the timeout of its caller, so the caller still has time to report a clear error. The initial values below are assumptions and can be changed through parameters under `/aip/{service}/`.
+Each downstream timeout is shorter than the timeout of its caller, so the caller still has time to report a clear error. The initial values below are assumptions and can be changed through parameters under `/aiops/target/{service}/`.
 
 | Call | Read timeout |
 | --- | --- |

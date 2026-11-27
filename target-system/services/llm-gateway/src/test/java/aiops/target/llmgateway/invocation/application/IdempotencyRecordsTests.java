@@ -37,7 +37,7 @@ class IdempotencyRecordsTests {
             new AgentRunId(UUID.randomUUID()),
             new ReservationId(UUID.randomUUID()),
             new ModelPrompt(
-                    new ModelAlias("aip-chat-small"),
+                    new ModelAlias("aiops-chat-small"),
                     List.of(new ModelMessage(ModelMessageRole.USER, "hi", null, null)),
                     List.of(),
                     null));

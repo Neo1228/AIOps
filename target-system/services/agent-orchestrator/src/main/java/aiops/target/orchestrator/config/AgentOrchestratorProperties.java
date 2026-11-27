@@ -5,14 +5,14 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * agent-orchestrator 설정 ({@code aip.*}). 시간 키는 SSM 파라미터 {@code /aip/agent-orchestrator/<key>}와 대응 (대체값).
+ * agent-orchestrator 설정 ({@code aiops.target.*}). 시간 키는 SSM 파라미터 {@code /aiops/target/agent-orchestrator/<key>}와 대응 (대체값).
  *
  * @param agentRun Run 실행 설정
  * @param downstream 하위 서비스 호출 설정
  * @param aws AWS SDK 클라이언트 공통 설정 (Floci 엔드포인트)
  * @param parameterStore SSM Parameter Store 조회 설정
  */
-@ConfigurationProperties("aip")
+@ConfigurationProperties("aiops.target")
 public record AgentOrchestratorProperties(
         Run agentRun, DownstreamServices downstream, Aws aws, ParameterStore parameterStore) {
 

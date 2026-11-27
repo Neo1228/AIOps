@@ -23,7 +23,7 @@ import software.amazon.awssdk.services.ssm.SsmClientBuilder;
 /**
  * 유스케이스 조립: 하위 서비스별 HTTP 클라이언트(격벽), SSM 클라이언트, 저장소 포트 구현(JDBC), 트랜잭션, 시계.
  *
- * <p>시간 설정: 시작 시 SSM {@code /aip/agent-orchestrator/<key>} 1회 조회, 실패·부재·해석 불가 시 {@code aip.*} 대체값 (ADR-0008).
+ * <p>시간 설정: 시작 시 SSM {@code /aiops/target/agent-orchestrator/<key>} 1회 조회, 실패·부재·해석 불가 시 {@code aip.*} 대체값 (ADR-0008).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AgentOrchestratorProperties.class)

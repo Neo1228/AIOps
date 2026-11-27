@@ -25,7 +25,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
         properties = {
             "spring.flyway.enabled=false",
             "management.health.db.enabled=false",
-            "aip.usage-events.consumer.enabled=false"
+            "aiops.target.usage-events.consumer.enabled=false"
         })
 @AutoConfigureMetrics
 class ObservabilityEndpointsTests {
@@ -58,7 +58,7 @@ class ObservabilityEndpointsTests {
 
         assertThat(response.body())
                 .contains("messaging_client_consumed_messages_total{")
-                .contains("aip_usage_events_duplicates_total{")
+                .contains("aiops_usage_event_duplicates_total{")
                 .contains("messaging_process_duration_seconds_count{")
                 .contains("error_type=\"\"") // 성공 = 빈 값 (레이블 키 집합 일치, ADR-0006·ADR-0010)
                 .contains("error_type=\"INVALID_REQUEST\"")

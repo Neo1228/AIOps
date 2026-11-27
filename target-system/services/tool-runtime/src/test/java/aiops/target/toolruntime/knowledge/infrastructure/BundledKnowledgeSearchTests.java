@@ -33,7 +33,7 @@ class BundledKnowledgeSearchTests {
     @Test
     void findsExpectedSectionForOperationalQuestions() {
         assertTopHit("workspace quota exceeded 429", "quota-policy", "Quota exceeded");
-        assertTopHit("which model does aip-chat-small use", "model-aliases", "Alias routing");
+        assertTopHit("which model does aiops-chat-small use", "model-aliases", "Alias routing");
         assertTopHit("timeout for llm-gateway to model provider", "request-timeouts", "Timeout budget");
         assertTopHit("max_steps limit INCOMPLETE", "agent-runs", "Step limit");
         assertTopHit("idempotency key reused", "error-handling", "Idempotent requests");

@@ -34,30 +34,31 @@ management:
     tags:
       application: ${spring.application.name}
 
-aip:
-  # 시간 값 출처: SSM Parameter Store /aip/agent-orchestrator/<kebab-key> (시작 시 1회 조회, 실패·부재 시 아래 대체값, ADR-0008)
-  agent-run:
-    # Agent Run 전체 제한 시간. 하위 호출 timeout 합보다 크고 chat-api의 read timeout(25s)보다 작은 값
-    timeout: 20s # /aip/agent-orchestrator/agent-run-timeout
-  # 하위 서비스 호출 설정. 하위 서비스마다 HTTP 클라이언트 분리(격벽)
-  downstream:
-    usage-service:
-      base-url: ${USAGE_SERVICE_BASE_URL:http://localhost:8083}
-      connect-timeout: 1s
-      read-timeout: 2s # /aip/agent-orchestrator/usage-service-read-timeout
-    llm-gateway:
-      base-url: ${LLM_GATEWAY_BASE_URL:http://localhost:8082}
-      connect-timeout: 1s
-      read-timeout: 12s # /aip/agent-orchestrator/llm-gateway-read-timeout
-    tool-runtime:
-      base-url: ${TOOL_RUNTIME_BASE_URL:http://localhost:8084}
-      connect-timeout: 1s
-      read-timeout: 5s # /aip/agent-orchestrator/tool-runtime-read-timeout
-  # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
-  aws:
-    region: ${AWS_REGION:us-east-1}
-    endpoint-url: ${AWS_ENDPOINT_URL:}
-    connect-timeout: 250ms
-  parameter-store:
-    enabled: true
-    call-timeout: 2s
+aiops:
+  target:
+    # 시간 값 출처: SSM Parameter Store /aiops/target/agent-orchestrator/<kebab-key> (시작 시 1회 조회, 실패·부재 시 아래 대체값, ADR-0008)
+    agent-run:
+      # Agent Run 전체 제한 시간. 하위 호출 timeout 합보다 크고 chat-api의 read timeout(25s)보다 작은 값
+      timeout: 20s # /aiops/target/agent-orchestrator/agent-run-timeout
+    # 하위 서비스 호출 설정. 하위 서비스마다 HTTP 클라이언트 분리(격벽)
+    downstream:
+      usage-service:
+        base-url: ${USAGE_SERVICE_BASE_URL:http://localhost:8083}
+        connect-timeout: 1s
+        read-timeout: 2s # /aiops/target/agent-orchestrator/usage-service-read-timeout
+      llm-gateway:
+        base-url: ${LLM_GATEWAY_BASE_URL:http://localhost:8082}
+        connect-timeout: 1s
+        read-timeout: 12s # /aiops/target/agent-orchestrator/llm-gateway-read-timeout
+      tool-runtime:
+        base-url: ${TOOL_RUNTIME_BASE_URL:http://localhost:8084}
+        connect-timeout: 1s
+        read-timeout: 5s # /aiops/target/agent-orchestrator/tool-runtime-read-timeout
+    # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
+    aws:
+      region: ${AWS_REGION:us-east-1}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      connect-timeout: 250ms
+    parameter-store:
+      enabled: true
+      call-timeout: 2s

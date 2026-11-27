@@ -9,12 +9,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.convert.DurationStyle;
 
 /**
- * 시작 시 SSM {@code /aip/agent-orchestrator/<key>} 시간 값 조회. 실패·부재·해석 불가 시 설정 대체값. 값 변경 반영은 재시작 필요
+ * 시작 시 SSM {@code /aiops/target/agent-orchestrator/<key>} 시간 값 조회. 실패·부재·해석 불가 시 설정 대체값. 값 변경 반영은 재시작 필요
  * (ADR-0008).
  */
 final class ParameterStoreTimeouts {
 
-    static final String PREFIX = "/aip/agent-orchestrator/";
+    static final String PREFIX = "/aiops/target/agent-orchestrator/";
 
     private static final Logger log = LoggerFactory.getLogger(ParameterStoreTimeouts.class);
     private static final Pattern UNITLESS_NUMBER = Pattern.compile("[-+]?\\d+");

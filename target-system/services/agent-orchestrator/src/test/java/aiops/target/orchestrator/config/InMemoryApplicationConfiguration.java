@@ -1,10 +1,10 @@
 package aiops.target.orchestrator.config;
 
-import aiops.target.orchestrator.fixture.InMemoryTransactions;
-import aiops.target.orchestrator.fixture.FixedClock;
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
+import aiops.target.orchestrator.fixture.FixedClock;
+import aiops.target.orchestrator.fixture.InMemoryTransactions;
 import aiops.target.orchestrator.run.application.AgentRunSaga;
 import aiops.target.orchestrator.run.application.AgentRunService;
 import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
@@ -29,7 +29,7 @@ public class InMemoryApplicationConfiguration {
     InMemoryAgentDefinitionRepository inMemoryAgentDefinitionRepository() {
         InMemoryAgentDefinitionRepository agents = new InMemoryAgentDefinitionRepository();
         agents.put(new AgentDefinition(
-                AGENT_ID, "assistant-basic", "aip-chat-small", "be brief", List.of("calculator"), 6, 256, 4000));
+                AGENT_ID, "assistant-basic", "aiops-chat-small", "be brief", List.of("calculator"), 6, 256, 4000));
         return agents;
     }
 

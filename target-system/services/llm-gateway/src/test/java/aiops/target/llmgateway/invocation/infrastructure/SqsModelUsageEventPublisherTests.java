@@ -50,8 +50,8 @@ class SqsModelUsageEventPublisherTests {
             new AgentRunId(UUID.randomUUID()),
             new ReservationId(UUID.randomUUID()),
             new WorkspaceId(UUID.randomUUID()),
-            new ModelAlias("aip-chat-small"),
-            "aip-chat-small",
+            new ModelAlias("aiops-chat-small"),
+            "aiops-chat-small",
             new TokenUsage(21, 2));
 
     @BeforeEach
@@ -108,7 +108,7 @@ class SqsModelUsageEventPublisherTests {
                 .isEqualTo(event.invocationId().toString());
         assertThat(payload.get("reservation_id").asString())
                 .isEqualTo(event.reservationId().toString());
-        assertThat(payload.get("request_model").asString()).isEqualTo("aip-chat-small");
+        assertThat(payload.get("request_model").asString()).isEqualTo("aiops-chat-small");
         assertThat(payload.get("input_tokens").asLong()).isEqualTo(21);
         assertThat(payload.get("output_tokens").asLong()).isEqualTo(2);
         assertThat(sentMessages("")).isEqualTo(1);

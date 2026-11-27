@@ -8,8 +8,8 @@ class TokenizerTests {
 
     @Test
     void splitsOnPunctuationAndDropsStopWordsAndSingleCharacters() {
-        assertThat(Tokenizer.tokenize("What is the QUOTA_EXCEEDED code for aip-chat-small? A 429!"))
-                .containsExactly("quota", "exceeded", "code", "aip", "chat", "small", "429");
+        assertThat(Tokenizer.tokenize("What is the QUOTA_EXCEEDED code for aiops-chat-small? A 429!"))
+                .containsExactly("quota", "exceeded", "code", "aiop", "chat", "small", "429");
     }
 
     @Test

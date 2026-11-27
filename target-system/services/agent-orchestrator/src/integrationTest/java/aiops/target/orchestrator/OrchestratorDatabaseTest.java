@@ -18,7 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
         webEnvironment = WebEnvironment.NONE,
         properties = {
             "spring.datasource.hikari.connection-timeout=3000",
-            "aip.parameter-store.enabled=false",
-            "aip.aws.endpoint-url=http://127.0.0.1:9"
+            "aiops.target.parameter-store.enabled=false",
+            "aiops.target.aws.endpoint-url=http://127.0.0.1:9"
         })
 public @interface OrchestratorDatabaseTest {}

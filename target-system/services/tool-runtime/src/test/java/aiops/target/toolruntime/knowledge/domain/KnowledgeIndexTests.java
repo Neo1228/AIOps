@@ -27,7 +27,7 @@ class KnowledgeIndexTests {
 
             | Alias | Model |
             | --- | --- |
-            | aip-chat-small | qwen2.5:1.5b |
+            | aiops-chat-small | qwen2.5:1.5b |
             """);
 
     private final KnowledgeDocument timeouts = KnowledgeDocument.parse("timeouts", """
@@ -48,7 +48,7 @@ class KnowledgeIndexTests {
                 .containsExactly("Reservation", "Quota exceeded");
         assertThat(models.sections()).singleElement().satisfies(section -> {
             assertThat(section.heading()).isEqualTo("Model aliases");
-            assertThat(section.lines()).containsExactly("| Alias | Model |", "| aip-chat-small | qwen2.5:1.5b |");
+            assertThat(section.lines()).containsExactly("| Alias | Model |", "| aiops-chat-small | qwen2.5:1.5b |");
         });
         assertThat(index.sectionCount()).isEqualTo(4);
     }
@@ -90,9 +90,9 @@ class KnowledgeIndexTests {
 
     @Test
     void matchesTokensCaseInsensitivelyAcrossPunctuation() {
-        assertThat(index.search("AIP-Chat-Small?", 1)).singleElement().satisfies(hit -> {
+        assertThat(index.search("AIOPS-Chat-Small?", 1)).singleElement().satisfies(hit -> {
             assertThat(hit.documentId()).isEqualTo("models");
-            assertThat(hit.snippet()).isEqualTo("aip-chat-small | qwen2.5:1.5b");
+            assertThat(hit.snippet()).isEqualTo("aiops-chat-small | qwen2.5:1.5b");
         });
     }
 

@@ -19,7 +19,7 @@ class JdbcAgentDefinitionRepositoryTests {
         assertThat(agents.findById(new AgentId(UUID.fromString("00000000-0000-4000-8000-000000000101"))))
                 .hasValueSatisfying(agent -> {
                     assertThat(agent.name()).isEqualTo("assistant-basic");
-                    assertThat(agent.model()).isEqualTo("aip-chat-small");
+                    assertThat(agent.model()).isEqualTo("aiops-chat-small");
                     assertThat(agent.allowedTools()).containsExactly("calculator", "knowledge_search", "current_time");
                     assertThat(agent.maxSteps()).isEqualTo(6);
                     assertThat(agent.reservedTokens()).isEqualTo(4000);

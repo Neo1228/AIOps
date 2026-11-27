@@ -20,7 +20,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
         properties = {
             "spring.flyway.enabled=false",
             "management.health.db.enabled=false",
-            "aip.parameter-store.enabled=false"
+            "aiops.target.parameter-store.enabled=false"
         })
 @AutoConfigureMetrics
 class ObservabilityEndpointsTests {

@@ -244,7 +244,7 @@ class HttpDownstreamClientsTests {
                 WORKSPACE,
                 RUN,
                 new ReservationId(UUID.randomUUID()),
-                "aip-chat-small",
+                "aiops-chat-small",
                 List.of(
                         ModelMessage.system("be brief"),
                         ModelMessage.assistantToolCalls(List.of(previous)),
@@ -265,7 +265,7 @@ class HttpDownstreamClientsTests {
         assertThat(request.path()).isEqualTo("/v1/model-invocations");
         assertThat(request.headers()).containsEntry("Idempotency-Key", "step-1");
         JsonNode body = request.json(jsonMapper);
-        assertThat(body.get("model").asString()).isEqualTo("aip-chat-small");
+        assertThat(body.get("model").asString()).isEqualTo("aiops-chat-small");
         assertThat(body.get("max_output_tokens").asInt()).isEqualTo(256);
         assertThat(body.get("messages").get(0).get("role").asString()).isEqualTo("SYSTEM");
         assertThat(body.get("messages").get(1).has("content")).isFalse();

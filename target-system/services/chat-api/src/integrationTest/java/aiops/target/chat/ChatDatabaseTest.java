@@ -16,5 +16,5 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = WebEnvironment.NONE,
-        properties = {"spring.datasource.hikari.connection-timeout=3000", "aip.parameter-store.enabled=false"})
+        properties = {"spring.datasource.hikari.connection-timeout=3000", "aiops.target.parameter-store.enabled=false"})
 public @interface ChatDatabaseTest {}

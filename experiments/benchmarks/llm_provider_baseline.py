@@ -70,7 +70,7 @@ def percentile(values: list[float], q: float) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://127.0.0.1:8090")
-    parser.add_argument("--models", default="aip-chat-small,aip-chat-large")
+    parser.add_argument("--models", default="aiops-chat-small,aiops-chat-large")
     parser.add_argument("--repeat", type=int, default=10)
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--out-dir", type=Path, default=Path("experiments/runs"))

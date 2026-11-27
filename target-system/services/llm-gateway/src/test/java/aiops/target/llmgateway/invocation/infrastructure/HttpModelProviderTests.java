@@ -42,7 +42,7 @@ class HttpModelProviderTests {
     private static final Traceparent TRACEPARENT =
             new Traceparent("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
     private static final ModelPrompt PROMPT = new ModelPrompt(
-            new ModelAlias("aip-chat-small"),
+            new ModelAlias("aiops-chat-small"),
             List.of(
                     new ModelMessage(ModelMessageRole.SYSTEM, "be brief", null, null),
                     new ModelMessage(ModelMessageRole.USER, "2+2?", null, null),
@@ -109,7 +109,7 @@ class HttpModelProviderTests {
     }
 
     private static final String STOP_RESPONSE = """
-            {"id": "chatcmpl-1", "object": "chat.completion", "model": "aip-chat-small",
+            {"id": "chatcmpl-1", "object": "chat.completion", "model": "aiops-chat-small",
              "choices": [{"index": 0, "message": {"role": "assistant", "content": "4"}, "finish_reason": "stop"}],
              "usage": {"prompt_tokens": 21, "completion_tokens": 2, "total_tokens": 23}}
             """;
@@ -124,7 +124,7 @@ class HttpModelProviderTests {
             assertThat(request.path()).isEqualTo("/v1/chat/completions");
             assertThat(request.traceparent()).isEqualTo(TRACEPARENT.value());
             JsonNode body = request.body();
-            assertThat(body.get("model").asString()).isEqualTo("aip-chat-small");
+            assertThat(body.get("model").asString()).isEqualTo("aiops-chat-small");
             assertThat(body.get("stream").asBoolean()).isFalse();
             assertThat(body.get("max_tokens").asInt()).isEqualTo(64);
             assertThat(body.get("messages").findValuesAsString("role"))
@@ -155,14 +155,14 @@ class HttpModelProviderTests {
 
         assertThat(completion)
                 .isEqualTo(new ModelCompletion(
-                        "aip-chat-small", FinishReason.STOP, "4", List.of(), new TokenUsage(21, 2)));
+                        "aiops-chat-small", FinishReason.STOP, "4", List.of(), new TokenUsage(21, 2)));
         assertThat(requests.getFirst().traceparent()).isNull();
     }
 
     @Test
     void passesToolCallsThroughWithParsedArguments() {
         responder = json(200, """
-                {"model": "aip-chat-small",
+                {"model": "aiops-chat-small",
                  "choices": [{"message": {"role": "assistant", "content": "",
                    "tool_calls": [{"id": "call_9", "type": "function",
                      "function": {"name": "calculator", "arguments": "{\\"expression\\": \\"6*7\\"}"}}]},
@@ -250,7 +250,7 @@ class HttpModelProviderTests {
         assertThatThrownBy(() -> provider().complete(PROMPT, Optional.empty()))
                 .isInstanceOfSatisfying(
                         ModelNotFoundException.class,
-                        e -> assertThat(e.model()).isEqualTo(new ModelAlias("aip-chat-small")));
+                        e -> assertThat(e.model()).isEqualTo(new ModelAlias("aiops-chat-small")));
     }
 
     @Test
@@ -279,7 +279,7 @@ class HttpModelProviderTests {
                         ModelProviderFailedException.class,
                         e -> assertThat(e.failure()).isEqualTo(ProviderFailure.ERROR_RESPONSE));
 
-        responder = json(200, STOP_RESPONSE.replace("\"aip-chat-small\"", "\"" + "m".repeat(129) + "\""));
+        responder = json(200, STOP_RESPONSE.replace("\"aiops-chat-small\"", "\"" + "m".repeat(129) + "\""));
         assertThatThrownBy(() -> provider().complete(PROMPT, Optional.empty()))
                 .isInstanceOfSatisfying(
                         ModelProviderFailedException.class,

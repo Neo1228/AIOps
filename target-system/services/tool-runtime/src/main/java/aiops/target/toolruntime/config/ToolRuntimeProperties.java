@@ -5,7 +5,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * tool-runtime 설정 ({@code aip.tool-runtime.*}). 키 이름은 SSM 파라미터 {@code /aip/tool-runtime/<key>}와 동일. SSM 연동 전까지
+ * tool-runtime 설정 ({@code aiops.target.tool-runtime.*}). 키 이름은 SSM 파라미터 {@code /aiops/target/tool-runtime/<key>}와 동일. SSM 연동 전까지
  * application.yml 값 사용.
  *
  * @param defaultToolTimeout 툴별 설정이 없는 툴의 실행 timeout
@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param idempotencyTtl 멱등 기록 보관 시간
  * @param idempotencyMaxEntries 멱등 기록 최대 항목 수
  */
-@ConfigurationProperties("aip.tool-runtime")
+@ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
         Duration defaultToolTimeout,
         Map<String, Duration> toolTimeouts,

@@ -48,7 +48,7 @@ class ModelInvocationServiceTests {
                 new AgentRunId(UUID.randomUUID()),
                 new ReservationId(UUID.randomUUID()),
                 new ModelPrompt(
-                        new ModelAlias("aip-chat-small"),
+                        new ModelAlias("aiops-chat-small"),
                         List.of(new ModelMessage(ModelMessageRole.USER, content, null, null)),
                         List.of(),
                         null));
@@ -63,7 +63,7 @@ class ModelInvocationServiceTests {
 
         assertThat(invocation.status()).isEqualTo(InvocationStatus.COMPLETED);
         assertThat(invocation.runId()).isEqualTo(command.runId());
-        assertThat(invocation.requestModel()).isEqualTo(new ModelAlias("aip-chat-small"));
+        assertThat(invocation.requestModel()).isEqualTo(new ModelAlias("aiops-chat-small"));
         assertThat(invocation.completion()).isEqualTo(FixedModelProvider.DEFAULT_COMPLETION);
         assertThat(invocation.startedAt()).isEqualTo(NOW);
         assertThat(invocation.completedAt()).isEqualTo(NOW);
@@ -86,7 +86,7 @@ class ModelInvocationServiceTests {
             assertThat(event.runId()).isEqualTo(command.runId());
             assertThat(event.reservationId()).isEqualTo(command.reservationId());
             assertThat(event.workspaceId()).isEqualTo(command.workspaceId());
-            assertThat(event.requestModel()).isEqualTo(new ModelAlias("aip-chat-small"));
+            assertThat(event.requestModel()).isEqualTo(new ModelAlias("aiops-chat-small"));
             assertThat(event.responseModel()).isEqualTo("qwen2.5:1.5b");
             assertThat(event.usage()).isEqualTo(FixedModelProvider.DEFAULT_COMPLETION.usage());
             assertThat(event.occurredAt()).isEqualTo(invocation.completedAt());
@@ -105,7 +105,7 @@ class ModelInvocationServiceTests {
 
     @Test
     void doesNotPublishWhenModelIsNotFound() {
-        provider.failWith(new ModelNotFoundException(new ModelAlias("aip-chat-small")));
+        provider.failWith(new ModelNotFoundException(new ModelAlias("aiops-chat-small")));
 
         assertThatThrownBy(() -> service.invokeModel(new IdempotencyKey("key-1"), command("2+2?"), Optional.empty()))
                 .isInstanceOf(ModelNotFoundException.class);

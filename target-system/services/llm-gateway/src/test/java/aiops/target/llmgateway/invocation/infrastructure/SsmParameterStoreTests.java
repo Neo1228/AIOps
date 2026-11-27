@@ -16,7 +16,7 @@ import software.amazon.awssdk.services.ssm.SsmClient;
 class SsmParameterStoreTests {
 
     private static final String GET_PARAMETER = "AmazonSSM.GetParameter";
-    private static final String NAME = "/aip/llm-gateway/llm-provider-read-timeout";
+    private static final String NAME = "/aiops/target/llm-gateway/llm-provider-read-timeout";
 
     private RecordingAwsJsonServer ssmServer;
     private SsmClient ssm;

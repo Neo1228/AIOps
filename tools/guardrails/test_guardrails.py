@@ -185,7 +185,7 @@ class AwsServicesTest(RepoTestCase):
             "# aws s3 mb s3://never  (주석)\n"
             "awslocal sqs create-queue --queue-name model-usage-events-dlq\n"
             "aws --endpoint-url http://floci:4566 sqs create-queue --queue-name model-usage-events\n"
-            "aws --region us-east-1 ssm put-parameter \\\n  --name /aip/chat-api/timeout --value 1000\n"
+            "aws --region us-east-1 ssm put-parameter \\\n  --name /aiops/target/chat-api/timeout --value 1000\n"
             'ARN=$(aws --endpoint-url="$EP" sqs get-queue-attributes --queue-url "$URL" | jq .)\n'
             "AWS_PAGER= aws configure set region us-east-1\n"
             'echo "aws s3 is not used"\n',

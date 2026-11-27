@@ -33,19 +33,20 @@ management:
     tags:
       application: ${spring.application.name}
 
-aip:
-  # 하위 호출 설정. timeout 값 출처: SSM Parameter Store /aip/chat-api/<kebab-key> (시작 시 1회 조회, ADR-0009)
-  downstream:
-    agent-orchestrator:
-      base-url: ${AGENT_ORCHESTRATOR_BASE_URL:http://localhost:8081}
-      connect-timeout: 1s
-      # 요청 전체 상한(연결 포함). 대체값, SSM /aip/chat-api/agent-orchestrator-read-timeout 우선. Agent Run 제한 20s 대비 여유
-      read-timeout: 25s
-  # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
-  aws:
-    region: ${AWS_REGION:us-east-1}
-    endpoint-url: ${AWS_ENDPOINT_URL:}
-    connect-timeout: 250ms
-  parameter-store:
-    enabled: true
-    call-timeout: 2s
+aiops:
+  target:
+    # 하위 호출 설정. timeout 값 출처: SSM Parameter Store /aiops/target/chat-api/<kebab-key> (시작 시 1회 조회, ADR-0009)
+    downstream:
+      agent-orchestrator:
+        base-url: ${AGENT_ORCHESTRATOR_BASE_URL:http://localhost:8081}
+        connect-timeout: 1s
+        # 요청 전체 상한(연결 포함). 대체값, SSM /aiops/target/chat-api/agent-orchestrator-read-timeout 우선. Agent Run 제한 20s 대비 여유
+        read-timeout: 25s
+    # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
+    aws:
+      region: ${AWS_REGION:us-east-1}
+      endpoint-url: ${AWS_ENDPOINT_URL:}
+      connect-timeout: 250ms
+    parameter-store:
+      enabled: true
+      call-timeout: 2s

@@ -4,12 +4,12 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code ModelUsageRecorded} 소비 설정 ({@code aip.usage-events.*}).
+ * {@code ModelUsageRecorded} 소비 설정 ({@code aiops.target.usage-events.*}).
  *
  * @param queueName 소비 대상 SQS 큐 이름 (DLQ는 큐 RedrivePolicy로 지정)
  * @param consumer 소비자(poller) 설정
  */
-@ConfigurationProperties("aip.usage-events")
+@ConfigurationProperties("aiops.target.usage-events")
 public record UsageEventsProperties(String queueName, Consumer consumer) {
 
     /**

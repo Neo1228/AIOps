@@ -11,7 +11,14 @@ class AgentDefinitionTests {
 
     private static AgentDefinition definition(List<String> tools, int maxSteps) {
         return new AgentDefinition(
-                new AgentId(UUID.randomUUID()), "assistant", "aip-chat-small", "be brief", tools, maxSteps, 256, 4000);
+                new AgentId(UUID.randomUUID()),
+                "assistant",
+                "aiops-chat-small",
+                "be brief",
+                tools,
+                maxSteps,
+                256,
+                4000);
     }
 
     @Test
@@ -27,10 +34,10 @@ class AgentDefinitionTests {
         assertThatThrownBy(() -> definition(List.of(), 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> definition(List.of("Calculator"), 1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AgentDefinition(
-                        new AgentId(UUID.randomUUID()), " ", "aip-chat-small", "p", List.of(), 1, 1, 1))
+                        new AgentId(UUID.randomUUID()), " ", "aiops-chat-small", "p", List.of(), 1, 1, 1))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new AgentDefinition(
-                        new AgentId(UUID.randomUUID()), "a", "aip-chat-small", "p", List.of(), 1, 1, 0))
+                        new AgentId(UUID.randomUUID()), "a", "aiops-chat-small", "p", List.of(), 1, 1, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }
