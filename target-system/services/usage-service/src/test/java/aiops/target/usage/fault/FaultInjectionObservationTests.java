@@ -48,7 +48,7 @@ class FaultInjectionObservationTests {
 
         assertThat(admin.statusCode()).isEqualTo(200);
         assertThat(admin.body()).contains("\"active\":false");
-        assertThat(metrics).contains("uri=\"/v1/workspaces/{workspace_id}/quota\"");
+        assertThat(metrics).contains("http_route=\"/v1/workspaces/{workspace_id}/quota\"");
         assertThat(metrics).doesNotContain("/admin/");
     }
 
