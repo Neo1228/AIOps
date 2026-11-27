@@ -14,7 +14,8 @@ DEFAULT_UPSTREAM_BASE_URL = "http://host.docker.internal:11434/v1"
 class Settings:
     model_map: Mapping[str, str] = field(default_factory=lambda: parse_model_map(DEFAULT_MODEL_MAP))
     upstream_base_url: str = DEFAULT_UPSTREAM_BASE_URL
-    # 호출 측 llm-gateway read timeout(10s) 아래 값. 게이트웨이 포기 뒤 업스트림 호출 지속 방지 (design-conventions §6)
+    # 호출 측 llm-gateway read timeout(10s) 아래 값 (design-conventions §6).
+    # 게이트웨이 포기 뒤 업스트림 호출 지속 방지
     upstream_timeout_seconds: float = 9.0
     default_temperature: float = 0.0
     default_seed: int = 42
