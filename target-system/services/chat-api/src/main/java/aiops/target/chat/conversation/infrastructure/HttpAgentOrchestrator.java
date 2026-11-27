@@ -9,23 +9,17 @@ import aiops.target.chat.conversation.domain.AgentRunRejection;
 import aiops.target.chat.conversation.domain.AgentRunRequest;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
 import aiops.target.shared.web.HeaderNames;
-import java.io.IOException;
-import java.net.ConnectException;
+import aiops.target.shared.web.client.JdkHttpClients;
+import aiops.target.shared.web.client.OutboundFailure;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
@@ -62,11 +56,7 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
         requirePositive(connectTimeout, "connectTimeout");
         this.readTimeout = requirePositive(readTimeout, "readTimeout");
         this.endpoint = URI.create(baseUrl.toString().replaceAll("/+$", "") + AGENT_RUNS_PATH);
-        this.httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(connectTimeout)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.httpClient = JdkHttpClients.create(connectTimeout);
         this.jsonMapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -97,38 +87,20 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
 
     /** 요청 전체 상한 = read timeout. 상한 경과 시 교환 취소 후 TIMED_OUT (본문 정체의 무기한 스레드 점유 방지). */
     private HttpResponse<byte[]> send(HttpRequest request) {
-        CompletableFuture<HttpResponse<byte[]>> exchange =
-                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            return exchange.get(readTimeout.toNanos(), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException e) {
-            exchange.cancel(true);
-            throw failure(DownstreamFailure.TIMED_OUT, Optional.empty(), "upstream request timed out", e);
-        } catch (InterruptedException e) {
-            exchange.cancel(true);
-            Thread.currentThread().interrupt();
-            throw failure(DownstreamFailure.UNAVAILABLE, Optional.empty(), "upstream request interrupted", e);
-        } catch (ExecutionException e) {
-            throw failureOf(e.getCause() == null ? e : e.getCause());
+            return JdkHttpClients.send(httpClient, request, readTimeout);
+        } catch (OutboundFailure e) {
+            throw failureOf(e);
         }
     }
 
-    private static AgentOrchestratorFailedException failureOf(Throwable cause) {
-        return switch (cause) {
-            case HttpConnectTimeoutException e ->
-                failure(DownstreamFailure.UNAVAILABLE, Optional.empty(), "upstream connection timed out", e);
-            case HttpTimeoutException e ->
-                failure(DownstreamFailure.TIMED_OUT, Optional.empty(), "upstream request timed out", e);
-            case ConnectException e ->
-                failure(DownstreamFailure.UNAVAILABLE, Optional.empty(), "upstream connection failed", e);
-            case IOException e ->
-                failure(
-                        DownstreamFailure.ERROR_RESPONSE,
-                        Optional.empty(),
-                        "upstream connection closed without response",
-                        e);
-            default -> failure(DownstreamFailure.ERROR_RESPONSE, Optional.empty(), "upstream request failed", cause);
+    private static AgentOrchestratorFailedException failureOf(OutboundFailure e) {
+        DownstreamFailure failure = switch (e.kind()) {
+            case CONNECT_TIMED_OUT, CONNECTION_FAILED, INTERRUPTED -> DownstreamFailure.UNAVAILABLE;
+            case TIMED_OUT -> DownstreamFailure.TIMED_OUT;
+            case NO_RESPONSE, OTHER -> DownstreamFailure.ERROR_RESPONSE;
         };
+        return failure(failure, Optional.empty(), e.getMessage(), e);
     }
 
     private RuntimeException errorResponse(int status, byte[] body) {

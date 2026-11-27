@@ -1,12 +1,12 @@
 package aiops.target.usage.reservation.api;
 
 import aiops.target.shared.web.HeaderNames;
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.application.QuotaReservationService;
 import aiops.target.usage.reservation.application.ReserveQuotaCommand;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.ReservationId;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

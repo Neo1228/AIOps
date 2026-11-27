@@ -1,6 +1,6 @@
 package aiops.target.toolruntime.execution.infrastructure;
 
-import aiops.target.toolruntime.execution.domain.IdempotencyKey;
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.IdempotencyRecord;
 import aiops.target.toolruntime.execution.domain.IdempotencyStore;
 import aiops.target.toolruntime.execution.domain.ToolExecution;

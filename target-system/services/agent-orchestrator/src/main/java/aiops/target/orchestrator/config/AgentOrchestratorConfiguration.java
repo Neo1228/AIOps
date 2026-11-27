@@ -7,18 +7,15 @@ import aiops.target.orchestrator.run.domain.AgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.HttpModelClient;
 import aiops.target.orchestrator.run.infrastructure.HttpQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.HttpToolClient;
-import aiops.target.orchestrator.run.infrastructure.SsmParameterStore;
-import java.net.URI;
+import aiops.target.shared.ssm.SsmClients;
+import aiops.target.shared.ssm.SsmParameterStore;
 import java.time.Clock;
 import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.support.TransactionOperations;
-import software.amazon.awssdk.http.apache5.Apache5HttpClient;
-import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.ssm.SsmClient;
-import software.amazon.awssdk.services.ssm.SsmClientBuilder;
 
 /**
  * 유스케이스 조립: 하위 서비스별 HTTP 클라이언트(격벽), SSM 클라이언트, 저장소 포트 구현(JDBC), 트랜잭션, 시계.
@@ -37,18 +34,11 @@ public class AgentOrchestratorConfiguration {
     @Bean
     SsmClient ssmClient(AgentOrchestratorProperties properties) {
         AgentOrchestratorProperties.Aws aws = properties.aws();
-        SsmClientBuilder builder = SsmClient.builder()
-                .region(Region.of(aws.region()))
-                .httpClientBuilder(Apache5HttpClient.builder()
-                        .maxConnections(2)
-                        .connectionTimeout(aws.connectTimeout())
-                        .socketTimeout(properties.parameterStore().callTimeout()))
-                .overrideConfiguration(
-                        c -> c.apiCallTimeout(properties.parameterStore().callTimeout()));
-        if (aws.endpointUrl() != null && !aws.endpointUrl().isBlank()) {
-            builder.endpointOverride(URI.create(aws.endpointUrl()));
-        }
-        return builder.build();
+        return SsmClients.create(
+                aws.region(),
+                aws.endpointUrl(),
+                aws.connectTimeout(),
+                properties.parameterStore().callTimeout());
     }
 
     @Bean

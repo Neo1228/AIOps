@@ -6,22 +6,16 @@ import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
 import aiops.target.orchestrator.run.domain.PropagationContext;
 import aiops.target.shared.web.HeaderNames;
+import aiops.target.shared.web.client.JdkHttpClients;
+import aiops.target.shared.web.client.OutboundFailure;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.io.IOException;
-import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,11 +45,7 @@ final class DownstreamHttpClient {
                 .replaceAll("/+$", "");
         requirePositive(connectTimeout, "connectTimeout");
         this.readTimeout = requirePositive(readTimeout, "readTimeout");
-        this.httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(connectTimeout)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.httpClient = JdkHttpClients.create(connectTimeout);
         this.jsonMapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -148,32 +138,21 @@ final class DownstreamHttpClient {
 
     /** 요청 전체 상한 경과 시 교환 취소 후 TIMED_OUT. 헤더 이후 본문 정체의 무기한 스레드 점유 방지. */
     private HttpResponse<byte[]> send(HttpRequest request, Duration timeout) {
-        CompletableFuture<HttpResponse<byte[]>> exchange =
-                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            return exchange.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException e) {
-            exchange.cancel(true);
-            throw failure(DownstreamFailure.TIMED_OUT, "upstream request timed out", e);
-        } catch (InterruptedException e) {
-            exchange.cancel(true);
-            Thread.currentThread().interrupt();
-            throw failure(DownstreamFailure.NO_RESPONSE, "upstream request interrupted", e);
-        } catch (ExecutionException e) {
-            throw failureOf(e.getCause() == null ? e : e.getCause());
+            return JdkHttpClients.send(httpClient, request, timeout);
+        } catch (OutboundFailure e) {
+            throw failureOf(e);
         }
     }
 
-    private DownstreamFailedException failureOf(Throwable cause) {
-        return switch (cause) {
-            case HttpConnectTimeoutException e ->
-                failure(DownstreamFailure.CONNECTION_FAILED, "upstream connection timed out", e);
-            case HttpTimeoutException e -> failure(DownstreamFailure.TIMED_OUT, "upstream request timed out", e);
-            case ConnectException e -> failure(DownstreamFailure.CONNECTION_FAILED, "upstream connection failed", e);
-            case IOException e ->
-                failure(DownstreamFailure.NO_RESPONSE, "upstream connection closed without response", e);
-            default -> failure(DownstreamFailure.ERROR_RESPONSE, "upstream request failed", cause);
+    private DownstreamFailedException failureOf(OutboundFailure e) {
+        DownstreamFailure failure = switch (e.kind()) {
+            case CONNECT_TIMED_OUT, CONNECTION_FAILED -> DownstreamFailure.CONNECTION_FAILED;
+            case TIMED_OUT -> DownstreamFailure.TIMED_OUT;
+            case NO_RESPONSE, INTERRUPTED -> DownstreamFailure.NO_RESPONSE;
+            case OTHER -> DownstreamFailure.ERROR_RESPONSE;
         };
+        return failure(failure, e.getMessage(), e);
     }
 
     private DownstreamFailedException failure(DownstreamFailure failure, String symptom, Throwable cause) {

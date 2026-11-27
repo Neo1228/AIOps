@@ -1,4 +1,4 @@
-package aiops.target.orchestrator.run.infrastructure;
+package aiops.target.shared.ssm;
 
 import java.util.Objects;
 import java.util.Optional;

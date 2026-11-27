@@ -2,7 +2,7 @@ package aiops.target.toolruntime.execution.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import aiops.target.toolruntime.execution.domain.IdempotencyKey;
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.tool.domain.ToolName;

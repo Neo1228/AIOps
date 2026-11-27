@@ -1,5 +1,6 @@
 package aiops.target.toolruntime.execution.domain;
 
+import aiops.target.shared.web.IdempotencyKey;
 import java.time.Instant;
 import java.util.Optional;
 

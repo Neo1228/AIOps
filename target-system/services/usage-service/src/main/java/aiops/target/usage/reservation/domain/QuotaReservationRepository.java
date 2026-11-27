@@ -1,5 +1,6 @@
 package aiops.target.usage.reservation.domain;
 
+import aiops.target.shared.web.IdempotencyKey;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;

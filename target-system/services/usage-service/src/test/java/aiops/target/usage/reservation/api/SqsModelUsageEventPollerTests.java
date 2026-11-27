@@ -2,6 +2,7 @@ package aiops.target.usage.reservation.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.usage.fixture.InMemoryTransactions;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuota;
@@ -10,7 +11,6 @@ import aiops.target.usage.quota.infrastructure.InMemoryTokenQuotaRepository;
 import aiops.target.usage.reservation.api.RecordingAwsJsonServer.Response;
 import aiops.target.usage.reservation.application.ModelUsageService;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.QuotaReservation;
 import aiops.target.usage.reservation.domain.ReservationId;
 import aiops.target.usage.reservation.infrastructure.InMemoryProcessedEventRepository;

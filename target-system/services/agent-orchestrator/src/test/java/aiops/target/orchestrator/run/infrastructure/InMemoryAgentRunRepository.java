@@ -7,7 +7,7 @@ import aiops.target.orchestrator.run.domain.AgentRunRepository;
 import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.AgentStep;
 import aiops.target.orchestrator.run.domain.AgentStepStatus;
-import aiops.target.orchestrator.run.domain.IdempotencyKey;
+import aiops.target.shared.web.IdempotencyKey;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;

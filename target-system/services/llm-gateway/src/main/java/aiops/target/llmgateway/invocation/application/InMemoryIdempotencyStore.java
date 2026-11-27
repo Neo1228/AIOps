@@ -1,7 +1,7 @@
 package aiops.target.llmgateway.invocation.application;
 
-import aiops.target.llmgateway.invocation.domain.IdempotencyKey;
 import aiops.target.llmgateway.invocation.domain.ModelInvocation;
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;

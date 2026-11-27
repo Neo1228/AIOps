@@ -7,11 +7,9 @@ dependencies {
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
-    // AWS SDK v2: SSM(설정 조회) 한정 (ADR-0002). 전송 계층: apache5-client(timeout 명시 설정용)
+    // SSM(설정 조회): libs/shared-ssm이 AWS SDK v2 선언 (ADR-0002)
     // 하위 서비스 호출: JDK HttpClient (추가 의존 없음, ADR-0008)
-    implementation(platform("software.amazon.awssdk:bom:2.59.10"))
-    implementation("software.amazon.awssdk:ssm")
-    implementation("software.amazon.awssdk:apache5-client")
+    implementation(project(":libs:shared-ssm"))
 }
 
 // DB 통합 테스트: Compose PostgreSQL(orchestrator DB) 연결, `make test-integration` 전용 (`test`·`make check` 제외)

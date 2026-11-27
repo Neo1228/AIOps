@@ -3,6 +3,7 @@ package aiops.target.usage.reservation.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.shared.web.IllegalStatusTransitionException;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;

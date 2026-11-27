@@ -1,9 +1,9 @@
 package aiops.target.usage.reservation.application;
 
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import java.util.Objects;
 
 /** 쿼터 예약 요청. 멱등 판정 대상 본문: workspaceId, runId, requestedTokens. */

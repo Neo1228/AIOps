@@ -1,9 +1,9 @@
 package aiops.target.usage.reservation.infrastructure;
 
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.QuotaReservation;
 import aiops.target.usage.reservation.domain.QuotaReservationRepository;
 import aiops.target.usage.reservation.domain.QuotaReservationStatus;

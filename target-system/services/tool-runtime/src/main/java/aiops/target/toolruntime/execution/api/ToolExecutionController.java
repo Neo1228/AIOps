@@ -1,8 +1,8 @@
 package aiops.target.toolruntime.execution.api;
 
 import aiops.target.shared.web.HeaderNames;
+import aiops.target.shared.web.IdempotencyKey;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
-import aiops.target.toolruntime.execution.domain.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.tool.domain.ToolName;
