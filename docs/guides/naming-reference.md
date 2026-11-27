@@ -34,7 +34,7 @@
 | `agent_step model_call` | `chat {gen_ai.request.model}`, span 유형 `gen_ai.client.inference`, kind CLIENT | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 변경 → `chat aiops-chat-small` 형태 | 채팅형 추론 호출의 표준 operation `chat` |
 | `agent_step tool_call`, `tool execute` | `execute_tool {gen_ai.tool.name}`, kind INTERNAL | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 변경 → `execute_tool {tool_name}` (orchestrator·tool-runtime 공통) | 툴 실행 표준 span 이름 |
 | `quota reserve` | HTTP span `{method} {target}` → `POST /v1/quota-reservations` | <https://opentelemetry.io/docs/specs/semconv/http/http-spans/> | 변경 → 별도 도메인 span 제거, HTTP span 사용 | GenAI·쿼터 표준 span 부재. HTTP 자동 계측으로 위치 구분 충분 |
-| SQS 발행·소비 span (이름 미정) | `send model-usage-events`, `process model-usage-events` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/> | 채택 | `{messaging.operation.name} {destination}` 규칙 |
+| SQS 발행·소비 span (이름 P0-11 확정) | `send model-usage-events`, `process model-usage-events` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/> | 채택 | `{messaging.operation.name} {destination}` 규칙 |
 
 ### 2.2 span 속성·지표 태그
 
@@ -48,9 +48,9 @@
 | 태그 `downstream` | `server.service.name` (클라이언트 측). `peer.service`, `service.peer.name` 폐기 | <https://opentelemetry.io/docs/specs/semconv/registry/attributes/peer/> | 변경 → `server.service.name` | semconv v1.45.0 기준 |
 | 태그 `service` | 리소스 속성 `service.name` | <https://opentelemetry.io/docs/specs/semconv/registry/attributes/service/> | 변경 | 지표 태그가 아니라 리소스 속성 |
 | span 속성 `conversation_id` (로그 키 공용) | `gen_ai.conversation.id` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/registry/attributes/gen-ai.md> | span 속성만 변경, 로그 키 유지 | 대화 식별자 표준 속성 |
-| 에이전트 식별 (미정) | `gen_ai.agent.name`, `gen_ai.agent.id` (v0.1.0부터 internal span에서 `gen_ai.agent.id` 제외) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md> | 채택 → `invoke_agent` span에 `gen_ai.agent.name` | `AgentDefinition` 이름 기록 |
+| 에이전트 식별 (P0-11 확정) | `gen_ai.agent.name`, `gen_ai.agent.id` (v0.1.0부터 internal span에서 `gen_ai.agent.id` 제외) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md> | 채택 → `invoke_agent` span에 `gen_ai.agent.name` | `AgentDefinition` 이름 기록 |
 | `tool_call_id` | `gen_ai.tool.call.id` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 채택 (span 속성) | 제공자가 준 툴 호출 ID 연결 |
-| 제공자 식별 (미정) | `gen_ai.provider.name` well-known 값 `ollama`, `openai` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/registry/attributes/gen-ai.md> | 채택 → `ollama` | llm-provider 뒤의 실제 모델 실행 주체 |
+| 제공자 식별 (P0-11 확정) | `gen_ai.provider.name` well-known 값 `ollama`, `openai` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/registry/attributes/gen-ai.md> | 채택 → `ollama` | llm-provider 뒤의 실제 모델 실행 주체 |
 | `workspace_id` (baggage) | baggage 키 자유 형식 | <https://www.w3.org/TR/baggage/> | 유지 | 표준 키 부재. 지표 태그 금지 규칙 유지 |
 
 ### 2.3 지표
@@ -58,16 +58,16 @@
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
 | `aiops.agent.runs`, `aiops.agent.run.duration` | `gen_ai.invoke_agent.duration` (histogram, 단위 `s`) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 변경 → `gen_ai.invoke_agent.duration` 하나 | 건수 = histogram count, 실패 = `error.type` |
-| 실행당 스텝 수 (미정) | `gen_ai.invoke_agent.inference_calls`, `gen_ai.invoke_agent.tool_calls` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 채택 | `max_steps` 초과·무한 루프 분석 근거 |
-| 모델 호출 지연 (미정) | `gen_ai.client.inference.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 채택 | v0.1.0에서 `gen_ai.client.operation.duration` 대체 |
-| 토큰 사용량 (미정) | 호출별 `gen_ai.client.inference.operation.input_tokens`·`output_tokens` (histogram), 누적 `gen_ai.client.inference.usage.input_tokens`·`output_tokens` (counter) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md> | 채택 | `gen_ai.client.token.usage` 폐기 대체 |
-| 툴 실행 지연 (미정) | `gen_ai.execute_tool.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 채택 | 툴 실행 표준 지표 |
+| 실행당 스텝 수 (P0-11 확정) | `gen_ai.invoke_agent.inference_calls`, `gen_ai.invoke_agent.tool_calls` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 채택 | `max_steps` 초과·무한 루프 분석 근거 |
+| 모델 호출 지연 (P0-11 확정) | `gen_ai.client.inference.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 채택 | v0.1.0에서 `gen_ai.client.operation.duration` 대체 |
+| 토큰 사용량 (P0-11 확정) | 호출별 `gen_ai.client.inference.operation.input_tokens`·`output_tokens` (histogram), 누적 `gen_ai.client.inference.usage.input_tokens`·`output_tokens` (counter) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md> | 채택 | `gen_ai.client.token.usage` 폐기 대체 |
+| 툴 실행 지연 (P0-11 확정) | `gen_ai.execute_tool.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 채택 | 툴 실행 표준 지표 |
 | 모델 서버 지표 | `gen_ai.server.request.duration`, `gen_ai.server.time_to_first_token` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 미채택 | 모델 서버(Ollama)는 관측 대상 밖 |
 | `aiops.quota.reservations` | 표준 부재. 개수 단위(`{reservation}`) counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 | 업계 용어 부재, 이름 규칙 부합 |
 | `aiops.usage.event.duplicates` | 표준 부재. OTel messaging 지표에 중복 전달 구분 속성 부재. 개수 단위 counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 (ADR-0010) | 멱등 소비자의 중복 판정 건수, 이름 규칙 부합 |
-| 하위 HTTP 호출 지표 (미정) | `http.client.request.duration`, `http.server.request.duration` (Stable) | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> | 채택 | 원인 위치 추적 근거 |
+| 하위 HTTP 호출 지표 (P0-11 확정) | `http.client.request.duration`, `http.server.request.duration` (Stable) | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> | 채택 | 원인 위치 추적 근거 |
 | HikariCP active·pending·timeout | `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`, `db.client.connection.wait_time` | <https://opentelemetry.io/docs/specs/semconv/db/database-metrics/> | 변경 → 문서·알림 규칙은 OTel 이름, 계측 기본 이름(`hikaricp.connections.*`)은 대응표로 연결 | S03 근거 지표의 표준 이름 |
-| SQS 지표 (미정) | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/> | 채택 | `aws_sqs`는 폐기 값, 현행 `aws.sqs` (<https://opentelemetry.io/docs/specs/semconv/registry/attributes/messaging/>) |
+| SQS 지표 (P0-11 확정) | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/> | 채택 | `aws_sqs`는 폐기 값, 현행 `aws.sqs` (<https://opentelemetry.io/docs/specs/semconv/registry/attributes/messaging/>) |
 
 ## 3. 에이전트·채팅 객체 모델과 상태
 

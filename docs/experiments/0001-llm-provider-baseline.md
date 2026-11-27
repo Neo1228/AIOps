@@ -57,10 +57,15 @@ run_id `r-20261127-fec3`
 
 ## 재현 명령
 
+모든 명령은 저장소 루트에서 실행.
+
 ```bash
-ollama serve &
+make llm-up                                   # 호스트 Ollama 기동 (ADR-0003)
 ollama pull qwen2.5:1.5b && ollama pull qwen2.5:3b
-cd target-system/external/llm-provider
-LLM_PROVIDER_UPSTREAM_BASE_URL=http://127.0.0.1:11434/v1 uv run --locked uvicorn llm_provider.app:app --port 8090 &
-cd - && python3 experiments/benchmarks/llm_provider_baseline.py --repeat 10
+LLM_PROVIDER_UPSTREAM_BASE_URL=http://127.0.0.1:11434/v1 \
+  uv run --locked --project target-system/external/llm-provider \
+  uvicorn llm_provider.app:app --port 8090 &  # llm-provider 기동
+python3 experiments/benchmarks/llm_provider_baseline.py --repeat 10
+kill %1                                       # llm-provider 종료
+make llm-down                                 # 호스트 Ollama 종료
 ```

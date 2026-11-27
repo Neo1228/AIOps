@@ -39,6 +39,18 @@ baseline (정상 부하) → inject (주입) → hold (장애 유지) → remove
 - 모든 주입에 TTL 필수. 실행기 비정상 종료 시에도 주입 자동 해제
 - 실행기의 `finally` 해제 호출 + 해제 성공 확인
 
+```mermaid
+stateDiagram-v2
+    [*] --> baseline: 정상 부하
+    baseline --> inject: 주입 시작 (TTL 지정)
+    inject --> hold: 주입 확인
+    hold --> remove: 유지 시간 경과
+    remove --> recover: 해제 확인
+    recover --> [*]
+    inject --> remove: 주입 실패
+    hold --> remove: 실행기 오류
+```
+
 ## 수치 보고 규칙 (AGENTS.md R3)
 
 - 측정값마다 `run_id`(또는 원시 데이터 경로)와 재현 명령 병기

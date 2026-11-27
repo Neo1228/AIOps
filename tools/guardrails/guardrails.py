@@ -150,6 +150,9 @@ ADR_REQUIRED_SECTIONS = [
 ]
 EXPERIMENT_REQUIRED_SECTIONS = ["원시 데이터", "재현 명령"]
 PLACEHOLDER_CONTENT = {"", "-", "tbd", "todo", "...", "…"}
+LADDER_SECTION = "단계 검토"
+LADDER_MIN_ROWS = 2  # 현재 단계 행 + 하위·대체 기술 행 (design: 고도화 기술은 하위 대안 필수, AGENTS.md R13)
+LADDER_ALTERNATIVE_KEY = re.compile(r"하위|대체")
 
 SPEC_PATH = Path("docs/PROJECT.md")
 SPEC_CHECKSUM_PATH = Path("tools/guardrails/spec.sha256")
@@ -409,6 +412,7 @@ def check_adrs(root: Path) -> list[Violation]:
                 violations.append(Violation("ADR", rel, f"알 수 없는 tech 키: {tech!r} (GATED_TECH 참고)"))
         if status in {"accepted", "rejected"}:
             sections = markdown_sections(text)
+            violations.extend(check_ladder(rel, sections))
             for name in ADR_REQUIRED_SECTIONS:
                 if name not in sections:
                     violations.append(Violation("ADR", rel, f"'## {name}' 절이 없다 (PROJECT.md §18)."))
@@ -419,6 +423,62 @@ def check_adrs(root: Path) -> list[Violation]:
                         )
                     )
     return violations
+
+
+def ladder_rows(content: str) -> list[list[str]]:
+    """`## 단계 검토` 절의 마크다운 표 데이터 행을 셀 목록으로 돌려준다. 헤더와 구분선은 제외."""
+    rows: list[list[str]] = []
+    header_seen = False
+    for line in content.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            continue
+        if not header_seen:
+            header_seen = True
+            continue
+        rows.append(cells)
+    return rows
+
+
+def ladder_header(content: str) -> list[str]:
+    """`## 단계 검토` 표의 헤더 셀 목록. 표가 없으면 빈 목록."""
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("|"):
+            return [cell.strip() for cell in stripped.strip("|").split("|")]
+    return []
+
+
+def check_ladder(rel: str, sections: dict[str, str]) -> list[Violation]:
+    """accepted·rejected ADR의 단계 검토 표에 현재 단계 행과 하위·대체 행이 있는지 검사한다 (G-34)."""
+    content = sections.get(LADDER_SECTION)
+    if content is None or is_placeholder(content):
+        return []  # 절 부재와 빈 절은 호출 측이 이미 보고한다
+    rows = ladder_rows(content)
+    if len(rows) < LADDER_MIN_ROWS:
+        return [
+            Violation(
+                "ADR",
+                rel,
+                f"'## {LADDER_SECTION}' 표 데이터 행이 {len(rows)}개다. 현재 단계 행과 하위·대체 기술 행, 2행 이상 필요.",
+            )
+        ]
+    headers = ladder_header(content)
+    has_alternative = any(LADDER_ALTERNATIVE_KEY.search(cell) for cell in headers) or any(
+        LADDER_ALTERNATIVE_KEY.search(row[0]) for row in rows if row
+    )
+    if not has_alternative:
+        return [
+            Violation(
+                "ADR",
+                rel,
+                f"'## {LADDER_SECTION}' 표에 '하위' 또는 '대체'를 다루는 열이나 행이 없다. 하위·대체 기술 검토 결과를 적는다.",
+            )
+        ]
+    return []
 
 
 def accepted_tech(root: Path) -> set[str]:

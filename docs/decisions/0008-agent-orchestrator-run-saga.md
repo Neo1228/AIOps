@@ -1,7 +1,7 @@
 ---
 id: ADR-0008
 title: agent-orchestrator Agent Run 사가(saga) — 코드 상태 머신, 상태 저장 후 보상, 결과 미확인 예약 유지
-status: proposed
+status: accepted
 tech: []
 date: 2026-11-27
 phase: P0
@@ -64,6 +64,33 @@ supersedes:
 | timeout 설정 | 시작 시 SSM `/aiops/target/agent-orchestrator/{agent-run-timeout, usage-service-read-timeout, llm-gateway-read-timeout, tool-runtime-read-timeout}` 1회 조회, 실패·부재·해석 불가 시 `application.yml` 대체값 (ADR-0006과 같은 방식). 확정·해제는 Run 마감과 무관하게 usage-service read timeout 적용 |
 | 에이전트 시드 | Flyway V2: `assistant-basic`(툴 3종, `max_steps` 6, 예약 4,000 토큰), `assistant-plain`(툴 없음, `max_steps` 1, 예약 2,000 토큰). 값은 가정 |
 
+### 결정 흐름
+
+```mermaid
+sequenceDiagram
+    participant O as agent-orchestrator
+    participant U as usage-service
+    participant M as llm-gateway와 tool-runtime
+    O->>O: Run QUEUED 저장
+    O->>U: 쿼터 예약
+    alt 쿼터 거절
+        U-->>O: 429 QUOTA_EXCEEDED
+        O->>O: Run REJECTED 저장 (예약 없음)
+    else 예약 성공
+        O->>O: Run QUOTA_RESERVED 저장
+        O->>M: 모델 호출과 툴 호출 반복 (스텝 저장)
+        alt timeout 또는 응답 유실
+            O->>O: Run OUTCOME_UNKNOWN 저장 (예약 유지)
+        else 최종 응답 또는 max_steps 초과
+            O->>O: Run COMPLETED 또는 INCOMPLETE 조건부 갱신
+            O->>U: 확정 capture
+        else 하위 시스템 오류
+            O->>O: Run FAILED 조건부 갱신
+            O->>U: 해제 release (보상)
+        end
+    end
+```
+
 ## 도입 결과
 
 같은 조건 전후 비교 대상 부재(첫 구현). 검증 결과 (2026-11-27, macOS arm64, JDK 21):
@@ -89,11 +116,15 @@ supersedes:
 - 멱등 하위 호출(예약·확정·해제·툴 실행)의 제한 재시도 미구현
 - `invoke_agent`·`chat`·`execute_tool` span과 GenAI 지표 미구현 (P0-11 관측 환경 범위)
 - `finish_reason=LENGTH` 응답은 잘린 본문 그대로 COMPLETED 처리
-- 실제 기동 시 Compose tool-runtime 컨테이너가 P0-07 이전 이미지(`/v1/tools` 404)라 브랜치의 tool-runtime을 bootRun(18084)으로 대체
+- 실제 기동 시 Compose tool-runtime 컨테이너가 `/v1/tools`에 404 응답. 원인(이미지 갱신 여부) 미확인, 재현에서는 tool-runtime을 bootRun(18084)으로 대체
 
 ## 재현 조건
 
-- 커밋: 브랜치 `feat/p0-08-agent-orchestrator`
+- 커밋: 병합 `901303c` (ADR 최초 커밋 `e33ca10`)
 - 명령: `cd target-system && ./gradlew :services:agent-orchestrator:test`, DB 통합 테스트는 `make up` 후 `./gradlew :services:agent-orchestrator:integrationTest`
 - 실제 기동: `make llm-up` → `./gradlew :services:tool-runtime:bootRun --args='--server.port=18084'` → `AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test TOOL_RUNTIME_BASE_URL=http://localhost:18084 ./gradlew :services:agent-orchestrator:bootRun --args='--server.port=18081'` → `POST /v1/agent-runs` (agent `00000000-0000-4000-8000-000000000101`, workspace `00000000-0000-4000-8000-000000000001`)
 - 환경: JDK 21, Compose PostgreSQL·Floci·usage-service·llm-gateway·llm-provider, 호스트 Ollama(`qwen2.5:1.5b`)
+
+## 결정 승인
+
+소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR

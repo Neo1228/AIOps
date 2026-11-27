@@ -14,7 +14,13 @@ from pathlib import Path
 
 import guardrails as g
 
-FULL_ADR_BODY = "\n".join(f"## {name}\n\n내용 있음\n" for name in g.ADR_REQUIRED_SECTIONS)
+LADDER_BODY = (
+    "| 항목 | 내용 |\n| --- | --- |\n| 현재 단계 | L0 |\n| 하위·대체 기술과 검토한 대안 | 하위 단계 기각 |\n"
+)
+FULL_ADR_BODY = "\n".join(
+    f"## {name}\n\n{LADDER_BODY if name == g.LADDER_SECTION else '내용 있음'}\n"
+    for name in g.ADR_REQUIRED_SECTIONS
+)
 
 
 def adr(status: str, tech: str = "[]", body: str = FULL_ADR_BODY, adr_id: str = "ADR-0002") -> str:
@@ -360,11 +366,58 @@ class AdrFormatTest(RepoTestCase):
         self.assertEqual(len(violations), len(g.ADR_REQUIRED_SECTIONS) - 1)
 
     def test_accepted_adr_requires_ladder_review(self) -> None:
-        body = FULL_ADR_BODY.replace("## 단계 검토\n\n내용 있음\n", "")
+        body = FULL_ADR_BODY.replace(f"## 단계 검토\n\n{LADDER_BODY}\n", "")
         self.write("docs/decisions/0002-x.md", adr("accepted", body=body))
         violations = [v for v in g.run_all(self.root) if v.rule == "ADR"]
         self.assertEqual(len(violations), 1)
         self.assertIn("단계 검토", violations[0].message)
+
+    def test_ladder_review_needs_two_rows(self) -> None:
+        one_row = "| 항목 | 내용 |\n| --- | --- |\n| 현재 단계 | L0 |\n"
+        self.write(
+            "docs/decisions/0002-x.md", adr("accepted", body=FULL_ADR_BODY.replace(LADDER_BODY, one_row))
+        )
+        violations = [v for v in g.run_all(self.root) if v.rule == "ADR"]
+        self.assertEqual(len(violations), 1)
+        self.assertIn("2행", violations[0].message)
+
+    def test_ladder_review_needs_alternative_row(self) -> None:
+        no_alternative = "| 항목 | 내용 |\n| --- | --- |\n| 현재 단계 | L0 |\n| 상향 조건 | 측정값 |\n"
+        self.write(
+            "docs/decisions/0002-x.md",
+            adr("accepted", body=FULL_ADR_BODY.replace(LADDER_BODY, no_alternative)),
+        )
+        violations = [v for v in g.run_all(self.root) if v.rule == "ADR"]
+        self.assertEqual(len(violations), 1)
+        self.assertIn("하위", violations[0].message)
+
+    def test_ladder_review_accepts_alternative_column(self) -> None:
+        columns = "| 영역 | 현재 단계 | 하위·대체 기술과 검토한 대안 | 상향 조건 |\n| --- | --- | --- | --- |\n| 큐 | L2 | L0 기각 | 독립 소비자 2개 |\n| 로그 | L0 | 해당 없음 | 조회 시간 |\n"
+        self.write(
+            "docs/decisions/0002-x.md", adr("accepted", body=FULL_ADR_BODY.replace(LADDER_BODY, columns))
+        )
+        self.assertEqual(self.rules(), [])
+
+    def test_rejected_adr_also_needs_ladder_rows(self) -> None:
+        one_row = "| 항목 | 내용 |\n| --- | --- |\n| 현재 단계 | L0 |\n"
+        self.write(
+            "docs/decisions/0002-x.md", adr("rejected", body=FULL_ADR_BODY.replace(LADDER_BODY, one_row))
+        )
+        self.assertEqual(self.rules().count("ADR"), 1)
+
+    def test_ladder_rows_parses_data_rows_only(self) -> None:
+        self.assertEqual(
+            g.ladder_rows(LADDER_BODY),
+            [["현재 단계", "L0"], ["하위·대체 기술과 검토한 대안", "하위 단계 기각"]],
+        )
+        self.assertEqual(g.ladder_rows("검토 설명만 있는 절\n"), [])
+
+    def test_proposed_adr_ladder_is_not_enforced(self) -> None:
+        one_row = "| 항목 | 내용 |\n| --- | --- |\n| 현재 단계 | L0 |\n"
+        self.write(
+            "docs/decisions/0002-x.md", adr("proposed", body=FULL_ADR_BODY.replace(LADDER_BODY, one_row))
+        )
+        self.assertEqual(self.rules(), [])
 
     def test_proposed_adr_may_be_incomplete(self) -> None:
         self.write("docs/decisions/0002-x.md", adr("proposed", body="## 문제\n\n초안\n"))
