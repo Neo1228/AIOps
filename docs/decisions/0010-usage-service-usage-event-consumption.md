@@ -1,7 +1,7 @@
 ---
 id: ADR-0010
 title: usage-service 사용량 이벤트 소비 — SQS long polling 소비자, processed_event 멱등 기록, 사용량 최댓값 반영
-status: proposed
+status: accepted
 tech: []
 date: 2026-11-27
 phase: P0
@@ -112,3 +112,7 @@ cd target-system && SERVER_PORT=18083 AWS_ENDPOINT_URL=http://localhost:4566 AWS
 ```
 
 - 환경: macOS arm64, Docker Compose, Floci 2.5.0, PostgreSQL 17
+
+## 결정 승인
+
+소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR

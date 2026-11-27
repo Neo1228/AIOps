@@ -1,7 +1,7 @@
 ---
 id: ADR-0008
 title: agent-orchestrator Agent Run 사가(saga) — 코드 상태 머신, 상태 저장 후 보상, 결과 미확인 예약 유지
-status: proposed
+status: accepted
 tech: []
 date: 2026-11-27
 phase: P0
@@ -97,3 +97,7 @@ supersedes:
 - 명령: `cd target-system && ./gradlew :services:agent-orchestrator:test`, DB 통합 테스트는 `make up` 후 `./gradlew :services:agent-orchestrator:integrationTest`
 - 실제 기동: `make llm-up` → `./gradlew :services:tool-runtime:bootRun --args='--server.port=18084'` → `AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test TOOL_RUNTIME_BASE_URL=http://localhost:18084 ./gradlew :services:agent-orchestrator:bootRun --args='--server.port=18081'` → `POST /v1/agent-runs` (agent `00000000-0000-4000-8000-000000000101`, workspace `00000000-0000-4000-8000-000000000001`)
 - 환경: JDK 21, Compose PostgreSQL·Floci·usage-service·llm-gateway·llm-provider, 호스트 Ollama(`qwen2.5:1.5b`)
+
+## 결정 승인
+
+소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR

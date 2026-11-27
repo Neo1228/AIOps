@@ -1,7 +1,7 @@
 ---
 id: ADR-0009
 title: chat-api 메시지 전송 — DB 멱등 기록, 트랜잭션 분리, agent-orchestrator 동기 호출
-status: proposed
+status: accepted
 tech: []
 date: 2026-11-27
 phase: P0
@@ -105,3 +105,7 @@ make test-integration   # Gradle integrationTest: localhost:5432/chat (사용자
 
 - 환경: macOS arm64, Docker Compose, PostgreSQL 17 (`infra/compose.yaml`)
 - DB 자격 증명: `infra/postgres/init/01-databases.sql`
+
+## 결정 승인
+
+소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR
