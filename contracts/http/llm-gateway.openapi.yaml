@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     LLM 게이트웨이. 모델 별칭 → 배포 선택, 제공자 호출(timeout), 토큰 사용량 측정, ModelUsageRecorded 이벤트 발행.
-    - 제공자 API(Chat Completions 호환 형태)를 AIP 내부 계약으로 변환
+    - 제공자 API(Chat Completions 호환 형태)를 target 내부 계약으로 변환
     - Phase 0 모델 호출 재시도 0회 (중복 과금 방지)
     - 제공자 timeout: 504 UPSTREAM_TIMEOUT, 제공자 오류 응답: 502·503 UPSTREAM_UNAVAILABLE
 servers:

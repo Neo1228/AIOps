@@ -1,4 +1,4 @@
-# 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (AIP)
+# 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (target)
 
 > 근거: ADR-0002. 장애 재현용 실험 대상. 실험에 필요한 범위만 구현 (AGENTS.md R1).
 > 이름 출처: `docs/guides/naming-reference.md` (상태·오류·관측 이름의 업계 용어 대조).
@@ -6,7 +6,7 @@
 | 용어 | 범위 |
 | --- | --- |
 | **AIOps** | 프로젝트 전체 (저장소) |
-| **AIP** | 장애 대상 시스템 (`target-system/`, 이 문서) |
+| **target** | 장애 대상 시스템 (`target-system/`, 이 문서) |
 | **Incident Intelligence** | 장애 분석 시스템 (`intelligence/`) |
 
 문서·코드에서 세 용어 혼용 금지.
@@ -16,7 +16,7 @@
 ```mermaid
 flowchart LR
     user[Load Generator] -->|POST /v1/conversations/{id}/messages| chat[chat-api :8080<br/>엣지]
-    chat -->|POST /v1/agent-runs| orch[agent-orchestrator :8081<br/>오케스트레이션 사가]
+    chat -->|POST /v1/agent-runs| orch[agent-orchestrator :8081<br/>오케스트레이션 사가(saga)]
     orch -->|POST /v1/quota-reservations| usage[usage-service :8083]
     orch -->|POST /v1/model-invocations| lgw[llm-gateway :8082]
     orch -->|POST /v1/tool-executions| tools[tool-runtime :8084]
@@ -40,7 +40,7 @@ flowchart LR
 | `usage-service` | 워크스페이스 토큰 쿼터. 예약·확정·해제, 사용량 이벤트 소비 | usage DB: 쿼터, 예약, 처리 이벤트 ID | 요청 흐름 조율 |
 | `tool-runtime` | 툴 레지스트리와 실행. 허용 목록, 입력 스키마 검증, 실행 timeout. 실제 동작 툴: `calculator`(산술식 계산), `knowledge_search`(번들 문서 키워드 검색), `current_time` | 미보유 (문서 묶음은 이미지에 포함) | 툴 사용 판단 (오케스트레이터 담당) |
 | `llm-provider` | 외부 LLM 제공자 API. 모델 매핑(`model_aliases`), 결정성 기본값(temperature 0, seed) 주입, 장애 주입 Admin API. 실제 추론은 호스트 Ollama(업스트림)에 전달 (ADR-0003) | 메모리(장애 주입 상태) | 프롬프트 가공 |
-| Ollama (호스트) | 로컬 모델 실행. 모델 별칭 `aip-chat-small` → 업스트림 모델 `qwen2.5:1.5b`, `aip-chat-large` → `qwen2.5:3b` (초기값) | 모델 파일 | — |
+| Ollama (호스트) | 로컬 모델 실행. 모델 별칭 `aiops-chat-small` → 업스트림 모델 `qwen2.5:1.5b`, `aiops-chat-large` → `qwen2.5:3b` (초기값) | 모델 파일 | — |
 | PostgreSQL | 서비스별 DB (RDS 역할). **다른 서비스 DB 접근 금지** | — | — |
 | Floci | AWS 에뮬레이터. Phase 0 사용 범위는 SQS, SSM | — | — |
 
@@ -69,7 +69,7 @@ flowchart LR
 | 모든 원격 호출에 명시적 timeout | 하위 호출 timeout < 상위 호출 timeout (timeout 예산, deadline 전파). 값은 SSM 설정 |
 | 재시도는 멱등 호출 한정 | 횟수 제한 + 지수 백오프 + 지터. 생성 요청은 `Idempotency-Key`로 멱등 처리 |
 | 멱등 소비자 | 이벤트는 `event_id` 기준 1회 처리 (DB unique 제약). SQS 중복 전달 전제 |
-| 결과 불명 상태 인정 | timeout·응답 유실은 실패가 아닌 `OUTCOME_UNKNOWN`. 대사(reconcile)로 확정 |
+| 결과 미확인 상태 인정 | timeout·응답 유실은 실패가 아닌 `OUTCOME_UNKNOWN`. 대사(reconcile)로 확정 |
 | 하위 호출별 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리. 한 하위 서비스 지연이 다른 호출의 커넥션을 점유하지 않는 구조 |
 | 컨텍스트 전파 | W3C `traceparent`를 모든 HTTP 호출과 SQS 메시지 속성으로 전파. `workspace_id`는 baggage로 전파 |
 | DB 트랜잭션 안 원격 호출 금지 | 트랜잭션 범위는 상태 전이 저장까지, 원격 호출은 트랜잭션 밖. 의도적 위반은 장애 주입 메커니즘 한정 |
@@ -103,11 +103,11 @@ flowchart LR
 | --- | --- | --- | --- |
 | 공통 | 워크스페이스 | 쿼터·과금 단위인 고객 조직 | `WorkspaceId` |
 | chat-api | 대화 | 사용자와 어시스턴트 간 메시지 묶음 | `Conversation`, `ConversationId` |
-| chat-api | 메시지 | 대화 안의 발화 하나. 역할 `USER`, `ASSISTANT` | `Message`, `MessageId`, `MessageRole` |
+| chat-api | 메시지 | 대화 안의 메시지 하나. 역할 `USER`, `ASSISTANT` | `Message`, `MessageId`, `MessageRole` |
 | orchestrator | 에이전트 정의 | 사용 모델, 허용 툴, 최대 스텝 수, 시스템 프롬프트 | `AgentDefinition`, `AgentId` |
 | orchestrator | 에이전트 실행 | 메시지 하나에 응답하는 에이전트 실행 1회 | `AgentRun`, `AgentRunId` |
 | orchestrator | 에이전트 스텝 | 실행 안의 단계 하나. 종류 `MODEL_CALL`, `TOOL_CALL` | `AgentStep`, `AgentStepKind` |
-| llm-gateway | 모델 별칭 | 클라이언트 노출 모델 이름 (`aip-chat-small`). 요청 필드 `model` | — |
+| llm-gateway | 모델 별칭 | 클라이언트 노출 모델 이름 (`aiops-chat-small`). 요청 필드 `model` | — |
 | llm-gateway | 모델 배포 | 모델 별칭, 제공자 엔드포인트, 업스트림 모델의 묶음 | `ModelDeployment` |
 | llm-gateway | 모델 호출 | 제공자 호출 시도 하나 | `ModelInvocation`, `ModelInvocationId` |
 | tool-runtime | 툴 정의 | 이름, 입력 스키마, timeout | `ToolDefinition`, `ToolName` |
@@ -137,7 +137,7 @@ stateDiagram-v2
     IN_PROGRESS --> INCOMPLETE: max_steps 초과 → 실제 사용량 확정
     IN_PROGRESS --> FAILED: 하위 오류 → 보상(쿼터 해제)
     IN_PROGRESS --> OUTCOME_UNKNOWN: 모델 호출 timeout·응답 유실
-    OUTCOME_UNKNOWN --> COMPLETED: 대사 결과 성공
+    OUTCOME_UNKNOWN --> COMPLETED: 대사(reconciliation) 결과 성공
     OUTCOME_UNKNOWN --> FAILED: 대사 결과 실패 → 보상
     QUEUED --> CANCELLED
     QUOTA_RESERVED --> CANCELLED: → 보상
@@ -200,7 +200,7 @@ stateDiagram-v2
 
 ### 비즈니스 생명주기 (PROJECT.md §4.2)
 
-| PROJECT.md §4.2 단계 | AIP | 서비스 | 발생 가능 문제 |
+| PROJECT.md §4.2 단계 | target | 서비스 | 발생 가능 문제 |
 | --- | --- | --- | --- |
 | 주문 요청 | 메시지 접수 | chat-api | 잘못된 입력(빈 메시지, 길이 초과, 없는 에이전트), 중복 전송 |
 | 재고 확보 | 토큰 쿼터 예약 | usage-service | 같은 워크스페이스 동시 요청의 Lock 경합, 쿼터 소진 |
@@ -209,11 +209,11 @@ stateDiagram-v2
 | 주문 확정 | Run 완료, 쿼터 확정 | orchestrator, usage-service | 트랜잭션 실패, 이벤트 중복 전달 |
 | 주문 취소 | 진행 중 Run 취소 | orchestrator | 동시 취소, 상태 충돌 |
 | 결제 취소 | 쿼터 예약 해제 | usage-service | 부분 실패 |
-| 보상 처리 | 만료 예약 정리, 결과 불명 Run 대사 | usage-service, orchestrator | 재시도 실패, 중복 보상 |
+| 보상 처리 | 만료 예약 정리, 결과 미확인 Run 대사 | usage-service, orchestrator | 재시도 실패, 중복 보상 |
 
 ### 장애 시나리오 (PROJECT.md §4.3)
 
-| ID | AIP 재현 방법 | 원인 위치 | 엣지(chat-api) 증상 |
+| ID | target 재현 방법 | 원인 위치 | 엣지(chat-api) 증상 |
 | --- | --- | --- | --- |
 | S01 | 빈 메시지, 길이 초과, 없는 에이전트 지정 | chat-api | `400 INVALID_MESSAGE` |
 | S02 | 쿼터 소진 워크스페이스의 메시지 | usage-service | `429 QUOTA_EXCEEDED` |
@@ -235,7 +235,7 @@ stateDiagram-v2
 
 ## 7. 장애 주입 메커니즘
 
-주입 수단은 **메커니즘 이름** 기준. 장애 대상 시스템 코드에 시나리오 ID 금지 (AGENTS.md R4).
+주입 구현 방식은 **메커니즘 이름** 기준. 장애 대상 시스템 코드에 시나리오 ID 금지 (AGENTS.md R4).
 
 | 메커니즘 | 위치 | 방법 | 해제 |
 | --- | --- | --- | --- |
@@ -253,7 +253,7 @@ stateDiagram-v2
 | 대상 | 기준 |
 | --- | --- |
 | 컨텍스트 전파 | 모든 서비스의 W3C trace context를 HTTP·SQS 메시지 속성으로 전파 |
-| 오케스트레이터 span | Run: `invoke_agent {agent_name}`. 모델 호출 스텝: `chat {model}` (예: `chat aip-chat-small`). 툴 호출 스텝: `execute_tool {tool_name}` |
+| 오케스트레이터 span | Run: `invoke_agent {agent_name}`. 모델 호출 스텝: `chat {model}` (예: `chat aiops-chat-small`). 툴 호출 스텝: `execute_tool {tool_name}` |
 | tool-runtime span | `execute_tool {tool_name}` (오케스트레이터와 같은 이름) |
 | 하위 HTTP 호출 | 서비스 구분 가능한 HTTP client span(`POST /v1/quota-reservations` 등)과 `http.client.request.duration`, 속성 `server.service.name` (원인 위치 추적 근거). 쿼터 예약 전용 도메인 span 미생성 |
 | SQS | span `send model-usage-events`, `process model-usage-events`. 지표 `messaging.client.sent.messages`, `messaging.process.duration` |

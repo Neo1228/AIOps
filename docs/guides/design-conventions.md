@@ -1,17 +1,17 @@
 # 설계 규칙: 구조, 명사, 상태, 동작
 
-- 적용 범위: 저장소 전체 코드(장애 대상 시스템 AIP, 실험 도구, Incident Intelligence)
-- 강제 수단: 일부는 §10 기계적 검사, 나머지는 리뷰
+- 적용 범위: 저장소 전체 코드(장애 대상 시스템 target, 실험 도구, Incident Intelligence)
+- 강제 구현 방식: 일부는 §10 기계적 검사, 나머지는 리뷰
 - 이름 출처: 상태·오류·HTTP·관측 이름은 `docs/guides/naming-reference.md`(업계 용어 대조, §10 변경 권고 19건 채택)가 기준. 이 문서의 예시와 충돌 시 naming-reference 우선
 
 ## 1. 원칙
 
 | # | 원칙 | 내용 |
 | --- | --- | --- |
-| 1 | 도메인 언어 명명 | 용어 출처는 `docs/architecture/target-system.md` §4(AIP), `docs/PROJECT.md` §5(Incident Intelligence). 업계 대응 용어는 `naming-reference.md`. 표에 없는 용어는 표에 먼저 추가 |
+| 1 | 도메인 언어 명명 | 용어 출처는 `docs/architecture/target-system.md` §4(target), `docs/PROJECT.md` §5(Incident Intelligence). 업계 대응 용어는 `naming-reference.md`. 표에 없는 용어는 표에 먼저 추가 |
 | 2 | 필요한 만큼만 추상화 | 인터페이스는 §3.3 조건 충족 시에만 |
 | 3 | 명시적 상태 머신 | boolean 플래그 조합으로 상태 표현 금지 |
-| 4 | 분산 환경 전제 | 모든 원격 호출의 실패·지연·결과 불명 가능성 전제 |
+| 4 | 분산 환경 전제 | 모든 원격 호출의 실패·지연·결과 미확인 가능성 전제 |
 | 5 | 관측 가능성 | 장애 분석이 프로젝트 목적. 이름, 오류 코드, 지표, 로그 키가 분석 근거 |
 
 ## 2. 구조
@@ -22,9 +22,9 @@
 contracts/
   http/<service>.openapi.yaml           서비스 HTTP API 계약 (구현보다 먼저 작성)
   events/<event-name>.v<N>.schema.json  이벤트 계약 (JSON Schema)
-target-system/                          AIP (Gradle 멀티 프로젝트 루트)
-  libs/service-kit/                     서비스 공통 기술 요소 (도메인 타입 금지)
-  libs/architecture-rules/              ArchUnit 규칙 (모든 서비스 테스트 공유)
+target-system/                          target (Gradle 멀티 프로젝트 루트)
+  libs/shared-web/                     서비스 공통 기술 요소 (도메인 타입 금지)
+  libs/arch-rules/              ArchUnit 규칙 (모든 서비스 테스트 공유)
   services/<service>/                   Spring Boot 서비스 하나
   external/llm-provider/                외부 LLM 제공자 프록시 (Python, ADR-0003)
 infra/                                  compose, Floci init 스크립트, DB init
@@ -40,7 +40,7 @@ aiops.<service>                   chat | orchestrator | llmgateway | usage | too
 ├── <Service>Application.java
 ├── <feature>/                          예: run, agent, quota, reservation, invocation, execution, conversation
 │   ├── api/                            인바운드 어댑터: REST 컨트롤러, 요청·응답 DTO, 메시지 리스너
-│   ├── application/                    유스케이스: 트랜잭션 경계, 호출 순서, 사가
+│   ├── application/                    유스케이스: 트랜잭션 경계, 호출 순서, 사가(saga)
 │   ├── domain/                         엔티티, 값 객체, 상태 enum, 도메인 예외, 포트(인터페이스)
 │   └── infrastructure/                 아웃바운드 어댑터: JDBC 저장소, HTTP 클라이언트, SQS, SSM
 └── support/                            서비스 설정: 오류 응답 매핑, 관측 설정, 장애 주입 설정
@@ -58,8 +58,8 @@ api ──▶ application ──▶ domain ◀── infrastructure
 | `api` 경계 | `infrastructure` 직접 사용 금지. 도메인 엔티티 대신 DTO로 응답 |
 | 기능 간 참조 | `application`·`domain` 경유만 허용. 다른 기능의 `infrastructure` 참조 금지 |
 | 순환 | 패키지 순환 의존 금지 |
-| 금지 패키지 | `common`, `util`, `helper`, `misc`. 서비스 공통 설정은 `support`, 서비스 간 공통 기술 요소는 `libs/service-kit` |
-| `libs/service-kit` | 오류 응답 형식, 오류 분류, 표준 헤더 이름, 요청 컨텍스트 같은 **기술 요소만**. 도메인 타입(`AgentRun`, `TokenCount`) 금지. 서비스 간 도메인 모델 공유는 분산 모놀리스 |
+| 금지 패키지 | `common`, `util`, `helper`, `misc`. 서비스 공통 설정은 `support`, 서비스 간 공통 기술 요소는 `libs/shared-web` |
+| `libs/shared-web` | 오류 응답 형식, 오류 분류, 표준 헤더 이름, 요청 컨텍스트 같은 **기술 요소만**. 도메인 타입(`AgentRun`, `TokenCount`) 금지. 서비스 간 도메인 모델 공유는 분산 모놀리스 |
 
 ### 2.3 Python 패키지
 
@@ -86,7 +86,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 
 - 책임이 드러나지 않는 이름 금지: `Manager`, `Helper`, `Util`, `Utils`, `Processor`, `Data`, `Info`, `Item`, `Object`, `Common`, `Base`, `Impl`, `Wrapper`
 - `Handler`는 프레임워크 콜백(예: `@ExceptionHandler` 모음 클래스) 한정
-- 외부 의존 대체 구현 이름에 `Mock`·`Fake` 금지, 수단 이름 사용 (naming-reference §9)
+- 외부 의존 대체 구현 이름에 `Mock`·`Fake` 금지, 구현 방식 이름 사용 (naming-reference §9)
 
 ### 3.3 추상화(인터페이스) 조건
 
@@ -94,7 +94,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 
 | 조건 | 이유 | 예 |
 | --- | --- | --- |
-| (a) 프로세스 경계 밖 의존: DB, HTTP, SQS, SSM, 시계, 난수 | 테스트 대역·장애 주입 지점 필요 | `AgentRunRepository`, `QuotaClient`, `UsageEventPublisher`, `java.time.Clock` |
+| (a) 프로세스 경계 밖 의존: DB, HTTP, SQS, SSM, 시계, 난수 | 테스트 대역(test double)·장애 주입 지점 필요 | `AgentRunRepository`, `QuotaClient`, `UsageEventPublisher`, `java.time.Clock` |
 | (b) 현재 구현 2개 이상 | 실제로 갈라지는 동작 존재 | `Tool` (계산기, 검색 …) |
 | (c) 실험으로 교체·비교할 전략 | 비교 실험 자체가 요구사항 | Incident Intelligence의 `IncidentMatcher`(A1~A8), `ChangeRanker` |
 
@@ -104,7 +104,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 - 코드 재사용 목적의 추상 기반 클래스(`AbstractService`, `BaseEntity`)
 - 범용 프레임워크 자체 제작 (`Repository<T, ID>`, 범용 `StateMachine<S, E>` 엔진)
 
-이름: 인터페이스 = **역할**, 구현 = **수단·전략 + 역할**. `I` 접두사·`Impl` 접미사 금지.
+이름: 인터페이스 = **역할**, 구현 = **구현 방식·전략 + 역할**. `I` 접두사·`Impl` 접미사 금지.
 
 | 인터페이스 | 구현 |
 | --- | --- |
@@ -124,7 +124,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 
 ### 3.5 추상화 수준 분리
 
-- AIP: `Message`(사용자 대상 발화) ≠ `AgentRun`(그 발화의 응답 실행) ≠ `AgentStep`(실행 안의 단계) ≠ `ModelInvocation`(제공자 호출 시도) ≠ `ToolExecution`(툴 실행 시도)
+- target: `Message`(사용자 대상 메시지) ≠ `AgentRun`(그 메시지의 응답 실행) ≠ `AgentStep`(실행 안의 단계) ≠ `ModelInvocation`(제공자 호출 시도) ≠ `ToolExecution`(툴 실행 시도)
 - Incident Intelligence: `Event` ≠ `Alert` ≠ `Incident`, `Incident`(업무) ≠ `Investigation`(분석 실행), `Hypothesis` ≠ `RootCause`. `Evidence`에 출처와 수집 시각 필수
 - 상위 개념의 하위 개념 포함은 허용, 한 클래스의 두 수준 겸임 금지
 
@@ -141,7 +141,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 | 5 | 도메인 메서드 전이 | 메서드 이름은 발생 사건 동사: `run.reserveQuota(reservationId, now)`, `run.complete(now)`, `run.fail(ErrorCode.UPSTREAM_TIMEOUT, now)`, `run.markIncomplete(IncompleteReason.MAX_STEPS_EXCEEDED, now)`, `run.cancel(now)`. `setStatus()` 금지 |
 | 6 | 종료 상태 명시 | 종료 상태에서 나가는 전이 0개 |
 | 7 | 실패 이유는 코드 필드 | `status=FAILED` + `error`(`code`, `message`), DB 컬럼·로그 키 `error_code`. 한도 도달은 `status=INCOMPLETE` + `incomplete_reason`. 정책 거절은 별도 상태 `REJECTED` |
-| 8 | 결과 불명 기록 | timeout·응답 유실 뒤 `OUTCOME_UNKNOWN`, 대사로 확정 |
+| 8 | 결과 미확인 기록 | timeout·응답 유실 뒤 `OUTCOME_UNKNOWN`, 대사로 확정 |
 | 9 | 업무 상태와 실행 상태 분리 | `Message`와 `AgentRun`, `Incident`와 `Investigation`의 상태 각각 보유 (PROJECT.md §5.1) |
 | 10 | 시간 경과 상태 | `EXPIRED`는 명시적 정리 작업(sweeper)이 변경. 조회 시점 계산 금지 |
 
@@ -194,7 +194,7 @@ Java 값 객체는 `record` + compact constructor 검증. Python은 `@dataclass(
 
 ### 5.4 오류
 
-전 서비스 공통 형식: RFC 9457 Problem Details(`application/problem+json`) + 확장 멤버 (`libs/service-kit`, `contracts/http/common.yaml` `Problem`).
+전 서비스 공통 형식: RFC 9457 Problem Details(`application/problem+json`) + 확장 멤버 (`libs/shared-web`, `contracts/http/common.yaml` `Problem`).
 
 ```http
 HTTP/1.1 429 Too Many Requests
@@ -240,9 +240,9 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | 규칙 | 내용 |
 | --- | --- |
 | timeout 명시 | 모든 HTTP 클라이언트에 connect/read timeout 설정. 기본값 의존 금지 |
-| timeout 예산 | 하위 timeout 합 < 상위 timeout (deadline 전파). 값은 SSM 파라미터(`/aip/<service>/<key>`) |
+| timeout 예산 | 하위 timeout 합 < 상위 timeout (deadline 전파). 값은 SSM 파라미터(`/aiops/target/<service>/<key>`) |
 | 재시도 | 멱등 호출만. 최대 2회, 지수 백오프 + 지터. 모델 호출은 Phase 0 재시도 금지 (중복 과금 방지) |
-| 격벽 | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리 |
+| 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리 |
 | 표준 헤더 | `traceparent`, `baggage`(workspace_id), `Idempotency-Key`, `X-Request-Id` |
 | 트랜잭션 | DB 트랜잭션 안 원격 호출 금지 |
 
@@ -250,16 +250,16 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 
 | 호출 | read timeout | SSM 키 |
 | --- | --- | --- |
-| chat-api → agent-orchestrator | 25s | `/aip/chat-api/agent-orchestrator-read-timeout` |
-| agent-orchestrator: Agent Run 전체 | 20s | `/aip/agent-orchestrator/agent-run-timeout` |
-| agent-orchestrator → usage-service | 2s | `/aip/agent-orchestrator/usage-service-read-timeout` |
-| agent-orchestrator → llm-gateway | 12s | `/aip/agent-orchestrator/llm-gateway-read-timeout` |
-| agent-orchestrator → tool-runtime | 5s | `/aip/agent-orchestrator/tool-runtime-read-timeout` |
-| llm-gateway → LLM 제공자 | 10s | `/aip/llm-gateway/llm-provider-read-timeout` |
+| chat-api → agent-orchestrator | 25s | `/aiops/target/chat-api/agent-orchestrator-read-timeout` |
+| agent-orchestrator: Agent Run 전체 | 20s | `/aiops/target/agent-orchestrator/agent-run-timeout` |
+| agent-orchestrator → usage-service | 2s | `/aiops/target/agent-orchestrator/usage-service-read-timeout` |
+| agent-orchestrator → llm-gateway | 12s | `/aiops/target/agent-orchestrator/llm-gateway-read-timeout` |
+| agent-orchestrator → tool-runtime | 5s | `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` |
+| llm-gateway → LLM 제공자 | 10s | `/aiops/target/llm-gateway/llm-provider-read-timeout` |
 
 ## 7. 관측 이름
 
-- 우선순위: OpenTelemetry semantic conventions(GenAI v0.1.0, HTTP·DB·messaging) → 도메인 이름 `aip.` 접두사
+- 우선순위: OpenTelemetry semantic conventions(GenAI v0.1.0, HTTP·DB·messaging) → 도메인 이름 `aiops.` 접두사
 - 이름별 출처 URL: naming-reference §2
 
 ### 7.1 span
@@ -267,7 +267,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | 대상 | 이름 | kind |
 | --- | --- | --- |
 | Agent Run | `invoke_agent {agent_name}` | INTERNAL |
-| 모델 호출 스텝 | `chat {model}` (예: `chat aip-chat-small`) | CLIENT |
+| 모델 호출 스텝 | `chat {model}` (예: `chat aiops-chat-small`) | CLIENT |
 | 툴 실행 (orchestrator·tool-runtime 공통) | `execute_tool {tool_name}` | INTERNAL |
 | 서비스 간 HTTP | `{method} {route}` (예: `POST /v1/quota-reservations`). 쿼터 예약 전용 도메인 span 미생성 | CLIENT / SERVER |
 | SQS 발행·소비 | `send model-usage-events`, `process model-usage-events` | PRODUCER / CONSUMER |
@@ -277,7 +277,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | 속성 | 용도 |
 | --- | --- |
 | `gen_ai.operation.name` | 스텝 종류: `chat`, `execute_tool`, `invoke_agent` |
-| `gen_ai.request.model`, `gen_ai.response.model` | 요청 모델 별칭(`aip-chat-small`), 실제 업스트림 모델(`qwen2.5:1.5b`) |
+| `gen_ai.request.model`, `gen_ai.response.model` | 요청 모델 별칭(`aiops-chat-small`), 실제 업스트림 모델(`qwen2.5:1.5b`) |
 | `gen_ai.provider.name` | `ollama` |
 | `gen_ai.agent.name` | `invoke_agent` span의 `AgentDefinition` 이름 |
 | `gen_ai.tool.name`, `gen_ai.tool.call.id` | 툴 이름, 제공자 툴 호출 ID |
@@ -285,12 +285,12 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | `error.type` | 실패 구분. 값은 오류 코드(`UPSTREAM_TIMEOUT`), 성공 시 미기록 |
 | `server.service.name` | 클라이언트 측 하위 서비스 이름 |
 | `service.name` | 리소스 속성 (지표 태그 금지) |
-| `aip.agent_run.id` | 도메인 속성 (span 한정, 지표 태그 금지) |
+| `aiops.agent_run.id` | 도메인 속성 (span 한정, 지표 태그 금지) |
 
 | 구분 | 태그 |
 | --- | --- |
 | 허용 지표 태그 (저카디널리티) | `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.provider.name`, `gen_ai.tool.name`, `error.type`, `server.service.name`, `messaging.system.name`, `messaging.operation.name`, `messaging.destination.name` |
-| 금지 지표 태그 (고카디널리티·정답 누설) | `workspace_id`, `conversation_id`, `aip.agent_run.id`, 메시지 내용, 시나리오 ID |
+| 금지 지표 태그 (고카디널리티·정답 누설) | `workspace_id`, `conversation_id`, `aiops.agent_run.id`, 메시지 내용, 시나리오 ID |
 
 ### 7.3 지표
 
@@ -304,7 +304,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | 하위 HTTP 호출 | `http.client.request.duration`, `http.server.request.duration` | histogram, `s` |
 | DB 커넥션 풀 | `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`, `db.client.connection.wait_time`. HikariCP 계측 이름(`hikaricp.connections.*`)은 대응표로 연결 | gauge·counter·histogram |
 | SQS | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | counter·histogram |
-| 표준 부재 도메인 지표 | Micrometer 점 표기 `aip.<영역>.<명사>` (예: `aip.quota.reservations`). 이름에 `total` 금지, Prometheus 변환 시 `_total`·`_seconds` 부여 | counter 등 |
+| 표준 부재 도메인 지표 | Micrometer 점 표기 `aiops.<영역>.<명사>` (예: `aiops.quota.reservations`). 이름에 `total` 금지, Prometheus 변환 시 `_total`·`_seconds` 부여 | counter 등 |
 
 ### 7.4 로그
 
@@ -329,7 +329,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | domain | 상태 전이, 값 객체 검증 | JUnit 단독 (Spring 미사용) |
 | application | 유스케이스, 사가 보상 | 포트를 테스트 대역(`InMemory*`, `Fixed*`, `Recording*`, naming-reference §9)으로 교체 |
 | api | 요청 검증, 오류 매핑 | Spring MVC slice 테스트 |
-| 구조 | 패키지 의존, 금지 이름 | ArchUnit (`libs/architecture-rules`) |
+| 구조 | 패키지 의존, 금지 이름 | ArchUnit (`libs/arch-rules`) |
 | 계약 | OpenAPI·이벤트 스키마 준수 | P0-02 이후 결정 |
 
 ## 9. Incident Intelligence (Phase 1부터)
@@ -357,7 +357,7 @@ incident_intelligence/
 
 | 규칙 | 검사 |
 | --- | --- |
-| 계층 의존 방향, domain의 프레임워크 import 금지, 기능 간 infrastructure 참조 금지, 패키지 순환 | ArchUnit (`target-system/libs/architecture-rules`) |
+| 계층 의존 방향, domain의 프레임워크 import 금지, 기능 간 infrastructure 참조 금지, 패키지 순환 | ArchUnit (`target-system/libs/arch-rules`) |
 | 금지 이름 (§3.2), `Impl` 접미사, `I` 접두사 인터페이스 | ArchUnit (Java), `make lint-guardrails` (Python) |
 | 게이트 기술, 허용 AWS 서비스, 정답 격리, 시나리오 누출, ADR 필수 절 | `make lint-guardrails` |
 | 계약 형식 | `make lint-openapi` |

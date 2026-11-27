@@ -20,7 +20,7 @@
 | 업계 용어 부재 | 도메인 용어 유지 + 근거 열에 "업계 용어 부재" 표시 |
 | 개발 단계 스펙 | 버전 고정 (OTel GenAI v0.1.0, 상태 Development). 개정 시 이 문서 갱신 |
 | 변경 비용 | 비용이 이득보다 크면 유지, 근거 열에 사유 |
-| 외부 의존 대체 구현 | `mock`·`fake` 단어 금지, 수단 이름 사용 (§9) |
+| 외부 의존 대체 구현 | `mock`·`fake` 단어 금지, 구현 방식 이름 사용 (§9) |
 
 ## 2. OpenTelemetry 관측 이름
 
@@ -31,7 +31,7 @@
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
 | `agent_run` | `invoke_agent {gen_ai.agent.name}`, span 유형 `gen_ai.invoke_agent.internal` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md> | 변경 → `invoke_agent {agent_name}` | LLM이 툴 호출로 흐름을 정하는 프로세스 내부 에이전트 실행의 표준 operation |
-| `agent_step model_call` | `chat {gen_ai.request.model}`, span 유형 `gen_ai.client.inference`, kind CLIENT | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 변경 → `chat aip-chat-small` 형태 | 채팅형 추론 호출의 표준 operation `chat` |
+| `agent_step model_call` | `chat {gen_ai.request.model}`, span 유형 `gen_ai.client.inference`, kind CLIENT | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 변경 → `chat aiops-chat-small` 형태 | 채팅형 추론 호출의 표준 operation `chat` |
 | `agent_step tool_call`, `tool execute` | `execute_tool {gen_ai.tool.name}`, kind INTERNAL | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 변경 → `execute_tool {tool_name}` (orchestrator·tool-runtime 공통) | 툴 실행 표준 span 이름 |
 | `quota reserve` | HTTP span `{method} {target}` → `POST /v1/quota-reservations` | <https://opentelemetry.io/docs/specs/semconv/http/http-spans/> | 변경 → 별도 도메인 span 제거, HTTP span 사용 | GenAI·쿼터 표준 span 부재. HTTP 자동 계측으로 위치 구분 충분 |
 | SQS 발행·소비 span (이름 미정) | `send model-usage-events`, `process model-usage-events` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/> | 채택 | `{messaging.operation.name} {destination}` 규칙 |
@@ -40,9 +40,9 @@
 
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
-| `aip.run_id` | 표준 부재. 이름 규칙: 점 구분 네임스페이스 + snake_case | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 변경 → `aip.agent_run.id` | `http.request.method`와 같은 `<네임스페이스>.<대상>.<속성>` 형태 |
-| `aip.step_kind`, 태그 `step_kind` | `gen_ai.operation.name` (`chat`, `execute_tool`, `invoke_agent`) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/registry/attributes/gen-ai.md> | 변경 → `gen_ai.operation.name` | 스텝 종류 = 표준 operation 값 |
-| 태그 `model_deployment` | `gen_ai.request.model`, `gen_ai.response.model` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 변경 → 요청 별칭 `gen_ai.request.model=aip-chat-small`, 실제 모델 `gen_ai.response.model=qwen2.5:1.5b` | 별칭과 업스트림 모델 동시 기록 |
+| `aiops.run_id` | 표준 부재. 이름 규칙: 점 구분 네임스페이스 + snake_case | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 변경 → `aiops.agent_run.id` | `http.request.method`와 같은 `<네임스페이스>.<대상>.<속성>` 형태 |
+| `aiops.step_kind`, 태그 `step_kind` | `gen_ai.operation.name` (`chat`, `execute_tool`, `invoke_agent`) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/registry/attributes/gen-ai.md> | 변경 → `gen_ai.operation.name` | 스텝 종류 = 표준 operation 값 |
+| 태그 `model_deployment` | `gen_ai.request.model`, `gen_ai.response.model` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 변경 → 요청 별칭 `gen_ai.request.model=aiops-chat-small`, 실제 모델 `gen_ai.response.model=qwen2.5:1.5b` | 별칭과 업스트림 모델 동시 기록 |
 | 태그 `tool_name` | `gen_ai.tool.name` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 변경 | 표준 속성 |
 | 태그 `outcome`, `error_code` | `error.type` (값 부재 = 성공, 저카디널리티 오류 분류) | <https://opentelemetry.io/docs/specs/semconv/registry/attributes/error/> | 변경 → `error.type` 하나, 값은 오류 코드(`UPSTREAM_TIMEOUT`) | GenAI·HTTP 지표 전부 `error.type`으로 실패 구분 |
 | 태그 `downstream` | `server.service.name` (클라이언트 측). `peer.service`, `service.peer.name` 폐기 | <https://opentelemetry.io/docs/specs/semconv/registry/attributes/peer/> | 변경 → `server.service.name` | semconv v1.45.0 기준 |
@@ -57,14 +57,14 @@
 
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
-| `aip.agent.runs`, `aip.agent.run.duration` | `gen_ai.invoke_agent.duration` (histogram, 단위 `s`) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 변경 → `gen_ai.invoke_agent.duration` 하나 | 건수 = histogram count, 실패 = `error.type` |
+| `aiops.agent.runs`, `aiops.agent.run.duration` | `gen_ai.invoke_agent.duration` (histogram, 단위 `s`) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 변경 → `gen_ai.invoke_agent.duration` 하나 | 건수 = histogram count, 실패 = `error.type` |
 | 실행당 스텝 수 (미정) | `gen_ai.invoke_agent.inference_calls`, `gen_ai.invoke_agent.tool_calls` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 채택 | `max_steps` 초과·무한 루프 분석 근거 |
 | 모델 호출 지연 (미정) | `gen_ai.client.inference.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md> | 채택 | v0.1.0에서 `gen_ai.client.operation.duration` 대체 |
 | 토큰 사용량 (미정) | 호출별 `gen_ai.client.inference.operation.input_tokens`·`output_tokens` (histogram), 누적 `gen_ai.client.inference.usage.input_tokens`·`output_tokens` (counter) | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-token-metrics.md> | 채택 | `gen_ai.client.token.usage` 폐기 대체 |
 | 툴 실행 지연 (미정) | `gen_ai.execute_tool.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 채택 | 툴 실행 표준 지표 |
 | 모델 서버 지표 | `gen_ai.server.request.duration`, `gen_ai.server.time_to_first_token` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 미채택 | 모델 서버(Ollama)는 관측 대상 밖 |
-| `aip.quota.reservations` | 표준 부재. 개수 단위(`{reservation}`) counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 | 업계 용어 부재, 이름 규칙 부합 |
-| `aip.usage_events.duplicates` | 표준 부재. OTel messaging 지표에 중복 전달 구분 속성 부재. 개수 단위 counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 (ADR-0010) | 멱등 소비자의 중복 판정 건수, 이름 규칙 부합 |
+| `aiops.quota.reservations` | 표준 부재. 개수 단위(`{reservation}`) counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 | 업계 용어 부재, 이름 규칙 부합 |
+| `aiops.usage.event.duplicates` | 표준 부재. OTel messaging 지표에 중복 전달 구분 속성 부재. 개수 단위 counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 (ADR-0010) | 멱등 소비자의 중복 판정 건수, 이름 규칙 부합 |
 | 하위 HTTP 호출 지표 (미정) | `http.client.request.duration`, `http.server.request.duration` (Stable) | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> | 채택 | 원인 위치 추적 근거 |
 | HikariCP active·pending·timeout | `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`, `db.client.connection.wait_time` | <https://opentelemetry.io/docs/specs/semconv/db/database-metrics/> | 변경 → 문서·알림 규칙은 OTel 이름, 계측 기본 이름(`hikaricp.connections.*`)은 대응표로 연결 | S03 근거 지표의 표준 이름 |
 | SQS 지표 (미정) | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/> | 채택 | `aws_sqs`는 폐기 값, 현행 `aws.sqs` (<https://opentelemetry.io/docs/specs/semconv/registry/attributes/messaging/>) |
@@ -90,7 +90,7 @@
 | `AgentStep` | OpenAI Run Step | <https://github.com/openai/openai-openapi> | 유지 | 대응 용어 일치, 서비스 안 이름 충돌 부재 |
 | `AgentStepKind`: `MODEL_CALL`, `TOOL_CALL` | LangChain `ModelCallLimitMiddleware`·`ToolCallLimitMiddleware`, OTel `inference_calls`·`tool_calls` | <https://docs.langchain.com/oss/python/langchain/middleware/built-in> | 유지 | "model call", "tool call" 모두 업계 용어 |
 | `AgentRunStatus.CREATED` | OpenAI `queued`, A2A `SUBMITTED`, LangGraph `pending` | <https://github.com/openai/openai-openapi> | 변경 → `QUEUED` | 대표 벤더 두 API(Assistants Run, Responses) 공통 값 |
-| `QUOTA_RESERVED` | 업계 용어 부재 (사가 중간 상태) | <https://microservices.io/patterns/data/saga.html> | 유지 | 사가 단계 결과를 상태로 기록하는 사가 패턴 관행 |
+| `QUOTA_RESERVED` | 업계 용어 부재 (사가(saga) 중간 상태) | <https://microservices.io/patterns/data/saga.html> | 유지 | 사가 단계 결과를 상태로 기록하는 사가 패턴 관행 |
 | `RUNNING` | OpenAI `in_progress`, A2A `WORKING`, LangGraph `running` | <https://github.com/openai/openai-openapi> | 변경 → `IN_PROGRESS` | Run·Run Step·Message·Response 전부 `in_progress` |
 | `OUTCOME_UNKNOWN` | 업계 용어 부재. gRPC `DEADLINE_EXCEEDED` 설명: 상태 변경 작업은 성공 완료 뒤에도 이 오류 가능 | <https://grpc.io/docs/guides/status-codes/> | 유지 | 대응 상태 값 부재, 의미 근거만 존재 |
 | `REJECTED` | A2A `TASK_STATE_REJECTED` | <https://github.com/a2aproject/A2A/blob/v1.0.1/specification/a2a.proto> | 유지 | 에이전트의 작업 거절 = 정책 거절 |
@@ -101,7 +101,7 @@
 | `SUCCEEDED` | OpenAI Run Step `completed` (Step Functions는 `SUCCEEDED`) | <https://github.com/openai/openai-openapi> | 변경 → `COMPLETED` | 한 서비스 안에서 Run `COMPLETED`와 Step `SUCCEEDED` 혼용 해소 |
 | `TIMED_OUT` | AWS Step Functions `TIMED_OUT`, LangGraph `timeout` | <https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeExecution.html> | 유지 | 시간 초과 전용 상태의 업계 사례 |
 | `MessageStatus.PENDING` | OpenAI Message `in_progress` | <https://github.com/openai/openai-openapi> | 변경 → `IN_PROGRESS` | Run 상태와 같은 어휘 |
-| `MessageStatus.ACCEPTED` | 업계 용어 부재 (OpenAI Message 상태는 `in_progress`, `incomplete`, `completed` 3종) | <https://github.com/openai/openai-openapi> | 유지 | 사용자 발화 접수와 응답 완료 구분 |
+| `MessageStatus.ACCEPTED` | 업계 용어 부재 (OpenAI Message 상태는 `in_progress`, `incomplete`, `completed` 3종) | <https://github.com/openai/openai-openapi> | 유지 | 사용자 메시지 접수와 응답 완료 구분 |
 | `Conversation`, `Message`, `MessageRole` | OpenAI Conversations API `conversation`, 역할 `user`·`assistant`·`system`·`tool` | <https://github.com/openai/openai-openapi> | 유지 | 대문자 enum은 AIP-126 표기 (§6) |
 | `ModelInvocation` | AWS Bedrock `InvokeModel`, model invocation logging | <https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModel.html> | 유지 | 대표 벤더 용어 일치 |
 | `ToolInvocation` | OTel `execute_tool`, 오류 코드 `TOOL_EXECUTION_*` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 변경 → `ToolExecution` | 표준 operation 이름, 기존 오류 코드와 일치 |
@@ -120,7 +120,7 @@
 | `llm-provider` | provider (LiteLLM providers, OTel `gen_ai.provider.name`) | <https://docs.litellm.ai/docs/routing> | 유지 | 업계 공통 용어 |
 | `ModelDeployment` | Azure OpenAI deployment(코드에서 쓰는 배포 이름), LiteLLM deployments(`model_list` 항목) | <https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/create-resource> | 유지 | 별칭 → 제공자 엔드포인트·업스트림 모델 묶음 = deployment |
 | 요청·응답 필드 `model_deployment` | OpenAI 요청 `model`, LiteLLM 클라이언트 `model`(= `model_name`), OTel `gen_ai.request.model` | <https://docs.litellm.ai/docs/proxy/configs> | 변경 → 요청 `model`, 응답 `model`(실제 응답 모델) | OpenAI 의미 그대로: 요청은 별칭, 응답은 실제 모델 |
-| `aip-chat-small`, `aip-chat-large` | model alias: LiteLLM "model alias for your deployments"(`model_name`), Ollama `ollama cp`로 기본 모델 이름 별칭 | <https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx> | 유지 (용어 "모델 별칭") | 클라이언트 노출 이름과 실행 모델 분리 |
+| `aiops-chat-small`, `aiops-chat-large` | model alias: LiteLLM "model alias for your deployments"(`model_name`), Ollama `ollama cp`로 기본 모델 이름 별칭 | <https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx> | 유지 (용어 "모델 별칭") | 클라이언트 노출 이름과 실행 모델 분리 |
 | `qwen2.5:1.5b`, `qwen2.5:3b` | upstream model: LiteLLM `litellm_params.model`, Envoy AI Gateway `modelNameOverride`("Name of the model in the backend") | <https://github.com/envoyproxy/ai-gateway/blob/main/api/v1alpha1/ai_gateway_route.go> | 채택 (용어 "업스트림 모델") | 별칭 → 업스트림 모델 대응 = 모델 매핑 |
 | 모델 별칭 매핑 (llm-provider) | LiteLLM `model_list`(`model_name` → `litellm_params.model`), Envoy `modelNameOverride` | <https://docs.litellm.ai/docs/proxy/configs> | 채택 (용어 "모델 매핑", 설정 키 `model_aliases`) | 별칭·업스트림 모델 쌍 한 곳 관리 |
 | 업스트림 (Ollama) | upstream: Envoy upstream host·cluster, RFC 9110 504 "upstream server" | <https://www.rfc-editor.org/rfc/rfc9110#section-15.6.5> | 채택 | llm-provider 기준 Ollama = 업스트림 |
@@ -189,7 +189,7 @@
 | 보상 | compensating transaction | <https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction> | 유지 | 표준 패턴 이름 |
 | Outbox | transactional outbox | <https://microservices.io/patterns/data/transactional-outbox.html> | 유지 | 표준 패턴 이름 |
 | 멱등 소비자 | idempotent consumer | <https://microservices.io/patterns/communication-style/idempotent-consumer.html> | 유지 | 표준 패턴 이름 |
-| 하위 호출별 격벽 | bulkhead | <https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead> | 유지 | 표준 패턴 이름 |
+| 하위 호출별 격벽(bulkhead) | bulkhead | <https://learn.microsoft.com/en-us/azure/architecture/patterns/bulkhead> | 유지 | 표준 패턴 이름 |
 | timeout 예산 | Envoy timeout budget 지표(`upstream_rq_timeout_budget_percent_used`), gRPC deadline 전파 | <https://www.envoyproxy.io/docs/envoy/latest/configuration/upstream/cluster_manager/cluster_stats> | 유지, 전파 규칙은 "deadline 전파" 병기 | 두 용어 모두 업계 사용 |
 | 지수 백오프 + 지터 | exponential backoff with jitter | <https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/> | 유지 | AWS 용어 |
 | 대사(reconcile) | reconcile (Kubernetes controller), reconciliation (Stripe payouts) | <https://kubernetes.io/docs/concepts/architecture/controller/> | 유지 | 업계 공통 동사 |
@@ -199,18 +199,18 @@
 
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
-| Spring 설정 `aip.<service>.*` | 정규형 kebab-case, `@ConfigurationProperties(prefix=…)` | <https://docs.spring.io/spring-boot/reference/features/external-config.html> | 유지, 키는 kebab-case (`aip.llm-gateway.llm-provider-read-timeout`) | 공식 정규형 |
+| Spring 설정 `aiops.target.<service>.*` | 정규형 kebab-case, `@ConfigurationProperties(prefix=…)` | <https://docs.spring.io/spring-boot/reference/features/external-config.html> | 유지, 키는 kebab-case (`aiops.target.llm-gateway.llm-provider-read-timeout`) | 공식 정규형 |
 | Micrometer `aip.<영역>.<명사>` | 소문자 + 점 구분 | <https://docs.micrometer.io/micrometer/reference/concepts/naming.html> | 유지 (GenAI 지표는 §2.3 OTel 이름 우선) | 공식 규칙 |
 | Prometheus 변환 이름 | counter `_total`, 기본 단위 `_seconds`·`_bytes` | <https://prometheus.io/docs/practices/naming/> | 유지, 시간 지표 단위 초 | 공식 규칙. OTel 이름에는 `total` 금지 |
 | Python 모듈·함수 | PEP 8 소문자 + 밑줄 | <https://peps.python.org/pep-0008/> | 유지 (`llm_provider`) | 공식 규칙 |
 | Java 패키지 `aiops.<service>` | 소문자. 역도메인 접두사는 관례(필수 아님) | <https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html> | `aiops.<service>` 채택: 공개 배포 없는 단일 저장소, 짧은 프로젝트 이름 접두사로 충돌 회피 | JLS §6.1 |
 | operationId camelCase | "common programming naming conventions" 권고 | <https://spec.openapis.org/oas/v3.1.1.html> | 유지 | OAS 3.1 RECOMMENDED |
-| SSM `/aip/<service>/<key>` | 계층 이름 `/환경/종류/애플리케이션/데이터`, 최대 15단계 | <https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-hierarchies.html> | 유지 (`/aip/model-gateway/` → `/aip/llm-gateway/`) | 단일 로컬 환경이라 환경 단계 생략 |
+| SSM `/aiops/target/<service>/<key>` | 계층 이름 `/환경/종류/애플리케이션/데이터`, 최대 15단계 | <https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-hierarchies.html> | 유지 (`/aiops/target/model-gateway/` → `/aiops/target/llm-gateway/`) | 단일 로컬 환경이라 환경 단계 생략 |
 | SQS `model-usage-events`, `model-usage-events-dlq` | 이름 규칙: 영숫자·`-`·`_`, 80자 이하. `-dlq` 접미사는 AWS 규정이 아닌 관행 | <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_CreateQueue.html> | 유지 | 규칙 부합, DLQ 용어는 AWS 문서 용어 (<https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html>) |
 
-## 9. 테스트 대역 명명
+## 9. 테스트 대역(test double) 명명
 
-외부 의존 대체 구현 이름에 `Mock`·`Fake` 금지, 수단 이름 사용. 업계 분류명(Test Double)은 문서 설명에만 사용.
+외부 의존 대체 구현 이름에 `Mock`·`Fake` 금지, 구현 방식 이름 사용. 업계 분류명(Test Double)은 문서 설명에만 사용.
 
 | 우리 현재 이름 | 업계 분류 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
@@ -223,10 +223,10 @@
 
 | # | 이전 → 이후 | 영향 범위 |
 | --- | --- | --- |
-| 1 | 서비스 `model-gateway` → `llm-gateway` | `target-system/services/model-gateway/`, Java 패키지 `dev.iip.aip.modelgateway` → `llmgateway`, `contracts/http/model-gateway.openapi.yaml` 파일 이름, `infra/compose.yaml` 서비스 이름, SSM `/aip/model-gateway/*` → `/aip/llm-gateway/*`, `/aip/agent-orchestrator/model-gateway-read-timeout` → `llm-gateway-read-timeout`, target-system.md·design-conventions.md·ADR 본문 |
+| 1 | 서비스 `model-gateway` → `llm-gateway` | `target-system/services/model-gateway/`, Java 패키지 `dev.iip.aip.modelgateway` → `llmgateway`, `contracts/http/model-gateway.openapi.yaml` 파일 이름, `infra/compose.yaml` 서비스 이름, SSM `/aiops/target/model-gateway/*` → `/aiops/target/llm-gateway/*`, `/aiops/target/agent-orchestrator/model-gateway-read-timeout` → `llm-gateway-read-timeout`, target-system.md·design-conventions.md·ADR 본문 |
 | 2 | 필드 `model_deployment` → 요청 `model`(별칭), 응답 `model`(업스트림 모델) | `contracts/http/model-gateway.openapi.yaml`, `agent-orchestrator.openapi.yaml`, design-conventions §7 허용 태그 |
 | 3 | 이벤트 필드 `model_deployment` → `request_model`, `response_model` 추가 | `contracts/events/model-usage-recorded.v1.schema.json` (필드 삭제·의미 변경이라 v2 또는 v1 출시 전 수정) |
-| 4 | 오류 코드 `MODEL_DEPLOYMENT_NOT_FOUND` → `MODEL_NOT_FOUND` | `contracts/http/common.yaml`, `libs/service-kit` |
+| 4 | 오류 코드 `MODEL_DEPLOYMENT_NOT_FOUND` → `MODEL_NOT_FOUND` | `contracts/http/common.yaml`, `libs/shared-web` |
 | 5 | `settle`·`SETTLED`·`settleReservation` → `capture`·`CAPTURED`·`captureReservation`, 경로 `/settle` → `/capture`, 한국어 "정산" → "확정" | `contracts/http/usage-service.openapi.yaml`, `common.yaml` `QuotaReservationStatus`, usage-service·agent-orchestrator 코드, target-system.md §3·§5·§6, design-conventions §5.1·§5.2 |
 | 6 | `available_tokens` → `remaining_tokens` | `contracts/http/usage-service.openapi.yaml`, usage-service |
 | 7 | `AgentRunStatus`: `CREATED` → `QUEUED`, `RUNNING` → `IN_PROGRESS`, `INCOMPLETE` 추가 | `common.yaml`, agent-orchestrator 도메인·DB `CHECK`, target-system.md §5 상태 그림, design-conventions §4 예시 |
@@ -238,10 +238,10 @@
 | 13 | operationId `startAgentRun` → `createAgentRun`, `settleReservation` → `captureReservation` | `agent-orchestrator.openapi.yaml`, `usage-service.openapi.yaml` |
 | 14 | `IDEMPOTENCY_KEY_REUSED` 409 → 422, `IDEMPOTENCY_REQUEST_IN_PROGRESS`(409) 추가 | `common.yaml` `ErrorCode`·응답 정의, chat-api |
 | 15 | span `agent_run` → `invoke_agent {agent_name}`, `agent_step model_call` → `chat {model}`, `agent_step tool_call`·`tool execute` → `execute_tool {tool_name}`, `quota reserve` → HTTP span | target-system.md §8, design-conventions §7 |
-| 16 | 속성·태그 `aip.run_id` → `aip.agent_run.id`, `step_kind` → `gen_ai.operation.name`, `model_deployment` → `gen_ai.request.model`·`gen_ai.response.model`, `tool_name` → `gen_ai.tool.name`, `outcome`·`error_code` → `error.type`, `downstream` → `server.service.name`, `service` → 리소스 `service.name` | design-conventions §7, 서비스 관측 설정 |
-| 17 | 지표 `aip.agent.runs`·`aip.agent.run.duration` → `gen_ai.invoke_agent.duration`, 신규 `gen_ai.client.inference.duration`, `gen_ai.client.inference.operation.input_tokens`·`output_tokens`, `gen_ai.execute_tool.duration`, `http.client.request.duration`, `db.client.connection.*` | design-conventions §7, target-system.md §8 |
+| 16 | 속성·태그 `aiops.run_id` → `aiops.agent_run.id`, `step_kind` → `gen_ai.operation.name`, `model_deployment` → `gen_ai.request.model`·`gen_ai.response.model`, `tool_name` → `gen_ai.tool.name`, `outcome`·`error_code` → `error.type`, `downstream` → `server.service.name`, `service` → 리소스 `service.name` | design-conventions §7, 서비스 관측 설정 |
+| 17 | 지표 `aiops.agent.runs`·`aiops.agent.run.duration` → `gen_ai.invoke_agent.duration`, 신규 `gen_ai.client.inference.duration`, `gen_ai.client.inference.operation.input_tokens`·`output_tokens`, `gen_ai.execute_tool.duration`, `http.client.request.duration`, `db.client.connection.*` | design-conventions §7, target-system.md §8 |
 | 18 | 로그 키 `completion_tokens` → `output_tokens`, `prompt_chars` → `input_chars` | design-conventions §7 |
-| 19 | 오류 봉투 → RFC 9457(`message` → `detail`), `about:blank` 예시 `title` → HTTP 상태 문구 | design-conventions §5.4, `common.yaml` 예시, `libs/service-kit` |
+| 19 | 오류 봉투 → RFC 9457(`message` → `detail`), `about:blank` 예시 `title` → HTTP 상태 문구 | design-conventions §5.4, `common.yaml` 예시, `libs/shared-web` |
 
 ### 권고 오류 형식
 
@@ -273,4 +273,51 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | `code` | `[A-Z][A-Z0-9_]+[A-Z0-9]`, 63자 이하, 추가만 허용 | AIP-193 |
 | `category`, `request_id`, `trace_id` | 확장 멤버 | RFC 9457 §3.2 |
 
-유지 항목 요약: `AgentRun`, `AgentStep`, `MODEL_CALL`·`TOOL_CALL`, `QUOTA_RESERVED`, `OUTCOME_UNKNOWN`, `REJECTED`, `COMPLETED`·`FAILED`·`CANCELLED`, `TIMED_OUT`, `ModelInvocation`, `ModelDeployment`, `TokenQuota`, `QuotaReservation`·`reserve`·`release`·`EXPIRED`, `ModelUsageRecorded`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE`, `QUOTA_EXCEEDED`, `INTERNAL_ERROR`, `ILLEGAL_STATUS_TRANSITION`, 표준 헤더 4종, AIP-158 페이지 규약, kebab-case 경로, snake_case JSON, `llm-provider`, 모델 별칭 `aip-chat-small`·`aip-chat-large`.
+유지 항목 요약: `AgentRun`, `AgentStep`, `MODEL_CALL`·`TOOL_CALL`, `QUOTA_RESERVED`, `OUTCOME_UNKNOWN`, `REJECTED`, `COMPLETED`·`FAILED`·`CANCELLED`, `TIMED_OUT`, `ModelInvocation`, `ModelDeployment`, `TokenQuota`, `QuotaReservation`·`reserve`·`release`·`EXPIRED`, `ModelUsageRecorded`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE`, `QUOTA_EXCEEDED`, `INTERNAL_ERROR`, `ILLEGAL_STATUS_TRANSITION`, 표준 헤더 4종, AIP-158 페이지 규약, kebab-case 경로, snake_case JSON, `llm-provider`, 모델 별칭 `aiops-chat-small`·`aiops-chat-large`.
+
+## 결정 적용 기록 (2026-11-27)
+
+이름 정리 명세(A–E)의 적용 결과. 결정 근거는 §1 원칙과 §3–§9 대조표, 이력은 §10 권고 목록.
+
+### 적용 항목
+
+| 구분 | 이전 | 이후 | 비고 |
+| --- | --- | --- | --- |
+| Gradle | 루트 `aip`, `:libs:service-kit`, `:libs:architecture-rules`, `:libs:contract-testing` | 루트 `aiops-target`, `:libs:shared-web`, `:libs:arch-rules`, `:libs:contract-test` | `rootProject.name` |
+| 패키지 | `aiops.servicekit`, `aiops.architecture`, `aiops.contracttesting`, `aiops.<서비스>` | `aiops.target.shared.web`, `aiops.target.shared.archrules`, `aiops.target.shared.contracttest`, `aiops.target.<서비스>` | Python 패키지 `llm_provider` 유지 |
+| 서비스 구조 | `support/` | `config/`(설정·Bean 구성), `web/`(오류 어댑터·`ErrorCode`), 테스트 `fixture/`(테스트 대역) | ArchUnit 금지 패키지에 `support` 추가 |
+| 공용 웹 | 5개 서비스 복제: `ProblemExceptionHandler`, `RequestIdFilter`, 멱등성 예외 2종 | `aiops.target.shared.web` 1곳. 서비스 `web/`의 얇은 어댑터가 공통 기반 상속 | 서비스별 도메인 예외 매핑만 서비스 소유 |
+| 오류 본문 | `Problem` | `ProblemDetail`, 상수 `CONTENT_TYPE` | RFC 9457 용어 |
+| 헤더 상수 | `StandardHeaders` | `HeaderNames` | 상수 모음 관례 |
+| 미디어 타입 | `MediaTypes` | 삭제, `ProblemDetail.CONTENT_TYPE`으로 흡수 | 상수 1개 클래스 |
+| 멱등 저장 | `IdempotencyRecords`(llm-gateway 클래스, tool-runtime 인터페이스), `BoundedMemoryIdempotencyRecords` | `IdempotencyStore`(인터페이스), `InMemoryIdempotencyStore`(구현) | 두 서비스 이름 통일 |
+| 도구 목록 | `ToolRegistry.listDefinitions()` | `listTools()` | MCP `tools/list` 용어 |
+| 상태 어휘 | `settled`, `unsettled` | `resolved`, `unresolved` | 계약 `capture` 용어와 구분 |
+| 설정 접두사 | `aip.*` | `aiops.target.*` | 예: `aiops.target.downstream.llm-provider.read-timeout` |
+| 환경 변수 | `AIP_*` | `AIOPS_TARGET_*` | |
+| SSM 경로 | `/aip/<서비스>/<키>` | `/aiops/target/<서비스>/<키>` | |
+| 지표 | `aip.usage_events.duplicates`, `aip.quota.reservations`, `aip.agent.*` | `aiops.usage.event.duplicates`(Prometheus `aiops_usage_event_duplicates_total`), `aiops.quota.reservations`, `aiops.agent.*` | Micrometer 점 표기 |
+| span 속성·로그 키 | `aip.agent_run.id`, `aip.*` | `aiops.agent_run.id`, `aiops.*` | |
+| 모델 별칭 | `aip-chat-small`, `aip-chat-large` | `aiops-chat-small`, `aiops-chat-large` | 호스트 Ollama 매핑 설정 동시 변경 |
+| 인프라 스크립트 | `infra/aws/init/ready.d/01-aip-resources.sh` | `01-aiops-target-resources.sh` | |
+| 문서 용어 | 가정값, 발화, 결과 불명, 수단, 가정 시나리오, 절째, AIP | 초기값, 메시지, 결과 미확인, 구현 방식, 검토한 대안, 삭제, target·대상 시스템 | 대사·사가·격벽·테스트 대역은 첫 등장에 영문 병기 |
+
+### 유지 결정
+
+| 이름 | 결정 | 근거 |
+| --- | --- | --- |
+| `CANCELLED` | 유지 | OpenAI Responses의 `cancelled`와 일치. 계약·DB `CHECK` 변경 비용 대비 이득 미해당. 이름 변경은 계약 버전 변경과 데이터 마이그레이션을 동반 |
+| `IllegalStatusTransitionException`, `ContractEnumAssertions`, `ContractSchemas` | 유지 | 설명적 이름 |
+| `TokenQuota`, `QuotaReservation`, `ModelInvocation`, `ToolExecution`, `AgentRun`, `AgentStep` | 유지 | 계약 용어와 일치 |
+| SQS `model-usage-events`, Compose 서비스명, DB 이름 | 유지 | 인프라 식별자 변경 비용 대비 이득 미해당 |
+| `https://aip.local` 스키마 `$id`, Dockerfile 사용자 `aip`, Compose 프로젝트 이름 `aip` | 유지 | 계약 식별자와 인프라 식별자. 변경 시 볼륨·계약 참조 재작업 필요 |
+
+### 인프라 적용
+
+SSM 경로와 모델 별칭이 바뀌므로 Floci·PostgreSQL 볼륨 재생성 (`docker compose down -v` 후 기동). Flyway V1·V2 파일 편집 금지 (체크섬 유지, V1 CHECK 제약 유효).
+
+### 열린 항목
+
+| 항목 | 상태 |
+| --- | --- |
+| V2 시드 에이전트 정의의 모델 별칭 `aip-chat-small` 잔존 | V2 미편집에 따라 재생성 DB에도 옛 별칭 유입. 별칭 정합은 후속 마이그레이션(V3) 처리 필요. 사용자 확인 대기 |

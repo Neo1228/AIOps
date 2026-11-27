@@ -17,7 +17,7 @@
 | Python 린트·형식 | `lint-py` | ruff: 프로젝트는 각 `uv.lock`, 프로젝트 밖 파일은 0.17.6 | `pyproject.toml` 프로젝트 전체(자동 탐색) + 프로젝트 밖 `*.py` | 각 `pyproject.toml`의 `[tool.ruff]`, 루트 `ruff.toml` | make check |
 | Dockerfile | `lint-docker` | hadolint v2.15.1(로컬 설치본, 없으면 Docker 이미지) | 저장소 전체 `Dockerfile` | `.hadolint.yaml` | make check |
 | 규칙 검사기 테스트 | `test-guardrails` | Python unittest | `tools/guardrails/` | — | make check |
-| Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/architecture-rules` | make check |
+| Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/arch-rules` | make check |
 | DB 통합 테스트 | `test-integration` | Gradle `integrationTest`(별도 소스 세트) | `target-system/services/usage-service/src/integrationTest/` | Compose PostgreSQL `usage` DB(localhost:5432). DB 미기동 시 건너뛰기 대신 실패(ADR-0004) | DB 저장소·스키마 변경 시 수동. `make check`·CI 제외 |
 | Python 테스트 | `test-py` | pytest(각 `uv.lock`) | `tests/`가 있는 `pyproject.toml` 프로젝트(자동 탐색) | 각 `pyproject.toml` | make check |
 | 편집기 공통 형식 | — | EditorConfig | 저장소 전체 | `.editorconfig` | 편집 시점 |
