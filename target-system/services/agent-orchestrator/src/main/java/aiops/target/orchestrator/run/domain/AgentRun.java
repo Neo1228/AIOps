@@ -1,6 +1,6 @@
 package aiops.target.orchestrator.run.domain;
 
-import aiops.target.shared.kernel.AgentId;
+import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.time.Instant;

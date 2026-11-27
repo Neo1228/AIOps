@@ -1,9 +1,9 @@
 package aiops.target.usage.reservation.application;
 
-import aiops.target.shared.kernel.TokenCount;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.usage.quota.domain.QuotaExceededException;
+import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.quota.domain.WorkspaceNotFoundException;
 import aiops.target.usage.reservation.domain.QuotaReservation;

@@ -3,6 +3,7 @@ package aiops.target.orchestrator.run.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.fixture.FixedClock;
 import aiops.target.orchestrator.fixture.InMemoryTransactions;
 import aiops.target.orchestrator.run.domain.AgentRun;
@@ -22,7 +23,6 @@ import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
-import aiops.target.shared.kernel.AgentId;
 import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.time.Instant;

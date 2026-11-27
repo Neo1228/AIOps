@@ -2,7 +2,7 @@ package aiops.target.orchestrator.agent.infrastructure;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
-import aiops.target.shared.kernel.AgentId;
+import aiops.target.orchestrator.agent.domain.AgentId;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;

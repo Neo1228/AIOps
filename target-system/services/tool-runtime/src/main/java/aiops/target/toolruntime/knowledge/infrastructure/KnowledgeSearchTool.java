@@ -1,12 +1,12 @@
 package aiops.target.toolruntime.knowledge.infrastructure;
 
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.domain.SearchHit;
 import aiops.target.toolruntime.tool.domain.InputProperty;
 import aiops.target.toolruntime.tool.domain.InputSchema;
 import aiops.target.toolruntime.tool.domain.Tool;
 import aiops.target.toolruntime.tool.domain.ToolArguments;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

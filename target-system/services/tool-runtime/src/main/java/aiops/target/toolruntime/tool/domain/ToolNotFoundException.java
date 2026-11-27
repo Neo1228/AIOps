@@ -1,7 +1,5 @@
 package aiops.target.toolruntime.tool.domain;
 
-import aiops.target.shared.kernel.ToolName;
-
 /** 허용 목록(레지스트리)에 없는 툴 이름. HTTP {@code 404 TOOL_NOT_FOUND}. */
 public class ToolNotFoundException extends RuntimeException {
 

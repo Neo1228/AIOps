@@ -1,10 +1,10 @@
 package aiops.target.usage.quota.infrastructure;
 
-import aiops.target.shared.kernel.TokenCount;
-import aiops.target.shared.kernel.WorkspaceId;
 import aiops.target.usage.fixture.InMemoryTransactions;
+import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuota;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
+import aiops.target.usage.quota.domain.WorkspaceId;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

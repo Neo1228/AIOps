@@ -1,11 +1,11 @@
 package aiops.target.toolruntime.execution.api;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.shared.web.HeaderNames;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

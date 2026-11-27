@@ -1,7 +1,6 @@
 package aiops.target.toolruntime.execution.application;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import aiops.target.shared.kernel.InvalidToolInputException;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.toolruntime.execution.domain.IdempotencyRecord;
@@ -10,6 +9,7 @@ import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.RegisteredTool;
 import aiops.target.toolruntime.tool.domain.ToolArguments;
 import aiops.target.toolruntime.tool.domain.ToolRegistry;

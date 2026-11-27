@@ -1,11 +1,11 @@
 package aiops.target.toolruntime.time.infrastructure;
 
-import aiops.target.shared.kernel.InvalidToolInputException;
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.toolruntime.tool.domain.InputProperty;
 import aiops.target.toolruntime.tool.domain.InputSchema;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.Tool;
 import aiops.target.toolruntime.tool.domain.ToolArguments;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;

@@ -1,4 +1,4 @@
-package aiops.target.shared.kernel;
+package aiops.target.usage.quota.domain;
 
 import java.util.Objects;
 

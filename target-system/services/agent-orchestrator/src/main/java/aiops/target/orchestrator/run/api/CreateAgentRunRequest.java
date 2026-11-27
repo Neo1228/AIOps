@@ -1,12 +1,12 @@
 package aiops.target.orchestrator.run.api;
 
+import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.run.domain.AgentRunRequest;
 import aiops.target.orchestrator.run.domain.ConversationId;
 import aiops.target.orchestrator.run.domain.InputMessage;
 import aiops.target.orchestrator.run.domain.MessageId;
 import aiops.target.orchestrator.run.domain.MessageRole;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
-import aiops.target.shared.kernel.AgentId;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;

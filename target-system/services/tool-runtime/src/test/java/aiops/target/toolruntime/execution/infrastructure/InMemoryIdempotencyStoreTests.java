@@ -3,9 +3,9 @@ package aiops.target.toolruntime.execution.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;

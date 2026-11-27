@@ -5,10 +5,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import aiops.target.shared.kernel.TokenCount;
-import aiops.target.shared.kernel.WorkspaceId;
 import aiops.target.usage.config.InMemoryApplicationConfiguration;
+import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuota;
+import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.quota.infrastructure.InMemoryTokenQuotaRepository;
 import java.time.Instant;
 import java.util.UUID;

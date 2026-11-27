@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
+import aiops.target.orchestrator.agent.domain.AgentId;
 import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
 import aiops.target.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
 import aiops.target.orchestrator.fixture.FixedClock;
@@ -39,7 +40,6 @@ import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository.H
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
-import aiops.target.shared.kernel.AgentId;
 import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;

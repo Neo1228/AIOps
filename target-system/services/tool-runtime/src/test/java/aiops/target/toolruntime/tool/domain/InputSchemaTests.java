@@ -3,7 +3,6 @@ package aiops.target.toolruntime.tool.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.kernel.InvalidToolInputException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.HashMap;

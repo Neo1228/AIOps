@@ -1,6 +1,6 @@
 package aiops.target.toolruntime.calculator.domain;
 
-import aiops.target.shared.kernel.InvalidToolInputException;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.function.Supplier;

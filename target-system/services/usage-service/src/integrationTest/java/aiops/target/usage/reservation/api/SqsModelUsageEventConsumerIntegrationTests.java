@@ -3,9 +3,9 @@ package aiops.target.usage.reservation.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import aiops.target.shared.kernel.TokenCount;
 import aiops.target.usage.TestWorkspaces;
 import aiops.target.usage.UsageDatabaseTest;
+import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.reservation.application.ModelUsageService;
 import aiops.target.usage.reservation.application.QuotaReservationService;
 import aiops.target.usage.reservation.application.ReserveQuotaCommand;

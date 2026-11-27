@@ -3,7 +3,7 @@ package aiops.target.toolruntime.time.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.kernel.InvalidToolInputException;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

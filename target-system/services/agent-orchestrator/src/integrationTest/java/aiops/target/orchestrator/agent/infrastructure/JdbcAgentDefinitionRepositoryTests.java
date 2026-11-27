@@ -3,7 +3,7 @@ package aiops.target.orchestrator.agent.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import aiops.target.orchestrator.OrchestratorDatabaseTest;
-import aiops.target.shared.kernel.AgentId;
+import aiops.target.orchestrator.agent.domain.AgentId;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

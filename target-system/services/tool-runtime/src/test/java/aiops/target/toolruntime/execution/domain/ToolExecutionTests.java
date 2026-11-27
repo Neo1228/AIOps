@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import aiops.target.shared.kernel.IllegalStatusTransitionException;
-import aiops.target.shared.kernel.ToolName;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;

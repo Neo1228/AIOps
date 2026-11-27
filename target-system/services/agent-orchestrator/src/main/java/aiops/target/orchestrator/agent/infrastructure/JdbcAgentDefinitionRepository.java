@@ -2,7 +2,7 @@ package aiops.target.orchestrator.agent.infrastructure;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
-import aiops.target.shared.kernel.AgentId;
+import aiops.target.orchestrator.agent.domain.AgentId;
 import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;

@@ -1,7 +1,5 @@
 package aiops.target.usage.quota.domain;
 
-import aiops.target.shared.kernel.TokenCount;
-import aiops.target.shared.kernel.WorkspaceId;
 import java.io.Serial;
 
 /** 잔여 토큰 부족에 의한 예약 거절. 정책 거절(QUOTA_EXCEEDED), 시스템 장애 아님. */

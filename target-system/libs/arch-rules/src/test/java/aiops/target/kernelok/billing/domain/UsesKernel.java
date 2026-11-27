@@ -1,4 +1,4 @@
-package aiops.kernelok.billing.domain;
+package aiops.target.kernelok.billing.domain;
 
 import aiops.target.shared.kernel.IdempotencyKey;
 

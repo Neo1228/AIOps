@@ -1,6 +1,5 @@
 package aiops.target.usage.quota.domain;
 
-import aiops.target.shared.kernel.WorkspaceId;
 import java.io.Serial;
 
 /** 쿼터 미등록 워크스페이스. */

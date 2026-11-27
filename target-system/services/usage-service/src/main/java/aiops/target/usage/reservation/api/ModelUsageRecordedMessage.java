@@ -1,7 +1,7 @@
 package aiops.target.usage.reservation.api;
 
-import aiops.target.shared.kernel.TokenCount;
-import aiops.target.shared.kernel.WorkspaceId;
+import aiops.target.usage.quota.domain.TokenCount;
+import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
 import aiops.target.usage.reservation.domain.EventId;
 import aiops.target.usage.reservation.domain.ModelInvocationId;

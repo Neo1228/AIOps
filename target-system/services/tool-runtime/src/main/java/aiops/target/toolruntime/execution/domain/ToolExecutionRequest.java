@@ -1,6 +1,6 @@
 package aiops.target.toolruntime.execution.domain;
 
-import aiops.target.shared.kernel.ToolName;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;

@@ -1,6 +1,6 @@
 package aiops.target.usage.reservation.application;
 
-import aiops.target.shared.kernel.TokenCount;
+import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.reservation.domain.ModelUsageRecorded;
 import aiops.target.usage.reservation.domain.ProcessedEventRepository;

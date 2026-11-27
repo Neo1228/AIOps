@@ -1,6 +1,5 @@
 package aiops.target.toolruntime.config;
 
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
@@ -9,6 +8,7 @@ import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocum
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
 import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.Tool;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import aiops.target.toolruntime.tool.domain.ToolRegistry;
 import java.time.Clock;
 import java.time.Duration;

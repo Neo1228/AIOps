@@ -1,4 +1,4 @@
-package aiops.target.shared.kernel;
+package aiops.target.toolruntime.tool.domain;
 
 /**
  * 툴 입력 오류: 스키마 불일치 또는 입력 의미 오류(0으로 나누기, 미지원 시간대). HTTP {@code 422 INVALID_TOOL_INPUT}.

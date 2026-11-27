@@ -5,8 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import aiops.target.shared.kernel.InvalidToolInputException;
-import aiops.target.shared.kernel.ToolName;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
@@ -16,7 +14,9 @@ import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.execution.domain.ToolExecutionStatus;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.RecordingTool;
+import aiops.target.toolruntime.tool.domain.ToolName;
 import aiops.target.toolruntime.tool.domain.ToolNotFoundException;
 import aiops.target.toolruntime.tool.domain.ToolRegistry;
 import java.time.Clock;

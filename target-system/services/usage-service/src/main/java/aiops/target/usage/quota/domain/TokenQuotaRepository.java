@@ -1,7 +1,5 @@
 package aiops.target.usage.quota.domain;
 
-import aiops.target.shared.kernel.TokenCount;
-import aiops.target.shared.kernel.WorkspaceId;
 import java.time.Instant;
 import java.util.Optional;
 

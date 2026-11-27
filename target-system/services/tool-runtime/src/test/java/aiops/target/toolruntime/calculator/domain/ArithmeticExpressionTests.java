@@ -3,7 +3,7 @@ package aiops.target.toolruntime.calculator.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.kernel.InvalidToolInputException;
+import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import java.math.BigDecimal;
 import java.util.Collections;
 import org.junit.jupiter.api.Test;

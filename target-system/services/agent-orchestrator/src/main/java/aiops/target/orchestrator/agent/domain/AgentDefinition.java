@@ -1,6 +1,5 @@
 package aiops.target.orchestrator.agent.domain;
 
-import aiops.target.shared.kernel.AgentId;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
