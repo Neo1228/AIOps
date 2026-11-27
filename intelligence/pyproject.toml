@@ -1,0 +1,42 @@
+[project]
+name = "incident-intelligence"
+version = "0.1.0"
+description = "Incident Intelligence: 실행 산출물 오류 Event 수집, 지문, 과거 Incident 검색, 담당자 검토"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]>=3.2",
+]
+
+[project.scripts]
+incident-intelligence = "incident_intelligence.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.20"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "incident_intelligence"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+# DB 통합 테스트는 make test-integration 전용 (Compose PostgreSQL 필요)
+addopts = "-m 'not integration'"
+markers = [
+    "integration: Compose PostgreSQL(localhost:5432, intelligence DB) 필요. 미연결 시 실패",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# 줄 길이는 ruff format 담당 (루트 ruff.toml과 동일)
+ignore = ["E501"]

@@ -62,7 +62,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary intel
 
 ##@ 종합
 
@@ -174,9 +174,11 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
 
-test-integration: ## DB 통합 테스트(Gradle integrationTest, Compose PostgreSQL). 선행: make up. make check 제외
+test-integration: ## DB 통합 테스트(Gradle integrationTest + intelligence pytest -m integration, Compose PostgreSQL). 선행: make up. make check 제외
 	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose PostgreSQL localhost:5432 필요)"
 	@$(GRADLE) integrationTest
+	@echo "==> test-integration: pytest -m integration — intelligence (intelligence DB 필요, 미연결 시 실패)"
+	@cd intelligence && uv run --locked pytest -q -m integration
 
 ##@ 로컬 환경
 
@@ -212,6 +214,14 @@ exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<
 exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복 시간, TRACES=infra/otel/output/traces.jsonl 시 원인 span 집계). RUNS="r-… r-…"
 	@test -n "$(RUNS)" || { echo "RUNS 필요: make exp-summary RUNS=\"r-YYYYMMDD-xxxx …\"" >&2; exit 2; }
 	$(EXP).analysis $(RUNS) $(if $(TRACES),--traces $(TRACES))
+
+##@ Incident Intelligence (선행: make up. make check 제외)
+
+INTEL := uv run --project intelligence --locked python -m incident_intelligence
+
+intel: ## 분석 CLI 실행. ARGS="ingest --runs-dir experiments/runs --run-id r-…" | "classify --method a2" | "export --method a2 --out …"
+	@test -n "$(ARGS)" || { echo "ARGS 필요: make intel ARGS=\"classify --method a2\"" >&2; exit 2; }
+	$(INTEL) $(ARGS)
 
 ##@ 저장소 설정
 

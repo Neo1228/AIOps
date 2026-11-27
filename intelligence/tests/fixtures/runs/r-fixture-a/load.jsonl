@@ -1,0 +1,4 @@
+{"ts": "2026-11-27T14:00:30.444+00:00", "window": "w1", "status": 201, "latency_ms": 956.7, "error_code": null, "request_id": "f5907652-855f-437f-a63f-c75536883972", "lag_ms": 3.0}
+{"ts": "2026-11-27T14:01:01.441+00:00", "window": "w4", "status": 504, "latency_ms": 2180.8, "error_code": "UPSTREAM_TIMEOUT", "request_id": "c2c6bc70-7c8c-46aa-9b1f-a5634e1ab192", "lag_ms": 0.5}
+{"ts": "2026-11-27T14:01:02.442+00:00", "window": "w4", "status": 504, "latency_ms": 2085.0, "error_code": "UPSTREAM_TIMEOUT", "request_id": "d4718232-26f2-4eb6-b78a-3f1a9f97aa80", "lag_ms": 1.0}
+{"ts": "2026-11-27T12:36:39.529+00:00", "window": "w3", "status": 400, "latency_ms": 38.6, "error_code": "INVALID_MESSAGE", "request_id": "c446e123-f153-4536-a183-3b7184b302e1", "lag_ms": 1.3}

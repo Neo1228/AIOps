@@ -1,0 +1,2 @@
+llm-provider-1  | 2026-11-27T14:00:31.143405049Z INFO:     172.26.0.8:43126 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+llm-provider-1  | 2026-11-27T14:00:31.852642232Z INFO:     172.26.0.8:43126 - "POST /v1/chat/completions HTTP/1.1" 200 OK

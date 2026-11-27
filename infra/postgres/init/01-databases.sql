@@ -13,3 +13,8 @@ REVOKE ALL ON DATABASE orchestrator FROM PUBLIC;
 CREATE USER usage WITH PASSWORD 'usage';
 CREATE DATABASE usage OWNER usage;
 REVOKE ALL ON DATABASE usage FROM PUBLIC;
+
+-- Incident Intelligence 저장소 (target 밖 분석 시스템, ADR-0013)
+CREATE USER intelligence WITH PASSWORD 'intelligence';
+CREATE DATABASE intelligence OWNER intelligence;
+REVOKE ALL ON DATABASE intelligence FROM PUBLIC;
