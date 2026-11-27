@@ -1,0 +1,3 @@
+# hadolint 설정. 규칙 예외는 사유와 함께 여기에만 추가
+failure-threshold: warning
+ignored: []

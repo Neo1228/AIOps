@@ -1,0 +1,10 @@
+# pyproject.toml 프로젝트 밖 Python 파일(tools/ 등) 기준. 프로젝트는 각자 [tool.ruff] 설정 사용
+line-length = 110
+target-version = "py312"
+# 원본 동기화 대상(수정 금지): tools/korean-noun-style/README.md
+extend-exclude = ["tools/korean-noun-style/check.py"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+# 줄 길이는 ruff format이 담당. 줄바꿈 불가한 긴 정규식·메시지 문자열 허용
+ignore = ["E501"]

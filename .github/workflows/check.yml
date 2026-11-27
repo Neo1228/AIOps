@@ -1,0 +1,36 @@
+# 품질 게이트: make check(lint + test). 게이트 목록: docs/guides/quality-gates.md
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      # setup-uv는 메이저 태그(v10) 미제공 → 전체 버전 고정
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: make check
+        run: make check

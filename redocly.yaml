@@ -1,0 +1,22 @@
+# Redocly CLI 설정. 대상: contracts/http/*.openapi.yaml
+# 기준: recommended + docs/guides/design-conventions.md §5.2(HTTP API). 조정 사유는 규칙마다 주석
+extends:
+  - recommended
+
+rules:
+  # 로컬 격리 실험 환경 전용 내부 API. 인증 미도입 설계(docs/architecture/target-system.md)
+  security-defined: "off"
+  # 내부 계약, 외부 배포 대상 아님
+  info-license: "off"
+  # 로컬 격리 실험 환경 전용, 모든 포트 127.0.0.1 바인딩(infra/compose.yaml). 서버 주소 localhost 허용
+  no-server-example.com: "off"
+  # §5.2: 경로는 /v1/<복수 명사, kebab-case>
+  paths-kebab-case: error
+  # §5.2: JSON 필드 snake_case
+  rule/schema-properties-snake-case:
+    subject:
+      type: SchemaProperties
+    assertions:
+      casing: snake_case
+    message: "JSON 필드는 snake_case(design-conventions §5.2)"
+    severity: error

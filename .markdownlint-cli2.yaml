@@ -1,0 +1,24 @@
+# markdownlint-cli2 설정. 대상 목록은 make lint-md가 전달(.gitignore 반영)
+# 규칙 예외는 사유와 함께 여기에만 추가(docs/guides/quality-gates.md "오탐 처리")
+config:
+  default: true
+  # 한국어 문장·표 한 줄이 길어지는 구조. 줄 길이 제한 미적용
+  MD013: false
+  # 표 칸 정렬(파이프 위치) 강제 미적용. 한글 폭 차이로 정렬 유지 불가
+  MD060: false
+  # 표 안 줄바꿈용 <br>, 접기용 <details>·<summary>만 허용
+  MD033:
+    allowed_elements: [br, details, summary]
+  # 첫 줄 H1 강제 미적용. 에이전트 명령·규칙 파일(front matter + 본문), CLAUDE.md(@AGENTS.md 포함 지시)
+  MD041: false
+  # 같은 이름 제목은 형제 제목끼리만 금지(ADR·보고서 템플릿의 반복 절 허용)
+  MD024:
+    siblings_only: true
+
+ignores:
+  # 원본 기획서. 수정 금지(AGENTS.md R7), 장 제목마다 H1 사용
+  - "docs/PROJECT.md"
+  - "**/node_modules/**"
+  - "**/.venv/**"
+  - "**/build/**"
+  - "experiments/runs/**"

@@ -1,0 +1,208 @@
+# AIOps 품질 게이트
+# 게이트 목록·추가 절차·오탐 처리: docs/guides/quality-gates.md
+# GNU Make 3.81(macOS 기본) ~ 4.x(ubuntu CI) 공용. 저장소 루트에서 실행
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+# ── 도구 버전(이 블록에서만 고정) ─────────────────────────────────────────
+# Python 프로젝트의 ruff·pytest 버전은 각 프로젝트 uv.lock 기준
+RUFF_VERSION          := 0.17.6
+SHELLCHECK_PY_VERSION := 0.11.0.1
+YAMLLINT_VERSION      := 1.38.0
+MARKDOWNLINT_VERSION  := 0.24.2
+REDOCLY_VERSION       := 2.84.0
+HADOLINT_VERSION      := v2.15.1
+ACTIONLINT_VERSION    := 1.7.12
+
+# ── 경로·명령 ────────────────────────────────────────────────────────────
+TARGET_SYSTEM := target-system
+COMPOSE       := docker compose -f infra/compose.yaml
+GRADLE        := cd $(TARGET_SYSTEM) && ./gradlew --console=plain -q
+UVX_RUFF      := uvx ruff@$(RUFF_VERSION)
+BUNX          := bunx --bun
+KNS           := python3 tools/korean-noun-style/check.py
+HASH          := \#
+KNS_ALLOW     := $(shell sed -e 's/$(HASH).*//' -e 's/[[:space:]]//g' -e '/^$$/d' tools/korean-noun-style/allow.txt 2>/dev/null | paste -sd, -)
+KNS_FLAGS     := $(if $(KNS_ALLOW),--allow $(KNS_ALLOW))
+# 로컬 설치본 우선, 없으면 고정 버전
+SHELLCHECK    := $(or $(shell command -v shellcheck 2>/dev/null),uvx --from shellcheck-py==$(SHELLCHECK_PY_VERSION) shellcheck)
+
+# ── 대상 파일 선택 ───────────────────────────────────────────────────────
+# 저장소 파일 목록: git 작업 트리면 추적 + 미추적(.gitignore 제외), 아니면 find(빌드·캐시 제외)
+LIST_FILES = { if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
+	  git ls-files --cached --others --exclude-standard; \
+	else \
+	  find . \( -name .git -o -name .venv -o -name node_modules -o -name build -o -name .gradle \
+	    -o -name .pytest_cache -o -name .ruff_cache -o -name __pycache__ -o -path ./experiments/runs \) -prune \
+	    -o -type f -print | sed 's|^\./||'; \
+	fi; } | sort -u | while IFS= read -r f; do [ -f "$$f" ] && printf '%s\n' "$$f"; done
+# STAGED=1: 스테이징 파일만 / FILES="a b": 그 목록만 / 둘 다 없음: 저장소 전체
+SOURCE_FILES = if [ -n "$(STAGED)" ]; then git diff --cached --name-only --diff-filter=ACMR; \
+	elif [ -n "$(strip $(FILES))" ]; then printf '%s\n' $(FILES); else $(LIST_FILES); fi
+# $(call files,<포함 ERE>[,<제외 ERE>]): 저장소 전체에서 선택
+files = { { $(LIST_FILES); } | grep -E '$(1)' | grep -Ev '$(if $(2),$(2),^$$)' || true; }
+# $(call pick,<포함 ERE>[,<제외 ERE>]): STAGED·FILES 반영 선택
+pick = { { $(SOURCE_FILES); } | grep -E '$(1)' | grep -Ev '$(if $(2),$(2),^$$)' || true; }
+# pyproject.toml 프로젝트 디렉터리
+PY_PROJECTS = $(call files,$(PYPROJECT_RE)) | sed -e 's|/[^/]*$$||' -e 's|^pyproject\.toml$$|.|'
+# 어느 pyproject.toml 프로젝트에도 속하지 않는 Python 파일(루트 ruff.toml 적용)
+LOOSE_PY = projs=$$($(PY_PROJECTS) | tr '\n' ' '); $(call files,\.py$$) | awk -v p="$$projs" \
+	'BEGIN { n = split(p, a, " ") } { for (i = 1; i <= n; i++) if (a[i] == "." || index($$0, a[i] "/") == 1) next; print }'
+# $(call no_docker,<게이트>): 로컬은 경고 후 건너뜀, CI는 실패
+no_docker = if [ -n "$$CI" ]; then echo "  실패: docker 미설치 — CI에서 $(1) 생략 불가" >&2; exit 1; \
+	else echo "  SKIP: docker 미설치 — $(1) 미실행(로컬 한정, CI에서는 실패)"; fi
+
+DOC_RE        := ^(AGENTS|README)\.md$$|^(docs|\.omp|contracts|infra|experiments|evaluation|intelligence|target-system|tools)/.*\.md$$
+DOC_EXCL_RE   := ^docs/PROJECT\.md$$
+MD_RE         := \.md$$
+SHELL_RE      := \.sh$$|^\.githooks/[^/]+$$
+YAML_RE       := \.ya?ml$$
+PYPROJECT_RE  := (^|/)pyproject\.toml$$
+OPENAPI_RE    := ^contracts/http/[^/]+\.openapi\.ya?ml$$
+DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
+WORKFLOW_RE   := ^\.github/workflows/[^/]+\.ya?ml$$
+
+.PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
+	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions \
+	test-guardrails test-java test-py
+
+##@ 종합
+
+help: ## 명령 목록
+	@awk 'BEGIN { FS = ":.*## " } \
+	  /^##@ / { printf "\n%s\n", substr($$0, 5); next } \
+	  /^[a-zA-Z_-]+:.*## / { printf "  %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@echo
+	@echo "  변수: STAGED=1(스테이징 파일만), FILES=\"a.md b.sh\"(지정 파일만) — lint-docs·lint-shell·lint-md 적용"
+
+check: lint test ## 전체 검사(lint + test). 완료 조건
+	@echo "check: OK"
+
+lint: lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions ## 모든 lint-* (실패 전체 보기: make -k lint)
+
+test: test-guardrails test-java test-py ## 모든 test-*
+
+fmt: ## 자동 정렬(Spotless + ruff format)
+	@echo "==> fmt: Spotless(spotlessApply) — $(TARGET_SYSTEM)"
+	@$(GRADLE) spotlessApply
+	@set -e; for dir in $$($(PY_PROJECTS)); do \
+	  echo "==> fmt: ruff format(uv.lock 버전) — $$dir"; \
+	  (cd "$$dir" && uv run --locked ruff format .); \
+	done
+	@py=$$($(LOOSE_PY)); \
+	echo "==> fmt: ruff format $(RUFF_VERSION) — pyproject.toml 밖 Python $$(echo $$py | wc -w | tr -d ' ')개(ruff.toml)"; \
+	[ -z "$$py" ] || $(UVX_RUFF) format --force-exclude $$py
+
+pre-commit: ## 커밋 전 빠른 검사(.githooks/pre-commit에서 호출)
+	@if [ -x tools/git-identity.sh ]; then echo "==> git-identity: 커밋 작성자 확인"; tools/git-identity.sh check; fi
+	@$(MAKE) --no-print-directory lint-guardrails
+	@$(MAKE) --no-print-directory lint-docs lint-shell STAGED=1
+
+##@ 정적 검사
+
+guardrails: lint-guardrails ## lint-guardrails 별칭(AGENTS.md 표기)
+
+lint-guardrails: ## 규칙 검사(AGENTS.md R2 R4 R7)
+	@echo "==> lint-guardrails: python3 tools/guardrails/guardrails.py"
+	@python3 tools/guardrails/guardrails.py
+
+lint-java: ## Java 형식(Spotless, palantir-java-format)
+	@echo "==> lint-java: Spotless spotlessCheck — $(TARGET_SYSTEM)/**"
+	@$(GRADLE) spotlessCheck
+
+lint-py: ## Python 린트·형식(ruff). pyproject.toml 프로젝트 자동 탐색
+	@rc=0; for dir in $$($(PY_PROJECTS)); do \
+	  echo "==> lint-py: ruff check + format --check(uv.lock 버전) — $$dir"; \
+	  (cd "$$dir" && uv run --locked ruff check . && uv run --locked ruff format --check .) || rc=1; \
+	done; \
+	py=$$($(LOOSE_PY)); \
+	echo "==> lint-py: ruff $(RUFF_VERSION) check + format --check — pyproject.toml 밖 Python $$(echo $$py | wc -w | tr -d ' ')개(ruff.toml)"; \
+	if [ -n "$$py" ]; then \
+	  { $(UVX_RUFF) check --force-exclude $$py && $(UVX_RUFF) format --check --force-exclude $$py; } || rc=1; \
+	fi; \
+	exit $$rc
+
+lint-shell: ## 셸 스크립트(shellcheck): *.sh, .githooks/*
+	@files=$$($(call pick,$(SHELL_RE))); \
+	echo "==> lint-shell: shellcheck($(SHELLCHECK)) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	[ -z "$$files" ] || $(SHELLCHECK) $$files
+
+lint-yaml: ## YAML(yamllint, .yamllint.yaml)
+	@files=$$($(call files,$(YAML_RE))); \
+	echo "==> lint-yaml: yamllint $(YAMLLINT_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	[ -z "$$files" ] || uvx yamllint@$(YAMLLINT_VERSION) -c .yamllint.yaml $$files
+
+lint-md: ## Markdown 구조(markdownlint-cli2, .markdownlint-cli2.yaml)
+	@files=$$($(call pick,$(MD_RE))); \
+	echo "==> lint-md: markdownlint-cli2 $(MARKDOWNLINT_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	[ -z "$$files" ] || $(BUNX) markdownlint-cli2@$(MARKDOWNLINT_VERSION) $$files
+
+lint-docs: ## 한국어 문서 문체(korean-noun-style). docs/PROJECT.md 제외
+	@files=$$($(call pick,$(DOC_RE),$(DOC_EXCL_RE))); \
+	echo "==> lint-docs: korean-noun-style(tools/korean-noun-style) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	[ -z "$$files" ] || $(KNS) $(KNS_FLAGS) $$files
+
+lint-openapi: ## HTTP 계약(Redocly CLI, redocly.yaml): contracts/http/*.openapi.yaml
+	@files=$$($(call files,$(OPENAPI_RE))); \
+	echo "==> lint-openapi: @redocly/cli $(REDOCLY_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	[ -z "$$files" ] || REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true \
+	  $(BUNX) @redocly/cli@$(REDOCLY_VERSION) lint --config redocly.yaml $$files
+
+lint-docker: ## Dockerfile(hadolint, .hadolint.yaml)
+	@files=$$($(call files,$(DOCKERFILE_RE))); \
+	echo "==> lint-docker: hadolint $(HADOLINT_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	if [ -z "$$files" ]; then exit 0; \
+	elif command -v hadolint >/dev/null 2>&1; then hadolint --config .hadolint.yaml $$files; \
+	elif docker info >/dev/null 2>&1; then \
+	  docker run --rm -v "$$PWD:/work:ro" -w /work hadolint/hadolint:$(HADOLINT_VERSION) \
+	    hadolint --config .hadolint.yaml $$files; \
+	else $(call no_docker,lint-docker); fi
+
+lint-actions: ## GitHub Actions 워크플로(actionlint)
+	@files=$$($(call files,$(WORKFLOW_RE))); \
+	echo "==> lint-actions: actionlint $(ACTIONLINT_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
+	if [ -z "$$files" ]; then exit 0; \
+	elif command -v actionlint >/dev/null 2>&1; then actionlint $$files; \
+	elif docker info >/dev/null 2>&1; then \
+	  docker run --rm -v "$$PWD:/repo:ro" -w /repo rhysd/actionlint:$(ACTIONLINT_VERSION) -color $$files; \
+	else $(call no_docker,lint-actions); fi
+
+##@ 테스트
+
+test-guardrails: ## 규칙 검사기 자체 테스트
+	@echo "==> test-guardrails: unittest — tools/guardrails"
+	@python3 -m unittest discover -s tools/guardrails -q
+
+test-java: ## Gradle 전체 테스트(ArchUnit 포함)
+	@echo "==> test-java: gradlew test — $(TARGET_SYSTEM)"
+	@$(GRADLE) test
+
+test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝트 자동 탐색
+	@rc=0; for dir in $$($(PY_PROJECTS)); do \
+	  if [ ! -d "$$dir/tests" ]; then echo "==> test-py: tests/ 부재 — $$dir 생략"; continue; fi; \
+	  echo "==> test-py: pytest(uv.lock 버전) — $$dir"; \
+	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
+	done; exit $$rc
+
+##@ 로컬 환경
+
+up: ## 로컬 실험 환경 시작(infra/compose.yaml)
+	$(COMPOSE) up -d --build --wait
+
+down: ## 로컬 실험 환경 종료(볼륨 유지)
+	$(COMPOSE) down
+
+logs: ## 로컬 실험 환경 로그
+	$(COMPOSE) logs -f --tail=100
+
+##@ 저장소 설정
+
+hooks: ## git 훅 경로 설정(.githooks)
+	git config core.hooksPath .githooks
+	@echo "훅 경로: .githooks"
+
+git-identity: ## 이 저장소의 커밋 작성자 설정
+	tools/git-identity.sh configure
+
+approve-spec: ## (사용자 전용) docs/PROJECT.md 변경 승인
+	@python3 tools/guardrails/guardrails.py --approve-spec
