@@ -1,0 +1,248 @@
+# 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (AIP)
+
+> 근거: ADR-0002. 장애 재현용 실험 대상. 실험에 필요한 범위만 구현 (AGENTS.md R1).
+> 이름 출처: `docs/guides/naming-reference.md` (상태·오류·관측 이름의 업계 용어 대조).
+
+| 용어 | 범위 |
+| --- | --- |
+| **AIOps** | 프로젝트 전체 (저장소) |
+| **AIP** | 장애 대상 시스템 (`target-system/`, 이 문서) |
+| **Incident Intelligence** | 장애 분석 시스템 (`intelligence/`) |
+
+문서·코드에서 세 용어 혼용 금지.
+
+## 1. 구성
+
+```mermaid
+flowchart LR
+    user[Load Generator] -->|POST /v1/conversations/{id}/messages| chat[chat-api :8080<br/>엣지]
+    chat -->|POST /v1/agent-runs| orch[agent-orchestrator :8081<br/>오케스트레이션 사가]
+    orch -->|POST /v1/quota-reservations| usage[usage-service :8083]
+    orch -->|POST /v1/model-invocations| lgw[llm-gateway :8082]
+    orch -->|POST /v1/tool-executions| tools[tool-runtime :8084]
+    lgw -->|POST /v1/chat/completions| llm[llm-provider :8090<br/>제공자 프록시 + 장애 주입]
+    llm -->|OpenAI 호환 API| ollama[(Ollama :11434<br/>호스트 로컬 모델)]
+    lgw -. ModelUsageRecorded .-> sqs[[SQS model-usage-events<br/>Floci :4566]]
+    sqs -. consume .-> usage
+    chat --- chatdb[(chat DB)]
+    orch --- orchdb[(orchestrator DB)]
+    usage --- usagedb[(usage DB)]
+    lgw -. 설정 .-> ssm[[SSM Parameter Store<br/>Floci :4566]]
+    orch -. 설정 .-> ssm
+    usage -. 설정 .-> ssm
+```
+
+| 구성 요소 | 책임 | 소유 데이터 | 책임 밖 |
+| --- | --- | --- | --- |
+| `chat-api` | 엣지/BFF. 워크스페이스·대화·메시지 API, 입력 검증, 멱등성(Idempotency-Key) | chat DB: 대화, 메시지 | 에이전트 로직, LLM 직접 호출 |
+| `agent-orchestrator` | Agent Run 실행. 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정/보상. Run·Step 상태 머신 | orchestrator DB: 에이전트 정의, Agent Run, Agent Step | 토큰 계산, 툴 구현 |
+| `llm-gateway` | LLM 게이트웨이. 모델 별칭 → 배포 라우팅, 제공자 호출(timeout·재시도), 토큰 사용량 측정, 사용량 이벤트 발행 | 미보유 (설정은 SSM) | 쿼터 판단 |
+| `usage-service` | 워크스페이스 토큰 쿼터. 예약·확정·해제, 사용량 이벤트 소비 | usage DB: 쿼터, 예약, 처리 이벤트 ID | 요청 흐름 조율 |
+| `tool-runtime` | 툴 레지스트리와 실행. 허용 목록, 입력 스키마 검증, 실행 timeout. 실제 동작 툴: `calculator`(산술식 계산), `knowledge_search`(번들 문서 키워드 검색), `current_time` | 미보유 (문서 묶음은 이미지에 포함) | 툴 사용 판단 (오케스트레이터 담당) |
+| `llm-provider` | 외부 LLM 제공자 API. 모델 매핑(`model_aliases`), 결정성 기본값(temperature 0, seed) 주입, 장애 주입 Admin API. 실제 추론은 호스트 Ollama(업스트림)에 전달 (ADR-0003) | 메모리(장애 주입 상태) | 프롬프트 가공 |
+| Ollama (호스트) | 로컬 모델 실행. 모델 별칭 `aip-chat-small` → 업스트림 모델 `qwen2.5:1.5b`, `aip-chat-large` → `qwen2.5:3b` (초기값) | 모델 파일 | — |
+| PostgreSQL | 서비스별 DB (RDS 역할). **다른 서비스 DB 접근 금지** | — | — |
+| Floci | AWS 에뮬레이터. Phase 0 사용 범위는 SQS, SSM | — | — |
+
+| 구성 요소 | 포트 |
+| --- | --- |
+| chat-api | 8080 |
+| agent-orchestrator | 8081 |
+| llm-gateway | 8082 |
+| usage-service | 8083 |
+| tool-runtime | 8084 |
+| llm-provider | 8090 |
+| Floci | 4566 |
+| PostgreSQL | 5432 |
+| Ollama (호스트) | 11434 |
+
+컨테이너 포트는 전부 `127.0.0.1` 한정 바인딩.
+
+## 2. 분산 구조 원칙
+
+| 원칙 | 적용 |
+| --- | --- |
+| 서비스별 DB | chat, orchestrator, usage DB 분리. 다른 서비스 데이터는 API·이벤트로만 획득 |
+| 계약 우선 | HTTP API는 `contracts/http/*.openapi.yaml`, 이벤트는 `contracts/events/*.schema.json`에 먼저 정의 후 구현. 하위 호환 단절 시 버전 상향 (`/v2`, `.v2.schema.json`) |
+| 오케스트레이션 사가 | 다단계 흐름(에이전트 루프)은 `agent-orchestrator`의 상태 머신이 조율, 실패 시 보상(쿼터 해제) 실행 |
+| 코레오그래피는 부수 효과 한정 | 사용량 기록처럼 요청 경로가 기다리지 않는 일은 이벤트(SQS)로 위임 |
+| 모든 원격 호출에 명시적 timeout | 하위 호출 timeout < 상위 호출 timeout (timeout 예산, deadline 전파). 값은 SSM 설정 |
+| 재시도는 멱등 호출 한정 | 횟수 제한 + 지수 백오프 + 지터. 생성 요청은 `Idempotency-Key`로 멱등 처리 |
+| 멱등 소비자 | 이벤트는 `event_id` 기준 1회 처리 (DB unique 제약). SQS 중복 전달 전제 |
+| 결과 불명 상태 인정 | timeout·응답 유실은 실패가 아닌 `OUTCOME_UNKNOWN`. 대사(reconcile)로 확정 |
+| 하위 호출별 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리. 한 하위 서비스 지연이 다른 호출의 커넥션을 점유하지 않는 구조 |
+| 컨텍스트 전파 | W3C `traceparent`를 모든 HTTP 호출과 SQS 메시지 속성으로 전파. `workspace_id`는 baggage로 전파 |
+| DB 트랜잭션 안 원격 호출 금지 | 트랜잭션 범위는 상태 전이 저장까지, 원격 호출은 트랜잭션 밖. 의도적 위반은 장애 주입 메커니즘 한정 |
+
+## 3. 핵심 흐름: 메시지 1건 = Agent Run 1건
+
+동기 경로 (사용자 대기)
+
+| 순서 | 동작 | 결과·오류 |
+| --- | --- | --- |
+| 1 | `chat-api`의 메시지 검증·저장 | 사용자 메시지 `ACCEPTED`, 어시스턴트 메시지 `IN_PROGRESS`. 입력 오류 `400 INVALID_MESSAGE` |
+| 2 | `chat-api` → `agent-orchestrator`: Agent Run 생성·실행 | Run `QUEUED` |
+| 3 | 오케스트레이터 → `usage-service`: 예상 토큰만큼 쿼터 예약 | 부족 시 Run `REJECTED`, 엣지 `429 QUOTA_EXCEEDED` |
+| 4 | 오케스트레이터 → `llm-gateway` → LLM 제공자: 모델 호출 | Step `MODEL_CALL` |
+| 5 | 모델의 툴 호출 요청 시 오케스트레이터 → `tool-runtime`, 결과 첨부 후 4로 복귀 | Step `TOOL_CALL`. `max_steps` 초과 시 Run `INCOMPLETE` |
+| 6 | 최종 응답 수신 시 쿼터 확정(`capture`) | Run `COMPLETED`. 실패 시 쿼터 해제(`release`, 보상) |
+| 7 | `chat-api`의 어시스턴트 메시지 저장·응답 | 메시지 `COMPLETED` |
+
+비동기 경로
+
+| 순서 | 동작 | 비고 |
+| --- | --- | --- |
+| 8 | `llm-gateway`가 호출마다 `ModelUsageRecorded` 이벤트를 SQS에 발행 | Phase 0은 직접 발행. 발행 유실은 Phase 5에서 Outbox로 대응 |
+| 9 | `usage-service`의 이벤트 소비, 예약에 실제 사용량 가산 | `event_id`로 중복 차단 |
+
+**하위 장애의 엣지 증상 동일.** usage-service 지연과 LLM 제공자 지연 모두 chat-api 응답은 `504 UPSTREAM_TIMEOUT`.
+
+## 4. 도메인 용어
+
+| 소유 서비스 | 용어 | 뜻 | 코드 이름 |
+| --- | --- | --- | --- |
+| 공통 | 워크스페이스 | 쿼터·과금 단위인 고객 조직 | `WorkspaceId` |
+| chat-api | 대화 | 사용자와 어시스턴트 간 메시지 묶음 | `Conversation`, `ConversationId` |
+| chat-api | 메시지 | 대화 안의 발화 하나. 역할 `USER`, `ASSISTANT` | `Message`, `MessageId`, `MessageRole` |
+| orchestrator | 에이전트 정의 | 사용 모델, 허용 툴, 최대 스텝 수, 시스템 프롬프트 | `AgentDefinition`, `AgentId` |
+| orchestrator | 에이전트 실행 | 메시지 하나에 응답하는 에이전트 실행 1회 | `AgentRun`, `AgentRunId` |
+| orchestrator | 에이전트 스텝 | 실행 안의 단계 하나. 종류 `MODEL_CALL`, `TOOL_CALL` | `AgentStep`, `AgentStepKind` |
+| llm-gateway | 모델 별칭 | 클라이언트 노출 모델 이름 (`aip-chat-small`). 요청 필드 `model` | — |
+| llm-gateway | 모델 배포 | 모델 별칭, 제공자 엔드포인트, 업스트림 모델의 묶음 | `ModelDeployment` |
+| llm-gateway | 모델 호출 | 제공자 호출 시도 하나 | `ModelInvocation`, `ModelInvocationId` |
+| tool-runtime | 툴 정의 | 이름, 입력 스키마, timeout | `ToolDefinition`, `ToolName` |
+| tool-runtime | 툴 실행 | 툴 실행 시도 하나 | `ToolExecution` |
+| usage-service | 토큰 쿼터 | 워크스페이스의 기간 내 토큰 한도와 사용량 | `TokenQuota` |
+| usage-service | 쿼터 예약 | Agent Run 하나를 위해 확보한 토큰 | `QuotaReservation`, `ReservationId` |
+| usage-service | 확정 | 예약 중 실제 사용량 확정 + 잔여 토큰 반환 (Stripe partial capture 대응) | `capture`, `CAPTURED` |
+| 공통 | 토큰 수 | 0 이상의 토큰 개수 | `TokenCount` |
+| 이벤트 | 모델 사용량 기록 | 모델 호출 하나의 실제 토큰 사용량 | `ModelUsageRecorded` |
+
+## 5. 상태 모델
+
+규칙: `docs/guides/design-conventions.md` §4. 상태 값 출처: `docs/guides/naming-reference.md` §3.
+
+### AgentRun (agent-orchestrator) — 오케스트레이션 사가 상태
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED
+    QUEUED --> REJECTED: 쿼터 부족 (정책 거절)
+    QUEUED --> QUOTA_RESERVED
+    QUEUED --> FAILED: usage 호출 실패
+    QUOTA_RESERVED --> IN_PROGRESS
+    QUOTA_RESERVED --> FAILED: 실행 시작 전 오류 → 보상(쿼터 해제)
+    IN_PROGRESS --> IN_PROGRESS: 스텝 추가 (MODEL_CALL / TOOL_CALL)
+    IN_PROGRESS --> COMPLETED: 최종 응답 + 확정
+    IN_PROGRESS --> INCOMPLETE: max_steps 초과 → 실제 사용량 확정
+    IN_PROGRESS --> FAILED: 하위 오류 → 보상(쿼터 해제)
+    IN_PROGRESS --> OUTCOME_UNKNOWN: 모델 호출 timeout·응답 유실
+    OUTCOME_UNKNOWN --> COMPLETED: 대사 결과 성공
+    OUTCOME_UNKNOWN --> FAILED: 대사 결과 실패 → 보상
+    QUEUED --> CANCELLED
+    QUOTA_RESERVED --> CANCELLED: → 보상
+    IN_PROGRESS --> CANCELLED: → 보상
+    REJECTED --> [*]
+    COMPLETED --> [*]
+    INCOMPLETE --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
+
+| 항목 | 규칙 |
+| --- | --- |
+| `INCOMPLETE` | 한도 도달 종료. 시스템 장애와 구분. `incomplete_reason=MAX_STEPS_EXCEEDED`, 보상은 해제(release) 대신 실제 사용량 확정(capture). 근거: OpenAI Responses `incomplete` + `incomplete_details.reason` |
+| `FAILED` | 시스템 장애. `error`(`code`, `message`) 기록, DB·로그 키 `error_code` |
+| `REJECTED` | 정책 거절. 시스템 장애와 구분 |
+| 보상 실패 | `compensation_pending=true` 플래그 대신 별도 상태 `COMPENSATION_FAILED` 추가로 확장 (boolean 플래그 금지, design-conventions §4) |
+
+### AgentStep (agent-orchestrator)
+
+`IN_PROGRESS → COMPLETED | FAILED | TIMED_OUT`. 재시도 시 기존 스텝 상태 불변, 새 스텝 생성.
+
+### Message (chat-api)
+
+사용자 메시지: `ACCEPTED`. 어시스턴트 메시지: `IN_PROGRESS → COMPLETED | FAILED`.
+
+### QuotaReservation (usage-service)
+
+```mermaid
+stateDiagram-v2
+    [*] --> RESERVED
+    RESERVED --> CAPTURED: 확정 (실제 사용량 확정, 잔여 토큰 반환)
+    RESERVED --> RELEASED: 보상 (전량 반환)
+    RESERVED --> EXPIRED: 만료 시각 경과
+    CAPTURED --> [*]
+    RELEASED --> [*]
+    EXPIRED --> [*]
+```
+
+확정 이후 도착한 `ModelUsageRecorded`는 예약 대신 쿼터 사용량에 직접 가산 (처리 규칙은 P0에서 테스트로 고정).
+
+### ModelInvocation (llm-gateway), ToolExecution (tool-runtime)
+
+`IN_PROGRESS → COMPLETED | FAILED | TIMED_OUT` (`InvocationStatus` 공용). Phase 0은 저장 없이 span·로그로만 기록.
+
+## 6. 기획서 대응
+
+### 비즈니스 생명주기 (PROJECT.md §4.2)
+
+| PROJECT.md §4.2 단계 | AIP | 서비스 | 발생 가능 문제 |
+| --- | --- | --- | --- |
+| 주문 요청 | 메시지 접수 | chat-api | 잘못된 입력(빈 메시지, 길이 초과, 없는 에이전트), 중복 전송 |
+| 재고 확보 | 토큰 쿼터 예약 | usage-service | 같은 워크스페이스 동시 요청의 Lock 경합, 쿼터 소진 |
+| 결제 요청 | LLM 제공자 호출 | llm-gateway | Timeout, 응답 유실 |
+| 결제 확인 | 모델 응답 반영, 툴 실행 | orchestrator, tool-runtime | 중복 응답, 툴 실패, 상태 불일치 |
+| 주문 확정 | Run 완료, 쿼터 확정 | orchestrator, usage-service | 트랜잭션 실패, 이벤트 중복 전달 |
+| 주문 취소 | 진행 중 Run 취소 | orchestrator | 동시 취소, 상태 충돌 |
+| 결제 취소 | 쿼터 예약 해제 | usage-service | 부분 실패 |
+| 보상 처리 | 만료 예약 정리, 결과 불명 Run 대사 | usage-service, orchestrator | 재시도 실패, 중복 보상 |
+
+### 장애 시나리오 (PROJECT.md §4.3)
+
+| ID | AIP 재현 방법 | 원인 위치 | 엣지(chat-api) 증상 |
+| --- | --- | --- | --- |
+| S01 | 빈 메시지, 길이 초과, 없는 에이전트 지정 | chat-api | `400 INVALID_MESSAGE` |
+| S02 | 쿼터 소진 워크스페이스의 메시지 | usage-service | `429 QUOTA_EXCEEDED` |
+| S03 | usage-service DB 커넥션 풀 고갈 | usage-service | `504 UPSTREAM_TIMEOUT` |
+| S04 | 같은 워크스페이스 쿼터 행 동시 예약 (row lock 경합) | usage-service | 지연 증가, 일부 `504` |
+| S05 | 인덱스 없는 사용량 집계 쿼리 | usage-service | 지연 증가 |
+| S06 | LLM 제공자 응답 지연 | llm-provider | `504 UPSTREAM_TIMEOUT` |
+| S07 | 제공자의 처리 후 응답 폐기 | llm-provider | `504`, Run `OUTCOME_UNKNOWN` |
+| S08 | llm-gateway 요청 스레드 고갈 (느린 제공자 + 큰 timeout) | llm-gateway | 모든 에이전트 응답 지연, `504` 전파 |
+| S09 | 특정 버전 llm-gateway의 토큰 계산 결함 | llm-gateway | 사용량 확정값 불일치 |
+| S10 | SSM 파라미터 변경 (예: 제공자 read timeout 50ms) | 설정 | `504` 급증 |
+| S11 | S03 1건에서 엣지 지연·오류율·usage 풀·SQS 적체 알림 동시 발생 | usage-service | 알림 여러 건 |
+| S12 | S03과 S06 동시 발생 | usage-service, 제공자 | `504` (원인 2개) |
+| S13 | 한 서비스의 trace·로그 일부 유실 | 관측 | 근거 부족 |
+| S14 | 해결된 장애의 같은 조건 재주입 | — | 이전과 같은 증상 |
+
+- 에이전트 플랫폼 고유 장애 후보: 툴 실행 timeout, 에이전트 무한 루프(`max_steps` 초과 → `INCOMPLETE`), 스트리밍 응답 중단. 기획서 밖 항목이라 사용 전 ROADMAP 등재 필수
+- Phase 0 재현 대상: S01, S03, S06
+
+## 7. 장애 주입 메커니즘
+
+주입 수단은 **메커니즘 이름** 기준. 장애 대상 시스템 코드에 시나리오 ID 금지 (AGENTS.md R4).
+
+| 메커니즘 | 위치 | 방법 | 해제 |
+| --- | --- | --- | --- |
+| `provider.latency` | llm-provider | `PUT /admin/faults {"latency_ms", "ttl_seconds"}` | TTL 만료 또는 `DELETE /admin/faults` |
+| `provider.error-rate` | llm-provider | `PUT /admin/faults {"error_rate", "ttl_seconds"}` | 동일 |
+| `provider.response-drop` | llm-provider | `PUT /admin/faults {"drop_response_rate", "ttl_seconds"}`: 업스트림 처리 후 응답 폐기 | 동일 |
+| `db.connection-hold` | usage-service | P0-15에서 결정 (후보: 커넥션 점유 스위치, pool 축소, `pg_sleep`) | TTL 필수 |
+| `config.parameter` | SSM Parameter Store | `aws ssm put-parameter --overwrite` | 이전 버전 복원 |
+| `deploy.version` | Docker 이미지 태그 | 결함 버전 이미지로 교체 | 이전 태그로 교체 |
+
+## 8. 관측 기준
+
+이름 규칙: `docs/guides/design-conventions.md` §7. 표준 이름 출처: OpenTelemetry GenAI semantic conventions v0.1.0 (`docs/guides/naming-reference.md` §2).
+
+| 대상 | 기준 |
+| --- | --- |
+| 컨텍스트 전파 | 모든 서비스의 W3C trace context를 HTTP·SQS 메시지 속성으로 전파 |
+| 오케스트레이터 span | Run: `invoke_agent {agent_name}`. 모델 호출 스텝: `chat {model}` (예: `chat aip-chat-small`). 툴 호출 스텝: `execute_tool {tool_name}` |
+| tool-runtime span | `execute_tool {tool_name}` (오케스트레이터와 같은 이름) |
+| 하위 HTTP 호출 | 서비스 구분 가능한 HTTP client span(`POST /v1/quota-reservations` 등)과 `http.client.request.duration`, 속성 `server.service.name` (원인 위치 추적 근거). 쿼터 예약 전용 도메인 span 미생성 |
+| SQS | span `send model-usage-events`, `process model-usage-events`. 지표 `messaging.client.sent.messages`, `messaging.process.duration` |
+| GenAI 지표 | `gen_ai.invoke_agent.duration`, `gen_ai.client.inference.duration`, `gen_ai.client.inference.operation.input_tokens`·`output_tokens`, `gen_ai.execute_tool.duration` |
+| usage-service DB 풀 | 문서·알림 이름 `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`. HikariCP 계측 이름(`hikaricp.connections.*`)은 대응표로 연결 |

@@ -1,0 +1,119 @@
+# ROADMAP
+
+- Phase 종료 기준: 일정이 아닌 **완료 조건** (PROJECT.md §17)
+- 작업 ID(`P0-03`): 커밋 메시지와 STATUS에서 사용
+- 체크박스: 완료 조건 충족과 `make check` 통과 이후에만 체크
+
+---
+
+## Phase 0 — 최소 장애 실험 환경 구축 ← **현재 Phase**
+
+| 항목 | 내용 |
+| --- | --- |
+| 목표 | 분산 AIP에서 관측 가능한 장애의 반복 재현, 오류 메시지 기반 분류의 한계를 검증할 데이터 확보 |
+| 대상 구조 | `docs/architecture/target-system.md` (서비스 5개 + 외부 LLM 제공자(llm-provider) + Floci) |
+| 제외 기술 | Kafka, Redis, Elasticsearch, Neo4j, Kubernetes, Temporal, LangGraph, Multi-Agent, 호스팅 LLM API |
+
+### 기반
+
+- [x] **P0-01 저장소 골격, 가드레일, 하네스**
+  - 완료 조건: `make check` 통과. AGENTS.md, `.omp/` 하네스, ADR·실험 템플릿, guardrails, 품질 게이트, git 신원 검사 구비
+- [ ] **P0-02 서비스 계약 확정** (`contracts/`)
+  - 완료 조건: 5개 서비스 OpenAPI와 `ModelUsageRecorded` 스키마의 lint 통과, `naming-reference.md` 용어와 일치
+- [ ] **P0-03 외부 LLM 제공자(llm-provider)** (`target-system/external/llm-provider/`)
+  - 완료 조건: 호스트 Ollama 전달, 모델 별칭 매핑, temperature·seed 기본값 주입, `provider.latency`·`provider.error-rate`·`provider.response-drop` 주입의 TTL 자동 해제와 즉시 해제를 테스트로 증명
+  - 측정: 모델별 응답 지연 p50·p95, 같은 입력 반복 시 출력 일치율 (ADR-0003 도입 결과)
+- [ ] **P0-04 로컬 실행 환경** (`infra/compose.yaml`)
+  - 완료 조건: `make up` 후 전체 컨테이너 healthy, Floci에 SQS 큐·SSM 파라미터 생성 확인, `make down`으로 정리
+
+### 서비스 구현
+
+- [ ] **P0-05 usage-service: 쿼터 예약·확정·해제**
+  - 결정 필요: DB 접근(JdbcClient / JPA), 스키마 관리(Flyway / `schema.sql`), DB 테스트 방식(Testcontainers는 게이트 기술)
+  - 완료 조건: 예약 상태 머신의 DB 원자 전이(조건부 UPDATE), 쿼터 부족 시 `429 QUOTA_EXCEEDED`, HikariCP 지표 노출
+- [ ] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**
+  - 완료 조건: SSM의 timeout 설정 적용, timeout 시 `504 UPSTREAM_TIMEOUT`, 호출마다 `ModelUsageRecorded` SQS 발행
+- [ ] **P0-07 tool-runtime: 툴 레지스트리와 실행**
+  - 완료 조건: 실제 동작 툴 `calculator`·`knowledge_search`·`current_time`, 허용 목록 밖 툴 거절, 입력 스키마 검증, 실행 timeout 적용
+- [ ] **P0-08 agent-orchestrator: Agent Run 사가**
+  - 완료 조건: 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 흐름, 실패 시 보상(쿼터 해제), Run·Step 상태와 전이 이력 저장, `max_steps` 초과 시 `INCOMPLETE` + 실제 사용량 확정
+- [ ] **P0-09 chat-api: 대화·메시지 API**
+  - 완료 조건: `Idempotency-Key` 멱등 처리, 입력 오류 `400 INVALID_MESSAGE`, 하위 시스템 장애의 `UPSTREAM_TIMEOUT`/`UPSTREAM_UNAVAILABLE` 변환, 하위 정책 거절의 그대로 전달
+- [ ] **P0-10 usage-service: 사용량 이벤트 소비**
+  - 완료 조건: `event_id` 기준 멱등 처리, 중복 전달 테스트, 처리 실패 메시지의 DLQ 이동 확인
+
+### 관측과 실험
+
+- [ ] **P0-11 관측 환경**: OpenTelemetry(trace, log), Prometheus, Grafana
+  - 결정 필요 (ADR-0004): trace 저장·조회 방식. 후보: OTel Collector file exporter / Jaeger / Tempo (후보 모두 게이트 목록과 대조)
+  - 완료 조건: 메시지 1건의 trace에서 chat-api → orchestrator → usage·llm-gateway·tool-runtime → 제공자 span 연결 확인, SQS 메시지 경유 trace 연결 확인
+- [ ] **P0-12 부하 생성기** (`experiments/loadgen/`)
+  - 완료 조건: 고정 RPS·시드·시간, 요청별 결과(시각, 상태 코드, 지연, 오류 코드)를 `experiments/runs/<run_id>/load.jsonl`에 기록
+- [ ] **P0-13 실험 실행기** (`experiments/runner/`)
+  - 완료 조건: baseline → inject → hold → remove → recover 자동 실행, 관측 데이터(`experiments/runs/<run_id>/`)와 정답(`evaluation/ground-truth/<run_id>.json`) 분리 생성, 중단·실패 시에도 주입 해제
+- [ ] **P0-14 S01 정상 입력 오류**: 4xx 정책 거절 기록, 시스템 장애 지표 불변
+- [ ] **P0-15 S03 usage-service DB 커넥션 풀 고갈**
+  - 결정 필요: `db.connection-hold` 메커니즘 (커넥션 점유 스위치 / pool 축소 / `pg_sleep`)
+  - 완료 조건: 엣지 `504 UPSTREAM_TIMEOUT`, usage-service의 Hikari pending·timeout 지표와 DB span에서 원인 관측
+- [ ] **P0-16 S06 LLM 제공자 지연**
+  - 완료 조건: 엣지에서 **S03과 같은** `504 UPSTREAM_TIMEOUT`, llm-gateway의 HTTP client span 지연과 실패율에서 원인 관측
+- [ ] **P0-17 반복성과 회복 검증**: S03, S06 각 N회(기본 5회) 실행
+  - 완료 조건: 주입 해제 후 성공률·지연의 baseline 범위 복귀, 실행 간 편차 기록
+- [ ] **P0-18 Phase 0 보고서** (`docs/experiments/`)
+  - 완료 조건: S03·S06의 실제 원인과 관측 증상 차이를 원시 데이터 링크와 함께 기술, 엣지 오류 메시지만으로 두 장애 구분 불가를 수집 로그로 제시 (분류기 구현은 Phase 1)
+
+### Phase 0 완료 조건 (PROJECT.md §20 기준)
+
+- [ ] 정상적인 대화 메시지와 에이전트 실행 처리
+- [ ] 두 가지 장애(S03, S06)의 독립 재현
+- [ ] 동일 조건 반복 실험
+- [ ] 장애별 로그, 지표, trace 확보
+- [ ] 장애 주입 해제 후 정상 상태 회복
+- [ ] 실제 장애 원인과 관측 증상의 차이 설명
+- [ ] 기존 분류 방식의 한계 검증용 데이터 확보
+
+---
+
+## 이후 Phase
+
+- Phase 시작 시 이 절을 Phase 0처럼 작업 단위로 분해
+- **선행 분해·선행 구현 금지** (R1)
+
+| Phase | 이름 | 완료 조건 | 시작 전 기준선 |
+| --- | --- | --- | --- |
+| 1 | 기존 반복 이슈 분석 방식 재구현 | 기존 방식의 정확도·시간·비용 기준선 확보 | A1(메시지 정확 일치), A2(정규화) 분류 결과 |
+| 2 | 근본 원인 기반 반복 이슈 판별 (A) | 동일 증상의 서로 다른 원인 구분 | Phase 1의 False Merge Rate, Precision/Recall |
+| 3 | 장애 유발 변경 사항 추적 (B) | 시간상 가까운 무관한 변경과 실제 원인 변경 구분 | 시간 근접성 단독 순위의 Top-3 Accuracy |
+| 4 | Agent 실행 안정성 개선 | 분석 실패와 불완전한 근거 대응 | 도구 실패·근거 누락 주입 실행 결과 |
+| 5 | 대량 이벤트 처리 (E) | 알림 폭증 상황의 중복 분석·데이터 유실 통제 | E1 동기 처리, E2 DB 큐의 한계 측정 |
+| 6 | 운영 경험 축적 (C) | 과거 경험 재사용 시 품질·비용 변화 검증 | 지식 없는 Baseline Agent의 정확도·도구 호출·토큰 |
+| 7 | 장애 재현 및 검증 (D) | 추론 결과의 실험 기반 지지·반박 | 재현 없는 가설의 정확도 |
+| 8 | 인프라 및 운영 고도화 | 확장과 장애 대응 효과 측정 | 현재 Compose 구성의 한계 측정 |
+| 9 | 통합 평가 | 기준선 대비 개선 효과와 남은 한계의 정량 제시 | Phase별 기준선 모음 |
+
+공통: 기본 이벤트 식별·중복 처리(E), 수동 장애 재현(D), 담당자 검토 기록(C)은 Phase 순서와 무관하게 필요 시점에 최소 형태로 구현.
+
+---
+
+## 기술 게이트 현황
+
+- 게이트 기술: `docs/decisions/`의 `status: accepted` ADR 이후에만 의존성 추가 가능
+- 검출 패턴: `tools/guardrails/guardrails.py`
+- 상향 순서: `docs/guides/tech-adoption.md` 기술 단계표, 한 단계씩 (AGENTS.md R13)
+
+| 기술 | 상태 | ADR | 재검토 시점 |
+| --- | --- | --- | --- |
+| Java 21, Spring Boot, Python, FastAPI, PostgreSQL, OpenTelemetry, Prometheus, Grafana, Docker Compose, JUnit, Pytest | 초기 채택 (PROJECT.md §12.1) | ADR-0001 | — |
+| AWS 에뮬레이터(Floci), AWS SDK — SQS·SSM 한정 | 채택 | ADR-0002 | 다른 AWS 서비스 필요 시 |
+| 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | P0-03 측정에서 툴 호출 성공률·출력 일치율 기준 미달 시 |
+| Trace 저장소 (Collector file / Jaeger / Tempo) | 미결정 | ADR-0004 예정 | P0-11 |
+| Testcontainers | 게이트 | — | P0-05 DB 테스트 방식 결정 시 |
+| Kafka, Redis | 게이트 | — | Phase 5 (E2 DB 큐 한계 측정 후) |
+| Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 (PostgreSQL 검색 기준선 측정 후) |
+| Neo4j | 게이트 | — | Phase 2 (Recursive CTE·BFS 기준선 측정 후) |
+| LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 1 이후 |
+| Temporal | 게이트 | — | Agent Run 사가의 재개·타이머 한계 측정 후 |
+| Langfuse, DeepEval | 게이트 | — | 자체 기록·평가 방식의 한계 확인 후 |
+| Toxiproxy, Chaos Mesh | 게이트 | — | Phase 7 (llm-provider 장애 주입으로 재현 불가한 장애 확인 후) |
+| k6 | 게이트 | — | 간단한 부하 스크립트의 한계 확인 후 |
+| Kubernetes, Helm, Debezium, Terraform, Argo CD | 게이트 | — | Phase 8 |
