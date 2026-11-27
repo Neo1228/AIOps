@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: agent-orchestrator
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Agent Run 실행 (오케스트레이션 사가(saga)). 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 또는 보상(쿼터 해제).
     - POST /v1/agent-runs: 동기 실행, 종료 상태 도달 또는 run timeout까지 대기
@@ -18,14 +18,19 @@ paths:
       operationId: createAgentRun
       summary: Agent Run 생성·실행
       description: |
-        - 201: status COMPLETED, INCOMPLETE(incomplete_reason MAX_STEPS_EXCEEDED, 실제 사용량 capture) 또는 CANCELLED(실행 중 취소)
+        - 201: status COMPLETED, INCOMPLETE(실제 사용량 capture) 또는 CANCELLED(실행 중 취소)
+          - INCOMPLETE incomplete_reason MAX_STEPS_EXCEEDED: max_steps 도달, output null
+          - INCOMPLETE incomplete_reason OUTPUT_LIMIT_REACHED: 최종 응답 finish_reason LENGTH, output = 잘린 응답
         - 404 AGENT_NOT_FOUND: Run 미생성. 404 WORKSPACE_NOT_FOUND: status REJECTED (하위 정책 거절 전달)
         - 429 QUOTA_EXCEEDED: status REJECTED
         - 504 UPSTREAM_TIMEOUT: status OUTCOME_UNKNOWN(모델 호출 timeout, 쿼터 예약 유지) 또는 FAILED
         - 502 UPSTREAM_UNAVAILABLE: status OUTCOME_UNKNOWN(모델 호출 응답 유실, 쿼터 예약 유지) 또는 FAILED
         - 500 INTERNAL_ERROR: status FAILED
         - FAILED의 쿼터 해제(보상): 상태 저장 직후 실행
-        - 409 IDEMPOTENCY_REQUEST_IN_PROGRESS, 422 IDEMPOTENCY_KEY_REUSED: 멱등 키 충돌. 같은 키·같은 본문 재요청: 첫 응답과 같은 상태 코드
+        - OUTCOME_UNKNOWN 대사(reconciliation): 진입 후 대사 시한(기본 2m) 경과 시 FAILED(error OUTCOME_UNRESOLVED) 저장 후 쿼터 해제.
+          근거: 모델 호출 결과 조회 API 부재 (llm-gateway 조회 API는 후속)
+        - 409 IDEMPOTENCY_REQUEST_IN_PROGRESS, 422 IDEMPOTENCY_KEY_REUSED: 멱등 키 충돌. 같은 키·같은 본문 재요청: 첫 응답과 같은 상태 코드.
+          예외: 대사로 FAILED(OUTCOME_UNRESOLVED) 확정된 Run의 재요청은 504 OUTCOME_UNRESOLVED
       parameters:
         - $ref: './common.yaml#/components/parameters/IdempotencyKey'
         - $ref: './common.yaml#/components/parameters/RequestId'
@@ -186,7 +191,7 @@ components:
         error:
           description: |
             status=FAILED·REJECTED·OUTCOME_UNKNOWN 전용
-            - FAILED: 최종 오류
+            - FAILED: 최종 오류. OUTCOME_UNRESOLVED = OUTCOME_UNKNOWN 대사 시한 경과
             - REJECTED: 하위 정책 거절 코드 (QUOTA_EXCEEDED, WORKSPACE_NOT_FOUND)
             - OUTCOME_UNKNOWN: 결과 미확인 원인 (UPSTREAM_TIMEOUT, UPSTREAM_UNAVAILABLE)
           oneOf:
@@ -198,7 +203,7 @@ components:
             - $ref: './common.yaml#/components/schemas/Uuid'
             - type: 'null'
         output:
-          description: status=COMPLETED·INCOMPLETE 전용
+          description: status=COMPLETED·INCOMPLETE(OUTPUT_LIMIT_REACHED) 전용. OUTPUT_LIMIT_REACHED는 잘린 응답
           oneOf:
             - $ref: '#/components/schemas/AgentRunOutput'
             - type: 'null'
@@ -236,7 +241,7 @@ components:
         status:
           $ref: './common.yaml#/components/schemas/AgentStepStatus'
         model:
-          description: kind=MODEL_CALL 전용. 응답 모델 (업스트림 모델 이름)
+          description: kind=MODEL_CALL 전용. llm-gateway 응답 model (모델 별칭). 실제 업스트림 모델 이름은 ModelUsageRecorded response_model
           type: [string, 'null']
         tool_name:
           description: kind=TOOL_CALL 전용

@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: llm-gateway
-  version: 1.0.0
+  version: 1.1.0
   description: |
     LLM 게이트웨이. 모델 별칭 → 배포 선택, 제공자 호출(timeout), 토큰 사용량 측정, ModelUsageRecorded 이벤트 발행.
     - 제공자 API(Chat Completions 호환 형태)를 target 내부 계약으로 변환
     - Phase 0 모델 호출 재시도 0회 (중복 과금 방지)
     - 제공자 timeout: 504 UPSTREAM_TIMEOUT, 제공자 오류 응답: 502·503 UPSTREAM_UNAVAILABLE
+    - 응답 model: 요청 모델 별칭 유지 (OpenAI 호환 형태). 실제 업스트림 모델 이름은 ModelUsageRecorded response_model (제공자 응답 헤더 X-Upstream-Model)
 servers:
   - url: http://localhost:8082
 tags:
@@ -143,11 +144,12 @@ components:
         run_id:
           $ref: './common.yaml#/components/schemas/Uuid'
         model:
-          description: 응답 모델 (업스트림 제공자가 반환한 모델 이름)
+          description: 요청 모델 별칭. 실제 업스트림 모델 이름은 ModelUsageRecorded 이벤트 response_model
           type: string
         status:
           $ref: './common.yaml#/components/schemas/InvocationStatus'
         finish_reason:
+          description: STOP 최종 응답, TOOL_CALLS 툴 호출 요청, LENGTH 출력 토큰 한도 도달(잘린 응답)
           type: string
           enum: [STOP, TOOL_CALLS, LENGTH]
         output:

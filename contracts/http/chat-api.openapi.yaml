@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: chat-api
-  version: 1.0.0
+  version: 1.1.0
   description: |
     엣지/BFF. 대화·메시지 API, 입력 검증, 멱등성.
     - 메시지 1건 = Agent Run 1건 (agent-orchestrator 동기 호출)
@@ -58,16 +58,17 @@ paths:
       summary: 사용자 메시지 전송, 어시스턴트 응답 반환
       description: |
         동기 처리. 사용자 메시지 ACCEPTED 저장 → Agent Run 실행 → 어시스턴트 메시지 COMPLETED 저장 후 201.
-        오류 시 어시스턴트 메시지 FAILED 저장 후 Problem 응답.
+        오류 시 어시스턴트 메시지 저장 후 Problem 응답: 504 UPSTREAM_TIMEOUT은 OUTCOME_UNKNOWN(결과 미확인), 그 밖의 오류는 FAILED.
         - 400 INVALID_MESSAGE: 빈 내용(content 누락 포함), 공백만 있는 내용, 길이 초과. 저장 없음
         - 400 INVALID_REQUEST: Idempotency-Key 누락, 본문 형식 오류
         - 404 CONVERSATION_NOT_FOUND, AGENT_NOT_FOUND, WORKSPACE_NOT_FOUND (뒤의 둘은 하위 정책 거절 전달)
         - 409 IDEMPOTENCY_REQUEST_IN_PROGRESS: 같은 멱등 키 첫 요청 처리 중 (어시스턴트 메시지 IN_PROGRESS)
-        - 멱등 키 범위: 대화 단위. 같은 키·같은 content 재요청 → 기존 결과(201 또는 기록된 오류 code의 Problem)
+        - 멱등 키 범위: 대화 단위. 같은 키·같은 content 재요청 → 기존 결과(201 또는 기록된 오류 code·HTTP 상태 그대로의 Problem)
         - 422 IDEMPOTENCY_KEY_REUSED: 같은 멱등 키, 다른 본문
         - 429 QUOTA_EXCEEDED: 쿼터 부족 (Agent Run REJECTED)
         - 502·503 UPSTREAM_UNAVAILABLE, 504 UPSTREAM_TIMEOUT: 하위 장애 (위치는 span 속성·로그 server.service.name에만 기록)
           - 503: 하위 연결 실패·503 응답, 502: 그 밖의 오류 응답·해석 불가 응답, 종료 상태 밖 201 응답(CANCELLED 등)
+          - 504: agent-orchestrator 호출 timeout 또는 504 응답. 어시스턴트 메시지 OUTCOME_UNKNOWN (Run 완료 여부 미확인)
       parameters:
         - $ref: './common.yaml#/components/parameters/IdempotencyKey'
         - $ref: './common.yaml#/components/parameters/RequestId'
@@ -198,14 +199,14 @@ components:
           $ref: './common.yaml#/components/schemas/MessageStatus'
         content:
           type: [string, 'null']
-          description: 어시스턴트 메시지 IN_PROGRESS·FAILED 상태에서 null
+          description: 어시스턴트 메시지 IN_PROGRESS·FAILED·OUTCOME_UNKNOWN 상태에서 null
         run_id:
           description: 어시스턴트 메시지를 만든 Agent Run
           oneOf:
             - $ref: './common.yaml#/components/schemas/Uuid'
             - type: 'null'
         error:
-          description: status=FAILED 전용
+          description: status=FAILED·OUTCOME_UNKNOWN 전용 (OUTCOME_UNKNOWN은 UPSTREAM_TIMEOUT)
           oneOf:
             - $ref: './common.yaml#/components/schemas/ErrorDetail'
             - type: 'null'

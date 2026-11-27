@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: target 공통 계약
-  version: 1.0.0
+  version: 1.1.0
   description: |
     서비스 HTTP 계약 공통 요소. 각 서비스 계약에서 `./common.yaml#/components/...`로 참조.
     - 오류 응답: RFC 9457 Problem Details (`application/problem+json`) + 확장 멤버 `code`, `category`, `request_id`, `trace_id`
@@ -124,6 +124,7 @@ components:
         - TOOL_EXECUTION_FAILED      # 502 툴 실행 오류 (tool-runtime)
         - UPSTREAM_TIMEOUT           # 504 하위 서비스·제공자 응답 시간 초과
         - TOOL_EXECUTION_TIMEOUT     # 504 툴 실행 시간 초과 (tool-runtime)
+        - OUTCOME_UNRESOLVED         # 504 결과 미확인 Run의 대사 시한 경과 (agent-orchestrator Run error, 재요청 응답)
     ProblemDetail:
       type: object
       description: RFC 9457 Problem Details + target 확장 멤버. `detail`에는 증상만 기재, 원인 추측 금지
@@ -183,17 +184,24 @@ components:
       type: string
       enum: [USER, ASSISTANT]
     MessageStatus:
-      description: chat-api. 사용자 메시지 ACCEPTED, 어시스턴트 메시지 IN_PROGRESS → COMPLETED | FAILED
+      description: |
+        chat-api. 사용자 메시지 ACCEPTED, 어시스턴트 메시지 IN_PROGRESS → COMPLETED | FAILED | OUTCOME_UNKNOWN
+        - OUTCOME_UNKNOWN: agent-orchestrator 호출 결과 미확인 (응답 504 UPSTREAM_TIMEOUT). Run이 이후 완료될 가능성 존재, 대사(reconciliation) 대상
       type: string
-      enum: [ACCEPTED, IN_PROGRESS, COMPLETED, FAILED]
+      enum: [ACCEPTED, IN_PROGRESS, OUTCOME_UNKNOWN, COMPLETED, FAILED]
     AgentRunStatus:
-      description: agent-orchestrator. 종료 상태 COMPLETED, FAILED, INCOMPLETE, REJECTED, CANCELLED
+      description: |
+        agent-orchestrator. 종료 상태 COMPLETED, FAILED, INCOMPLETE, REJECTED, CANCELLED
+        - OUTCOME_UNKNOWN: 대사 시한 경과 시 FAILED(error OUTCOME_UNRESOLVED) + 쿼터 해제
       type: string
       enum: [QUEUED, QUOTA_RESERVED, IN_PROGRESS, OUTCOME_UNKNOWN, COMPLETED, FAILED, INCOMPLETE, REJECTED, CANCELLED]
     AgentRunIncompleteReason:
-      description: agent-orchestrator. status=INCOMPLETE 전용. 보상은 실제 사용량 capture
+      description: |
+        agent-orchestrator. status=INCOMPLETE 전용. 보상은 실제 사용량 capture
+        - MAX_STEPS_EXCEEDED: 새 스텝 시작 전 max_steps 도달
+        - OUTPUT_LIMIT_REACHED: 최종 응답의 finish_reason LENGTH (모델 출력 토큰 한도 도달, 잘린 응답)
       type: string
-      enum: [MAX_STEPS_EXCEEDED]
+      enum: [MAX_STEPS_EXCEEDED, OUTPUT_LIMIT_REACHED]
     AgentStepKind:
       description: agent-orchestrator
       type: string
