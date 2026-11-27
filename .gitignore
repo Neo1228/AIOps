@@ -29,5 +29,3 @@ out/
 # 에이전트 로컬 설정
 .claude/settings.local.json
 
-# 로컬 프로세스 상태 (tools/ollama.sh pid·로그)
-.run/
