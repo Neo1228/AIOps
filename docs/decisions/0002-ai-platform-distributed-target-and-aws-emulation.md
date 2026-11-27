@@ -74,7 +74,17 @@ supersedes:
 
 ## 도입 결과
 
-미측정. P0-04(로컬 실행 환경) 완료 후 `make up` 기동 시간과 메모리 사용량 기록 예정.
+P0-04 측정 (2026-11-27, Apple M3 Pro, Docker Desktop, 1회 측정)
+
+| 항목 | 값 |
+| --- | --- |
+| `make up` 최초(이미지 빌드 포함) | 150초 |
+| `make up` 재기동(이미지 캐시 사용) | 58초, 컨테이너 8개 healthy |
+| 기동 직후 메모리 | Spring Boot 서비스 5개 260~307 MiB씩, Floci 34 MiB, PostgreSQL 27 MiB, llm-provider 44 MiB, 합계 약 1.47 GiB |
+| Floci 리소스 | SQS `model-usage-events`(VisibilityTimeout 30, DLQ maxReceiveCount 5)와 DLQ, SSM 파라미터 7개 생성 확인 |
+
+- 병렬 이미지 빌드의 Gradle 캐시 잠금 충돌 발견 → Dockerfile 캐시 마운트 `sharing=locked` 적용
+- 부하 상태 메모리, 반복 측정 편차 미측정
 
 ## 트레이드오프
 

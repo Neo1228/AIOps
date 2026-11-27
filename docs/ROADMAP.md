@@ -23,7 +23,7 @@
 - [x] **P0-03 외부 LLM 제공자(llm-provider)** (`target-system/external/llm-provider/`)
   - 완료 조건: 호스트 Ollama 전달, 모델 별칭 매핑, temperature·seed 기본값 주입, `provider.latency`·`provider.error-rate`·`provider.response-drop` 주입의 TTL 자동 해제와 즉시 해제를 테스트로 증명
   - 측정: 모델별 응답 지연 p50·p95, 같은 입력 반복 시 출력 일치율 (ADR-0003 도입 결과)
-- [ ] **P0-04 로컬 실행 환경** (`infra/compose.yaml`)
+- [x] **P0-04 로컬 실행 환경** (`infra/compose.yaml`)
   - 완료 조건: `make up` 후 전체 컨테이너 healthy, Floci에 SQS 큐·SSM 파라미터 생성 확인, `make down`으로 정리
 
 ### 서비스 구현
