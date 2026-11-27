@@ -174,9 +174,11 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
 
-test-integration: ## DB 통합 테스트(Gradle integrationTest, Compose PostgreSQL). 선행: make up. make check 제외
+test-integration: ## DB 통합 테스트(Gradle integrationTest + intelligence pytest -m integration, Compose PostgreSQL). 선행: make up. make check 제외
 	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose PostgreSQL localhost:5432 필요)"
 	@$(GRADLE) integrationTest
+	@echo "==> test-integration: pytest -m integration — intelligence (intelligence DB 필요, 미연결 시 실패)"
+	@cd intelligence && uv run --locked pytest -q -m integration
 
 ##@ 로컬 환경
 
