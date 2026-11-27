@@ -12,7 +12,7 @@ import aiops.target.llmgateway.invocation.domain.ProviderFailure;
 import aiops.target.llmgateway.invocation.domain.TokenUsage;
 import aiops.target.llmgateway.invocation.domain.ToolCall;
 import aiops.target.llmgateway.invocation.domain.Traceparent;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -88,7 +88,7 @@ public final class HttpModelProvider implements ModelProvider {
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(jsonMapper.writeValueAsBytes(toRequest(prompt))));
-        traceparent.ifPresent(value -> request.header(StandardHeaders.TRACEPARENT, value.value()));
+        traceparent.ifPresent(value -> request.header(HeaderNames.TRACEPARENT, value.value()));
         HttpResponse<byte[]> response = send(request.build());
         int status = response.statusCode();
         if (status >= 200 && status < 300) {

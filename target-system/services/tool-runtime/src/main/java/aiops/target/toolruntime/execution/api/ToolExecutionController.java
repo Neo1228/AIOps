@@ -1,6 +1,6 @@
 package aiops.target.toolruntime.execution.api;
 
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.domain.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
@@ -33,7 +33,7 @@ public class ToolExecutionController {
      */
     @PostMapping("/v1/tool-executions")
     public ResponseEntity<ToolExecutionResponse> executeTool(
-            @RequestHeader(StandardHeaders.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
+            @RequestHeader(HeaderNames.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
                     String idempotencyKey,
             @Valid @RequestBody ExecuteToolRequest request) {
         ToolExecution execution = service.executeTool(

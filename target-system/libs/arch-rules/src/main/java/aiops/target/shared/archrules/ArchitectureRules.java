@@ -21,14 +21,14 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * AIP 서비스 구조 규칙 모음. 규칙의 유일한 정의 위치.
+ * 서비스 구조 규칙 모음. 규칙의 유일한 정의 위치.
  *
  * <p>서비스 패키지 구조: {@code aiops.<service>.<feature>.(api|application|domain|infrastructure)}.
  * 빈 패키지·빈 계층에서도 통과 (규칙 대상 클래스가 아직 없는 서비스 허용).
  */
-public final class AipArchitectureRules {
+public final class ArchitectureRules {
 
-    /** AIP 서비스 기본 패키지. */
+    /** 서비스 기본 패키지. */
     public static final String BASE_PACKAGE = "aiops";
 
     private static final Set<String> LAYERS = Set.of("api", "application", "domain", "infrastructure");
@@ -105,7 +105,14 @@ public final class AipArchitectureRules {
     public static final ArchRule NO_CATCH_ALL_PACKAGES = noClasses()
             .should()
             .resideInAnyPackage(
-                    "..common..", "..commons..", "..util..", "..utils..", "..helper..", "..helpers..", "..misc..", "..support..")
+                    "..common..",
+                    "..commons..",
+                    "..util..",
+                    "..utils..",
+                    "..helper..",
+                    "..helpers..",
+                    "..misc..",
+                    "..support..")
             .allowEmptyShould(true)
             .because("design-conventions §2.2: 설정은 config, 웹 어댑터는 web, 서비스 간 공통 기술 요소는 libs/shared-web");
 
@@ -126,7 +133,7 @@ public final class AipArchitectureRules {
             .allowEmptyShould(true)
             .because("design-conventions §2.2: 기능 간 참조는 application·domain 경유");
 
-    private AipArchitectureRules() {}
+    private ArchitectureRules() {}
 
     /** 모든 규칙의 목록. */
     public static List<ArchRule> rules() {

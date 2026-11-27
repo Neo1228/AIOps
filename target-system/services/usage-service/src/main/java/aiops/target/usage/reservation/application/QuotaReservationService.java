@@ -1,7 +1,7 @@
 package aiops.target.usage.reservation.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.usage.quota.domain.QuotaExceededException;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
@@ -171,7 +171,7 @@ public class QuotaReservationService {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             TransitionOutcome outcome =
                     transactions.execute(status -> tryTransition(id, target, reason, domainTransition));
-            if (outcome != null && outcome.settled()) {
+            if (outcome != null && outcome.resolved()) {
                 outcome.applied()
                         .ifPresent(reservation -> logEvent(
                                 "quota_reservation_" + target.name().toLowerCase(Locale.ROOT),
@@ -187,7 +187,7 @@ public class QuotaReservationService {
             }
         }
         throw new IllegalStateException(
-                "reservation " + id + " transition not settled after " + MAX_ATTEMPTS + " attempts");
+                "reservation " + id + " transition not resolved after " + MAX_ATTEMPTS + " attempts");
     }
 
     private TransitionOutcome tryTransition(
@@ -241,8 +241,8 @@ public class QuotaReservationService {
     /** 예약 트랜잭션 결과: 새 예약 여부 포함. */
     private record ReserveOutcome(ReservationId id, boolean created) {}
 
-    /** 전이 트랜잭션 결과. settled = false이면 동시 충돌로 재판정 필요, applied = 이번 호출의 전이 저장 결과. */
-    private record TransitionOutcome(boolean settled, Optional<QuotaReservation> applied) {
+    /** 전이 트랜잭션 결과. resolved = false이면 동시 충돌로 재판정 필요, applied = 이번 호출의 전이 저장 결과. */
+    private record TransitionOutcome(boolean resolved, Optional<QuotaReservation> applied) {
 
         static final TransitionOutcome ALREADY_IN_TARGET = new TransitionOutcome(true, Optional.empty());
         static final TransitionOutcome CONFLICT = new TransitionOutcome(false, Optional.empty());

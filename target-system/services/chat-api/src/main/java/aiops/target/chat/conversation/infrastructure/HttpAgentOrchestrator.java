@@ -8,7 +8,7 @@ import aiops.target.chat.conversation.domain.AgentRunRejectedException;
 import aiops.target.chat.conversation.domain.AgentRunRejection;
 import aiops.target.chat.conversation.domain.AgentRunRequest;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
@@ -83,8 +83,8 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
                 .timeout(readTimeout)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
-                .header(StandardHeaders.IDEMPOTENCY_KEY, request.messageId().toString())
-                .header(StandardHeaders.BAGGAGE, "workspace_id=" + request.workspaceId())
+                .header(HeaderNames.IDEMPOTENCY_KEY, request.messageId().toString())
+                .header(HeaderNames.BAGGAGE, "workspace_id=" + request.workspaceId())
                 .POST(HttpRequest.BodyPublishers.ofByteArray(jsonMapper.writeValueAsBytes(toBody(request))))
                 .build();
         HttpResponse<byte[]> response = send(httpRequest);
@@ -132,10 +132,10 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
     }
 
     private RuntimeException errorResponse(int status, byte[] body) {
-        Optional<AgentRunBodies.Problem> problem = readProblem(body);
-        String code = problem.map(AgentRunBodies.Problem::code).orElse(null);
+        Optional<AgentRunBodies.ProblemDetail> problem = readProblem(body);
+        String code = problem.map(AgentRunBodies.ProblemDetail::code).orElse(null);
         Optional<AgentRunId> runId =
-                problem.map(AgentRunBodies.Problem::instance).flatMap(HttpAgentOrchestrator::runIdOf);
+                problem.map(AgentRunBodies.ProblemDetail::instance).flatMap(HttpAgentOrchestrator::runIdOf);
         if (status == 404 && "AGENT_NOT_FOUND".equals(code)) {
             return new AgentRunRejectedException(AgentRunRejection.AGENT_NOT_FOUND, runId, "agent not found");
         }
@@ -156,9 +156,9 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
         return failure(failure, runId, symptom, null);
     }
 
-    private Optional<AgentRunBodies.Problem> readProblem(byte[] body) {
+    private Optional<AgentRunBodies.ProblemDetail> readProblem(byte[] body) {
         try {
-            return Optional.ofNullable(jsonMapper.readValue(body, AgentRunBodies.Problem.class));
+            return Optional.ofNullable(jsonMapper.readValue(body, AgentRunBodies.ProblemDetail.class));
         } catch (JacksonException e) {
             return Optional.empty();
         }

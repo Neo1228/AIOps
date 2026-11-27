@@ -1,10 +1,10 @@
 package aiops.target.toolruntime.execution.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.toolruntime.execution.domain.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.IdempotencyRecord;
-import aiops.target.toolruntime.execution.domain.IdempotencyRecords;
+import aiops.target.toolruntime.execution.domain.IdempotencyStore;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
@@ -42,14 +42,14 @@ public final class ToolExecutionService {
     private static final Logger log = LoggerFactory.getLogger(ToolExecutionService.class);
 
     private final ToolRegistry registry;
-    private final IdempotencyRecords idempotencyRecords;
+    private final IdempotencyStore idempotencyStore;
     private final ExecutorService executor;
     private final Clock clock;
 
     public ToolExecutionService(
-            ToolRegistry registry, IdempotencyRecords idempotencyRecords, ExecutorService executor, Clock clock) {
+            ToolRegistry registry, IdempotencyStore idempotencyStore, ExecutorService executor, Clock clock) {
         this.registry = Objects.requireNonNull(registry, "registry must not be null");
-        this.idempotencyRecords = Objects.requireNonNull(idempotencyRecords, "idempotencyRecords must not be null");
+        this.idempotencyStore = Objects.requireNonNull(idempotencyStore, "idempotencyStore must not be null");
         this.executor = Objects.requireNonNull(executor, "executor must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
@@ -69,17 +69,17 @@ public final class ToolExecutionService {
         RegisteredTool tool = registry.getTool(request.toolName());
         ToolArguments arguments = tool.definition().inputSchema().validate(request.arguments());
 
-        Optional<IdempotencyRecord> existing = idempotencyRecords.claim(key, request, clock.instant());
+        Optional<IdempotencyRecord> existing = idempotencyStore.claim(key, request, clock.instant());
         if (existing.isPresent()) {
             return replay(key, request, existing.get());
         }
         try {
             ToolExecution completed =
                     run(tool, arguments, ToolExecution.start(UUID.randomUUID(), request, clock.instant()));
-            idempotencyRecords.complete(key, completed, clock.instant());
+            idempotencyStore.complete(key, completed, clock.instant());
             return completed;
         } catch (RuntimeException e) {
-            idempotencyRecords.release(key);
+            idempotencyStore.release(key);
             throw e;
         }
     }

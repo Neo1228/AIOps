@@ -10,7 +10,7 @@ import aiops.target.orchestrator.run.domain.ToolClient;
 import aiops.target.orchestrator.run.domain.ToolDefinition;
 import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Duration;
@@ -57,7 +57,7 @@ public final class HttpToolClient implements ToolClient {
                         toolCall.toolCallId(),
                         toolCall.toolName(),
                         toolCall.arguments()),
-                Map.of(StandardHeaders.IDEMPOTENCY_KEY, idempotencyKey),
+                Map.of(HeaderNames.IDEMPOTENCY_KEY, idempotencyKey),
                 context,
                 timeout,
                 ToolExecutionResponse.class);

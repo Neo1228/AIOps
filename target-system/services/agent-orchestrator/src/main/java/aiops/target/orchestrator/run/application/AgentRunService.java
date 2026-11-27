@@ -78,7 +78,7 @@ public class AgentRunService {
                 return run;
             }
         }
-        throw new IllegalStateException("agent run " + id + " cancel not settled after " + MAX_ATTEMPTS + " attempts");
+        throw new IllegalStateException("agent run " + id + " cancel not resolved after " + MAX_ATTEMPTS + " attempts");
     }
 
     /** 정책 거절(이미 확정·만료된 예약 등)은 해제 대상 부재로 보고 로그만 기록. 시스템 장애는 호출 측 전달. */

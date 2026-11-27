@@ -20,7 +20,7 @@ class ToolRuntimeConfigurationTests {
 
     @Test
     void registersRealToolsWithConfiguredTimeouts() {
-        assertThat(registry.listDefinitions())
+        assertThat(registry.listTools())
                 .extracting(definition -> definition.name().value(), ToolDefinition::timeout)
                 .containsExactly(
                         tuple("calculator", Duration.ofSeconds(1)),

@@ -1,11 +1,11 @@
 package aiops.target.toolruntime.execution.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import aiops.target.shared.web.IdempotencyKeyReusedException;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.toolruntime.calculator.domain.CalculatorTool;
 import aiops.target.toolruntime.execution.domain.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
@@ -13,7 +13,7 @@ import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.execution.domain.ToolExecutionStatus;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
-import aiops.target.toolruntime.execution.infrastructure.BoundedMemoryIdempotencyRecords;
+import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.RecordingTool;
 import aiops.target.toolruntime.tool.domain.ToolName;
@@ -43,7 +43,7 @@ class ToolExecutionServiceTests {
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final ToolExecutionService service = new ToolExecutionService(
             new ToolRegistry(List.of(echo, slow, broken, new CalculatorTool()), TIMEOUT, Map.of()),
-            new BoundedMemoryIdempotencyRecords(100, Duration.ofMinutes(10)),
+            new InMemoryIdempotencyStore(100, Duration.ofMinutes(10)),
             executor,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -137,7 +137,7 @@ class ToolExecutionServiceTests {
             ToolExecutionService singleThreaded = new ToolExecutionService(
                     new ToolRegistry(
                             List.of(blocker, echo), Duration.ofSeconds(5), Map.of(new ToolName("echo"), TIMEOUT)),
-                    new BoundedMemoryIdempotencyRecords(10, Duration.ofMinutes(1)),
+                    new InMemoryIdempotencyStore(10, Duration.ofMinutes(1)),
                     single,
                     Clock.fixed(NOW, ZoneOffset.UTC));
             CompletableFuture.runAsync(() -> singleThreaded.executeTool(newKey(), request("blocker", Map.of())));

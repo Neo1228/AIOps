@@ -1,12 +1,8 @@
 package aiops.target.usage.web;
 
-import aiops.target.shared.web.ProblemExceptionHandler;
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
-import aiops.target.shared.web.ErrorCategory;
 import aiops.target.shared.web.IllegalStatusTransitionException;
-import aiops.target.shared.web.MediaTypes;
-import aiops.target.shared.web.Problem;
+import aiops.target.shared.web.ProblemDetail;
+import aiops.target.shared.web.ProblemExceptionHandler;
 import aiops.target.usage.quota.domain.QuotaExceededException;
 import aiops.target.usage.quota.domain.WorkspaceNotFoundException;
 import aiops.target.usage.reservation.domain.QuotaReservationNotFoundException;
@@ -16,8 +12,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -38,23 +32,24 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemExceptionHandler.class);
+
     @ExceptionHandler(QuotaExceededException.class)
-    ResponseEntity<Problem> quotaExceeded(QuotaExceededException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> quotaExceeded(QuotaExceededException e, HttpServletRequest request) {
         return problem(HttpStatus.TOO_MANY_REQUESTS, ErrorCode.QUOTA_EXCEEDED, "workspace quota exceeded", request);
     }
 
     @ExceptionHandler(WorkspaceNotFoundException.class)
-    ResponseEntity<Problem> workspaceNotFound(WorkspaceNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> workspaceNotFound(WorkspaceNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.WORKSPACE_NOT_FOUND, "workspace not found", request);
     }
 
     @ExceptionHandler(QuotaReservationNotFoundException.class)
-    ResponseEntity<Problem> reservationNotFound(QuotaReservationNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> reservationNotFound(QuotaReservationNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.RESERVATION_NOT_FOUND, "quota reservation not found", request);
     }
 
     @ExceptionHandler(IllegalStatusTransitionException.class)
-    ResponseEntity<Problem> illegalTransition(IllegalStatusTransitionException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> illegalTransition(IllegalStatusTransitionException e, HttpServletRequest request) {
         String detail = "status " + e.from().name() + " does not allow transition to " + e.to().name();
         return problem(HttpStatus.CONFLICT, ErrorCode.ILLEGAL_STATUS_TRANSITION, detail, request);
     }
@@ -66,7 +61,7 @@ public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler
         MissingRequestHeaderException.class,
         MethodArgumentTypeMismatchException.class
     })
-    ResponseEntity<Problem> invalidRequest(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidRequest(Exception e, HttpServletRequest request) {
         return problem(
                 HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "request does not match the API contract", request);
     }
@@ -77,7 +72,7 @@ public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler
         TransientDataAccessException.class,
         CannotCreateTransactionException.class
     })
-    ResponseEntity<Problem> databaseUnavailable(RuntimeException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> databaseUnavailable(RuntimeException e, HttpServletRequest request) {
         log.warn("request failed on database access: {}", e.toString());
         return problem(
                 HttpStatus.SERVICE_UNAVAILABLE,
@@ -88,7 +83,7 @@ public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler
 
     /** 그 밖의 예외. Spring MVC 오류(라우트 부재, 메서드·미디어 타입 불일치)는 상태 코드 유지. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> unexpected(Exception e, HttpServletRequest request) {
         if (e instanceof ErrorResponse errorResponse
                 && errorResponse.getStatusCode().is4xxClientError()) {
             return problem(

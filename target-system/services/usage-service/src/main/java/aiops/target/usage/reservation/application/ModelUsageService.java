@@ -68,7 +68,7 @@ public class ModelUsageService {
             }
         }
         throw new IllegalStateException(
-                "event " + event.eventId() + " not settled after " + MAX_ATTEMPTS + " attempts");
+                "event " + event.eventId() + " not resolved after " + MAX_ATTEMPTS + " attempts");
     }
 
     private UsageRecordingResult tryRecord(ModelUsageRecorded event) {

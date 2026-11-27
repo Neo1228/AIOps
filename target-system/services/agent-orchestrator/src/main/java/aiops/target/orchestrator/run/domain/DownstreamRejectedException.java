@@ -3,7 +3,7 @@ package aiops.target.orchestrator.run.domain;
 import java.io.Serial;
 import java.util.Objects;
 
-/** 하위 서비스 정책 거절 응답(4xx Problem). 거절 코드 그대로 보유 (예: {@code QUOTA_EXCEEDED}). */
+/** 하위 서비스 정책 거절 응답(4xx ProblemDetail). 거절 코드 그대로 보유 (예: {@code QUOTA_EXCEEDED}). */
 public final class DownstreamRejectedException extends RuntimeException {
 
     @Serial
@@ -24,7 +24,7 @@ public final class DownstreamRejectedException extends RuntimeException {
         return downstream;
     }
 
-    /** 하위 응답 Problem {@code code}. */
+    /** 하위 응답 ProblemDetail {@code code}. */
     public String code() {
         return code;
     }

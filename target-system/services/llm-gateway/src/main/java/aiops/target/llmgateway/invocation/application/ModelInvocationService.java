@@ -32,24 +32,24 @@ public class ModelInvocationService {
 
     private final ModelProvider provider;
     private final ModelUsageEventPublisher publisher;
-    private final IdempotencyRecords idempotencyRecords;
+    private final IdempotencyStore idempotencyStore;
     private final Clock clock;
 
     public ModelInvocationService(
             ModelProvider provider,
             ModelUsageEventPublisher publisher,
-            IdempotencyRecords idempotencyRecords,
+            IdempotencyStore idempotencyStore,
             Clock clock) {
         this.provider = Objects.requireNonNull(provider, "provider must not be null");
         this.publisher = Objects.requireNonNull(publisher, "publisher must not be null");
-        this.idempotencyRecords = Objects.requireNonNull(idempotencyRecords, "idempotencyRecords must not be null");
+        this.idempotencyStore = Objects.requireNonNull(idempotencyStore, "idempotencyStore must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
     }
 
     /** 같은 멱등 키·같은 본문 재요청은 제공자 재호출·이벤트 재발행 없이 첫 결과 반환. */
     public ModelInvocation invokeModel(
             IdempotencyKey idempotencyKey, InvokeModelCommand command, Optional<Traceparent> traceparent) {
-        return idempotencyRecords.execute(idempotencyKey, command, () -> invokeOnce(command, traceparent));
+        return idempotencyStore.execute(idempotencyKey, command, () -> invokeOnce(command, traceparent));
     }
 
     private ModelInvocation invokeOnce(InvokeModelCommand command, Optional<Traceparent> traceparent) {

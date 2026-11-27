@@ -11,7 +11,7 @@ import aiops.target.orchestrator.run.domain.ModelTool;
 import aiops.target.orchestrator.run.domain.PropagationContext;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.ToolCall;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
@@ -40,7 +40,7 @@ public final class HttpModelClient implements ModelClient {
         InvocationResponse response = http.post(
                 "/v1/model-invocations",
                 toBody(prompt),
-                Map.of(StandardHeaders.IDEMPOTENCY_KEY, idempotencyKey),
+                Map.of(HeaderNames.IDEMPOTENCY_KEY, idempotencyKey),
                 context,
                 timeout,
                 InvocationResponse.class);

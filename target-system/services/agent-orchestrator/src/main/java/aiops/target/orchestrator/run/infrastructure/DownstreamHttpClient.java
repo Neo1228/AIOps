@@ -5,7 +5,7 @@ import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
 import aiops.target.orchestrator.run.domain.PropagationContext;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.io.IOException;
 import java.net.ConnectException;
@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>timeout: connect timeout은 클라이언트, 요청 전체(연결·헤더·본문 수신) 상한은 read timeout과 호출 측 남은 시간 중 작은 값
  *   <li>재시도 없음
- *   <li>응답 분류: 2xx 본문 해석, 4xx Problem {@code code} 있으면 정책 거절, 504 timeout, 그 밖 오류 응답
+ *   <li>응답 분류: 2xx 본문 해석, 4xx ProblemDetail {@code code} 있으면 정책 거절, 504 timeout, 그 밖 오류 응답
  *   <li>전파 헤더: {@code traceparent}(수신 값), {@code baggage: workspace_id=…}
  * </ul>
  */
@@ -107,8 +107,8 @@ final class DownstreamHttpClient {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(timeout)
                 .header("Accept", "application/json")
-                .header(StandardHeaders.BAGGAGE, "workspace_id=" + context.workspaceId());
-        context.traceparent().ifPresent(value -> request.header(StandardHeaders.TRACEPARENT, value));
+                .header(HeaderNames.BAGGAGE, "workspace_id=" + context.workspaceId());
+        context.traceparent().ifPresent(value -> request.header(HeaderNames.TRACEPARENT, value));
         headers.forEach(request::header);
         return request;
     }

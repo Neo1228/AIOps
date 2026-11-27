@@ -17,8 +17,7 @@ public class ToolController {
     /** operationId {@code listTools}. 허용 목록의 툴 정의 전부 (이름 오름차순). */
     @GetMapping("/v1/tools")
     public ToolListResponse listTools() {
-        return new ToolListResponse(registry.listDefinitions().stream()
-                .map(ToolDefinitionResponse::from)
-                .toList());
+        return new ToolListResponse(
+                registry.listTools().stream().map(ToolDefinitionResponse::from).toList());
     }
 }
