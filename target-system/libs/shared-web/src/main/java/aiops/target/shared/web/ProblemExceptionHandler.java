@@ -1,5 +1,6 @@
 package aiops.target.shared.web;
 
+import aiops.target.shared.telemetry.CurrentTrace;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,7 +88,7 @@ public abstract class ProblemExceptionHandler {
                 code,
                 category,
                 requestId == null ? null : requestId.toString(),
-                null);
+                CurrentTrace.traceIdOrNull());
         return ResponseEntity.status(status).contentType(PROBLEM_JSON).body(body);
     }
 }

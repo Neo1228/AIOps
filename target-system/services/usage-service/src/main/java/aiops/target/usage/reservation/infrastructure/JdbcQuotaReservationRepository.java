@@ -1,6 +1,7 @@
 package aiops.target.usage.reservation.infrastructure;
 
 import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.telemetry.CurrentTrace;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
@@ -178,14 +179,15 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
         jdbcClient
                 .sql("""
                         INSERT INTO quota_reservation_status_history (
-                            reservation_id, from_status, to_status, reason, occurred_at)
-                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt)
+                            reservation_id, from_status, to_status, reason, occurred_at, trace_id)
+                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt, :traceId)
                         """)
                 .param("id", id.value())
                 .param("fromStatus", from == null ? null : from.name())
                 .param("toStatus", to.name())
                 .param("reason", reason)
                 .param("occurredAt", utc(occurredAt))
+                .param("traceId", CurrentTrace.traceIdOrNull())
                 .update();
     }
 

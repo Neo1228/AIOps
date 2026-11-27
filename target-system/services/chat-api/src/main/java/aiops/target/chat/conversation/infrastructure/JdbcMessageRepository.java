@@ -13,6 +13,7 @@ import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.telemetry.CurrentTrace;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -197,14 +198,15 @@ public class JdbcMessageRepository implements MessageRepository {
     private void insertHistory(MessageId id, MessageStatus from, MessageStatus to, String reason, Instant occurredAt) {
         jdbcClient
                 .sql("""
-                        INSERT INTO message_status_history (message_id, from_status, to_status, reason, occurred_at)
-                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt)
+                        INSERT INTO message_status_history (message_id, from_status, to_status, reason, occurred_at, trace_id)
+                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt, :traceId)
                         """)
                 .param("id", id.value())
                 .param("fromStatus", from == null ? null : from.name())
                 .param("toStatus", to.name())
                 .param("reason", reason)
                 .param("occurredAt", utc(occurredAt))
+                .param("traceId", CurrentTrace.traceIdOrNull())
                 .update();
     }
 

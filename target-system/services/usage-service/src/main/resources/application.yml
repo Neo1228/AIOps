@@ -36,6 +36,16 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+    distribution:
+      # p95 계산용 histogram 버킷 (Grafana histogram_quantile)
+      percentiles-histogram:
+        http.server.request.duration: true
+
+# JSON 한 줄 로그 (design-conventions §7.4). trace_id·span_id: OpenTelemetry Java agent가 MDC에 기록 (ADR-0011)
+logging:
+  structured:
+    format:
+      console: logstash
 
 aiops:
   target:
