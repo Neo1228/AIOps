@@ -321,6 +321,7 @@ stateDiagram-v2
 | `provider.latency` | llm-provider | `PUT /admin/faults {"latency_ms", "ttl_seconds"}` | TTL 만료 또는 `DELETE /admin/faults` |
 | `provider.error-rate` | llm-provider | `PUT /admin/faults {"error_rate", "ttl_seconds"}` | 동일 |
 | `provider.response-drop` | llm-provider | `PUT /admin/faults {"drop_response_rate", "ttl_seconds"}`: 업스트림 처리 후 응답 폐기 | 동일 |
+| `request.invalid-payload` | 부하 생성기 (`experiments/`) | 무효 입력(빈 내용, 공백, 길이 초과, 없는 에이전트) 비율 변경. target 상태 불변 | 주입 전 비율 복원, 실행기 종료 시 소멸 |
 | `db.connection-hold` | usage-service | P0-15에서 결정 (후보: 커넥션 점유 스위치, pool 축소, `pg_sleep`) | TTL 필수 |
 | `config.parameter` | SSM Parameter Store | `aws ssm put-parameter --overwrite` | 이전 버전 복원 |
 | `deploy.version` | Docker 이미지 태그 | 결함 버전 이미지로 교체 | 이전 태그로 교체 |

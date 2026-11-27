@@ -1,0 +1,26 @@
+# S03 usage-service DB 커넥션 풀 고갈 (PROJECT.md §4.3, docs/architecture/target-system.md §6)
+# 메커니즘 db.connection-hold 구현 방식 미결정 (ROADMAP P0-15). 결정 전 실행기 실행 거부
+id = "S03"
+title = "usage-service DB 커넥션 풀 고갈"
+
+[expected_root_cause]
+service = "usage-service"
+description = "DB 커넥션 점유로 Hikari 풀 고갈, 쿼터 예약 대기·timeout이 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+# 파라미터는 P0-15 결정 뒤 확정
+[[injections]]
+mechanism = "db.connection-hold"
+params = {}

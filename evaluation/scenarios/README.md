@@ -1,11 +1,66 @@
 # scenarios
 
-시나리오 정의 파일 위치. 형식은 P0-13(실험 실행기)에서 확정.
+시나리오 정의 파일 위치. 실험 실행기(`experiments/src/aiops_experiments/runner/`)의 입력.
 
-| 항목 | 내용 |
-| --- | --- |
-| 파일 이름 | `<시나리오 ID>-<kebab-case 설명>.toml` (예: `S06-provider-latency.toml`) |
-| 필수 필드 후보 | 시나리오 ID, 주입 메커니즘(`docs/architecture/target-system.md` §7), 파라미터, 단계별 시간, 부하 조건, 기대 근본 원인 위치 |
-| 형식 | TOML (Python 표준 라이브러리 `tomllib`로 읽기 가능) |
+| 파일 | 시나리오 | 메커니즘 | 실행 가능 |
+| --- | --- | --- | --- |
+| `S01-invalid-input.toml` | S01 정상 입력 오류 | `request.invalid-payload` | 가능 |
+| `S03-db-connection-pool-exhaustion.toml` | S03 usage-service DB 커넥션 풀 고갈 | `db.connection-hold` | 불가: 메커니즘 미결정(P0-15), 실행기 거부(종료 코드 2) |
+| `S06-provider-latency.toml` | S06 LLM 제공자 응답 지연 | `provider.latency` | 가능 |
 
 시나리오 목록과 target 대응: [`docs/architecture/target-system.md`](../../docs/architecture/target-system.md) §6.
+
+## 형식
+
+- 파일 이름: `<시나리오 ID>-<kebab-case 설명>.toml`
+- 형식: TOML (Python 표준 라이브러리 `tomllib`)
+
+| 키 | 필수 | 내용 |
+| --- | --- | --- |
+| `id` | 필수 | 시나리오 ID (`S` + 숫자 2자리, 기획서 범위 `S01`~`S14`) |
+| `title` | 필수 | 시나리오 이름 |
+| `ttl_margin_seconds` | 선택 | 주입 TTL 여유(초). 기본 30 |
+| `[expected_root_cause]` `service`, `description` | 필수 | 기대 근본 원인 위치와 설명 |
+| `[load]` `rps`, `seed`, `invalid_ratio`, `window_seconds` | `rps`, `seed` 필수 | 고정 RPS, 메시지 선택 시드, 기본 무효 입력 비율(기본 0), 관측 구간 길이(기본 10초, 단계와 무관한 고정 주기) |
+| `[phases]` `baseline`, `inject`, `hold`, `remove`, `recover` | 필수 | 단계별 길이(초). 순서 고정, 5개 전부 필요 |
+| `[[injections]]` `mechanism`, `params` | 1개 이상 | 주입 메커니즘과 파라미터 |
+
+## 메커니즘과 파라미터
+
+| 메커니즘 | `params` | 실행기 동작 |
+| --- | --- | --- |
+| `provider.latency` | `latency_ms` | llm-provider `PUT /admin/faults` |
+| `provider.error-rate` | `error_rate` | 같은 API. 다른 provider 메커니즘과 PUT 1회로 병합 |
+| `provider.response-drop` | `drop_response_rate` | 같은 API |
+| `request.invalid-payload` | `ratio` | 부하 생성기 무효 입력 비율 변경 (대상 시스템 상태 변경 없음) |
+| `db.connection-hold` | P0-15에서 결정 | 실행 거부 |
+
+- 주입 TTL: `inject` + `hold` 길이 + `ttl_margin_seconds`. llm-provider 상한 1800초 초과 시 실행 거부
+- 메커니즘 이름 기준: `docs/architecture/target-system.md` §7. 대상 시스템에 넘기는 값은 메커니즘 파라미터와 TTL 한정 (AGENTS.md R4)
+
+## 예
+
+```toml
+id = "S06"
+title = "LLM 제공자 응답 지연"
+
+[expected_root_cause]
+service = "llm-provider"
+description = "제공자 응답 지연의 엣지 504 전파"
+
+[load]
+rps = 1.0
+seed = 42
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[injections]]
+mechanism = "provider.latency"
+params = { latency_ms = 15000 }
+```
