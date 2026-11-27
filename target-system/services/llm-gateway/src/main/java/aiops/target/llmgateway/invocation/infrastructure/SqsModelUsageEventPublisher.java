@@ -3,7 +3,7 @@ package aiops.target.llmgateway.invocation.infrastructure;
 import aiops.target.llmgateway.invocation.domain.ModelUsageEventPublisher;
 import aiops.target.llmgateway.invocation.domain.ModelUsageRecorded;
 import aiops.target.llmgateway.invocation.domain.Traceparent;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
@@ -57,7 +57,7 @@ public final class SqsModelUsageEventPublisher implements ModelUsageEventPublish
                     .queueUrl(queueUrl())
                     .messageBody(jsonMapper.writeValueAsString(ModelUsageRecordedMessage.from(event)));
             traceparent.ifPresent(value -> request.messageAttributes(Map.of(
-                    StandardHeaders.TRACEPARENT,
+                    HeaderNames.TRACEPARENT,
                     MessageAttributeValue.builder()
                             .dataType("String")
                             .stringValue(value.value())

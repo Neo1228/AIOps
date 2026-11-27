@@ -3,7 +3,7 @@ info:
   title: agent-orchestrator
   version: 1.0.0
   description: |
-    Agent Run 실행 (오케스트레이션 사가). 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 또는 보상(쿼터 해제).
+    Agent Run 실행 (오케스트레이션 사가(saga)). 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 또는 보상(쿼터 해제).
     - POST /v1/agent-runs: 동기 실행, 종료 상태 도달 또는 run timeout까지 대기
     - 실패 응답 Problem의 instance: `/v1/agent-runs/{run_id}` (Run 생성 이후 실패 한정)
     - 상태 전이: docs/architecture/target-system.md §5
@@ -188,7 +188,7 @@ components:
             status=FAILED·REJECTED·OUTCOME_UNKNOWN 전용
             - FAILED: 최종 오류
             - REJECTED: 하위 정책 거절 코드 (QUOTA_EXCEEDED, WORKSPACE_NOT_FOUND)
-            - OUTCOME_UNKNOWN: 결과 불명 원인 (UPSTREAM_TIMEOUT, UPSTREAM_UNAVAILABLE)
+            - OUTCOME_UNKNOWN: 결과 미확인 원인 (UPSTREAM_TIMEOUT, UPSTREAM_UNAVAILABLE)
           oneOf:
             - $ref: './common.yaml#/components/schemas/ErrorDetail'
             - type: 'null'

@@ -1,11 +1,7 @@
 package aiops.target.toolruntime.web;
 
+import aiops.target.shared.web.ProblemDetail;
 import aiops.target.shared.web.ProblemExceptionHandler;
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
-import aiops.target.shared.web.ErrorCategory;
-import aiops.target.shared.web.MediaTypes;
-import aiops.target.shared.web.Problem;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
 import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
@@ -14,8 +10,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -36,24 +30,25 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class ToolRuntimeProblemExceptionHandler extends ProblemExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemExceptionHandler.class);
+
     @ExceptionHandler(ToolNotFoundException.class)
-    ResponseEntity<Problem> toolNotFound(ToolNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> toolNotFound(ToolNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.TOOL_NOT_FOUND, e.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidToolInputException.class)
-    ResponseEntity<Problem> invalidToolInput(InvalidToolInputException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidToolInput(InvalidToolInputException e, HttpServletRequest request) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.INVALID_TOOL_INPUT, e.getMessage(), request);
     }
 
     @ExceptionHandler(ToolExecutionTimeoutException.class)
-    ResponseEntity<Problem> toolExecutionTimeout(ToolExecutionTimeoutException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> toolExecutionTimeout(ToolExecutionTimeoutException e, HttpServletRequest request) {
         return problem(
                 HttpStatus.GATEWAY_TIMEOUT, ErrorCode.TOOL_EXECUTION_TIMEOUT, "tool execution timed out", request);
     }
 
     @ExceptionHandler(ToolExecutionFailedException.class)
-    ResponseEntity<Problem> toolExecutionFailed(ToolExecutionFailedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> toolExecutionFailed(ToolExecutionFailedException e, HttpServletRequest request) {
         return problem(HttpStatus.BAD_GATEWAY, ErrorCode.TOOL_EXECUTION_FAILED, "tool execution failed", request);
     }
 
@@ -64,14 +59,14 @@ public class ToolRuntimeProblemExceptionHandler extends ProblemExceptionHandler 
         MissingRequestHeaderException.class,
         MethodArgumentTypeMismatchException.class
     })
-    ResponseEntity<Problem> invalidRequest(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidRequest(Exception e, HttpServletRequest request) {
         return problem(
                 HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "request does not match the API contract", request);
     }
 
     /** 그 밖의 예외. Spring MVC 오류(라우트 부재, 메서드·미디어 타입 불일치)는 상태 코드 유지. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> unexpected(Exception e, HttpServletRequest request) {
         if (e instanceof ErrorResponse errorResponse
                 && errorResponse.getStatusCode().is4xxClientError()) {
             return problem(

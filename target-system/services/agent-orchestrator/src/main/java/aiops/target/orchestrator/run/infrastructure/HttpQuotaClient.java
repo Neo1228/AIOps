@@ -9,7 +9,7 @@ import aiops.target.orchestrator.run.domain.QuotaClient;
 import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Duration;
@@ -41,7 +41,7 @@ public final class HttpQuotaClient implements QuotaClient {
         ReservationResponse response = http.post(
                 "/v1/quota-reservations",
                 new ReserveQuotaBody(workspaceId.value(), runId.value(), requestedTokens),
-                Map.of(StandardHeaders.IDEMPOTENCY_KEY, idempotencyKey),
+                Map.of(HeaderNames.IDEMPOTENCY_KEY, idempotencyKey),
                 context,
                 timeout,
                 ReservationResponse.class);

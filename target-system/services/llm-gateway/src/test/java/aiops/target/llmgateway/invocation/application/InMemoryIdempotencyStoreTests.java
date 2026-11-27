@@ -1,6 +1,5 @@
 package aiops.target.llmgateway.invocation.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,6 +14,7 @@ import aiops.target.llmgateway.invocation.domain.ModelPrompt;
 import aiops.target.llmgateway.invocation.domain.ReservationId;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -25,13 +25,13 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-class IdempotencyRecordsTests {
+class InMemoryIdempotencyStoreTests {
 
     private static final Duration RETENTION = Duration.ofMinutes(10);
     private static final IdempotencyKey KEY = new IdempotencyKey("key-1");
 
     private final FixedClock clock = new FixedClock(Instant.parse("2026-11-27T10:00:00Z"));
-    private final IdempotencyRecords records = new IdempotencyRecords(clock, RETENTION);
+    private final IdempotencyStore records = new InMemoryIdempotencyStore(clock, RETENTION);
     private final InvokeModelCommand command = new InvokeModelCommand(
             new WorkspaceId(UUID.randomUUID()),
             new AgentRunId(UUID.randomUUID()),
@@ -83,7 +83,7 @@ class IdempotencyRecordsTests {
 
     @Test
     void rejectsNonPositiveRetention() {
-        assertThatThrownBy(() -> new IdempotencyRecords(clock, Duration.ZERO))
+        assertThatThrownBy(() -> new InMemoryIdempotencyStore(clock, Duration.ZERO))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

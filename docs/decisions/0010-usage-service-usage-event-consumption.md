@@ -18,7 +18,7 @@ supersedes:
 
 ## 기존 방식
 
-- usage-service: 예약·확정·해제 HTTP API만 존재 (ADR-0004). `aip.usage-events.queue-name` 설정 키만 존재, 소비자 미구현
+- usage-service: 예약·확정·해제 HTTP API만 존재 (ADR-0004). `aiops.target.usage-events.queue-name` 설정 키만 존재, 소비자 미구현
 - llm-gateway: 호출마다 이벤트 직접 발행 (ADR-0006). Floci 큐 `model-usage-events`는 VisibilityTimeout 30s, DLQ `model-usage-events-dlq`, maxReceiveCount 5 (ADR-0002)
 - 확정 사용량 = 확정 요청 값으로 덮어쓰기, 해제·만료 = 쿼터 사용량 불변
 
@@ -40,8 +40,8 @@ supersedes:
 
 | 항목 | 내용 |
 | --- | --- |
-| 현재 단계 | 비동기 메시징 L2(SQS, ADR-0002)의 단일 소비자. 소비 수단은 AWS SDK v2 `SqsClient` 직접 long polling(전용 스레드 1개) |
-| 하위·대체 기술과 가정 시나리오 | 동기 HTTP 기록(비동기 메시징 L0): 사용량 기록 지연의 모델 호출 전파 → ADR-0002에서 기각. Spring Cloud AWS `@SqsListener`: 컨테이너·확인 모드·동시성 설정 제공, 의존성(Spring Cloud 버전 계열) 추가와 Spring Boot 4 호환 확인 비용 → 단일 큐·단일 스레드 요구에 과잉, 미선택. 프로세스 메모리 중복 판정(ADR-0006 방식): 재시작·인스턴스 간 중복 판정 불가 → 쿼터 이중 계산 위험, 기각. 수신 즉시 삭제 후 처리: 처리 실패 시 이벤트 유실, DLQ 확인 불가 → 기각 |
+| 현재 단계 | 비동기 메시징 L2(SQS, ADR-0002)의 단일 소비자. 소비 구현 방식은 AWS SDK v2 `SqsClient` 직접 long polling(전용 스레드 1개) |
+| 하위·대체 기술과 검토한 대안 | 동기 HTTP 기록(비동기 메시징 L0): 사용량 기록 지연의 모델 호출 전파 → ADR-0002에서 기각. Spring Cloud AWS `@SqsListener`: 컨테이너·확인 모드·동시성 설정 제공, 의존성(Spring Cloud 버전 계열) 추가와 Spring Boot 4 호환 확인 비용 → 단일 큐·단일 스레드 요구에 과잉, 미선택. 프로세스 메모리 중복 판정(ADR-0006 방식): 재시작·인스턴스 간 중복 판정 불가 → 쿼터 이중 계산 위험, 기각. 수신 즉시 삭제 후 처리: 처리 실패 시 이벤트 유실, DLQ 확인 불가 → 기각 |
 | 상향 조건 | 동시 소비 스레드 증설: `model-usage-events` 적체(`ApproximateNumberOfMessages`) 증가가 단일 스레드 처리량 한계로 확인되는 측정값. Spring Cloud AWS: 큐 2개 이상 소비 또는 확인·재시도 정책 다양화 요구 확인 시. SNS + SQS fan-out(L3): 같은 이벤트의 독립 소비자 2개 이상 필요 시 (tech-adoption.md) |
 
 ## 기술 후보
@@ -62,13 +62,13 @@ supersedes:
 
 | 결정 | 근거 |
 | --- | --- |
-| 전용 스레드 long polling | 수신 1회 최대 10건, `WaitTimeSeconds` 5s(설정 `aip.usage-events.consumer.wait-time`). 정지: 새 수신 중단, 진행 중 수신(최대 5s)과 수신 메시지 처리 완료 후 종료 → Compose 정지 유예 10s 안쪽. `SmartLifecycle` 기본 phase로 웹 서버 정지·DataSource 종료보다 먼저 정지 |
+| 전용 스레드 long polling | 수신 1회 최대 10건, `WaitTimeSeconds` 5s(설정 `aiops.target.usage-events.consumer.wait-time`). 정지: 새 수신 중단, 진행 중 수신(최대 5s)과 수신 메시지 처리 완료 후 종료 → Compose 정지 유예 10s 안쪽. `SmartLifecycle` 기본 phase로 웹 서버 정지·DataSource 종료보다 먼저 정지 |
 | 수신 실패 처리 | 경고 로그 `usage_event_receive_failed`, 1s 대기 후 재시도. 시작 시 큐 부재·Floci 미기동이어도 HTTP API 기동 유지. SQS 클라이언트 socket·호출 상한 = wait time + 5s (long polling 대기 중 timeout 오판 방지) |
 | 트랜잭션 순서 | `processed_event` INSERT(`ON CONFLICT DO NOTHING`, 0행 = 중복) → 예약 조건부 갱신(`status`·`version`) → 쿼터 행 갱신. 확정·해제와 같은 예약 → 쿼터 순서로 교착 회피. 같은 `event_id` 동시 처리는 unique 인덱스 대기 후 0행. 예약 갱신 충돌 시 롤백 후 최대 3회 재판정 |
 | 사용량 최댓값 | 예약에 `recorded_tokens`(이벤트 합계) 추가. `used_tokens` = 쿼터 반영 사용량 = max(확정 보고값, `recorded_tokens`). RESERVED: 이벤트 합계만 기록(예약량이 쿼터 점유 중). 확정: max(요청 값, 이벤트 합계). 해제·만료: 확정 보고값 0 → 이벤트 합계를 쿼터 사용량에 반영. 종료 후 도착 이벤트: `used_tokens` 증가분만 쿼터 사용량에 직접 가산 (STATUS 기본안의 이중 계산 보정) |
 | 미등록 예약 거절 | 예약 생성(동기 HTTP 커밋)이 모델 호출보다 먼저 → 정상 흐름에서 미등록 예약 이벤트 0건. 미등록 예약은 발행 결함 또는 DB 불일치 신호 → 예약 밖 사용량 기록 대신 미확인(RETAIN)으로 DLQ 보존, 원인 조사 근거 유지. 워크스페이스·Run 불일치도 같은 처리 |
 | 확인(ack) 규칙 | 처리 완료·중복: `DeleteMessage`. 계약 위반(`INVALID_REQUEST`)·불일치(`INVALID_REQUEST`)·미등록 예약(`RESERVATION_NOT_FOUND`)·저장 실패(`INTERNAL_ERROR`): 삭제 없음 → VisibilityTimeout 뒤 재전달, 5회 수신 후 DLQ. 삭제 실패: 재전달 시 중복 판정으로 무변경 삭제 |
-| 지표 | `messaging.client.consumed.messages`(수신 메시지 수, 재전달 포함), `messaging.process.duration{error.type}`(처리 시간, 실패 건수 = `error.type` 값 있는 count), `aip.usage_events.duplicates`(중복 전달 건수, 표준 부재 도메인 지표). 공통 태그 `messaging.system.name=aws.sqs`, `messaging.destination.name` |
+| 지표 | `messaging.client.consumed.messages`(수신 메시지 수, 재전달 포함), `messaging.process.duration{error.type}`(처리 시간, 실패 건수 = `error.type` 값 있는 count), `aiops.usage.event.duplicates`(중복 전달 건수, 표준 부재 도메인 지표). 공통 태그 `messaging.system.name=aws.sqs`, `messaging.destination.name` |
 | 본문 직접 검사 | 최상위 필드 집합(`additionalProperties: false`), 필수 필드, `const`, UUID·date-time 형식, 토큰 수 0 이상 정수, 모델 이름 1~128자. payload 추가 필드 허용(하위 호환). 판정 일치는 테스트에서 계약 스키마(networknt `json-schema-validator`, 테스트 전용)와 대조 |
 
 ## 도입 결과
@@ -79,7 +79,7 @@ supersedes:
 | --- | --- | --- |
 | 단위·slice·계약 테스트 | `make check` | 통과 (본문 검사의 스키마 판정 일치 20건, 확인 판정·지표, 프로세스 내 SQS 대역의 수신·삭제·재시도·정지·재시작 시 작업 스레드 1개) |
 | DB·SQS 통합 테스트 | `make test-integration` | 통과. 동시 중복 전달 4건 중 반영 1건, 확정 후 초과분만 가산, 미등록 예약 롤백(처리 기록 0행). Floci 전용 큐 쌍(VisibilityTimeout 1s, maxReceiveCount 5): 같은 `event_id` 2회 전송 → 반영 1회·두 메시지 삭제, 계약 위반·미등록 예약 → 각 5회 처리 실패 후 DLQ 이동 |
-| 실행 확인 | `SERVER_PORT=18083`, `AIP_USAGEEVENTS_QUEUENAME=usage-events-live-p010`(전용 큐) bootRun | 예약 400 → 이벤트(120+45) 2회 전송 → 확정(100+50) → 지연 이벤트(30+5): 예약 `recorded_tokens` 200·`used_tokens` 200, 쿼터 `used_tokens` 200(확정 시 165 + 지연 35), `processed_event` 2행, `aip_usage_events_duplicates_total` 1.0. 계약 위반 메시지: `error_type="INVALID_REQUEST"` count 1, 경고 로그 `model usage event not acknowledged`. SIGTERM: 소비자 정지 로그(작업 스레드 종료 확인) 후 웹 서버 graceful shutdown |
+| 실행 확인 | `SERVER_PORT=18083`, `AIOPS_TARGET_USAGEEVENTS_QUEUENAME=usage-events-live-p010`(전용 큐) bootRun | 예약 400 → 이벤트(120+45) 2회 전송 → 확정(100+50) → 지연 이벤트(30+5): 예약 `recorded_tokens` 200·`used_tokens` 200, 쿼터 `used_tokens` 200(확정 시 165 + 지연 35), `processed_event` 2행, `aiops_usage_event_duplicates_total` 1.0. 계약 위반 메시지: `error_type="INVALID_REQUEST"` count 1, 경고 로그 `model usage event not acknowledged`. SIGTERM: 소비자 정지 로그(작업 스레드 종료 확인) 후 웹 서버 graceful shutdown |
 
 - 소비 처리량·적체 한계는 미측정 (P0-12 이후)
 
@@ -107,7 +107,7 @@ make up                         # Compose PostgreSQL(usage DB) + Floci
 make test-integration           # DB·Floci SQS 통합 테스트 (전용 큐 생성·삭제)
 docker compose -f infra/compose.yaml exec -T floci aws sqs create-queue --queue-name usage-events-live-p010
 cd target-system && SERVER_PORT=18083 AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test \
-  AWS_SECRET_ACCESS_KEY=test AIP_USAGEEVENTS_QUEUENAME=usage-events-live-p010 \
+  AWS_SECRET_ACCESS_KEY=test AIOPS_TARGET_USAGEEVENTS_QUEUENAME=usage-events-live-p010 \
   ./gradlew :services:usage-service:bootRun
 ```
 

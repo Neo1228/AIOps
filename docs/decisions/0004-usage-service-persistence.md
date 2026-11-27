@@ -13,7 +13,7 @@ supersedes:
 - usage-service 쿼터 예약·확정·해제의 PostgreSQL 저장 필요 (P0-05)
 - 같은 워크스페이스 동시 예약에서 한도 초과 예약 방지 필요
 - 장애 분석 근거로 실행 SQL, 커넥션 풀 지표, 스키마 변경 이력의 관측 필요 (S03 커넥션 풀 고갈, S04 행 잠금 경합, S05 느린 쿼리의 재현 위치)
-- DB 어댑터 검증 수단 필요. Testcontainers는 게이트 기술
+- DB 어댑터 검증 구현 방식 필요. Testcontainers는 게이트 기술
 
 ## 기존 방식
 
@@ -37,7 +37,7 @@ supersedes:
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | 캐시·조정 L0: 미도입, 정합성은 조건부 UPDATE·unique 제약 (기술 단계표 캐시·조정). DB 접근 계층·스키마 관리 도구는 단계표 밖 구현 선택 |
-| 하위·대체 기술과 가정 시나리오 | JPA(Hibernate): 쿼터 행 원자 갱신에 네이티브 쿼리 필요, flush 시점과 지연 로딩의 실행 SQL 은닉으로 S05 원인 해석 방해 → 기각. `schema.sql`: 기동마다 재실행, 버전 기록 부재 → 변경 추적 데이터 미확보로 기각. `SELECT ... FOR UPDATE`: 같은 정합성, 왕복 2회와 애플리케이션 계산 구간 동안 행 잠금 유지 → 조건부 UPDATE 1회 대비 잠금 보유 시간 증가(가정)로 미선택. PostgreSQL advisory lock(L2): 행 잠금으로 충분, 상향 근거 미측정 → 미도입. 내장 DB(H2): `ON CONFLICT`, 부분 인덱스, `timestamptz` 방언 차이로 검증 의미 저하 → 기각. Testcontainers: 게이트 기술, Compose PostgreSQL로 같은 엔진·버전 검증 가능 → 미도입 |
+| 하위·대체 기술과 검토한 대안 | JPA(Hibernate): 쿼터 행 원자 갱신에 네이티브 쿼리 필요, flush 시점과 지연 로딩의 실행 SQL 은닉으로 S05 원인 해석 방해 → 기각. `schema.sql`: 기동마다 재실행, 버전 기록 부재 → 변경 추적 데이터 미확보로 기각. `SELECT ... FOR UPDATE`: 같은 정합성, 왕복 2회와 애플리케이션 계산 구간 동안 행 잠금 유지 → 조건부 UPDATE 1회 대비 잠금 보유 시간 증가(가정)로 미선택. PostgreSQL advisory lock(L2): 행 잠금으로 충분, 상향 근거 미측정 → 미도입. 내장 DB(H2): `ON CONFLICT`, 부분 인덱스, `timestamptz` 방언 차이로 검증 의미 저하 → 기각. Testcontainers: 게이트 기술, Compose PostgreSQL로 같은 엔진·버전 검증 가능 → 미도입 |
 | 상향 조건 | advisory lock(L2): 같은 워크스페이스 동시 예약의 행 잠금 대기 p95가 agent-orchestrator → usage-service read timeout(2s, design-conventions §6 초기값·가정)의 절반 초과 측정 시. Testcontainers: CI의 Compose 기동 불가, 또는 테스트 간 DB 상태 간섭으로 재현 실패 확인 시 |
 
 ## 기술 후보
@@ -66,7 +66,7 @@ supersedes:
 | 멱등성 | `quota_reservation.idempotency_key` unique 제약 + `INSERT ... ON CONFLICT DO NOTHING`. 같은 키·같은 본문(workspace_id, run_id, requested_tokens 일치) → 기존 예약 반환, 다른 본문 → `422 IDEMPOTENCY_KEY_REUSED`. 같은 키 동시 요청은 unique 인덱스 대기 후 기존 예약 반환. 재판정 3회 안에 미확정 시 `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`. 키 범위는 서비스 전역(호출자 agent-orchestrator 1개, 키 값 UUID 전제) |
 | 확정 사용량 | `input_tokens + output_tokens`가 예약량 초과여도 실제 사용량 그대로 기록. 잔여량은 0 하한(`TokenQuota.remainingTokens`). 근거: 이미 소비된 토큰의 과금 누락 방지 |
 | 테스트 분리 | `make check`: domain 단독 테스트, application 테스트(`InMemory*` 포트 대역), Spring MVC slice 테스트. `make test-integration`: Gradle `integrationTest` 소스 세트·태스크, Compose PostgreSQL(`usage` DB) 연결. DB 미기동 시 건너뛰기 대신 실패 |
-| 커넥션 풀 크기 | `aip.usage-service.db-max-pool-size`(기본 10) → `spring.datasource.hikari.maximum-pool-size`. SSM 파라미터 `/aip/usage-service/db-max-pool-size`와 같은 이름. SSM 연동은 P0-15 착수 시 |
+| 커넥션 풀 크기 | `aiops.target.usage-service.db-max-pool-size`(기본 10) → `spring.datasource.hikari.maximum-pool-size`. SSM 파라미터 `/aiops/target/usage-service/db-max-pool-size`와 같은 이름. SSM 연동은 P0-15 착수 시 |
 
 ## 도입 결과
 
@@ -84,7 +84,7 @@ supersedes:
 
 ## 트레이드오프
 
-- 잔여량 규칙의 이중 위치: `TokenQuota`(도메인, 테스트 대역 기준)와 SQL 술어(운영). 일치 여부는 통합 테스트로 확인
+- 잔여량 규칙의 이중 위치: `TokenQuota`(도메인, 테스트 대역(test double) 기준)와 SQL 술어(운영). 일치 여부는 통합 테스트로 확인
 - 행 매핑 코드의 수작업 유지
 - 통합 테스트의 Compose 의존: `make up` 선행, 실험 환경과 같은 `usage` DB 공유 → 테스트는 무작위 워크스페이스 ID 사용 후 정리
 - 실패 응답 미저장: 쿼터 부족으로 롤백된 요청의 같은 키 재요청은 재평가(잔여량 회복 시 성공 가능)

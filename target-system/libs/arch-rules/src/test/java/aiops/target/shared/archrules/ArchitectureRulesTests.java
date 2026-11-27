@@ -12,10 +12,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-class AipArchitectureRulesTests {
+class ArchitectureRulesTests {
 
     private static JavaClasses importPackage(String suffix) {
-        return new ClassFileImporter().importPackages(AipArchitectureRules.BASE_PACKAGE + "." + suffix);
+        return new ClassFileImporter().importPackages(ArchitectureRules.BASE_PACKAGE + "." + suffix);
     }
 
     @Test
@@ -23,26 +23,26 @@ class AipArchitectureRulesTests {
         JavaClasses classes = importPackage("conforming");
 
         assertThat(classes).isNotEmpty();
-        assertThatCode(() -> AipArchitectureRules.all().check(classes)).doesNotThrowAnyException();
+        assertThatCode(() -> ArchitectureRules.all().check(classes)).doesNotThrowAnyException();
     }
 
     @Test
     void acceptsEmptyPackage() {
         JavaClasses classes = importPackage("absent");
 
-        assertThatCode(() -> AipArchitectureRules.all().check(classes)).doesNotThrowAnyException();
+        assertThatCode(() -> ArchitectureRules.all().check(classes)).doesNotThrowAnyException();
     }
 
     static Stream<Arguments> violations() {
         return Stream.of(
-                Arguments.of("layerviolation", AipArchitectureRules.LAYER_DEPENDENCIES),
-                Arguments.of("frameworkdomain", AipArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE),
-                Arguments.of("naming", AipArchitectureRules.NO_VAGUE_CLASS_NAMES),
-                Arguments.of("prefixnaming", AipArchitectureRules.NO_VAGUE_CLASS_NAMES),
-                Arguments.of("interfacenaming", AipArchitectureRules.NO_I_PREFIXED_INTERFACES),
-                Arguments.of("catchall", AipArchitectureRules.NO_CATCH_ALL_PACKAGES),
-                Arguments.of("target.cycle", AipArchitectureRules.NO_CYCLES_BETWEEN_FEATURES),
-                Arguments.of("crossinfra", AipArchitectureRules.NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE));
+                Arguments.of("layerviolation", ArchitectureRules.LAYER_DEPENDENCIES),
+                Arguments.of("frameworkdomain", ArchitectureRules.DOMAIN_IS_FRAMEWORK_FREE),
+                Arguments.of("naming", ArchitectureRules.NO_VAGUE_CLASS_NAMES),
+                Arguments.of("prefixnaming", ArchitectureRules.NO_VAGUE_CLASS_NAMES),
+                Arguments.of("interfacenaming", ArchitectureRules.NO_I_PREFIXED_INTERFACES),
+                Arguments.of("catchall", ArchitectureRules.NO_CATCH_ALL_PACKAGES),
+                Arguments.of("target.cycle", ArchitectureRules.NO_CYCLES_BETWEEN_FEATURES),
+                Arguments.of("crossinfra", ArchitectureRules.NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -56,10 +56,11 @@ class AipArchitectureRulesTests {
 
     @Test
     void derivesFeatureRootFromFirstLayerSegment() {
-        assertThat(AipArchitectureRules.featureRootOf("aiops.target.usage.reservation.domain"))
+        assertThat(ArchitectureRules.featureRootOf("aiops.target.usage.reservation.domain"))
                 .contains("aiops.target.usage.reservation");
-        assertThat(AipArchitectureRules.featureRootOf("aiops.target.usage.reservation.infrastructure.jdbc"))
+        assertThat(ArchitectureRules.featureRootOf("aiops.target.usage.reservation.infrastructure.jdbc"))
                 .contains("aiops.target.usage.reservation");
-        assertThat(AipArchitectureRules.featureRootOf("aiops.target.usage.support")).isEmpty();
+        assertThat(ArchitectureRules.featureRootOf("aiops.target.usage.support"))
+                .isEmpty();
     }
 }

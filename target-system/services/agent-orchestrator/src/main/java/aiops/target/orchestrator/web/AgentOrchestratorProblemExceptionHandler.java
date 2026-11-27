@@ -1,8 +1,5 @@
 package aiops.target.orchestrator.web;
 
-import aiops.target.shared.web.ProblemExceptionHandler;
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
 import aiops.target.orchestrator.run.api.AgentRunNotSucceededException;
 import aiops.target.orchestrator.run.domain.AgentRunNotFoundException;
@@ -10,18 +7,15 @@ import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
 import aiops.target.orchestrator.run.domain.ErrorDetail;
-import aiops.target.shared.web.ErrorCategory;
 import aiops.target.shared.web.IllegalStatusTransitionException;
-import aiops.target.shared.web.MediaTypes;
-import aiops.target.shared.web.Problem;
+import aiops.target.shared.web.ProblemDetail;
+import aiops.target.shared.web.ProblemExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -50,7 +44,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
     private static final Pattern RUN_PATH = Pattern.compile("^/v1/agent-runs/([0-9a-fA-F-]{36})(?:/cancel)?$");
 
     @ExceptionHandler(AgentRunNotSucceededException.class)
-    ResponseEntity<Problem> runNotSucceeded(AgentRunNotSucceededException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> runNotSucceeded(AgentRunNotSucceededException e, HttpServletRequest request) {
         ErrorDetail error = e.error();
         HttpStatus status = switch (error.code()) {
             case "QUOTA_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
@@ -66,13 +60,13 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
     }
 
     @ExceptionHandler(AgentNotFoundException.class)
-    ResponseEntity<Problem> agentNotFound(AgentNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> agentNotFound(AgentNotFoundException e, HttpServletRequest request) {
         return problem(
                 HttpStatus.NOT_FOUND, ErrorCode.AGENT_NOT_FOUND, "agent not found", request.getRequestURI(), request);
     }
 
     @ExceptionHandler(AgentRunNotFoundException.class)
-    ResponseEntity<Problem> runNotFound(AgentRunNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> runNotFound(AgentRunNotFoundException e, HttpServletRequest request) {
         return problem(
                 HttpStatus.NOT_FOUND,
                 ErrorCode.AGENT_RUN_NOT_FOUND,
@@ -82,7 +76,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
     }
 
     @ExceptionHandler(IllegalStatusTransitionException.class)
-    ResponseEntity<Problem> illegalTransition(IllegalStatusTransitionException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> illegalTransition(IllegalStatusTransitionException e, HttpServletRequest request) {
         return problem(
                 HttpStatus.CONFLICT,
                 ErrorCode.ILLEGAL_STATUS_TRANSITION,
@@ -93,7 +87,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
 
     /** 취소 후 예약 해제 실패 등 Run 밖 하위 장애. */
     @ExceptionHandler(DownstreamFailedException.class)
-    ResponseEntity<Problem> downstreamFailed(DownstreamFailedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> downstreamFailed(DownstreamFailedException e, HttpServletRequest request) {
         boolean timedOut = e.failure() == DownstreamFailure.TIMED_OUT;
         ErrorCode code = timedOut ? ErrorCode.UPSTREAM_TIMEOUT : ErrorCode.UPSTREAM_UNAVAILABLE;
         log.atWarn()
@@ -111,7 +105,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
 
     /** 사가가 처리하지 않은 하위 거절 (하위 계약 위반). */
     @ExceptionHandler(DownstreamRejectedException.class)
-    ResponseEntity<Problem> downstreamRejected(DownstreamRejectedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> downstreamRejected(DownstreamRejectedException e, HttpServletRequest request) {
         log.atWarn()
                 .setMessage("downstream call rejected: {}")
                 .addArgument(e.code())
@@ -134,7 +128,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
         MissingRequestHeaderException.class,
         MethodArgumentTypeMismatchException.class
     })
-    ResponseEntity<Problem> invalidRequest(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidRequest(Exception e, HttpServletRequest request) {
         return problem(
                 HttpStatus.BAD_REQUEST,
                 ErrorCode.INVALID_REQUEST,
@@ -145,7 +139,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
 
     /** 그 밖의 예외. Spring MVC 오류(라우트 부재, 메서드·미디어 타입 불일치)는 상태 코드 유지. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> unexpected(Exception e, HttpServletRequest request) {
         if (e instanceof ErrorResponse errorResponse
                 && errorResponse.getStatusCode().is4xxClientError()) {
             return problem(

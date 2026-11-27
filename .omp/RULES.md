@@ -1,13 +1,13 @@
 # 프로젝트 공통 규칙 (모든 에이전트·서브에이전트)
 
 AIOps 저장소. 장애 재현 → 단순 해결책의 한계 측정 → 근거가 있을 때만 기술 도입.
-용어: AIOps = 프로젝트 전체, AIP = 장애 대상 시스템(분산 AI 채팅·AI 에이전트 플랫폼, AWS는 Floci 에뮬레이션), Incident Intelligence = 장애 분석 시스템(`intelligence/`).
+용어: AIOps = 프로젝트 전체, target = 장애 대상 시스템(분산 AI 채팅·AI 에이전트 플랫폼, AWS는 Floci 에뮬레이션), Incident Intelligence = 장애 분석 시스템(`intelligence/`).
 
 | 문서 | 용도 |
 |---|---|
 | `docs/guides/design-conventions.md` | 패키지 구조, 이름, 상태, 동작, 오류, 관측 이름, 테스트 |
 | `docs/guides/naming-reference.md` | 업계 표준 용어 대응표. 상태·오류·HTTP·관측 이름의 최종 근거 |
-| `docs/architecture/target-system.md` | AIP 서비스, 포트, 흐름, 도메인 용어, 상태 머신, 장애 주입 메커니즘 |
+| `docs/architecture/target-system.md` | target 서비스, 포트, 흐름, 도메인 용어, 상태 머신, 장애 주입 메커니즘 |
 | `docs/guides/tech-adoption.md` | 기술 도입 절차, 영역별 기술 단계표 |
 | `docs/STATUS.md`, `docs/ROADMAP.md` | 현재 Phase, 작업, 완료 조건 |
 | `rule://<name>` | 경로별 세부 규칙(java-service-structure, python-structure, contracts, experiments-and-evaluation, docs-writing) |

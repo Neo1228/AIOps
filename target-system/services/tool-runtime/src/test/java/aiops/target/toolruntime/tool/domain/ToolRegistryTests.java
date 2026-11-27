@@ -21,7 +21,7 @@ class ToolRegistryTests {
         ToolRegistry registry = new ToolRegistry(
                 List.of(echo, alpha), DEFAULT_TIMEOUT, Map.of(new ToolName("echo"), Duration.ofMillis(250)));
 
-        assertThat(registry.listDefinitions())
+        assertThat(registry.listTools())
                 .extracting(ToolDefinition::name, ToolDefinition::timeout)
                 .containsExactly(
                         tuple(new ToolName("alpha"), DEFAULT_TIMEOUT),

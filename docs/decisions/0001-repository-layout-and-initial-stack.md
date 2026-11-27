@@ -10,7 +10,7 @@ supersedes:
 
 ## 문제
 
-- 장애 대상 시스템 AIP(Java), 외부 LLM 제공자 프록시(Python), 실험 실행기, 평가 데이터, 장애 분석 시스템 Incident Intelligence(Python)의 한 프로젝트 내 공동 발전 필요
+- 장애 대상 시스템 target(Java), 외부 LLM 제공자 프록시(Python), 실험 실행기, 평가 데이터, 장애 분석 시스템 Incident Intelligence(Python)의 한 프로젝트 내 공동 발전 필요
 - 여러 AI 에이전트 세션의 작업 인계 구조. 구조·규칙이 불명확하면 범위 초과 구현, 근거 없는 기술 도입, 정답 데이터 누출 위험
 
 ## 기존 방식
@@ -34,7 +34,7 @@ supersedes:
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | 저장소: 모노레포 1개. 빌드: Gradle 멀티 프로젝트 1개(Java) + `uv` 프로젝트별 관리(Python). 규칙 검사: 표준 라이브러리 검사기 + 기성 린터. 실행: Docker Compose (기술 단계표 배포·실행 L0) |
-| 하위·대체 기술과 가정 시나리오 | 단일 Gradle 프로젝트(서비스 5개를 한 모듈에): 서비스별 배포·장애 격리 실험 불가로 기각. 서비스별 독립 Gradle 빌드: 공통 규칙(`libs/architecture-rules`) 공유·일괄 검사 비용 증가로 기각. 규칙 검사의 리뷰 단독 운용: 에이전트 세션 반복 위반 시 탐지 불가로 기각 |
+| 하위·대체 기술과 검토한 대안 | 단일 Gradle 프로젝트(서비스 5개를 한 모듈에): 서비스별 배포·장애 격리 실험 불가로 기각. 서비스별 독립 Gradle 빌드: 공통 규칙(`libs/arch-rules`) 공유·일괄 검사 비용 증가로 기각. 규칙 검사의 리뷰 단독 운용: 에이전트 세션 반복 위반 시 탐지 불가로 기각 |
 | 상향 조건 | 저장소 분리: 독립 배포 주기 요구 또는 빌드 시간의 작업 루프 병목 측정값. 빌드 도구 상향(Bazel 등): 멀티 프로젝트 빌드 시간·캐시 적중률 한계 측정값 |
 
 ## 기술 후보
@@ -43,8 +43,8 @@ supersedes:
 | --- | --- | --- | --- |
 | 모노레포 (선택) | 실험 조건, 코드 버전, 결과의 커밋 1개 단위 재현 | 언어별 빌드 도구 혼재 | 미해당 |
 | 컴포넌트별 저장소 | 독립 배포 | 실험 재현에 여러 저장소 버전 조합 필요 | 미해당 |
-| AIP 빌드: Gradle 멀티 프로젝트 `target-system/` (선택) | 서비스별 모듈 분리 + 공통 `libs/` 공유, ArchUnit 규칙 일괄 적용 | 루트 빌드 설정 복잡도 | 미해당 |
-| AIP 빌드: 서비스별 독립 빌드 | 서비스 간 결합 최소 | 공통 규칙·버전 중복 관리 | 미해당 |
+| target 빌드: Gradle 멀티 프로젝트 `target-system/` (선택) | 서비스별 모듈 분리 + 공통 `libs/` 공유, ArchUnit 규칙 일괄 적용 | 루트 빌드 설정 복잡도 | 미해당 |
+| target 빌드: 서비스별 독립 빌드 | 서비스 간 결합 최소 | 공통 규칙·버전 중복 관리 | 미해당 |
 | 외부 LLM 제공자 프록시: Python FastAPI `external/llm-provider` (선택) | 기획서 §12.1 채택 기술, 장애 주입 API 간결 구현, Incident Intelligence와 같은 언어 | 언어 2종 | 미해당 |
 | 외부 LLM 제공자 프록시: Spring Boot | 언어 통일 | 단일 프록시 대비 과도한 구성 | 미해당 |
 
@@ -53,7 +53,7 @@ supersedes:
 | 영역 | 결정 | 근거 |
 | --- | --- | --- |
 | 저장소 | 모노레포 | 실험 결과 재현 조건 = 커밋 1개 (기획서 §18) |
-| `target-system/` | Gradle Kotlin DSL 멀티 프로젝트(`services/`, `libs/service-kit`, `libs/architecture-rules`), Spring Boot 4.2.0, Java 21 toolchain | Spring Initializr 기본값(2026-11 기준). 서비스 경계 = Gradle 모듈 경계 |
+| `target-system/` | Gradle Kotlin DSL 멀티 프로젝트(`services/`, `libs/shared-web`, `libs/arch-rules`), Spring Boot 4.2.0, Java 21 toolchain | Spring Initializr 기본값(2026-11 기준). 서비스 경계 = Gradle 모듈 경계 |
 | `target-system/external/llm-provider/` | Python FastAPI, 호스트 Ollama 전달 프록시 | ADR-0003 |
 | `contracts/` | OpenAPI(`http/`), JSON Schema(`events/`) | 계약 우선 (target-system.md §2) |
 | `intelligence/` | Incident Intelligence Python 패키지 (Phase 1부터) | design-conventions §9 |

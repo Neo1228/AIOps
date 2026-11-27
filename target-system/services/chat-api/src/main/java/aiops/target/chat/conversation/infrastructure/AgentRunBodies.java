@@ -31,8 +31,8 @@ final class AgentRunBodies {
     /** 계약 {@code AgentRunOutput}. */
     record Output(@JsonProperty("content") String content) {}
 
-    /** 계약 {@code Problem}: 응답 해석에 쓰는 필드. */
-    record Problem(
+    /** 계약 {@code ProblemDetail}: 응답 해석에 쓰는 필드. */
+    record ProblemDetail(
             @JsonProperty("code") String code,
             @JsonProperty("instance") String instance) {}
 }

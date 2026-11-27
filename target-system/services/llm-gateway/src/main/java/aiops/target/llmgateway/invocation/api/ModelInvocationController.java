@@ -13,7 +13,7 @@ import aiops.target.llmgateway.invocation.domain.ReservationId;
 import aiops.target.llmgateway.invocation.domain.ToolCall;
 import aiops.target.llmgateway.invocation.domain.Traceparent;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -42,9 +42,9 @@ public class ModelInvocationController {
     /** operationId {@code invokeModel}. 같은 멱등 키·같은 본문 재요청은 같은 201 응답. */
     @PostMapping
     public ResponseEntity<ModelInvocationResponse> invokeModel(
-            @RequestHeader(StandardHeaders.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
+            @RequestHeader(HeaderNames.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
                     String idempotencyKey,
-            @RequestHeader(name = StandardHeaders.TRACEPARENT, required = false) @Pattern(regexp = Traceparent.FORMAT)
+            @RequestHeader(name = HeaderNames.TRACEPARENT, required = false) @Pattern(regexp = Traceparent.FORMAT)
                     String traceparent,
             @Valid @RequestBody InvokeModelRequest request) {
         ModelInvocation invocation = service.invokeModel(

@@ -1,19 +1,13 @@
 package aiops.target.llmgateway.web;
 
-import aiops.target.shared.web.ProblemExceptionHandler;
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.llmgateway.invocation.domain.ModelNotFoundException;
 import aiops.target.llmgateway.invocation.domain.ModelProviderFailedException;
-import aiops.target.shared.web.ErrorCategory;
-import aiops.target.shared.web.MediaTypes;
-import aiops.target.shared.web.Problem;
+import aiops.target.shared.web.ProblemDetail;
+import aiops.target.shared.web.ProblemExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
@@ -38,12 +32,12 @@ public class LlmGatewayProblemExceptionHandler extends ProblemExceptionHandler {
     private static final String LLM_PROVIDER = "llm-provider";
 
     @ExceptionHandler(ModelNotFoundException.class)
-    ResponseEntity<Problem> modelNotFound(ModelNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> modelNotFound(ModelNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.MODEL_NOT_FOUND, "model not found", request);
     }
 
     @ExceptionHandler(ModelProviderFailedException.class)
-    ResponseEntity<Problem> providerFailed(ModelProviderFailedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> providerFailed(ModelProviderFailedException e, HttpServletRequest request) {
         HttpStatus status = switch (e.failure()) {
             case TIMED_OUT -> HttpStatus.GATEWAY_TIMEOUT;
             case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
@@ -70,14 +64,14 @@ public class LlmGatewayProblemExceptionHandler extends ProblemExceptionHandler {
         MissingRequestHeaderException.class,
         MethodArgumentTypeMismatchException.class
     })
-    ResponseEntity<Problem> invalidRequest(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidRequest(Exception e, HttpServletRequest request) {
         return problem(
                 HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "request does not match the API contract", request);
     }
 
     /** 그 밖의 예외. Spring MVC 오류(라우트 부재, 메서드·미디어 타입 불일치)는 상태 코드 유지. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> unexpected(Exception e, HttpServletRequest request) {
         if (e instanceof ErrorResponse errorResponse
                 && errorResponse.getStatusCode().is4xxClientError()) {
             return problem(

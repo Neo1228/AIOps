@@ -1,6 +1,6 @@
 package aiops.target.llmgateway.config;
 
-import aiops.target.llmgateway.invocation.application.IdempotencyRecords;
+import aiops.target.llmgateway.invocation.application.InMemoryIdempotencyStore;
 import aiops.target.llmgateway.invocation.application.ModelInvocationService;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.RecordingModelUsageEventPublisher;
@@ -32,6 +32,6 @@ public class FixedProviderApplicationConfiguration {
             FixedModelProvider provider, RecordingModelUsageEventPublisher publisher) {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         return new ModelInvocationService(
-                provider, publisher, new IdempotencyRecords(clock, Duration.ofMinutes(10)), clock);
+                provider, publisher, new InMemoryIdempotencyStore(clock, Duration.ofMinutes(10)), clock);
     }
 }

@@ -1,5 +1,5 @@
 ---
-description: AIP Java 서비스의 패키지 구조, 이름, 추상화, 상태 머신, 명령·조회, HTTP·이벤트·오류 규칙 요약 (design-conventions §2.2~§5)
+description: target Java 서비스의 패키지 구조, 이름, 추상화, 상태 머신, 명령·조회, HTTP·이벤트·오류 규칙 요약 (design-conventions §2.2~§5)
 globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 ---
 
@@ -13,11 +13,11 @@ globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 |---|---|
 | `aiops.<service>` | `chat`, `orchestrator`, `llmgateway`, `usage`, `toolruntime` |
 | `<feature>/api` | REST 컨트롤러, 요청·응답 DTO, 메시지 리스너 |
-| `<feature>/application` | 유스케이스, 트랜잭션 경계, 호출 순서, 사가 |
+| `<feature>/application` | 유스케이스, 트랜잭션 경계, 호출 순서, 사가(saga) |
 | `<feature>/domain` | 엔티티, 값 객체, 상태 enum, 도메인 예외, 포트 인터페이스. 순수 Java |
 | `<feature>/infrastructure` | JDBC 저장소, HTTP 클라이언트, SQS, SSM 어댑터 |
 | `support` | 오류 응답 매핑, 관측 설정, 장애 주입 설정 |
-| `libs/service-kit` | 기술 요소만(오류 형식, 표준 헤더, 요청 컨텍스트). 도메인 타입 금지 |
+| `libs/shared-web` | 기술 요소만(오류 형식, 표준 헤더, 요청 컨텍스트). 도메인 타입 금지 |
 
 - 의존 방향: `api → application → domain ← infrastructure`
 - `domain`의 Spring·JDBC·AWS SDK·Jackson·서블릿 import 금지
@@ -32,7 +32,7 @@ globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 - boolean 매개변수 대신 enum, 불변식 있는 컬렉션은 일급 컬렉션
 - 금지 이름(§3.2): `Manager`, `Helper`, `Util(s)`, `Processor`, `Data`, `Info`, `Item`, `Object`, `Common`, `Base`, `Impl`, `Wrapper`, `I` 접두사
 - 인터페이스 조건(§3.3): 프로세스 경계 밖 의존, 현재 구현 2개 이상, 실험 비교 전략 중 하나 이상. 그 밖에는 구체 클래스
-- 인터페이스는 역할 이름, 구현은 수단 + 역할 이름
+- 인터페이스는 역할 이름, 구현은 구현 방식 + 역할 이름
 - 계층별 이름 형태(§3.4): domain 개념 이름, api 요청·응답 DTO, infrastructure 행 매핑, 이벤트 과거형
 - 추상화 수준 혼합 금지(§3.5): 한 클래스가 두 수준의 개념 겸임 금지
 
@@ -51,12 +51,12 @@ globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 - application 클래스는 `<Aggregate>Service`, 보상 흐름은 `<Process>Saga`
 - HTTP 경로·생성 응답·멱등 키·필드 표기 규칙은 §5.2, 계약(`contracts/http/`) 선행
 - 이벤트 이름·공통 필드·멱등 소비는 §5.3, 스키마(`contracts/events/`) 선행
-- 오류 응답 형식과 분류는 `libs/service-kit` 한 곳 정의, 세부 형식은 §5.4·naming-reference 기준. 오류 메시지는 원인 추측 대신 증상
+- 오류 응답 형식과 분류는 `libs/shared-web` 한 곳 정의, 세부 형식은 §5.4·naming-reference 기준. 오류 메시지는 원인 추측 대신 증상
 
 ## 통신·관측·테스트 (§6~§8)
 
-- 모든 HTTP 클라이언트에 connect/read timeout 명시, 값은 SSM `/aip/<service>/<kebab-key>`
+- 모든 HTTP 클라이언트에 connect/read timeout 명시, 값은 SSM `/aiops/target/<service>/<kebab-key>`
 - 하위 timeout 합 < 상위 timeout, 멱등 호출만 재시도, 모델 호출 재시도 금지(Phase 0)
 - DB 트랜잭션 안 원격 호출 금지, 하위 서비스별 커넥션 풀 분리
 - 지표·span·로그 이름은 §7과 naming-reference 기준. 고카디널리티 태그와 정답 누설 태그 금지
-- 테스트 클래스 `<대상>Tests`, 메서드는 행동 서술 camelCase. domain은 JUnit만, 구조는 ArchUnit(`libs/architecture-rules`)
+- 테스트 클래스 `<대상>Tests`, 메서드는 행동 서술 camelCase. domain은 JUnit만, 구조는 ArchUnit(`libs/arch-rules`)

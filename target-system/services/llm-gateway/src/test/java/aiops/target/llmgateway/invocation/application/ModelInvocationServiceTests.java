@@ -1,6 +1,5 @@
 package aiops.target.llmgateway.invocation.application;
 
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -21,6 +20,7 @@ import aiops.target.llmgateway.invocation.domain.Traceparent;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.RecordingModelUsageEventPublisher;
+import aiops.target.shared.web.IdempotencyKeyReusedException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,7 +40,7 @@ class ModelInvocationServiceTests {
     private final RecordingModelUsageEventPublisher publisher = new RecordingModelUsageEventPublisher();
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private final ModelInvocationService service = new ModelInvocationService(
-            provider, publisher, new IdempotencyRecords(clock, Duration.ofMinutes(10)), clock);
+            provider, publisher, new InMemoryIdempotencyStore(clock, Duration.ofMinutes(10)), clock);
 
     private static InvokeModelCommand command(String content) {
         return new InvokeModelCommand(

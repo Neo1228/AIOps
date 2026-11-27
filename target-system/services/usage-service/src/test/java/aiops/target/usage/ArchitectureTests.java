@@ -1,6 +1,6 @@
 package aiops.target.usage;
 
-import aiops.target.shared.archrules.AipArchitectureRules;
+import aiops.target.shared.archrules.ArchitectureRules;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -10,5 +10,5 @@ import com.tngtech.archunit.junit.ArchTests;
 class ArchitectureTests {
 
     @ArchTest
-    static final ArchTests aipRules = ArchTests.in(AipArchitectureRules.class);
+    static final ArchTests architectureRules = ArchTests.in(ArchitectureRules.class);
 }

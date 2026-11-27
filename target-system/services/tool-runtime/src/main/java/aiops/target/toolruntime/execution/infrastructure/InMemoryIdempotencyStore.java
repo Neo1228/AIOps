@@ -2,7 +2,7 @@ package aiops.target.toolruntime.execution.infrastructure;
 
 import aiops.target.toolruntime.execution.domain.IdempotencyKey;
 import aiops.target.toolruntime.execution.domain.IdempotencyRecord;
-import aiops.target.toolruntime.execution.domain.IdempotencyRecords;
+import aiops.target.toolruntime.execution.domain.IdempotencyStore;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import java.time.Duration;
@@ -16,12 +16,12 @@ import java.util.Optional;
  *
  * <p>상한: 항목 수 {@code maxEntries} 초과 시 가장 오래된 기록부터 제거, 기록마다 마지막 갱신 후 {@code ttl} 경과 시 만료.
  */
-public class BoundedMemoryIdempotencyRecords implements IdempotencyRecords {
+public class InMemoryIdempotencyStore implements IdempotencyStore {
 
     private final Duration ttl;
     private final Map<IdempotencyKey, Entry> entries;
 
-    public BoundedMemoryIdempotencyRecords(int maxEntries, Duration ttl) {
+    public InMemoryIdempotencyStore(int maxEntries, Duration ttl) {
         if (maxEntries < 1) {
             throw new IllegalArgumentException("maxEntries must be positive");
         }

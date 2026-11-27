@@ -10,7 +10,7 @@ import aiops.target.chat.conversation.domain.IdempotencyKey;
 import aiops.target.chat.conversation.domain.MessageContent;
 import aiops.target.chat.conversation.domain.MessageExchange;
 import aiops.target.chat.conversation.domain.WorkspaceId;
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -43,7 +43,7 @@ public class ConversationController {
     /** operationId {@code createConversation}. 같은 멱등 키·같은 본문 재요청은 같은 201 응답. */
     @PostMapping
     public ResponseEntity<ConversationResponse> createConversation(
-            @RequestHeader(StandardHeaders.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
+            @RequestHeader(HeaderNames.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
                     String idempotencyKey,
             @Valid @RequestBody CreateConversationRequest request) {
         Conversation conversation = service.createConversation(new CreateConversationCommand(
@@ -61,7 +61,7 @@ public class ConversationController {
     @PostMapping("/{conversation_id}/messages")
     public ResponseEntity<SendMessageResponse> sendMessage(
             @PathVariable("conversation_id") UUID conversationId,
-            @RequestHeader(StandardHeaders.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
+            @RequestHeader(HeaderNames.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
                     String idempotencyKey,
             @RequestBody SendMessageRequest request) {
         MessageExchange exchange = service.sendMessage(new SendMessageCommand(

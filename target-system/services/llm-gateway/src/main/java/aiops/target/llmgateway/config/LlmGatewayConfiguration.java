@@ -1,6 +1,7 @@
 package aiops.target.llmgateway.config;
 
-import aiops.target.llmgateway.invocation.application.IdempotencyRecords;
+import aiops.target.llmgateway.invocation.application.IdempotencyStore;
+import aiops.target.llmgateway.invocation.application.InMemoryIdempotencyStore;
 import aiops.target.llmgateway.invocation.application.ModelInvocationService;
 import aiops.target.llmgateway.invocation.infrastructure.HttpModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.SqsModelUsageEventPublisher;
@@ -105,17 +106,17 @@ public class LlmGatewayConfiguration {
     }
 
     @Bean
-    IdempotencyRecords idempotencyRecords(Clock clock, LlmGatewayProperties properties) {
-        return new IdempotencyRecords(clock, properties.idempotency().retention());
+    IdempotencyStore idempotencyStore(Clock clock, LlmGatewayProperties properties) {
+        return new InMemoryIdempotencyStore(clock, properties.idempotency().retention());
     }
 
     @Bean
     ModelInvocationService modelInvocationService(
             HttpModelProvider modelProvider,
             SqsModelUsageEventPublisher publisher,
-            IdempotencyRecords idempotencyRecords,
+            IdempotencyStore idempotencyStore,
             Clock clock) {
-        return new ModelInvocationService(modelProvider, publisher, idempotencyRecords, clock);
+        return new ModelInvocationService(modelProvider, publisher, idempotencyStore, clock);
     }
 
     /**

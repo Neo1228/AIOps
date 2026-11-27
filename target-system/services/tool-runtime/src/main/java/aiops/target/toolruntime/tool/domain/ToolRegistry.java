@@ -36,7 +36,7 @@ public final class ToolRegistry {
     }
 
     /** 등록 툴 정의 목록 (이름 오름차순). */
-    public List<ToolDefinition> listDefinitions() {
+    public List<ToolDefinition> listTools() {
         return tools.values().stream().map(RegisteredTool::definition).toList();
     }
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://aip.local/contracts/events/model-usage-recorded.v1.schema.json",
+  "$id": "https://aiops.local/contracts/events/model-usage-recorded.v1.schema.json",
   "title": "ModelUsageRecorded v1",
   "description": "모델 호출 1건의 실제 토큰 사용량. 발행: llm-gateway, 소비: usage-service. 전달: SQS model-usage-events, 메시지 속성 traceparent. 소비자는 event_id 기준 멱등 처리, 순서 보장 가정 금지",
   "type": "object",
