@@ -57,3 +57,40 @@ def test_random_stream_is_unchanged_when_ratio_changes_mid_sequence() -> None:
 def test_invalid_ratio_rejects_out_of_range(ratio: float) -> None:
     with pytest.raises(ValueError):
         MessageMix(1, ratio)
+
+
+def test_next_payload_keeps_invalid_sequence_when_low_quota_ratio_is_zero() -> None:
+    with_field = MessageMix(9, 0.3, low_quota_ratio=0.0)
+    without_field = MessageMix(9, 0.3)
+
+    assert [with_field.next_payload() for _ in range(50)] == [without_field.next_payload() for _ in range(50)]
+
+
+def test_next_payload_routes_valid_prompts_to_low_quota_workspace_when_ratio_is_one() -> None:
+    mix = MessageMix(2, 0.0, low_quota_ratio=1.0)
+    payloads = [mix.next_payload() for _ in range(30)]
+
+    assert {payload.kind for payload in payloads} == {PayloadKind.LOW_QUOTA_WORKSPACE}
+    assert all(payload.content.strip() for payload in payloads)
+
+
+def test_next_payload_splits_kinds_by_cumulative_ratio() -> None:
+    mix = MessageMix(4, 0.3, low_quota_ratio=0.3)
+    kinds = [mix.next_payload().kind for _ in range(2000)]
+    invalid = sum(kind in INVALID_KINDS for kind in kinds)
+    low_quota = kinds.count(PayloadKind.LOW_QUOTA_WORKSPACE)
+
+    assert 500 < invalid < 700 and 500 < low_quota < 700
+
+
+@pytest.mark.parametrize(("invalid", "low_quota"), [(0.0, -0.1), (0.0, 1.1), (0.6, 0.5)])
+def test_low_quota_ratio_rejects_out_of_range_or_sum_over_one(invalid: float, low_quota: float) -> None:
+    with pytest.raises(ValueError):
+        MessageMix(1, invalid, low_quota_ratio=low_quota)
+
+
+def test_invalid_ratio_setter_rejects_sum_over_one() -> None:
+    mix = MessageMix(1, 0.0, low_quota_ratio=0.6)
+
+    with pytest.raises(ValueError):
+        mix.invalid_ratio = 0.5

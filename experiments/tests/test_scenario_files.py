@@ -18,8 +18,18 @@ USAGE_SERVICE_CONFIG = (
 )
 
 
-def test_scenario_directory_has_phase0_definitions() -> None:
-    assert {path.name.split("-")[0] for path in SCENARIO_FILES} >= {"S01", "S03", "S06"}
+# 시나리오별 기본 조건 파일. 같은 ID의 나머지 파일은 파라미터 변형 (docs/guides/evaluation.md 학습·평가 분리)
+BASE_FILES = {
+    "S01": "S01-invalid-input.toml",
+    "S02": "S02-quota-exceeded.toml",
+    "S03": "S03-db-connection-pool-exhaustion.toml",
+    "S06": "S06-provider-latency.toml",
+}
+
+
+def test_scenario_directory_has_phase1_definitions() -> None:
+    assert {path.name.split("-")[0] for path in SCENARIO_FILES} >= set(BASE_FILES)
+    assert all((SCENARIO_DIR / name).is_file() for name in BASE_FILES.values())
 
 
 @pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda path: path.name)
@@ -29,15 +39,25 @@ def test_scenario_file_parses_with_id_matching_file_name(path: Path) -> None:
     assert path.name.startswith(f"{scenario.scenario_id}-")
 
 
-@pytest.mark.parametrize("prefix", ["S01", "S03", "S06"])
-def test_runnable_scenarios_pass_mechanism_check(prefix: str) -> None:
-    (path,) = SCENARIO_DIR.glob(f"{prefix}-*.toml")
-
+@pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda path: path.name)
+def test_runnable_scenarios_pass_mechanism_check(path: Path) -> None:
     check_mechanisms(load_scenario(path).injections)
 
 
+def test_variant_files_share_mechanism_with_base_and_differ_in_params() -> None:
+    for scenario_id, base_name in BASE_FILES.items():
+        base = load_scenario(SCENARIO_DIR / base_name)
+        for path in SCENARIO_DIR.glob(f"{scenario_id}-*.toml"):
+            variant = load_scenario(path)
+            if path.name == base_name:
+                continue
+            assert [i.mechanism for i in variant.injections] == [i.mechanism for i in base.injections]
+            assert [dict(i.params) for i in variant.injections] != [dict(i.params) for i in base.injections]
+            assert variant.expected_root_cause == base.expected_root_cause
+
+
 def test_connection_hold_scenario_holds_whole_usage_service_pool() -> None:
-    (path,) = SCENARIO_DIR.glob("S03-*.toml")
+    path = SCENARIO_DIR / BASE_FILES["S03"]
     pool_size = re.search(r"^\s*db-max-pool-size:\s*(\d+)", USAGE_SERVICE_CONFIG.read_text(), re.MULTILINE)
 
     (injection,) = load_scenario(path).injections
@@ -48,7 +68,7 @@ def test_connection_hold_scenario_holds_whole_usage_service_pool() -> None:
 
 
 def test_ground_truth_header_serializes_scenario_plan(tmp_path: Path) -> None:
-    (path,) = SCENARIO_DIR.glob("S06-*.toml")
+    path = SCENARIO_DIR / BASE_FILES["S06"]
     scenario = load_scenario(path).with_overrides(phase_seconds=20)
 
     header = ground_truth_header(scenario, path, "r-20261127-0001", tmp_path)

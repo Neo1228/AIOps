@@ -12,9 +12,11 @@ from aiops_experiments.runner.adapters.injectors import (
     PROVIDER_FAULT_PATH,
     AdminFaultInjector,
     InvalidPayloadInjector,
+    LowQuotaWorkspaceInjector,
     MechanismUnavailableError,
     build_injectors,
     check_mechanisms,
+    uses_low_quota_workspace,
 )
 from aiops_experiments.runner.application.experiment import InjectionError
 from aiops_experiments.runner.domain.scenario import Injection
@@ -209,3 +211,47 @@ def test_invalid_payload_injector_restores_baseline_ratio_on_remove() -> None:
     asyncio.run(scenario())
 
     assert mix.invalid_ratio == 0.1
+
+
+def test_low_quota_workspace_injector_restores_baseline_ratio_on_remove() -> None:
+    mix = MessageMix(1, low_quota_ratio=0.0)
+    injector = LowQuotaWorkspaceInjector(mix, 0.5)
+
+    async def scenario() -> None:
+        await injector.apply(30)
+        assert mix.low_quota_ratio == 0.5
+        await injector.verify_active()
+        await injector.remove()
+        await injector.verify_removed()
+
+    asyncio.run(scenario())
+
+    assert mix.low_quota_ratio == 0.0
+
+
+def test_low_quota_workspace_injector_fails_when_ratio_sum_exceeds_one() -> None:
+    injector = LowQuotaWorkspaceInjector(MessageMix(1, invalid_ratio=0.8), 0.5)
+
+    with pytest.raises(InjectionError):
+        asyncio.run(injector.apply(30))
+
+
+def test_build_injectors_creates_low_quota_injector_without_admin_calls() -> None:
+    injection = Injection("request.low-quota-workspace", {"ratio": 0.4})
+
+    async def build() -> list:
+        async with httpx.AsyncClient() as provider, httpx.AsyncClient() as usage:
+            return build_injectors([injection], MessageMix(1), provider_admin=provider, usage_admin=usage)
+
+    (injector,) = asyncio.run(build())
+
+    assert isinstance(injector, LowQuotaWorkspaceInjector)
+    assert uses_low_quota_workspace([injection])
+    assert not uses_low_quota_workspace([Injection("request.invalid-payload", {"ratio": 0.4})])
+
+
+@pytest.mark.parametrize("mechanism", ["request.invalid-payload", "request.low-quota-workspace"])
+@pytest.mark.parametrize("ratio", [-0.1, 1.5])
+def test_check_mechanisms_refuses_ratio_out_of_range(mechanism: str, ratio: float) -> None:
+    with pytest.raises(MechanismUnavailableError, match="ratio"):
+        check_mechanisms([Injection(mechanism, {"ratio": ratio})])

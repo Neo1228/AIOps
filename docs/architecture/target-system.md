@@ -312,7 +312,7 @@ stateDiagram-v2
 | S14 | 해결된 장애의 같은 조건 재주입 | — | 이전과 같은 증상 |
 
 - 에이전트 플랫폼 고유 장애 후보: 툴 실행 timeout, 에이전트 무한 루프(`max_steps` 초과 → `INCOMPLETE`), 스트리밍 응답 중단. 기획서 밖 항목이라 사용 전 ROADMAP 등재 필수
-- Phase 0 재현 대상: S01, S03, S06
+- Phase 0 재현 대상: S01, S03, S06. Phase 1 추가: S02 (`request.low-quota-workspace`)
 
 ## 7. 장애 주입 메커니즘
 
@@ -324,6 +324,7 @@ stateDiagram-v2
 | `provider.error-rate` | llm-provider | `PUT /admin/faults {"error_rate", "ttl_seconds"}` | 동일 |
 | `provider.response-drop` | llm-provider | `PUT /admin/faults {"drop_response_rate", "ttl_seconds"}`: 업스트림 처리 후 응답 폐기 | 동일 |
 | `request.invalid-payload` | 부하 생성기 (`experiments/`) | 무효 입력(빈 내용, 공백, 길이 초과, 없는 에이전트) 비율 변경. target 상태 불변 | 주입 전 비율 복원, 실행기 종료 시 소멸 |
+| `request.low-quota-workspace` | 부하 생성기 (`experiments/`) | 소량 한도 워크스페이스(`...0002`) 대화로 보내는 요청 비율 변경. 쿼터 예약 거절은 사용량 미변경, target 상태 불변 | 동일 |
 | `db.connection-hold` | usage-service | `PUT /admin/faults/db-connection-hold {"connections", "ttl_seconds"}`: Hikari 풀 커넥션 N개를 트랜잭션 없이 점유, 나머지 요청은 커넥션 대기 (ADR-0012). 기본 비활성, Compose 로컬 환경만 활성 | TTL 만료, `DELETE /admin/faults/db-connection-hold`, 프로세스 종료 |
 | `config.parameter` | SSM Parameter Store | `aws ssm put-parameter --overwrite` | 이전 버전 복원 |
 | `deploy.version` | Docker 이미지 태그 | 결함 버전 이미지로 교체 | 이전 태그로 교체 |

@@ -4,6 +4,7 @@
 | `provider.latency`, `provider.error-rate`, `provider.response-drop` | llm-provider `PUT/GET/DELETE /admin/faults` |
 | `db.connection-hold` | usage-service `PUT/GET/DELETE /admin/faults/db-connection-hold` (ADR-0012) |
 | `request.invalid-payload` | 부하 생성기 무효 입력 비율 변경 (프로세스 내부, 실행 종료와 함께 소멸) |
+| `request.low-quota-workspace` | 부하 생성기의 소량 한도 워크스페이스 송신 비율 변경 (같은 방식, target 상태 불변) |
 
 llm-provider 주입 상태는 1개 → 같은 시나리오의 provider.* 메커니즘은 PUT 1회로 병합.
 관리 API 주입은 공통 규칙: 모든 PUT에 TTL 지정, 해제 = DELETE 후 GET `active: false` 확인 (AGENTS.md R6).
@@ -30,7 +31,14 @@ PROVIDER_FIELDS = {
 }
 CONNECTION_HOLD = "db.connection-hold"
 INVALID_PAYLOAD = "request.invalid-payload"
-MECHANISM_PARAMS = {**PROVIDER_FIELDS, CONNECTION_HOLD: "connections", INVALID_PAYLOAD: "ratio"}
+LOW_QUOTA_WORKSPACE = "request.low-quota-workspace"
+RATIO_MECHANISMS = (INVALID_PAYLOAD, LOW_QUOTA_WORKSPACE)
+MECHANISM_PARAMS = {
+    **PROVIDER_FIELDS,
+    CONNECTION_HOLD: "connections",
+    INVALID_PAYLOAD: "ratio",
+    LOW_QUOTA_WORKSPACE: "ratio",
+}
 UNAVAILABLE_MECHANISMS = {
     "config.parameter": "실행기 미구현 (Phase 0 범위 밖)",
     "deploy.version": "실행기 미구현 (Phase 0 범위 밖)",
@@ -61,8 +69,18 @@ def check_mechanisms(injections: Sequence[Injection]) -> None:
             connections = injection.params[required]
             if isinstance(connections, bool) or not isinstance(connections, int) or connections < 1:
                 raise MechanismUnavailableError(f"mechanism {mechanism} requires integer connections >= 1")
-    if sum(i.mechanism == CONNECTION_HOLD for i in injections) > 1:
-        raise MechanismUnavailableError(f"mechanism {CONNECTION_HOLD} allows one injection per scenario")
+        if mechanism in RATIO_MECHANISMS:
+            ratio = injection.params[required]
+            if isinstance(ratio, bool) or not 0.0 <= float(ratio) <= 1.0:
+                raise MechanismUnavailableError(f"mechanism {mechanism} requires ratio within 0.0..1.0")
+    for mechanism in (CONNECTION_HOLD, *RATIO_MECHANISMS):
+        if sum(i.mechanism == mechanism for i in injections) > 1:
+            raise MechanismUnavailableError(f"mechanism {mechanism} allows one injection per scenario")
+
+
+def uses_low_quota_workspace(injections: Sequence[Injection]) -> bool:
+    """소량 한도 워크스페이스 대화 준비 필요 여부 (부하 생성기 준비 단계)."""
+    return any(i.mechanism == LOW_QUOTA_WORKSPACE for i in injections)
 
 
 def build_injectors(
@@ -88,6 +106,8 @@ def build_injectors(
             injectors.append(AdminFaultInjector(usage_admin, CONNECTION_HOLD_PATH, fields, CONNECTION_HOLD))
         elif injection.mechanism == INVALID_PAYLOAD:
             injectors.append(InvalidPayloadInjector(mix, float(injection.params["ratio"])))
+        elif injection.mechanism == LOW_QUOTA_WORKSPACE:
+            injectors.append(LowQuotaWorkspaceInjector(mix, float(injection.params["ratio"])))
     return injectors
 
 
@@ -175,3 +195,39 @@ class InvalidPayloadInjector:
                 f"invalid_ratio is {self._mix.invalid_ratio}, expected {self._baseline_ratio}"
             )
         return {"invalid_ratio": self._mix.invalid_ratio}
+
+
+class LowQuotaWorkspaceInjector:
+    """부하 생성기의 소량 한도 워크스페이스 송신 비율 변경. 해제 시 주입 전 비율 복원.
+
+    대상 시스템 상태 변경 없음: 쿼터 예약 거절(429)은 사용량 미변경, 실행기 종료와 함께 소멸.
+    """
+
+    mechanism = LOW_QUOTA_WORKSPACE
+
+    def __init__(self, mix: MessageMix, ratio: float) -> None:
+        self._mix = mix
+        self._ratio = ratio
+        self._baseline_ratio = mix.low_quota_ratio
+
+    async def apply(self, ttl_seconds: int) -> Mapping[str, Any]:
+        try:
+            self._mix.low_quota_ratio = self._ratio
+        except ValueError as exc:
+            raise InjectionError(str(exc)) from exc
+        return {"low_quota_ratio": self._ratio}
+
+    async def verify_active(self) -> Mapping[str, Any]:
+        if self._mix.low_quota_ratio != self._ratio:
+            raise InjectionError(f"low_quota_ratio is {self._mix.low_quota_ratio}, expected {self._ratio}")
+        return {"low_quota_ratio": self._mix.low_quota_ratio}
+
+    async def remove(self) -> None:
+        self._mix.low_quota_ratio = self._baseline_ratio
+
+    async def verify_removed(self) -> Mapping[str, Any]:
+        if self._mix.low_quota_ratio != self._baseline_ratio:
+            raise InjectionError(
+                f"low_quota_ratio is {self._mix.low_quota_ratio}, expected {self._baseline_ratio}"
+            )
+        return {"low_quota_ratio": self._mix.low_quota_ratio}

@@ -1,0 +1,26 @@
+# S03 DB 커넥션 풀 고갈 변형: 점유 8개 / 풀 최대 10개 (기본 10개, S03-db-connection-pool-exhaustion.toml). 남은 커넥션 2개의 부분 고갈 조건
+# 학습·평가 분리: docs/guides/evaluation.md (변형·조건 단위)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S03-db-connection-pool-exhaustion-8conn.toml
+id = "S03"
+title = "usage-service DB 커넥션 풀 고갈 (점유 8개 변형)"
+
+[expected_root_cause]
+service = "usage-service"
+description = "DB 커넥션 점유로 Hikari 풀 고갈, 쿼터 예약 대기·timeout이 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[injections]]
+mechanism = "db.connection-hold"
+params = { connections = 8 }
