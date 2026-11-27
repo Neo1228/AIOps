@@ -11,7 +11,7 @@ plugins {
 }
 
 allprojects {
-    group = "dev.iip"
+    group = "aiops"
     version = "0.0.1-SNAPSHOT"
 
     repositories {

@@ -36,7 +36,7 @@ experiments/  evaluation/  intelligence/  tools/
 기능(하위 도메인) 단위 분할 후 그 안을 계층으로 분할 (package by feature, then by layer).
 
 ```text
-dev.iip.aip.<service>                   chat | orchestrator | llmgateway | usage | toolruntime
+aiops.<service>                   chat | orchestrator | llmgateway | usage | toolruntime
 ├── <Service>Application.java
 ├── <feature>/                          예: run, agent, quota, reservation, invocation, execution, conversation
 │   ├── api/                            인바운드 어댑터: REST 컨트롤러, 요청·응답 DTO, 메시지 리스너

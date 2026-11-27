@@ -200,7 +200,7 @@
 | Micrometer `aip.<영역>.<명사>` | 소문자 + 점 구분 | <https://docs.micrometer.io/micrometer/reference/concepts/naming.html> | 유지 (GenAI 지표는 §2.3 OTel 이름 우선) | 공식 규칙 |
 | Prometheus 변환 이름 | counter `_total`, 기본 단위 `_seconds`·`_bytes` | <https://prometheus.io/docs/practices/naming/> | 유지, 시간 지표 단위 초 | 공식 규칙. OTel 이름에는 `total` 금지 |
 | Python 모듈·함수 | PEP 8 소문자 + 밑줄 | <https://peps.python.org/pep-0008/> | 유지 (`llm_provider`) | 공식 규칙 |
-| Java 패키지 `dev.iip.aip.<service>` | 소문자, 역도메인 접두사 | <https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html> | 유지 (`modelgateway` → `llmgateway`) | JLS §6.1 |
+| Java 패키지 `aiops.<service>` | 소문자. 역도메인 접두사는 관례(필수 아님) | <https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html> | `aiops.<service>` 채택: 공개 배포 없는 단일 저장소, 짧은 프로젝트 이름 접두사로 충돌 회피 | JLS §6.1 |
 | operationId camelCase | "common programming naming conventions" 권고 | <https://spec.openapis.org/oas/v3.1.1.html> | 유지 | OAS 3.1 RECOMMENDED |
 | SSM `/aip/<service>/<key>` | 계층 이름 `/환경/종류/애플리케이션/데이터`, 최대 15단계 | <https://docs.aws.amazon.com/systems-manager/latest/userguide/sysman-paramstore-hierarchies.html> | 유지 (`/aip/model-gateway/` → `/aip/llm-gateway/`) | 단일 로컬 환경이라 환경 단계 생략 |
 | SQS `model-usage-events`, `model-usage-events-dlq` | 이름 규칙: 영숫자·`-`·`_`, 80자 이하. `-dlq` 접미사는 AWS 규정이 아닌 관행 | <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_CreateQueue.html> | 유지 | 규칙 부합, DLQ 용어는 AWS 문서 용어 (<https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html>) |

@@ -293,7 +293,7 @@ class NamingTest(RepoTestCase):
 
     def test_forbidden_java_names_fail(self) -> None:
         self.write(
-            "target-system/services/chat-api/src/main/java/dev/iip/aip/chat/X.java",
+            "target-system/services/chat-api/src/main/java/aiops/chat/X.java",
             "public class ConversationManager {}\n"
             "final class StringUtils {}\n"
             "public record UserData(String id) {}\n"
@@ -308,7 +308,7 @@ class NamingTest(RepoTestCase):
 
     def test_ordinary_java_names_pass(self) -> None:
         self.write(
-            "target-system/services/chat-api/src/main/java/dev/iip/aip/chat/Y.java",
+            "target-system/services/chat-api/src/main/java/aiops/chat/Y.java",
             "/** This class Helper is mentioned in a comment. */\n"
             "/*\n * class FooManager\n */\n"
             "public record Metadata(String key) {}\n"
@@ -393,13 +393,13 @@ class ExperimentReportTest(RepoTestCase):
 
 
 class AllowMarkerTest(RepoTestCase):
-    JAVA = "target-system/libs/architecture-rules/src/test/java/dev/iip/aip/naming/OrderManager.java"
+    JAVA = "target-system/libs/architecture-rules/src/test/java/aiops/naming/OrderManager.java"
 
     def test_java_marker_with_reason_allows_naming(self) -> None:
         self.write(
             self.JAVA,
             "// guardrails: allow-file NAMING — ArchUnit 규칙 음성 테스트용 의도적 위반 샘플\n"
-            "package dev.iip.aip.naming;\n\npublic class OrderManager {}\n",
+            "package aiops.naming;\n\npublic class OrderManager {}\n",
         )
         self.assertEqual(g.run_all(self.root), [])
 

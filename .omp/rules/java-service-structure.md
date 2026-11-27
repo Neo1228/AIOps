@@ -11,7 +11,7 @@ globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 
 | 위치 | 내용 |
 |---|---|
-| `dev.iip.aip.<service>` | `chat`, `orchestrator`, `llmgateway`, `usage`, `toolruntime` |
+| `aiops.<service>` | `chat`, `orchestrator`, `llmgateway`, `usage`, `toolruntime` |
 | `<feature>/api` | REST 컨트롤러, 요청·응답 DTO, 메시지 리스너 |
 | `<feature>/application` | 유스케이스, 트랜잭션 경계, 호출 순서, 사가 |
 | `<feature>/domain` | 엔티티, 값 객체, 상태 enum, 도메인 예외, 포트 인터페이스. 순수 Java |
