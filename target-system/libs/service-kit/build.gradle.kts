@@ -9,4 +9,5 @@ dependencies {
 
     testImplementation("tools.jackson.core:jackson-databind")
     testImplementation(project(":libs:architecture-rules"))
+    testImplementation(project(":libs:contract-testing"))
 }
