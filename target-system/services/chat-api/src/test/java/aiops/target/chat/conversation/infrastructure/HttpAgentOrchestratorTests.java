@@ -1,7 +1,7 @@
 package aiops.target.chat.conversation.infrastructure;
 
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completed;
-import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedAfter;
+import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedWhen;
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.endedWithoutOutput;
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.problem;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +24,7 @@ import java.net.ServerSocket;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -74,10 +75,11 @@ class HttpAgentOrchestratorTests {
 
     @Test
     void incompleteRunStillRepliesWithOutput() {
-        server.respond(r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
+        server.respond(
+                r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
                 {"run_id": "6f1c1f8e-7d43-4a8a-9f1e-1b2c3d4e5f60", "status": "INCOMPLETE",
                  "output": {"content": "partial"}}
-                """, Duration.ZERO));
+                """, new CountDownLatch(0)));
 
         assertThat(orchestrator.createAgentRun(request).content()).isEqualTo("partial");
     }
@@ -111,7 +113,8 @@ class HttpAgentOrchestratorTests {
 
     @Test
     void slowResponseTimesOut() {
-        server.respond(completedAfter(READ_TIMEOUT.multipliedBy(3)));
+        // 게이트를 열지 않음: 응답 없이 read timeout 경로만 시험
+        server.respond(completedWhen(new CountDownLatch(1)));
 
         assertFailure(DownstreamFailure.TIMED_OUT, "upstream request timed out");
     }
@@ -143,7 +146,8 @@ class HttpAgentOrchestratorTests {
 
     @Test
     void unreadableBodyIsErrorResponse() {
-        server.respond(r -> new RecordingAgentOrchestratorServer.Reply(201, "text/plain", "oops", Duration.ZERO));
+        server.respond(
+                r -> new RecordingAgentOrchestratorServer.Reply(201, "text/plain", "oops", new CountDownLatch(0)));
 
         assertFailure(DownstreamFailure.ERROR_RESPONSE, "upstream returned unreadable response body");
     }

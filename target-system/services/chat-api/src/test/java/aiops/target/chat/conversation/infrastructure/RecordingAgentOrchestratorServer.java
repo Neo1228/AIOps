@@ -10,8 +10,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,10 +27,13 @@ public final class RecordingAgentOrchestratorServer implements AutoCloseable {
     /** 받은 요청: 헤더와 JSON 본문. */
     public record Received(String idempotencyKey, String baggage, JsonNode body) {}
 
-    /** 보낼 응답. delay만큼 대기 후 전송. */
-    public record Reply(int status, String contentType, String body, Duration delay) {}
+    /** 보낼 응답. gate가 열린 뒤 전송 (테스트가 열거나 서버 종료 시 중단). */
+    public record Reply(int status, String contentType, String body, CountDownLatch gate) {}
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final CountDownLatch OPEN = new CountDownLatch(0);
+
+    private final Object arrivals = new Object();
 
     private final List<Received> received = new CopyOnWriteArrayList<>();
     private final ExecutorService executor = Executors.newCachedThreadPool();
@@ -49,8 +54,11 @@ public final class RecordingAgentOrchestratorServer implements AutoCloseable {
                         exchange.getRequestHeaders().getFirst("baggage"),
                         JSON.readTree(exchange.getRequestBody().readAllBytes()));
                 received.add(request);
+                synchronized (arrivals) {
+                    arrivals.notifyAll();
+                }
                 Reply reply = responder.apply(request);
-                Thread.sleep(reply.delay().toMillis());
+                reply.gate().await();
                 byte[] body = reply.body().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", reply.contentType());
                 exchange.sendResponseHeaders(reply.status(), body.length == 0 ? -1 : body.length);
@@ -72,18 +80,33 @@ public final class RecordingAgentOrchestratorServer implements AutoCloseable {
         return List.copyOf(received);
     }
 
+    /** 요청이 {@code count}개 도착할 때까지 대기. 시간 경과가 아니라 도착 신호로 깨어난다. 제한 시간 안에 도착하지 않으면 false. */
+    public boolean awaitReceived(int count, Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        synchronized (arrivals) {
+            while (received.size() < count) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(arrivals, remaining);
+            }
+        }
+        return true;
+    }
+
     public void respond(Function<Received, Reply> responder) {
         this.responder = responder;
     }
 
     /** 201 Run COMPLETED, output.content = content. 요청 식별자 그대로 반영. */
     public static Function<Received, Reply> completed(String content) {
-        return request -> new Reply(201, "application/json", agentRun(request, "COMPLETED", content), Duration.ZERO);
+        return request -> new Reply(201, "application/json", agentRun(request, "COMPLETED", content), OPEN);
     }
 
     /** 201 응답의 Run 상태 지정 (output 없음). */
     public static Function<Received, Reply> endedWithoutOutput(String status) {
-        return request -> new Reply(201, "application/json", agentRun(request, status, null), Duration.ZERO);
+        return request -> new Reply(201, "application/json", agentRun(request, status, null), OPEN);
     }
 
     /** Problem 응답. instance = 새 Run 경로. */
@@ -93,12 +116,12 @@ public final class RecordingAgentOrchestratorServer implements AutoCloseable {
                 {"type": "about:blank", "title": "error", "status": %d, "detail": "failed",
                  "instance": "/v1/agent-runs/%s", "code": "%s", "category": "%s"}
                 """.formatted(status, UUID.randomUUID(), code, category);
-        return request -> new Reply(status, "application/problem+json", body, Duration.ZERO);
+        return request -> new Reply(status, "application/problem+json", body, OPEN);
     }
 
-    /** delay 후 201 COMPLETED. */
-    public static Function<Received, Reply> completedAfter(Duration delay) {
-        return request -> new Reply(201, "application/json", agentRun(request, "COMPLETED", "late answer"), delay);
+    /** gate가 열린 뒤 201 COMPLETED. 열리지 않으면 응답하지 않는다 (클라이언트 timeout 시험). */
+    public static Function<Received, Reply> completedWhen(CountDownLatch gate) {
+        return request -> new Reply(201, "application/json", agentRun(request, "COMPLETED", "late answer"), gate);
     }
 
     private static String agentRun(Received request, String status, String content) {
@@ -120,6 +143,7 @@ public final class RecordingAgentOrchestratorServer implements AutoCloseable {
                         output);
     }
 
+    /** 서버 종료. 응답 대기 중인 처리 스레드는 인터럽트로 함께 끝낸다. */
     @Override
     public void close() {
         server.stop(0);
