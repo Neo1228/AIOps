@@ -30,7 +30,7 @@ supersedes:
 - HTTP·SQS 경계 span의 부모 연결: 정상 경로에서 부모 링크 누락 0건
 - 실행별 trace 파일을 무작위 run_id 디렉터리에 저장. 시나리오 ID의 파일명·span 속성 사용 금지 (AGENTS.md R4)
 - trace 1건의 span 트리를 명령 한 줄(jq)로 출력
-- 게이트 기술 미사용. Jaeger·Tempo는 게이트 목록(`GATED_TECH`)에 있어 채택 ADR 없이 의존성 추가 금지 (AGENTS.md R2)
+- 게이트 기술 미사용. Jaeger·Tempo는 게이트 목록(`GATED_TECH`) 대상, 채택 ADR 없는 의존성 추가 금지 (AGENTS.md R2)
 - exporter 드롭 건수를 지표로 노출해 S13(trace 일부 유실)과 실제 증상을 구분
 
 ## 단계 검토
@@ -85,3 +85,9 @@ supersedes:
 ## 결정 승인
 
 소유자 결정 (2026-11-27): stage 1(Collector file exporter, jq) 채택. Jaeger 상향은 측정 뒤 새 ADR로만 진행
+
+## 개정 (2026-11-27): 2단계 상향 판정
+
+- 판정: 2단계(Jaeger) 미도입 유지
+- 근거: 1단계(file exporter + `trace_check.py`·`aiops_experiments.analysis.traces`)로 서비스 경유 순서, SQS 발행→소비 연결, 단계별 원인 span 집계 확인 (EXP-0004·0006)
+- 재검토 조건: Phase 1 이후 trace 조회 빈도 증가로 스크립트 조회 비용이 분석 시간의 병목이 되는 경우
