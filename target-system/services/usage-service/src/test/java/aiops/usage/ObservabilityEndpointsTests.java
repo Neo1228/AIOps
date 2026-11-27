@@ -17,12 +17,16 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 /**
  * 실험에 필요한 관측 엔드포인트 노출 확인 (compose healthcheck, Prometheus 수집의 전제). 실제 HTTP 포트 대상 호출.
  *
- * <p>DB 비의존 실행: Flyway·DB 헬스 비활성화, 커넥션 풀은 첫 사용 전까지 미연결. DB 포함 확인은 integrationTest
+ * <p>DB·SQS 비의존 실행: Flyway·DB 헬스·사용량 이벤트 소비 비활성화, 커넥션 풀은 첫 사용 전까지 미연결. DB 포함 확인은 integrationTest
  * {@code DatabasePoolMetricsTests}.
  */
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"spring.flyway.enabled=false", "management.health.db.enabled=false"})
+        properties = {
+            "spring.flyway.enabled=false",
+            "management.health.db.enabled=false",
+            "aip.usage-events.consumer.enabled=false"
+        })
 @AutoConfigureMetrics
 class ObservabilityEndpointsTests {
 
@@ -46,6 +50,18 @@ class ObservabilityEndpointsTests {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("jvm_memory_used_bytes").contains("application=\"usage-service\"");
+    }
+
+    @Test
+    void prometheusEndpointExposesUsageEventConsumerMetricsBeforeFirstMessage() throws Exception {
+        HttpResponse<String> response = get("/actuator/prometheus");
+
+        assertThat(response.body())
+                .contains("messaging_client_consumed_messages_total{")
+                .contains("aip_usage_events_duplicates_total{")
+                .contains("messaging_process_duration_seconds_count{")
+                .contains("error_type=\"INVALID_REQUEST\"")
+                .contains("messaging_destination_name=\"model-usage-events\"");
     }
 
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {

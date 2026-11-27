@@ -11,12 +11,14 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 /**
  * Compose PostgreSQL(usage DB, localhost:5432) 대상 통합 테스트 공통 설정. 모든 테스트가 같은 Spring 컨텍스트 공유.
  *
+ * <p>사용량 이벤트 소비 비활성화: 실제 큐 {@code model-usage-events} 미소비 (SQS 통합 테스트는 전용 큐 생성).
+ *
  * <p>DB 미기동 시 컨텍스트 기동 실패 → 테스트 실패 (건너뛰기 없음, ADR-0004). 선행: {@code make up}.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"spring.datasource.hikari.connection-timeout=3000"})
+        properties = {"spring.datasource.hikari.connection-timeout=3000", "aip.usage-events.consumer.enabled=false"})
 @AutoConfigureMetrics
 public @interface UsageDatabaseTest {}
