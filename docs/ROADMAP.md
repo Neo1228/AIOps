@@ -33,7 +33,8 @@
   - 완료 조건: 예약 상태 머신의 DB 원자 전이(조건부 UPDATE), 쿼터 부족 시 `429 QUOTA_EXCEEDED`, HikariCP 지표 노출
 - [ ] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**
   - 완료 조건: SSM의 timeout 설정 적용, timeout 시 `504 UPSTREAM_TIMEOUT`, 호출마다 `ModelUsageRecorded` SQS 발행
-- [ ] **P0-07 tool-runtime: 툴 레지스트리와 실행**
+- [x] **P0-07 tool-runtime: 툴 레지스트리와 실행**
+  - 결정 (ADR-0007, proposed): 산술식 구문 분석기 직접 구현, 프로세스 안 BM25 검색, 입력 스키마 부분 집합 검증, 스레드 풀 timeout, 프로세스 메모리 멱등 기록
   - 완료 조건: 실제 동작 툴 `calculator`·`knowledge_search`·`current_time`, 허용 목록 밖 툴 거절, 입력 스키마 검증, 실행 timeout 적용
 - [ ] **P0-08 agent-orchestrator: Agent Run 사가**
   - 완료 조건: 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 흐름, 실패 시 보상(쿼터 해제), Run·Step 상태와 전이 이력 저장, `max_steps` 초과 시 `INCOMPLETE` + 실제 사용량 확정
