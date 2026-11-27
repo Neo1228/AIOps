@@ -191,4 +191,19 @@ class SqsModelUsageEventPollerTests {
         assertThat(stopDuration).isLessThan(Duration.ofSeconds(2));
         assertThat(sqsServer.requests(RECEIVE)).hasSize(receivesAfterStop);
     }
+
+    @Test
+    void restartKeepsSingleWorkerThread() throws Exception {
+        poller.start();
+        await(() -> !sqsServer.requests(RECEIVE).isEmpty());
+        poller.stop();
+        poller.start();
+        int receivesBefore = sqsServer.requests(RECEIVE).size();
+        await(() -> sqsServer.requests(RECEIVE).size() > receivesBefore);
+
+        long workers = Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> thread.getName().equals("usage-event-poller") && thread.isAlive())
+                .count();
+        assertThat(workers).isEqualTo(1);
+    }
 }

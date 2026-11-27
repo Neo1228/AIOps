@@ -60,6 +60,7 @@ class ObservabilityEndpointsTests {
                 .contains("messaging_client_consumed_messages_total{")
                 .contains("aip_usage_events_duplicates_total{")
                 .contains("messaging_process_duration_seconds_count{")
+                .contains("error_type=\"\"") // 성공 = 빈 값 (레이블 키 집합 일치, ADR-0006·ADR-0010)
                 .contains("error_type=\"INVALID_REQUEST\"")
                 .contains("messaging_destination_name=\"model-usage-events\"");
     }

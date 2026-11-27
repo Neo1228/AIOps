@@ -289,7 +289,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 
 | 구분 | 태그 |
 | --- | --- |
-| 허용 지표 태그 (저카디널리티) | `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.provider.name`, `gen_ai.tool.name`, `error.type`, `server.service.name` |
+| 허용 지표 태그 (저카디널리티) | `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.provider.name`, `gen_ai.tool.name`, `error.type`, `server.service.name`, `messaging.system.name`, `messaging.operation.name`, `messaging.destination.name` |
 | 금지 지표 태그 (고카디널리티·정답 누설) | `workspace_id`, `conversation_id`, `aip.agent_run.id`, 메시지 내용, 시나리오 ID |
 
 ### 7.3 지표
