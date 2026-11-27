@@ -64,6 +64,7 @@
 | 툴 실행 지연 (미정) | `gen_ai.execute_tool.duration` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md> | 채택 | 툴 실행 표준 지표 |
 | 모델 서버 지표 | `gen_ai.server.request.duration`, `gen_ai.server.time_to_first_token` | <https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md> | 미채택 | 모델 서버(Ollama)는 관측 대상 밖 |
 | `aip.quota.reservations` | 표준 부재. 개수 단위(`{reservation}`) counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 | 업계 용어 부재, 이름 규칙 부합 |
+| `aip.usage_events.duplicates` | 표준 부재. OTel messaging 지표에 중복 전달 구분 속성 부재. 개수 단위 counter는 복수형, `total` 금지 | <https://opentelemetry.io/docs/specs/semconv/general/naming/> | 유지 (ADR-0010) | 멱등 소비자의 중복 판정 건수, 이름 규칙 부합 |
 | 하위 HTTP 호출 지표 (미정) | `http.client.request.duration`, `http.server.request.duration` (Stable) | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> | 채택 | 원인 위치 추적 근거 |
 | HikariCP active·pending·timeout | `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`, `db.client.connection.wait_time` | <https://opentelemetry.io/docs/specs/semconv/db/database-metrics/> | 변경 → 문서·알림 규칙은 OTel 이름, 계측 기본 이름(`hikaricp.connections.*`)은 대응표로 연결 | S03 근거 지표의 표준 이름 |
 | SQS 지표 (미정) | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/> | 채택 | `aws_sqs`는 폐기 값, 현행 `aws.sqs` (<https://opentelemetry.io/docs/specs/semconv/registry/attributes/messaging/>) |
@@ -141,6 +142,8 @@
 | `available_tokens` | remaining: OpenAI `x-ratelimit-remaining-tokens`, Anthropic `anthropic-ratelimit-input-tokens-remaining`, IETF RateLimit `r`(remaining) | <https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/> | 변경 → `remaining_tokens` | 표준 초안·두 벤더 공통 |
 | `period_start`, `period_end` | Stripe billing period, meter 집계 기간 | <https://docs.stripe.com/billing/subscriptions/usage-based/meters/configure> | 유지 | 기간 집계 용어 |
 | `ModelUsageRecorded` | Stripe meter event(`event_name`, `identifier`로 중복 방지) | <https://docs.stripe.com/billing/subscriptions/usage-based/meters/configure> | 유지 | 과거형 사건 이름 규칙(§5.3) 우선, 의미는 meter event 대응 |
+| `processed_event` (테이블) | idempotent consumer의 처리 메시지 ID 기록 테이블(`PROCESSED_MESSAGES`) | <https://microservices.io/patterns/communication-style/idempotent-consumer.html> | 유지 (ADR-0010) | 패턴 문헌의 기록 대상 이름, 이벤트 기준 단수형 테이블 이름 규칙 |
+| `recorded_tokens` | 표준 부재. 이벤트 이름 `ModelUsageRecorded`의 과거분사 대응 | <https://docs.stripe.com/billing/subscriptions/usage-based/meters/configure> | 유지 (ADR-0010) | 이벤트 기록 사용량 합계와 쿼터 반영 사용량(`used_tokens`) 구분 |
 | token bucket, credits | Anthropic rate limit = token bucket, Stripe billing credits, OpenAI credit balance | <https://docs.stripe.com/billing/subscriptions/usage-based/billing-credits> | 미채택 | 기간 쿼터 모델이라 대상 외 |
 
 ## 6. HTTP API 규약

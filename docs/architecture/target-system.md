@@ -177,7 +177,17 @@ stateDiagram-v2
     EXPIRED --> [*]
 ```
 
-확정 이후 도착한 `ModelUsageRecorded`는 예약 대신 쿼터 사용량에 직접 가산 (처리 규칙은 P0에서 테스트로 고정).
+`ModelUsageRecorded` 반영 규칙 (ADR-0010):
+
+| 예약 상태 | 이벤트 처리 |
+| --- | --- |
+| `RESERVED` | 예약의 이벤트 합계(`recorded_tokens`)에 입력 + 출력 토큰 가산. 쿼터 반영 0 (예약량이 쿼터 점유 중) |
+| 확정 시점 | 쿼터 반영 사용량(`used_tokens`) = max(확정 요청 값, 이벤트 합계) |
+| 해제·만료 시점 | 쿼터 반영 사용량 = 이벤트 합계 (이미 소비된 토큰) |
+| `CAPTURED`·`RELEASED`·`EXPIRED` 이후 도착 | 이벤트 합계 가산 후 쿼터 반영 사용량 증가분만 쿼터 사용량에 직접 가산 (확정 요청 값과의 이중 계산 방지) |
+| 미등록 예약, 워크스페이스·Run 불일치, 계약 위반 | 미확인(ack 없음) → 5회 수신 후 DLQ |
+
+중복 판정: `processed_event`(`event_id` unique) INSERT와 사용량 갱신의 단일 트랜잭션.
 
 ### ModelInvocation (llm-gateway), ToolExecution (tool-runtime)
 
