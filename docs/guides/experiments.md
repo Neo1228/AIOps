@@ -75,6 +75,9 @@ stateDiagram-v2
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
+| `make exp-summary RUNS="r-… r-…"` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계 (평가 도구, 정답 파일 사용) |
+
+회복 시간 기준: 해제(remove) 시작부터 연속 5건이 성공이고 지연 ≤ baseline p95 × 1.5가 되는 첫 요청까지의 시간. 끝까지 미충족이면 미회복.
 
 | 종료 코드 | 뜻 |
 | --- | --- |
