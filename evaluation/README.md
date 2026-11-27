@@ -6,6 +6,14 @@
 | --- | --- | --- |
 | `scenarios/` | 시나리오 정의: 주입 메커니즘, 파라미터, 단계별 시간, 기대 근본 원인 | 포함 |
 | `ground-truth/<run_id>.json` | 실행별 정답: 시나리오, 주입 시각, 파라미터, 근본 원인, 실행기 로그 | 제외 |
+| `src/aiops_evaluation/`, `tests/` | 평가기(uv 프로젝트 `aiops-evaluation`): 판정 JSONL과 정답 비교 지표, 학습·평가 분리 | 포함 |
+
+평가기 실행과 지표 정의: [`docs/guides/evaluation.md`](../docs/guides/evaluation.md).
+
+```bash
+uv run --project evaluation python -m aiops_evaluation \
+  --judgements <판정.jsonl> --ground-truth-dir evaluation/ground-truth --split eval
+```
 
 ## 접근 규칙
 
