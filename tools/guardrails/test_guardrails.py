@@ -393,7 +393,7 @@ class ExperimentReportTest(RepoTestCase):
 
 
 class AllowMarkerTest(RepoTestCase):
-    JAVA = "target-system/libs/architecture-rules/src/test/java/aiops/naming/OrderManager.java"
+    JAVA = "target-system/libs/arch-rules/src/test/java/aiops/naming/OrderManager.java"
 
     def test_java_marker_with_reason_allows_naming(self) -> None:
         self.write(
