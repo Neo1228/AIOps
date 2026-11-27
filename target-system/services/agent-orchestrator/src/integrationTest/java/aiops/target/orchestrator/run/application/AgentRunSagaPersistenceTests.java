@@ -10,13 +10,13 @@ import aiops.target.orchestrator.agent.infrastructure.JdbcAgentDefinitionReposit
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.AgentStepKind;
-import aiops.target.orchestrator.run.domain.IdempotencyKey;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.infrastructure.JdbcAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
 import java.time.Duration;

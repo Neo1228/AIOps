@@ -2,6 +2,7 @@ package aiops.target.usage.reservation.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.usage.TestWorkspaces;
 import aiops.target.usage.UsageDatabaseTest;
 import aiops.target.usage.quota.domain.QuotaExceededException;
@@ -10,7 +11,6 @@ import aiops.target.usage.quota.domain.TokenQuota;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.ReservationId;
 import java.util.ArrayList;
 import java.util.List;

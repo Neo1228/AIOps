@@ -1,7 +1,7 @@
 package aiops.target.chat.conversation.api;
 
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completed;
-import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedAfter;
+import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedWhen;
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.problem;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -17,6 +17,7 @@ import aiops.target.chat.config.InMemoryApplicationConfiguration;
 import aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
 import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -150,7 +151,8 @@ class ConversationControllerTests {
 
     @Test
     void downstreamSystemFailuresAreTranslated() throws Exception {
-        server.respond(completedAfter(InMemoryApplicationConfiguration.READ_TIMEOUT.multipliedBy(3)));
+        // 게이트를 열지 않음: 응답 없이 read timeout 경로만 시험 (서버 종료 시 대기 중단)
+        server.respond(completedWhen(new CountDownLatch(1)));
         expectProblem(send("m-1", messageBody("hello")), 504, "UPSTREAM_TIMEOUT", "SYSTEM_FAILURE");
 
         server.respond(problem(500, "INTERNAL_ERROR"));

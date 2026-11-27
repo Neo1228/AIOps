@@ -2,6 +2,7 @@ package aiops.target.usage.reservation.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.usage.fixture.InMemoryTransactions;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuota;
@@ -10,7 +11,6 @@ import aiops.target.usage.quota.infrastructure.InMemoryTokenQuotaRepository;
 import aiops.target.usage.reservation.api.RecordingAwsJsonServer.Response;
 import aiops.target.usage.reservation.application.ModelUsageService;
 import aiops.target.usage.reservation.domain.AgentRunId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.QuotaReservation;
 import aiops.target.usage.reservation.domain.ReservationId;
 import aiops.target.usage.reservation.infrastructure.InMemoryProcessedEventRepository;
@@ -24,7 +24,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ class SqsModelUsageEventPollerTests {
     private static final String RECEIVE = "AmazonSQS.ReceiveMessage";
     private static final String DELETE = "AmazonSQS.DeleteMessage";
     private static final String GET_QUEUE_URL = "AmazonSQS.GetQueueUrl";
-    private static final Response EMPTY_RECEIVE = new Response(200, "{\"Messages\":[]}", Duration.ofMillis(50));
+    private static final Response EMPTY_RECEIVE = new Response(200, "{\"Messages\":[]}");
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
@@ -124,15 +123,8 @@ class SqsModelUsageEventPollerTests {
                         Map.of("ApproximateReceiveCount", "1")))));
     }
 
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (!condition.getAsBoolean()) {
-            if (System.nanoTime() > deadline) {
-                throw new AssertionError("condition not met within 5s");
-            }
-            Thread.sleep(20);
-        }
-    }
+    /** 요청 도착 대기 상한. 정상 경로는 도착 신호로 즉시 깨어난다. */
+    private static final Duration ARRIVAL_TIMEOUT = Duration.ofSeconds(5);
 
     private long recordedTokens() {
         return reservations
@@ -148,7 +140,7 @@ class SqsModelUsageEventPollerTests {
         sqsServer.enqueue(RECEIVE, Response.ok(receiveResponse("invalid-1", "{\"event_type\":\"Other\"}")));
 
         poller.start();
-        await(() -> sqsServer.requests(RECEIVE).size() >= 3);
+        assertThat(sqsServer.awaitRequests(RECEIVE, 3, ARRIVAL_TIMEOUT)).isTrue();
 
         assertThat(recordedTokens()).isEqualTo(165);
         assertThat(sqsServer.requests(DELETE)).hasSize(1);
@@ -165,11 +157,11 @@ class SqsModelUsageEventPollerTests {
 
     @Test
     void receiveFailureIsRetriedAfterBackoff() throws Exception {
-        sqsServer.enqueue(GET_QUEUE_URL, new Response(400, "{\"__type\":\"QueueDoesNotExist\"}", Duration.ZERO));
+        sqsServer.enqueue(GET_QUEUE_URL, new Response(400, "{\"__type\":\"QueueDoesNotExist\"}"));
         sqsServer.enqueue(RECEIVE, Response.ok(receiveResponse("valid-1", ModelUsageRecordedMessageTests.VALID)));
 
         poller.start();
-        await(() -> sqsServer.requests(DELETE).size() == 1);
+        assertThat(sqsServer.awaitRequests(DELETE, 1, ARRIVAL_TIMEOUT)).isTrue();
 
         assertThat(sqsServer.requests(GET_QUEUE_URL)).hasSize(2);
         assertThat(recordedTokens()).isEqualTo(165);
@@ -178,15 +170,13 @@ class SqsModelUsageEventPollerTests {
     @Test
     void stopWaitsForInFlightReceiveAndEndsPolling() throws Exception {
         poller.start();
-        await(() -> !sqsServer.requests(RECEIVE).isEmpty());
+        assertThat(sqsServer.awaitRequests(RECEIVE, 1, ARRIVAL_TIMEOUT)).isTrue();
         assertThat(poller.isRunning()).isTrue();
 
         long started = System.nanoTime();
         poller.stop();
         Duration stopDuration = Duration.ofNanos(System.nanoTime() - started);
         int receivesAfterStop = sqsServer.requests(RECEIVE).size();
-        Thread.sleep(200);
-
         assertThat(poller.isRunning()).isFalse();
         assertThat(stopDuration).isLessThan(Duration.ofSeconds(2));
         assertThat(sqsServer.requests(RECEIVE)).hasSize(receivesAfterStop);
@@ -195,11 +185,12 @@ class SqsModelUsageEventPollerTests {
     @Test
     void restartKeepsSingleWorkerThread() throws Exception {
         poller.start();
-        await(() -> !sqsServer.requests(RECEIVE).isEmpty());
+        assertThat(sqsServer.awaitRequests(RECEIVE, 1, ARRIVAL_TIMEOUT)).isTrue();
         poller.stop();
         poller.start();
         int receivesBefore = sqsServer.requests(RECEIVE).size();
-        await(() -> sqsServer.requests(RECEIVE).size() > receivesBefore);
+        assertThat(sqsServer.awaitRequests(RECEIVE, receivesBefore + 1, ARRIVAL_TIMEOUT))
+                .isTrue();
 
         long workers = Thread.getAllStackTraces().keySet().stream()
                 .filter(thread -> thread.getName().equals("usage-event-poller") && thread.isAlive())

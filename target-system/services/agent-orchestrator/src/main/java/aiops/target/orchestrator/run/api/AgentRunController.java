@@ -5,7 +5,7 @@ import aiops.target.orchestrator.run.application.AgentRunService;
 import aiops.target.orchestrator.run.application.CreateAgentRunCommand;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
-import aiops.target.orchestrator.run.domain.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.HeaderNames;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import aiops.target.toolruntime.knowledge.domain.KnowledgeDocument;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
-import aiops.target.toolruntime.knowledge.domain.KnowledgeSearchTool;
 import aiops.target.toolruntime.knowledge.domain.SearchHit;
 import java.util.List;
 import java.util.Map;

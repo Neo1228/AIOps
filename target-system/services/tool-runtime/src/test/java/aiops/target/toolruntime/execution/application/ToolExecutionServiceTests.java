@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.toolruntime.calculator.domain.CalculatorTool;
-import aiops.target.toolruntime.execution.domain.IdempotencyKey;
+import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;

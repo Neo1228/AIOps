@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,7 +142,7 @@ class SqsModelUsageEventPublisherTests {
 
     @Test
     void recordsFailureWithoutThrowingWhenQueueRejectsMessage() {
-        sqsServer.respond(SEND, new Response(500, "{\"__type\":\"InternalError\"}", Duration.ZERO));
+        sqsServer.respond(SEND, new Response(500, "{\"__type\":\"InternalError\"}"));
 
         assertThatCode(() -> publisher.publish(event, Optional.empty())).doesNotThrowAnyException();
 
@@ -151,10 +152,15 @@ class SqsModelUsageEventPublisherTests {
 
     @Test
     void recordsTimeoutWithoutThrowingWhenQueueIsSlow() {
-        sqsServer.respond(SEND, new Response(200, "{\"MessageId\":\"m-1\"}", Duration.ofSeconds(2)));
+        // 게이트를 열지 않음: 응답 없이 클라이언트 timeout 경로만 시험
+        CountDownLatch queueSlow = new CountDownLatch(1);
+        sqsServer.respond(SEND, new Response(200, "{\"MessageId\":\"m-1\"}", queueSlow));
+        try {
+            assertThatCode(() -> publisher.publish(event, Optional.empty())).doesNotThrowAnyException();
 
-        assertThatCode(() -> publisher.publish(event, Optional.empty())).doesNotThrowAnyException();
-
-        assertThat(sentMessages("UPSTREAM_TIMEOUT")).isEqualTo(1);
+            assertThat(sentMessages("UPSTREAM_TIMEOUT")).isEqualTo(1);
+        } finally {
+            queueSlow.countDown();
+        }
     }
 }

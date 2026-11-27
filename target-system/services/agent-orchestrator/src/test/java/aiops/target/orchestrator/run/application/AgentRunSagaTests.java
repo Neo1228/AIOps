@@ -25,7 +25,6 @@ import aiops.target.orchestrator.run.domain.Downstream;
 import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
-import aiops.target.orchestrator.run.domain.IdempotencyKey;
 import aiops.target.orchestrator.run.domain.InputMessage;
 import aiops.target.orchestrator.run.domain.MessageId;
 import aiops.target.orchestrator.run.domain.MessageRole;
@@ -41,6 +40,7 @@ import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository.H
 import aiops.target.orchestrator.run.infrastructure.RecordingModelClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.RecordingToolClient;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Duration;

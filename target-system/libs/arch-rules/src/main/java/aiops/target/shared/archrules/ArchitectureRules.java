@@ -31,6 +31,9 @@ public final class ArchitectureRules {
     /** 서비스 기본 패키지. */
     public static final String BASE_PACKAGE = "aiops";
 
+    /** 공용 커널 패키지. 도메인이 의존할 수 있는 유일한 공용 모듈 (libs/shared-kernel). */
+    public static final String KERNEL_PACKAGE = "aiops.target.shared.kernel";
+
     private static final Set<String> LAYERS = Set.of("api", "application", "domain", "infrastructure");
 
     private static final Pattern FORBIDDEN_SUFFIX =
@@ -82,6 +85,19 @@ public final class ArchitectureRules {
                     "javax.sql..")
             .allowEmptyShould(true)
             .because("design-conventions §2.2: domain은 순수 Java");
+
+    /**
+     * 도메인 의존 허용 목록: {@code java.*}, 공용 커널({@value #KERNEL_PACKAGE}), 같은 서비스({@code aiops.target.<svc>})의
+     * domain 패키지. 다른 서비스, 공용 lib(shared.web·shared.ssm 등)의 도메인 의존은 위반 (design-conventions §2.2: 공용 lib에 도메인
+     * 타입 금지, 기능 간 참조는 domain·application 경유). 허용 목록 밖 의존은 모두 위반이므로 특정 모듈을 나열하지 않는다.
+     */
+    @ArchTest
+    public static final ArchRule DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_SAME_SERVICE_DOMAIN = classes()
+            .that()
+            .resideInAPackage("..domain..")
+            .should(dependOnlyOnAllowedDomainPackages())
+            .allowEmptyShould(true)
+            .because("design-conventions §2.2: 도메인은 java.*, shared-kernel, 같은 서비스의 domain만 의존");
 
     /** 책임이 드러나지 않는 클래스 이름 금지 (Manager, Helper, Impl, Base…, Abstract… 등). */
     @ArchTest
@@ -144,7 +160,8 @@ public final class ArchitectureRules {
                 NO_I_PREFIXED_INTERFACES,
                 NO_CATCH_ALL_PACKAGES,
                 NO_CYCLES_BETWEEN_FEATURES,
-                NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE);
+                NO_ACCESS_TO_OTHER_FEATURE_INFRASTRUCTURE,
+                DOMAIN_DEPENDS_ONLY_ON_KERNEL_AND_SAME_SERVICE_DOMAIN);
     }
 
     /** 모든 규칙의 합성 규칙. JUnit 밖에서 {@code all().check(classes)} 형태로 사용. */
@@ -170,6 +187,62 @@ public final class ArchitectureRules {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * 도메인 패키지({@code originPackage})가 {@code targetPackage}에 의존해도 되는지.
+     * 허용: {@code java.*}, 공용 커널, 같은 서비스 루트 아래의 domain 패키지.
+     */
+    static boolean isAllowedDomainDependency(String targetPackage, String originPackage) {
+        if (targetPackage.equals("java") || targetPackage.startsWith("java.")) {
+            return true;
+        }
+        if (inPackage(targetPackage, KERNEL_PACKAGE)) {
+            return true;
+        }
+        return serviceRootOf(originPackage)
+                .filter(service -> inPackage(targetPackage, service))
+                .filter(service -> hasDomainSegment(targetPackage))
+                .isPresent();
+    }
+
+    /**
+     * 서비스 루트. {@code aiops.target.<svc>.…}는 {@code aiops.target.<svc>}, 그 밖의 {@code aiops.<x>.…}는 {@code aiops.<x>}.
+     * 서비스 바깥(예: {@code java.*})이면 빈 값.
+     */
+    static Optional<String> serviceRootOf(String packageName) {
+        String[] segments = packageName.split("\\.");
+        if (segments.length < 2 || !segments[0].equals(BASE_PACKAGE)) {
+            return Optional.empty();
+        }
+        if (segments.length >= 3 && segments[1].equals("target")) {
+            return Optional.of(String.join(".", Arrays.copyOfRange(segments, 0, 3)));
+        }
+        return Optional.of(segments[0] + "." + segments[1]);
+    }
+
+    private static boolean hasDomainSegment(String packageName) {
+        return Arrays.asList(packageName.split("\\.")).contains("domain");
+    }
+
+    private static boolean inPackage(String packageName, String root) {
+        return packageName.equals(root) || packageName.startsWith(root + ".");
+    }
+
+    private static ArchCondition<JavaClass> dependOnlyOnAllowedDomainPackages() {
+        return new ArchCondition<>("depend only on java.*, " + KERNEL_PACKAGE + " and the same service's domain") {
+            @Override
+            public void check(JavaClass domainClass, ConditionEvents events) {
+                String origin = domainClass.getPackageName();
+                for (Dependency dependency : domainClass.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass();
+                    if (target.isPrimitive() || isAllowedDomainDependency(target.getPackageName(), origin)) {
+                        continue;
+                    }
+                    events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                }
+            }
+        };
     }
 
     private static ArchCondition<JavaClass> haveSimpleNameMatching(String description, Pattern pattern) {

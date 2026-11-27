@@ -7,7 +7,6 @@ import aiops.target.chat.ChatDatabaseTest;
 import aiops.target.chat.TestConversations;
 import aiops.target.chat.conversation.domain.AgentOrchestratorFailedException;
 import aiops.target.chat.conversation.domain.Conversation;
-import aiops.target.chat.conversation.domain.IdempotencyKey;
 import aiops.target.chat.conversation.domain.MessageContent;
 import aiops.target.chat.conversation.domain.MessageErrorCode;
 import aiops.target.chat.conversation.domain.MessageExchange;
@@ -15,6 +14,7 @@ import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcMessageRepository;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -27,9 +27,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +59,11 @@ class ConversationServiceDatabaseTests {
     JdbcClient jdbcClient;
 
     private final AtomicInteger runs = new AtomicInteger();
-    private volatile Duration delay = Duration.ZERO;
+    /** 하위 응답 게이트: 테스트가 열 때까지 응답하지 않는다. 시간 경과가 아니라 테스트 신호로 진행한다. */
+    private volatile CountDownLatch hold = new CountDownLatch(0);
+    /** 하위 호출이 도착했음을 알리는 신호. */
+    private final CountDownLatch arrived = new CountDownLatch(1);
+
     private HttpServer server;
     private TestConversations conversations;
     private Conversation conversation;
@@ -71,7 +77,8 @@ class ConversationServiceDatabaseTests {
             try (exchange) {
                 exchange.getRequestBody().readAllBytes();
                 runs.incrementAndGet();
-                Thread.sleep(delay.toMillis());
+                arrived.countDown();
+                hold.await();
                 byte[] body = """
                         {"run_id": "%s", "status": "COMPLETED", "output": {"content": "answer"}}
                         """.formatted(UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
@@ -100,6 +107,7 @@ class ConversationServiceDatabaseTests {
 
     @AfterEach
     void tearDown() {
+        hold.countDown();
         server.stop(0);
         conversations.deleteAll();
     }
@@ -130,7 +138,7 @@ class ConversationServiceDatabaseTests {
 
     @Test
     void timedOutExchangeIsStoredAsFailed() {
-        delay = READ_TIMEOUT.multipliedBy(3);
+        hold = new CountDownLatch(1); // 응답하지 않음: read timeout 경로만 시험
 
         assertThatThrownBy(() -> send("m-1")).isInstanceOf(AgentOrchestratorFailedException.class);
 
@@ -143,12 +151,17 @@ class ConversationServiceDatabaseTests {
 
     @Test
     void concurrentSendsWithSameKeyStartOneRun() throws Exception {
-        delay = Duration.ofMillis(200);
+        // 첫 실행이 하위 응답을 기다리는 동안 같은 키의 요청은 모두 진행 중 충돌이어야 한다 (게이트로 결정적 순서 고정)
+        hold = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(8);
-        List<Future<String>> results = new ArrayList<>();
         try {
-            for (int i = 0; i < 8; i++) {
-                results.add(executor.submit(() -> {
+            Future<String> first = executor.submit(
+                    () -> send("same").assistantMessage().status().name());
+            assertThat(arrived.await(5, TimeUnit.SECONDS)).isTrue();
+
+            List<Future<String>> conflicts = new ArrayList<>();
+            for (int i = 0; i < 7; i++) {
+                conflicts.add(executor.submit(() -> {
                     try {
                         return send("same").assistantMessage().status().name();
                     } catch (IdempotencyRequestInProgressException e) {
@@ -157,11 +170,15 @@ class ConversationServiceDatabaseTests {
                 }));
             }
             List<String> outcomes = new ArrayList<>();
-            for (Future<String> result : results) {
-                outcomes.add(result.get());
+            for (Future<String> conflict : conflicts) {
+                outcomes.add(conflict.get(5, TimeUnit.SECONDS));
             }
-            assertThat(outcomes).contains("COMPLETED").containsOnly("COMPLETED", "IN_PROGRESS_CONFLICT");
+            hold.countDown();
+            outcomes.add(first.get(5, TimeUnit.SECONDS));
+            assertThat(outcomes).hasSize(8).containsOnly("COMPLETED", "IN_PROGRESS_CONFLICT");
+            assertThat(outcomes.stream().filter("COMPLETED"::equals).count()).isEqualTo(1);
         } finally {
+            hold.countDown();
             executor.shutdownNow();
         }
         assertThat(runs).hasValue(1);

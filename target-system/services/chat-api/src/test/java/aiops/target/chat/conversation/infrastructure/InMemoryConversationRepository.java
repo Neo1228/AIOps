@@ -3,7 +3,7 @@ package aiops.target.chat.conversation.infrastructure;
 import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
-import aiops.target.chat.conversation.domain.IdempotencyKey;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;

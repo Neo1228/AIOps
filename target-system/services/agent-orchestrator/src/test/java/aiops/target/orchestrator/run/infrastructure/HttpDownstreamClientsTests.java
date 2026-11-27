@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,8 @@ class HttpDownstreamClientsTests {
     private final List<Captured> requests = new CopyOnWriteArrayList<>();
     private HttpServer server;
     private volatile Responder responder;
+    /** 지연 응답의 대기 해제. 시간 경과가 아니라 테스트가 풀어준다 (클라이언트 timeout만 시간을 잰다). */
+    private final CountDownLatch release = new CountDownLatch(1);
 
     private record Captured(String method, String path, Map<String, String> headers, String body) {
 
@@ -88,6 +91,7 @@ class HttpDownstreamClientsTests {
 
     @AfterEach
     void stopServer() {
+        release.countDown();
         server.stop(0);
     }
 
@@ -182,7 +186,7 @@ class HttpDownstreamClientsTests {
     @Test
     void slowResponseTimesOutAtSmallerOfReadTimeoutAndRemainingTime() {
         responder = exchange -> {
-            Thread.sleep(2_000);
+            release.await();
             json(201, "{}").respond(exchange);
         };
 

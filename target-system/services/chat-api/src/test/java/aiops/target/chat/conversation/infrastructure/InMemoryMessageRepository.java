@@ -1,7 +1,6 @@
 package aiops.target.chat.conversation.infrastructure;
 
 import aiops.target.chat.conversation.domain.ConversationId;
-import aiops.target.chat.conversation.domain.IdempotencyKey;
 import aiops.target.chat.conversation.domain.InvalidPageTokenException;
 import aiops.target.chat.conversation.domain.Message;
 import aiops.target.chat.conversation.domain.MessageExchange;
@@ -10,6 +9,7 @@ import aiops.target.chat.conversation.domain.MessagePage;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
+import aiops.target.shared.kernel.IdempotencyKey;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;

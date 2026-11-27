@@ -1,7 +1,7 @@
 package aiops.target.chat.conversation.application;
 
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completed;
-import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedAfter;
+import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedWhen;
 import static aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.problem;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +14,6 @@ import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
-import aiops.target.chat.conversation.domain.IdempotencyKey;
 import aiops.target.chat.conversation.domain.InputMessage;
 import aiops.target.chat.conversation.domain.Message;
 import aiops.target.chat.conversation.domain.MessageContent;
@@ -28,6 +27,7 @@ import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryMessageRepository;
 import aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
@@ -37,6 +37,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -154,7 +155,8 @@ class ConversationServiceTests {
 
     @Test
     void timeoutBecomesUpstreamTimeoutAndAssistantFails() {
-        server.respond(completedAfter(READ_TIMEOUT.multipliedBy(3)));
+        // 게이트를 열지 않음: 응답 없이 read timeout 경로만 시험
+        server.respond(completedWhen(new CountDownLatch(1)));
 
         assertThatThrownBy(() -> send("m-1", "hello"))
                 .isInstanceOfSatisfying(
@@ -216,14 +218,17 @@ class ConversationServiceTests {
 
     @Test
     void sameKeyWhileFirstRequestRunsIsInProgress() throws InterruptedException {
-        server.respond(completedAfter(Duration.ofMillis(300)));
+        // 첫 요청은 테스트가 게이트를 열 때까지 하위 응답을 받지 못한 채 처리 중이다
+        CountDownLatch release = new CountDownLatch(1);
+        server.respond(completedWhen(release));
         CompletableFuture<MessageExchange> first = CompletableFuture.supplyAsync(() -> send("m-1", "hello"));
-        Instant deadline = Instant.now().plusSeconds(2);
-        while (server.received().isEmpty() && Instant.now().isBefore(deadline)) {
-            Thread.sleep(10);
-        }
+        assertThat(server.awaitReceived(1, Duration.ofSeconds(5))).isTrue();
 
-        assertThatThrownBy(() -> send("m-1", "hello")).isInstanceOf(IdempotencyRequestInProgressException.class);
+        try {
+            assertThatThrownBy(() -> send("m-1", "hello")).isInstanceOf(IdempotencyRequestInProgressException.class);
+        } finally {
+            release.countDown();
+        }
         assertThat(first.join().assistantMessage().status()).isEqualTo(MessageStatus.COMPLETED);
     }
 

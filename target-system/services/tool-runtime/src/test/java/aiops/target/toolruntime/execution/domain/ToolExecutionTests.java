@@ -3,7 +3,7 @@ package aiops.target.toolruntime.execution.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import aiops.target.toolruntime.tool.domain.ToolName;
 import java.time.Instant;
 import java.util.Map;

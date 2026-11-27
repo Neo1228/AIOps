@@ -3,6 +3,7 @@ package aiops.target.usage.reservation.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.usage.TestWorkspaces;
 import aiops.target.usage.UsageDatabaseTest;
 import aiops.target.usage.quota.domain.TokenCount;
@@ -11,7 +12,6 @@ import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
 import aiops.target.usage.reservation.domain.EventId;
-import aiops.target.usage.reservation.domain.IdempotencyKey;
 import aiops.target.usage.reservation.domain.ModelInvocationId;
 import aiops.target.usage.reservation.domain.ModelUsageRecorded;
 import aiops.target.usage.reservation.domain.QuotaReservation;

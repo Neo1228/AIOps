@@ -4,7 +4,7 @@ import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;

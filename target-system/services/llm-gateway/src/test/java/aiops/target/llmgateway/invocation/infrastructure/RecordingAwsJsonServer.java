@@ -5,11 +5,11 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -25,11 +25,19 @@ final class RecordingAwsJsonServer implements AutoCloseable {
     /** 요청 하나의 기록. */
     record Request(String target, String body) {}
 
-    /** {@code X-Amz-Target} 하나의 응답. */
-    record Response(int status, String body, Duration delay) {
+    /**
+     * {@code X-Amz-Target} 하나의 응답. gate가 열릴 때까지 보내지 않는다 (지연 응답 시험: 테스트가 열거나 서버 종료 시 중단).
+     */
+    record Response(int status, String body, CountDownLatch gate) {
+
+        private static final CountDownLatch OPEN = new CountDownLatch(0);
+
+        Response(int status, String body) {
+            this(status, body, OPEN);
+        }
 
         static Response ok(String body) {
-            return new Response(200, body, Duration.ZERO);
+            return new Response(200, body);
         }
     }
 
@@ -45,10 +53,10 @@ final class RecordingAwsJsonServer implements AutoCloseable {
                 String target = exchange.getRequestHeaders().getFirst("X-Amz-Target");
                 requests.add(new Request(
                         target, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-                Response response = responses.getOrDefault(
-                        target, new Response(400, "{\"__type\":\"UnknownOperationException\"}", Duration.ZERO));
-                Thread.sleep(response.delay().toMillis());
+                Response response =
+                        responses.getOrDefault(target, new Response(400, "{\"__type\":\"UnknownOperationException\"}"));
                 byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
+                response.gate().await();
                 exchange.getResponseHeaders().add("Content-Type", "application/x-amz-json-1.0");
                 exchange.sendResponseHeaders(response.status(), bytes.length);
                 exchange.getResponseBody().write(bytes);

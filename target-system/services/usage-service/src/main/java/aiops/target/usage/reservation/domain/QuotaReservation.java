@@ -1,6 +1,7 @@
 package aiops.target.usage.reservation.domain;
 
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import java.time.Duration;

@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import aiops.target.orchestrator.agent.domain.AgentId;
-import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.kernel.IllegalStatusTransitionException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

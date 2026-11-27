@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 
@@ -30,10 +31,10 @@ final class RecordingAwsJsonServer implements AutoCloseable {
     record Request(String target, String body) {}
 
     /** {@code X-Amz-Target} 하나의 응답. */
-    record Response(int status, String body, Duration delay) {
+    record Response(int status, String body) {
 
         static Response ok(String body) {
-            return new Response(200, body, Duration.ZERO);
+            return new Response(200, body);
         }
     }
 
@@ -41,6 +42,7 @@ final class RecordingAwsJsonServer implements AutoCloseable {
     private final List<Request> requests = new CopyOnWriteArrayList<>();
     private final Map<String, Response> responses = new ConcurrentHashMap<>();
     private final Map<String, Queue<Response>> queued = new ConcurrentHashMap<>();
+    private final Object arrivals = new Object();
 
     RecordingAwsJsonServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -50,19 +52,19 @@ final class RecordingAwsJsonServer implements AutoCloseable {
                 String target = exchange.getRequestHeaders().getFirst("X-Amz-Target");
                 requests.add(new Request(
                         target, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
+                synchronized (arrivals) {
+                    arrivals.notifyAll();
+                }
                 Response next = queued.getOrDefault(target, new ConcurrentLinkedQueue<>())
                         .poll();
                 Response response = next != null
                         ? next
                         : responses.getOrDefault(
-                                target, new Response(400, "{\"__type\":\"UnknownOperationException\"}", Duration.ZERO));
-                Thread.sleep(response.delay().toMillis());
+                                target, new Response(400, "{\"__type\":\"UnknownOperationException\"}"));
                 byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/x-amz-json-1.0");
                 exchange.sendResponseHeaders(response.status(), bytes.length);
                 exchange.getResponseBody().write(bytes);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
             }
         });
         server.start();
@@ -82,6 +84,21 @@ final class RecordingAwsJsonServer implements AutoCloseable {
 
     List<Request> requests(String target) {
         return requests.stream().filter(r -> target.equals(r.target())).toList();
+    }
+
+    /** 대상의 요청이 {@code count}개 도착할 때까지 대기. 도착 신호로 깨어나며, 제한 시간 안에 도착하지 않으면 false. */
+    boolean awaitRequests(String target, int count, Duration timeout) throws InterruptedException {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        synchronized (arrivals) {
+            while (requests(target).size() < count) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
+                    return false;
+                }
+                TimeUnit.NANOSECONDS.timedWait(arrivals, remaining);
+            }
+        }
+        return true;
     }
 
     @Override

@@ -13,14 +13,12 @@ import aiops.target.llmgateway.invocation.domain.TokenUsage;
 import aiops.target.llmgateway.invocation.domain.ToolCall;
 import aiops.target.llmgateway.invocation.domain.Traceparent;
 import aiops.target.shared.web.HeaderNames;
-import java.io.IOException;
-import java.net.ConnectException;
+import aiops.target.shared.web.client.JdkHttpClients;
+import aiops.target.shared.web.client.OutboundFailure;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +26,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -66,11 +60,7 @@ public final class HttpModelProvider implements ModelProvider {
         requirePositive(connectTimeout, "connectTimeout");
         this.readTimeout = requirePositive(readTimeout, "readTimeout");
         this.endpoint = URI.create(baseUrl.toString().replaceAll("/+$", "") + CHAT_COMPLETIONS_PATH);
-        this.httpClient = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(connectTimeout)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
+        this.httpClient = JdkHttpClients.create(connectTimeout);
         this.jsonMapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
@@ -102,36 +92,20 @@ public final class HttpModelProvider implements ModelProvider {
      * 스레드 점유 방지.
      */
     private HttpResponse<byte[]> send(HttpRequest request) {
-        CompletableFuture<HttpResponse<byte[]>> exchange =
-                httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray());
         try {
-            return exchange.get(readTimeout.toNanos(), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException e) {
-            exchange.cancel(true);
-            throw new ModelProviderFailedException(ProviderFailure.TIMED_OUT, "upstream request timed out", e);
-        } catch (InterruptedException e) {
-            exchange.cancel(true);
-            Thread.currentThread().interrupt();
-            throw new ModelProviderFailedException(ProviderFailure.UNAVAILABLE, "upstream request interrupted", e);
-        } catch (ExecutionException e) {
-            throw failureOf(e.getCause() == null ? e : e.getCause());
+            return JdkHttpClients.send(httpClient, request, readTimeout);
+        } catch (OutboundFailure e) {
+            throw failureOf(e);
         }
     }
 
-    private static ModelProviderFailedException failureOf(Throwable cause) {
-        return switch (cause) {
-            case HttpConnectTimeoutException e ->
-                new ModelProviderFailedException(ProviderFailure.UNAVAILABLE, "upstream connection timed out", e);
-            case HttpTimeoutException e ->
-                new ModelProviderFailedException(ProviderFailure.TIMED_OUT, "upstream request timed out", e);
-            case ConnectException e ->
-                new ModelProviderFailedException(ProviderFailure.UNAVAILABLE, "upstream connection failed", e);
-            case IOException e ->
-                new ModelProviderFailedException(
-                        ProviderFailure.ERROR_RESPONSE, "upstream connection closed without response", e);
-            default ->
-                new ModelProviderFailedException(ProviderFailure.ERROR_RESPONSE, "upstream request failed", cause);
+    private static ModelProviderFailedException failureOf(OutboundFailure e) {
+        ProviderFailure failure = switch (e.kind()) {
+            case CONNECT_TIMED_OUT, CONNECTION_FAILED, INTERRUPTED -> ProviderFailure.UNAVAILABLE;
+            case TIMED_OUT -> ProviderFailure.TIMED_OUT;
+            case NO_RESPONSE, OTHER -> ProviderFailure.ERROR_RESPONSE;
         };
+        return new ModelProviderFailedException(failure, e.getMessage(), e);
     }
 
     private RuntimeException errorResponse(ModelPrompt prompt, int status, byte[] body) {

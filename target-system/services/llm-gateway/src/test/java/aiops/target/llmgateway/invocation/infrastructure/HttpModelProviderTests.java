@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,6 +63,8 @@ class HttpModelProviderTests {
     private final List<Captured> requests = new CopyOnWriteArrayList<>();
     private HttpServer server;
     private volatile Responder responder;
+    /** 지연 응답의 대기 해제. 시간 경과가 아니라 테스트가 풀어준다 (클라이언트 read timeout만 시간을 잰다). */
+    private final CountDownLatch release = new CountDownLatch(1);
 
     private record Captured(String path, String traceparent, JsonNode body) {}
 
@@ -91,6 +94,7 @@ class HttpModelProviderTests {
 
     @AfterEach
     void stopServer() {
+        release.countDown();
         server.stop(0);
     }
 
@@ -182,7 +186,7 @@ class HttpModelProviderTests {
     @Test
     void timesOutWhenProviderRespondsAfterReadTimeoutWithoutRetry() {
         responder = exchange -> {
-            Thread.sleep(READ_TIMEOUT.multipliedBy(3).toMillis());
+            release.await();
             json(200, STOP_RESPONSE).respond(exchange);
         };
 
@@ -197,7 +201,7 @@ class HttpModelProviderTests {
     void succeedsOnNextRequestAfterTimedOutExchange() {
         HttpModelProvider provider = provider();
         responder = exchange -> {
-            Thread.sleep(READ_TIMEOUT.multipliedBy(3).toMillis());
+            release.await();
             json(200, STOP_RESPONSE).respond(exchange);
         };
         assertThatThrownBy(() -> provider.complete(PROMPT, Optional.empty()))
@@ -215,7 +219,7 @@ class HttpModelProviderTests {
             exchange.sendResponseHeaders(200, bytes.length);
             exchange.getResponseBody().write(bytes, 0, 10);
             exchange.getResponseBody().flush();
-            Thread.sleep(READ_TIMEOUT.multipliedBy(3).toMillis());
+            release.await();
             exchange.getResponseBody().write(bytes, 10, bytes.length - 10);
         };
 

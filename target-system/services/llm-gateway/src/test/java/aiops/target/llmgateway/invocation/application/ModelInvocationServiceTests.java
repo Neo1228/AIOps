@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import aiops.target.llmgateway.invocation.domain.AgentRunId;
-import aiops.target.llmgateway.invocation.domain.IdempotencyKey;
 import aiops.target.llmgateway.invocation.domain.InvocationStatus;
 import aiops.target.llmgateway.invocation.domain.ModelAlias;
 import aiops.target.llmgateway.invocation.domain.ModelInvocation;
@@ -20,6 +19,7 @@ import aiops.target.llmgateway.invocation.domain.Traceparent;
 import aiops.target.llmgateway.invocation.domain.WorkspaceId;
 import aiops.target.llmgateway.invocation.infrastructure.FixedModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.RecordingModelUsageEventPublisher;
+import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import java.time.Clock;
 import java.time.Duration;

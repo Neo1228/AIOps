@@ -1,12 +1,12 @@
 package aiops.target.toolruntime.config;
 
-import aiops.target.toolruntime.calculator.domain.CalculatorTool;
+import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
-import aiops.target.toolruntime.knowledge.domain.KnowledgeSearchTool;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
-import aiops.target.toolruntime.time.domain.CurrentTimeTool;
+import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
+import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.Tool;
 import aiops.target.toolruntime.tool.domain.ToolName;
 import aiops.target.toolruntime.tool.domain.ToolRegistry;
