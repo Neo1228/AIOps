@@ -64,7 +64,7 @@ WORKFLOW_RE   := ^\.github/workflows/[^/]+\.ya?ml$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions \
-	test-guardrails test-java test-py test-integration
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status
 
 ##@ 종합
 
@@ -198,6 +198,15 @@ down: ## 로컬 실험 환경 종료(볼륨 유지)
 
 logs: ## 로컬 실험 환경 로그
 	$(COMPOSE) logs -f --tail=100
+
+llm-up: ## 호스트 Ollama 기동(실험 시에만, ADR-0003)
+	@tools/ollama.sh start
+
+llm-down: ## 호스트 Ollama 종료
+	@tools/ollama.sh stop
+
+llm-status: ## 호스트 Ollama 상태와 필요 모델 확인
+	@tools/ollama.sh status
 
 ##@ 저장소 설정
 
