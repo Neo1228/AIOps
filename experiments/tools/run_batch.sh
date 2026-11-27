@@ -8,7 +8,8 @@
 #   PHASE_SECONDS=20 RPS=1          모든 단계 길이·RPS 일괄 변경 (runner --phase-seconds --rps)
 #   RUNS_DIR=experiments/runs       관측 데이터 위치 (runner --runs-dir)
 #   GROUND_TRUTH_DIR=evaluation/ground-truth  정답 위치 (runner --ground-truth-dir)
-#   COOLDOWN_SECONDS=10             실행 간 대기(진행 중 요청·비동기 처리 정리)
+#   COOLDOWN_SECONDS=160            실행 간 대기. agent-orchestrator 결과 미확인 Run 정리(reconcile after 2m + interval 30s)가
+#                                   다음 실행 구간으로 넘어가지 않는 최소값 (EXP-0007 실행 간 잔류 영향)
 #   LLM_PROVIDER_URL=http://127.0.0.1:8090 USAGE_SERVICE_URL=http://127.0.0.1:8083  주입 해제 독립 확인 대상
 #
 # 기록 파일(TSV): 첫 줄 시작 시각(UTC), 실행마다 1줄(시각, 회차, 시나리오 파일, run_id, 종료 코드, 해제 확인), 끝 줄 종료 시각
@@ -41,7 +42,7 @@ phase_seconds="${PHASE_SECONDS:-20}"
 rps="${RPS:-1}"
 runs_dir="${RUNS_DIR:-experiments/runs}"
 ground_truth_dir="${GROUND_TRUTH_DIR:-evaluation/ground-truth}"
-cooldown="${COOLDOWN_SECONDS:-10}"
+cooldown="${COOLDOWN_SECONDS:-160}"
 provider_url="${LLM_PROVIDER_URL:-http://127.0.0.1:8090}"
 usage_url="${USAGE_SERVICE_URL:-http://127.0.0.1:8083}"
 log_file="${log_file:-$runs_dir/batch-$(date -u +%Y%m%dT%H%M%SZ).tsv}"
