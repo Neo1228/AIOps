@@ -1,0 +1,2 @@
+llm-provider-1  | 2026-11-27T13:46:08.463423706Z INFO:     127.0.0.1:35628 - "GET /health HTTP/1.1" 200 OK
+llm-provider-1  | 2026-11-27T13:46:09.543186996Z INFO:     172.26.0.8:36202 - "POST /v1/chat/completions HTTP/1.1" 200 OK

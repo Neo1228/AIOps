@@ -1,0 +1,3 @@
+{"ts": "2026-11-27T13:46:07.713+00:00", "window": "w1", "status": 201, "latency_ms": 2123.6, "error_code": null, "request_id": "6338708c-3f0e-43a9-bc29-f58bf90c7ae5", "lag_ms": 5.2}
+{"ts": "2026-11-27T13:46:37.712+00:00", "window": "w4", "status": 504, "latency_ms": 10699.2, "error_code": "UPSTREAM_TIMEOUT", "request_id": "0bdbc940-a77b-4ddc-bd32-2abc9aa9e5ab", "lag_ms": 3.7}
+{"ts": "2026-11-27T13:46:38.712+00:00", "window": "w4", "status": 504, "latency_ms": 10229.0, "error_code": "UPSTREAM_TIMEOUT", "request_id": "b44c6e60-97f3-47ef-b890-ede0aac1133b", "lag_ms": 4.1}
