@@ -18,7 +18,7 @@
 
 - [x] **P0-01 저장소 골격, 가드레일, 하네스**
   - 완료 조건: `make check` 통과. AGENTS.md, `.omp/` 하네스, ADR·실험 템플릿, guardrails, 품질 게이트, git 신원 검사 구비
-- [ ] **P0-02 서비스 계약 확정** (`contracts/`)
+- [x] **P0-02 서비스 계약 확정** (`contracts/`)
   - 완료 조건: 5개 서비스 OpenAPI와 `ModelUsageRecorded` 스키마의 lint 통과, `naming-reference.md` 용어와 일치
 - [ ] **P0-03 외부 LLM 제공자(llm-provider)** (`target-system/external/llm-provider/`)
   - 완료 조건: 호스트 Ollama 전달, 모델 별칭 매핑, temperature·seed 기본값 주입, `provider.latency`·`provider.error-rate`·`provider.response-drop` 주입의 TTL 자동 해제와 즉시 해제를 테스트로 증명
