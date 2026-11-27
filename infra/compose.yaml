@@ -55,6 +55,8 @@ services:
     environment:
       <<: *aws-env
       AWS_ENDPOINT_URL: http://localhost:4566
+      # init 스크립트(aws CLI 다회 호출) 실측 30초 초과 사례 → 기본값 30초에서 상향. 초과 시 Floci 자체 종료
+      FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: "180"
     volumes:
       - ./aws/init/ready.d:/etc/localstack/init/ready.d:ro
     healthcheck:
