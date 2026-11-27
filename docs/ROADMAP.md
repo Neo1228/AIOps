@@ -31,7 +31,7 @@
 - [x] **P0-05 usage-service: 쿼터 예약·확정·해제**
   - 결정 (ADR-0004): DB 접근 `JdbcClient`, 스키마 관리 Flyway, DB 테스트는 Compose PostgreSQL 통합 테스트(`make test-integration`, Testcontainers 미도입)
   - 완료 조건: 예약 상태 머신의 DB 원자 전이(조건부 UPDATE), 쿼터 부족 시 `429 QUOTA_EXCEEDED`, HikariCP 지표 노출
-- [ ] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**
+- [x] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**
   - 완료 조건: SSM의 timeout 설정 적용, timeout 시 `504 UPSTREAM_TIMEOUT`, 호출마다 `ModelUsageRecorded` SQS 발행
 - [x] **P0-07 tool-runtime: 툴 레지스트리와 실행**
   - 결정 (ADR-0007, proposed): 산술식 구문 분석기 직접 구현, 프로세스 안 BM25 검색, 입력 스키마 부분 집합 검증, 스레드 풀 timeout, 프로세스 메모리 멱등 기록
@@ -108,6 +108,7 @@
 | AWS 에뮬레이터(Floci), AWS SDK — SQS·SSM 한정 | 채택 | ADR-0002 | 다른 AWS 서비스 필요 시 |
 | 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | P0-03 측정에서 툴 호출 성공률·출력 일치율 기준 미달 시 |
 | usage-service 저장: Spring `JdbcClient`, Flyway | 채택 | ADR-0004 | 쿼터 행 잠금 대기 p95 측정 시 (S04) |
+| llm-gateway 제공자 호출(JDK `HttpClient`), 시작 시 SSM 1회 조회, SQS 직접 발행, 이벤트 스키마 검증(networknt, 테스트 한정) | 채택 | ADR-0006 | SSM 값 변경 실험 등재 시(주기 갱신), 발행 실패가 실험 해석을 바꾸는 경우(Outbox, Phase 5) |
 | Trace 저장소 (Collector file / Jaeger / Tempo) | 미결정 | ADR-0005 예정 | P0-11 |
 | Testcontainers | 게이트 (ADR-0004 미도입) | — | CI의 Compose 기동 불가 또는 테스트 간 DB 상태 간섭 확인 시 |
 | Kafka, Redis | 게이트 | — | Phase 5 (E2 DB 큐 한계 측정 후) |
