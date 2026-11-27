@@ -42,6 +42,16 @@ class CurrentTimeToolTests {
     }
 
     @Test
+    void keepsSecondsWhenTheyAreZero() {
+        CurrentTimeTool onTheMinute =
+                new CurrentTimeTool(Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC));
+
+        assertThat(onTheMinute.execute(onTheMinute.inputSchema().validate(Map.of("timezone", "Asia/Seoul"))))
+                .containsEntry("local_time", "2026-11-27T19:00:00+09:00")
+                .containsEntry("utc_time", "2026-11-27T10:00:00Z");
+    }
+
+    @Test
     void rejectsUnknownTimeZone() {
         for (String zone : new String[] {"Mars/Olympus", "KST", "+25:00", "../../etc"}) {
             assertThatThrownBy(() -> execute(Map.of("timezone", zone)))
