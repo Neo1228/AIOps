@@ -29,3 +29,7 @@ out/
 # 에이전트 로컬 설정
 .claude/settings.local.json
 
+
+# 관측 출력 (Collector file exporter, 재생성 가능)
+infra/otel/output/*
+!infra/otel/output/.gitkeep

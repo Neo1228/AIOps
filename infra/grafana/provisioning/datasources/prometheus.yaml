@@ -1,0 +1,12 @@
+# Grafana 데이터소스: Prometheus 하나. uid 고정 → 대시보드 JSON이 uid로 참조
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: ${PROMETHEUS_URL}
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s

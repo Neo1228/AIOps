@@ -1,0 +1,59 @@
+# OpenTelemetry Collector: trace 수신 → jsonl 파일 + 콘솔(debug). 근거: ADR-0005 (trace 저장 L0), ADR-0011
+# - 수신: OTLP gRPC 4317, HTTP 4318
+# - 저장: /output/traces.jsonl (호스트 infra/otel/output/, gitignore). 실행별 보관은 실험 실행기가 experiments/runs/<run_id>/로 복사
+# - 지표: 서비스 지표는 Prometheus가 /actuator/prometheus 직접 scrape. 이 Collector는 trace 전용
+# - 자체 지표(:8888): exporter 전송 실패·큐 적재 실패 span 수 → trace 일부 유실과 실제 증상 구분 근거 (ADR-0005 요구사항)
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # 분석 대상 밖 span 제외: 헬스체크·지표 scrape 요청(/actuator/*), 장애 주입 Admin API(/admin/*, 정답 누설 방지), Hikari 커넥션 검증의 빈 SQL.
+  # 제외 건수: 자체 지표 otelcol_processor_filter_spans_filtered
+  filter/noise:
+    error_mode: ignore
+    traces:
+      span:
+        - 'IsMatch(attributes["url.path"], "^/actuator/")'
+        - 'IsMatch(attributes["url.path"], "^/admin/")'
+        - 'attributes["db.query.text"] == ""'
+        - 'attributes["db.statement"] == ""'
+  # 메모리 상한 초과 시 수신 거절 → 드롭이 자체 지표(otelcol_receiver_refused_spans)에 기록
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
+  batch:
+    send_batch_size: 512
+    timeout: 1s
+
+exporters:
+  file/traces:
+    path: /output/traces.jsonl
+    format: json
+    # 실험 1회 분량 기준 상한. 초과 시 traces-<시각>.jsonl로 회전
+    rotation:
+      max_megabytes: 256
+      max_backups: 3
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 0.0.0.0
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/noise, batch]
+      exporters: [file/traces, debug]

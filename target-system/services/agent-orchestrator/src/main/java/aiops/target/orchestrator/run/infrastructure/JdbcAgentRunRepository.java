@@ -17,6 +17,7 @@ import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import aiops.target.shared.kernel.IdempotencyKey;
+import aiops.target.shared.telemetry.CurrentTrace;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -256,14 +257,15 @@ public class JdbcAgentRunRepository implements AgentRunRepository {
             AgentRunId id, AgentRunStatus from, AgentRunStatus to, String reason, Instant occurredAt) {
         jdbcClient
                 .sql("""
-                        INSERT INTO agent_run_status_history (run_id, from_status, to_status, reason, occurred_at)
-                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt)
+                        INSERT INTO agent_run_status_history (run_id, from_status, to_status, reason, occurred_at, trace_id)
+                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt, :traceId)
                         """)
                 .param("id", id.value())
                 .param("fromStatus", from == null ? null : from.name())
                 .param("toStatus", to.name())
                 .param("reason", reason)
                 .param("occurredAt", utc(occurredAt))
+                .param("traceId", CurrentTrace.traceIdOrNull())
                 .update();
     }
 
@@ -271,14 +273,15 @@ public class JdbcAgentRunRepository implements AgentRunRepository {
             AgentStepId id, AgentStepStatus from, AgentStepStatus to, String reason, Instant occurredAt) {
         jdbcClient
                 .sql("""
-                        INSERT INTO agent_step_status_history (step_id, from_status, to_status, reason, occurred_at)
-                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt)
+                        INSERT INTO agent_step_status_history (step_id, from_status, to_status, reason, occurred_at, trace_id)
+                        VALUES (:id, :fromStatus, :toStatus, :reason, :occurredAt, :traceId)
                         """)
                 .param("id", id.value())
                 .param("fromStatus", from == null ? null : from.name())
                 .param("toStatus", to.name())
                 .param("reason", reason)
                 .param("occurredAt", utc(occurredAt))
+                .param("traceId", CurrentTrace.traceIdOrNull())
                 .update();
     }
 

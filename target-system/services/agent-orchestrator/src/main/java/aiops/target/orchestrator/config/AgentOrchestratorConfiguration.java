@@ -1,6 +1,9 @@
 package aiops.target.orchestrator.config;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
+import aiops.target.orchestrator.observation.ObservedAgentRunSaga;
+import aiops.target.orchestrator.observation.TracedModelClient;
+import aiops.target.orchestrator.observation.TracedToolClient;
 import aiops.target.orchestrator.run.api.AgentRunReconciler;
 import aiops.target.orchestrator.run.application.AgentRunReconciliation;
 import aiops.target.orchestrator.run.application.AgentRunSaga;
@@ -12,6 +15,7 @@ import aiops.target.orchestrator.run.infrastructure.HttpToolClient;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
@@ -94,16 +98,21 @@ public class AgentOrchestratorConfiguration {
             TransactionOperations transactionOperations,
             Clock clock,
             AgentOrchestratorProperties properties,
-            ParameterStoreTimeouts timeouts) {
-        return new AgentRunSaga(
+            ParameterStoreTimeouts timeouts,
+            Tracer tracer,
+            MeterRegistry meterRegistry) {
+        // GenAI span·지표: 장식(decorator)·하위 클래스로 부착, 사가 동작 동일 (ADR-0011)
+        return new ObservedAgentRunSaga(
                 agents,
                 runs,
                 quotaClient,
-                modelClient,
-                toolClient,
+                new TracedModelClient(modelClient, tracer, meterRegistry),
+                new TracedToolClient(toolClient, tracer, meterRegistry),
                 transactionOperations,
                 clock,
-                timeouts.resolve("agent-run-timeout", properties.agentRun().timeout()));
+                timeouts.resolve("agent-run-timeout", properties.agentRun().timeout()),
+                tracer,
+                meterRegistry);
     }
 
     @Bean

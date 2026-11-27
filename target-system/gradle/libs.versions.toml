@@ -1,5 +1,8 @@
 [versions]
 archunit = "1.5.1"
+# OpenTelemetry Java agent: 자동 계측(Spring MVC, JDK HttpClient, JDBC, AWS SDK). 선정 근거 ADR-0011
+opentelemetry-javaagent = "2.34.0"
 
 [libraries]
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+opentelemetry-javaagent = { module = "io.opentelemetry.javaagent:opentelemetry-javaagent", version.ref = "opentelemetry-javaagent" }
