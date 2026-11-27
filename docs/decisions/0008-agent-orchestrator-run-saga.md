@@ -116,11 +116,11 @@ sequenceDiagram
 - 멱등 하위 호출(예약·확정·해제·툴 실행)의 제한 재시도 미구현
 - `invoke_agent`·`chat`·`execute_tool` span과 GenAI 지표 미구현 (P0-11 관측 환경 범위)
 - `finish_reason=LENGTH` 응답은 잘린 본문 그대로 COMPLETED 처리
-- 실제 기동 시 Compose tool-runtime 컨테이너가 P0-07 이전 이미지(`/v1/tools` 404)라 브랜치의 tool-runtime을 bootRun(18084)으로 대체
+- 실제 기동 시 Compose tool-runtime 컨테이너가 `/v1/tools`에 404 응답. 원인(이미지 갱신 여부) 미확인, 재현에서는 tool-runtime을 bootRun(18084)으로 대체
 
 ## 재현 조건
 
-- 커밋: 브랜치 `feat/p0-08-agent-orchestrator`
+- 커밋: 병합 `901303c` (ADR 최초 커밋 `e33ca10`)
 - 명령: `cd target-system && ./gradlew :services:agent-orchestrator:test`, DB 통합 테스트는 `make up` 후 `./gradlew :services:agent-orchestrator:integrationTest`
 - 실제 기동: `make llm-up` → `./gradlew :services:tool-runtime:bootRun --args='--server.port=18084'` → `AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test TOOL_RUNTIME_BASE_URL=http://localhost:18084 ./gradlew :services:agent-orchestrator:bootRun --args='--server.port=18081'` → `POST /v1/agent-runs` (agent `00000000-0000-4000-8000-000000000101`, workspace `00000000-0000-4000-8000-000000000001`)
 - 환경: JDK 21, Compose PostgreSQL·Floci·usage-service·llm-gateway·llm-provider, 호스트 Ollama(`qwen2.5:1.5b`)

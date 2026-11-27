@@ -62,7 +62,7 @@ supersedes:
 | 트랜잭션 경계 | 트랜잭션 1: 멱등 키 조회 → 사용자 `ACCEPTED`·어시스턴트 `IN_PROGRESS` INSERT·이력 → 맥락 조회. Agent Run 호출(트랜잭션 밖). 트랜잭션 2: `UPDATE ... WHERE status = 'IN_PROGRESS' AND version = :v` → `COMPLETED`·`FAILED`, 이력 |
 | Agent Run 멱등 키 | 사용자 메시지 ID. chat-api 재요청 판정을 우회한 같은 메시지의 재호출의 오케스트레이터 측 귀결: 같은 Run |
 | 하위 응답 매핑 | 201 `COMPLETED`·`INCOMPLETE` → 어시스턴트 `COMPLETED`(출력 내용). 404 `AGENT_NOT_FOUND`·`WORKSPACE_NOT_FOUND`, 429 `QUOTA_EXCEEDED` → 같은 코드 전달. timeout·504 → `504 UPSTREAM_TIMEOUT`. 연결 실패·503 → `503 UPSTREAM_UNAVAILABLE`. 그 밖의 오류 응답·해석 불가 본문·201의 그 밖 상태(`CANCELLED` 등) → `502 UPSTREAM_UNAVAILABLE`. 모든 실패는 어시스턴트 `FAILED` + `error` 저장 후 응답 |
-| 실패 기록의 run_id | 실패 Problem의 `instance`(`/v1/agent-runs/{run_id}`) 존재 시 어시스턴트 메시지 `run_id`에 기록. 대사(reconcile) 근거 |
+| 실패 기록의 run_id | 실패 Problem의 `instance`(`/v1/agent-runs/{run_id}`) 존재 시 어시스턴트 메시지 `run_id`에 기록. 대사(reconciliation) 근거 |
 | read timeout | 시작 시 SSM 1회 조회, 실패·부재·해석 불가 시 `aiops.target.downstream.agent-orchestrator.read-timeout`(25s). 요청 전체 상한(연결·헤더·본문). 재시도 0회 (Agent Run 안 모델 호출 존재, Phase 0 모델 호출 재시도 금지 규칙) |
 | 맥락 | 이번 사용자 메시지 이전의 사용자·`COMPLETED` 어시스턴트 메시지 + 이번 메시지, 최근 100건(계약 `maxItems`). 8000자 초과 어시스턴트 내용은 앞부분 8000자 |
 | 저장 방식 | ADR-0004와 같은 `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트. 근거 동일(실행 SQL 노출, 버전 기록) |

@@ -95,7 +95,7 @@ supersedes:
 
 ## 재현 조건
 
-- 커밋: 브랜치 `feat/p0-07-tool-runtime`
+- 커밋: 병합 `5a16de0` (ADR 최초 커밋 `eb33dc9`)
 - 명령: `cd target-system && ./gradlew :services:tool-runtime:test`, 실제 기동은 `./gradlew :services:tool-runtime:bootRun --args='--server.port=18084'`
 - 데이터셋: `target-system/services/tool-runtime/src/main/resources/knowledge/*.md` (문서 6종)
 - 환경: JDK 21, 외부 서비스 의존 부재

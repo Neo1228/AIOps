@@ -69,7 +69,7 @@ flowchart LR
 | 모든 원격 호출에 명시적 timeout | 하위 호출 timeout < 상위 호출 timeout (timeout 예산, deadline 전파). 값은 SSM 설정 |
 | 재시도는 멱등 호출 한정 | 횟수 제한 + 지수 백오프 + 지터. 생성 요청은 `Idempotency-Key`로 멱등 처리 |
 | 멱등 소비자 | 이벤트는 `event_id` 기준 1회 처리 (DB unique 제약). SQS 중복 전달 전제 |
-| 결과 미확인 상태 인정 | timeout·응답 유실은 실패가 아닌 `OUTCOME_UNKNOWN`. 대사(reconcile)로 확정 |
+| 결과 미확인 상태 인정 | timeout·응답 유실은 실패가 아닌 `OUTCOME_UNKNOWN`. 대사(reconciliation)로 확정 |
 | 하위 호출별 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리. 한 하위 서비스 지연이 다른 호출의 커넥션을 점유하지 않는 구조 |
 | 컨텍스트 전파 | W3C `traceparent`를 모든 HTTP 호출과 SQS 메시지 속성으로 전파. `workspace_id`는 baggage로 전파 |
 | DB 트랜잭션 안 원격 호출 금지 | 트랜잭션 범위는 상태 전이 저장까지, 원격 호출은 트랜잭션 밖. 의도적 위반은 장애 주입 메커니즘 한정 |
@@ -159,6 +159,8 @@ sequenceDiagram
 | usage-service | 토큰 쿼터 | 워크스페이스의 기간 내 토큰 한도와 사용량 | `TokenQuota` |
 | usage-service | 쿼터 예약 | Agent Run 하나를 위해 확보한 토큰 | `QuotaReservation`, `ReservationId` |
 | usage-service | 확정 | 예약 중 실제 사용량 확정 + 잔여 토큰 반환 (Stripe partial capture 대응) | `capture`, `CAPTURED` |
+| usage-service | 해제 | 예약 전량 반환. 보상 흐름에서 쿼터를 되돌리는 동작 | `release`, `RELEASED` |
+| 공통 | 보상 | 실패·취소 때 이미 수행한 쿼터 처리를 되돌리는 흐름. 쿼터 영역의 보상 = 해제 (`release`). 확정(`capture`)은 보상과 별개 동작 | 보상 흐름 (§5 AgentRun 규칙) |
 | 공통 | 토큰 수 | 0 이상의 토큰 개수 | `TokenCount` |
 | 이벤트 | 모델 사용량 기록 | 모델 호출 하나의 실제 토큰 사용량 | `ModelUsageRecorded` |
 

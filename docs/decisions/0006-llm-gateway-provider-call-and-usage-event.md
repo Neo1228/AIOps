@@ -2,7 +2,7 @@
 id: ADR-0006
 title: llm-gateway 제공자 호출·설정 조회·사용량 이벤트 발행 방식 — JDK HttpClient, 시작 시 SSM 1회 조회, SQS 직접 발행
 status: accepted
-tech: []
+tech: [aws-sdk]
 date: 2026-11-27
 phase: P0
 supersedes:
