@@ -8,6 +8,7 @@ import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.AgentStep;
 import aiops.target.orchestrator.run.domain.AgentStepStatus;
 import aiops.target.shared.kernel.IdempotencyKey;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,6 +42,17 @@ public final class InMemoryAgentRunRepository implements AgentRunRepository, InM
                 .filter(run -> run.idempotencyKey().equals(idempotencyKey))
                 .findFirst()
                 .map(this::withSteps);
+    }
+
+    @Override
+    public synchronized List<AgentRunId> listOutcomeUnknownRunIds(Instant updatedBefore, int limit) {
+        return runs.values().stream()
+                .filter(run -> run.status() == AgentRunStatus.OUTCOME_UNKNOWN)
+                .filter(run -> !run.updatedAt().isAfter(updatedBefore))
+                .sorted(Comparator.comparing(AgentRun::updatedAt))
+                .limit(limit)
+                .map(AgentRun::id)
+                .toList();
     }
 
     @Override

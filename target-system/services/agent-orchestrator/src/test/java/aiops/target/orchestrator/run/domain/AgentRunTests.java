@@ -118,6 +118,27 @@ class AgentRunTests {
     }
 
     @Test
+    void reachOutputLimitRecordsTruncatedOutputAsIncomplete() {
+        AgentRun run = inProgress();
+
+        run.reachOutputLimit("partial", T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED);
+        assertThat(run.output()).contains("partial");
+        assertThat(run.error()).isEmpty();
+        assertThat(run.completedAt()).contains(T2);
+    }
+
+    @Test
+    void outputLimitReasonRequiresTruncatedOutputAndRunningRun() {
+        assertThatThrownBy(() -> inProgress().markIncomplete(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED, T2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> queued().reachOutputLimit("partial", T1))
+                .isInstanceOf(IllegalStatusTransitionException.class);
+    }
+
+    @Test
     void failRecordsErrorFromAnyRunningStatus() {
         ErrorDetail error = new ErrorDetail("UPSTREAM_UNAVAILABLE", "upstream responded with status 502");
         for (AgentRun run : List.of(queued(), inProgress())) {
@@ -152,6 +173,35 @@ class AgentRunTests {
         assertThat(run.status().isTerminal()).isFalse();
         assertThat(run.error()).contains(error);
         assertThat(run.completedAt()).isEmpty();
+    }
+
+    @Test
+    void failUnresolvedOutcomeFailsOutcomeUnknownRunWithOutcomeUnresolved() {
+        AgentRun run = inProgress();
+        run.markOutcomeUnknown(new ErrorDetail("UPSTREAM_TIMEOUT", "upstream request timed out"), T1);
+        long version = run.version();
+
+        run.failUnresolvedOutcome(T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error().map(ErrorDetail::code)).contains(ErrorDetail.OUTCOME_UNRESOLVED);
+        assertThat(run.completedAt()).contains(T2);
+        assertThat(run.updatedAt()).isEqualTo(T2);
+        assertThat(run.version()).isEqualTo(version + 1);
+        assertThat(run.reservationId()).isPresent();
+    }
+
+    @Test
+    void failUnresolvedOutcomeIsOnlyAllowedFromOutcomeUnknown() {
+        AgentRun running = inProgress();
+
+        assertThatThrownBy(() -> running.failUnresolvedOutcome(T1))
+                .isInstanceOf(IllegalStatusTransitionException.class);
+        assertThat(running.status()).isEqualTo(AgentRunStatus.IN_PROGRESS);
+        assertThat(running.error()).isEmpty();
+
+        AgentRun queued = queued();
+        assertThatThrownBy(() -> queued.failUnresolvedOutcome(T1)).isInstanceOf(IllegalStatusTransitionException.class);
     }
 
     @Test

@@ -50,24 +50,20 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
 
     @ExceptionHandler(AgentRunRejectedException.class)
     ResponseEntity<ProblemDetail> agentRunRejected(AgentRunRejectedException e, HttpServletRequest request) {
-        return messageFailed(e.rejection().errorCode(), e.getMessage(), request);
+        MessageErrorCode code = e.rejection().errorCode();
+        return messageFailed(code, code.representativeHttpStatus(), e.getMessage(), request);
     }
 
     @ExceptionHandler(AgentOrchestratorFailedException.class)
     ResponseEntity<ProblemDetail> agentOrchestratorFailed(
             AgentOrchestratorFailedException e, HttpServletRequest request) {
-        HttpStatus status = switch (e.failure()) {
-            case TIMED_OUT -> HttpStatus.GATEWAY_TIMEOUT;
-            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
-            case ERROR_RESPONSE -> HttpStatus.BAD_GATEWAY;
-        };
-        return problem(status, ErrorCode.valueOf(e.failure().errorCode().name()), e.getMessage(), request);
+        return messageFailed(e.failure().errorCode(), e.failure().httpStatus(), e.getMessage(), request);
     }
 
-    /** 멱등 재요청: 기록된 오류 코드의 대표 상태로 응답 (UPSTREAM_UNAVAILABLE은 502, ADR-0009). */
+    /** 멱등 재요청: 최초 응답의 상태 그대로 응답 (상태 미기록 이전 행은 오류 코드의 대표 상태, ADR-0009). */
     @ExceptionHandler(MessageExchangeFailedException.class)
     ResponseEntity<ProblemDetail> messageExchangeFailed(MessageExchangeFailedException e, HttpServletRequest request) {
-        return messageFailed(e.error().code(), e.error().message(), request);
+        return messageFailed(e.error().code(), e.error().httpStatus(), e.error().message(), request);
     }
 
     @ExceptionHandler({
@@ -99,14 +95,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
     }
 
     private static ResponseEntity<ProblemDetail> messageFailed(
-            MessageErrorCode code, String detail, HttpServletRequest request) {
-        HttpStatus status = switch (code) {
-            case AGENT_NOT_FOUND, WORKSPACE_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case QUOTA_EXCEEDED -> HttpStatus.TOO_MANY_REQUESTS;
-            case UPSTREAM_TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
-            case UPSTREAM_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
-            case INTERNAL_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
-        };
-        return problem(status, ErrorCode.valueOf(code.name()), detail, request);
+            MessageErrorCode code, int httpStatus, String detail, HttpServletRequest request) {
+        return problem(HttpStatus.valueOf(httpStatus), ErrorCode.valueOf(code.name()), detail, request);
     }
 }

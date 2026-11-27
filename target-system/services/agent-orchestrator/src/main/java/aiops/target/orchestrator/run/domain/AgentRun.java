@@ -174,11 +174,25 @@ public final class AgentRun {
         this.output = output;
     }
 
-    /** IN_PROGRESS → INCOMPLETE. 한도 도달 종료, 보상은 실제 사용량 확정. */
+    /** IN_PROGRESS → INCOMPLETE. 한도 도달 종료, 보상은 실제 사용량 확정. 출력 없음 (MAX_STEPS_EXCEEDED). */
     public void markIncomplete(AgentRunIncompleteReason reason, Instant now) {
+        if (reason == AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED) {
+            throw new IllegalArgumentException("OUTPUT_LIMIT_REACHED requires the truncated output");
+        }
+        markIncomplete(reason, null, now);
+    }
+
+    /** IN_PROGRESS → INCOMPLETE(OUTPUT_LIMIT_REACHED). 출력 토큰 한도 도달로 잘린 최종 응답 기록, 보상은 실제 사용량 확정. */
+    public void reachOutputLimit(String truncatedOutput, Instant now) {
+        Objects.requireNonNull(truncatedOutput, "truncatedOutput must not be null");
+        markIncomplete(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED, truncatedOutput, now);
+    }
+
+    private void markIncomplete(AgentRunIncompleteReason reason, String output, Instant now) {
         Objects.requireNonNull(reason, "reason must not be null");
         transitionTo(AgentRunStatus.INCOMPLETE, now);
         this.incompleteReason = reason;
+        this.output = output;
     }
 
     /** → FAILED. 시스템 장애, 보상(쿼터 해제)은 저장 후 사가가 실행. */
@@ -200,6 +214,18 @@ public final class AgentRun {
         Objects.requireNonNull(error, "error must not be null");
         transitionTo(AgentRunStatus.OUTCOME_UNKNOWN, now);
         this.error = error;
+    }
+
+    /**
+     * OUTCOME_UNKNOWN → FAILED({@link ErrorDetail#OUTCOME_UNRESOLVED}). 대사 기준 시간 경과로 실패 확정, 보상(쿼터 해제)은 저장 후
+     * 실행. 대사는 OUTCOME_UNKNOWN Run만 대상: 다른 상태면 FAILED 전이 허용 여부와 무관하게 거부.
+     */
+    public void failUnresolvedOutcome(Instant now) {
+        if (status != AgentRunStatus.OUTCOME_UNKNOWN) {
+            throw new IllegalStatusTransitionException(ENTITY, id.toString(), status, AgentRunStatus.FAILED);
+        }
+        transitionTo(AgentRunStatus.FAILED, now);
+        this.error = new ErrorDetail(ErrorDetail.OUTCOME_UNRESOLVED, "agent run outcome unresolved");
     }
 
     /** QUEUED·QUOTA_RESERVED·IN_PROGRESS → CANCELLED. 보상(쿼터 해제)은 저장 후 실행. */

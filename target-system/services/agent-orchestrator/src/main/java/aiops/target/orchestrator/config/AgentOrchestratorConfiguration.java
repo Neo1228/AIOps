@@ -1,6 +1,8 @@
 package aiops.target.orchestrator.config;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
+import aiops.target.orchestrator.run.api.AgentRunReconciler;
+import aiops.target.orchestrator.run.application.AgentRunReconciliation;
 import aiops.target.orchestrator.run.application.AgentRunSaga;
 import aiops.target.orchestrator.run.application.AgentRunService;
 import aiops.target.orchestrator.run.domain.AgentRunRepository;
@@ -9,11 +11,16 @@ import aiops.target.orchestrator.run.infrastructure.HttpQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.HttpToolClient;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.SchedulingConfigurer;
+import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.transaction.support.TransactionOperations;
 import software.amazon.awssdk.services.ssm.SsmClient;
 
@@ -24,6 +31,7 @@ import software.amazon.awssdk.services.ssm.SsmClient;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AgentOrchestratorProperties.class)
+@EnableScheduling
 public class AgentOrchestratorConfiguration {
 
     @Bean
@@ -105,5 +113,33 @@ public class AgentOrchestratorConfiguration {
             TransactionOperations transactionOperations,
             Clock clock) {
         return new AgentRunService(runs, quotaClient, transactionOperations, clock);
+    }
+
+    @Bean
+    AgentRunReconciliation agentRunReconciliation(
+            AgentRunRepository runs,
+            HttpQuotaClient quotaClient,
+            TransactionOperations transactionOperations,
+            Clock clock,
+            AgentOrchestratorProperties properties) {
+        return new AgentRunReconciliation(
+                runs,
+                quotaClient,
+                transactionOperations,
+                clock,
+                properties.agentOrchestrator().reconcile().after());
+    }
+
+    @Bean
+    AgentRunReconciler agentRunReconciler(AgentRunReconciliation reconciliation, MeterRegistry meterRegistry) {
+        return new AgentRunReconciler(reconciliation, meterRegistry);
+    }
+
+    /** 대사 주기 등록. 첫 실행 지연 = 간격 (기동 직후·테스트 컨텍스트 실행 시간 안 실행 없음). */
+    @Bean
+    SchedulingConfigurer agentRunReconciliationSchedule(
+            AgentRunReconciler reconciler, AgentOrchestratorProperties properties) {
+        Duration interval = properties.agentOrchestrator().reconcile().interval();
+        return registrar -> registrar.addFixedDelayTask(new FixedDelayTask(reconciler::reconcile, interval, interval));
     }
 }

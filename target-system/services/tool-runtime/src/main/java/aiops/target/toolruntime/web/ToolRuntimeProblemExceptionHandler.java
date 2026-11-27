@@ -3,6 +3,7 @@ package aiops.target.toolruntime.web;
 import aiops.target.shared.web.ProblemDetail;
 import aiops.target.shared.web.ProblemExceptionHandler;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
+import aiops.target.toolruntime.execution.domain.ToolExecutionQueueFullException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
 import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.ToolNotFoundException;
@@ -44,6 +45,17 @@ public class ToolRuntimeProblemExceptionHandler extends ProblemExceptionHandler 
     ResponseEntity<ProblemDetail> toolExecutionTimeout(ToolExecutionTimeoutException e, HttpServletRequest request) {
         return problem(
                 HttpStatus.GATEWAY_TIMEOUT, ErrorCode.TOOL_EXECUTION_TIMEOUT, "tool execution timed out", request);
+    }
+
+    /** 실행 대기열 포화: 실행 미시작. 호출 측 재시도 판단 대상. */
+    @ExceptionHandler(ToolExecutionQueueFullException.class)
+    ResponseEntity<ProblemDetail> toolExecutionQueueFull(
+            ToolExecutionQueueFullException e, HttpServletRequest request) {
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ErrorCode.UPSTREAM_UNAVAILABLE,
+                "tool execution queue is full",
+                request);
     }
 
     @ExceptionHandler(ToolExecutionFailedException.class)

@@ -23,6 +23,38 @@ def test_response_model_is_restored_to_alias(client: TestClient) -> None:
     assert body["usage"] == {"prompt_tokens": 7, "completion_tokens": 2, "total_tokens": 9}
 
 
+def test_upstream_model_is_reported_in_header(client: TestClient) -> None:
+    response = chat(client, model="aiops-chat-large")
+    assert response.json()["model"] == "aiops-chat-large"
+    assert response.headers["X-Upstream-Model"] == "qwen2.5:3b"
+
+
+def test_upstream_model_header_falls_back_to_mapped_model_when_upstream_omits_model(
+    client: TestClient, upstream: RecordingUpstream
+) -> None:
+    upstream.handler = lambda request: httpx.Response(
+        200,
+        json={
+            "choices": [
+                {"index": 0, "message": {"role": "assistant", "content": "hi"}, "finish_reason": "stop"}
+            ],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        },
+    )
+    response = chat(client)
+    assert response.headers["X-Upstream-Model"] == "qwen2.5:1.5b"
+    assert response.json()["model"] == "aiops-chat-small"
+
+
+def test_upstream_model_header_is_absent_on_error_status(
+    client: TestClient, upstream: RecordingUpstream
+) -> None:
+    upstream.handler = lambda request: httpx.Response(500, json={"error": {"message": "boom"}})
+    response = chat(client)
+    assert response.status_code == 500
+    assert "X-Upstream-Model" not in response.headers
+
+
 def test_temperature_and_seed_defaults_are_injected(client: TestClient, upstream: RecordingUpstream) -> None:
     chat(client)
     sent = upstream.last_json()
@@ -198,7 +230,7 @@ def test_settings_from_environment() -> None:
 def test_settings_defaults() -> None:
     settings = Settings.from_env({})
     assert settings.model_map == {"aiops-chat-small": "qwen2.5:1.5b", "aiops-chat-large": "qwen2.5:3b"}
-    assert settings.upstream_timeout_seconds == 60.0
+    assert settings.upstream_timeout_seconds == 9.0
 
 
 @pytest.mark.parametrize("raw", ["", "no-separator", "=model", "alias="])

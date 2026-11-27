@@ -2,6 +2,7 @@ package aiops.target.orchestrator.run.infrastructure;
 
 import aiops.target.orchestrator.run.domain.ModelClient;
 import aiops.target.orchestrator.run.domain.ModelCompletion;
+import aiops.target.orchestrator.run.domain.ModelFinishReason;
 import aiops.target.orchestrator.run.domain.ModelPrompt;
 import aiops.target.orchestrator.run.domain.PropagationContext;
 import aiops.target.orchestrator.run.domain.TokenUsage;
@@ -24,11 +25,19 @@ public final class RecordingModelClient implements ModelClient {
     private final Deque<Function<ModelPrompt, ModelCompletion>> script = new ArrayDeque<>();
 
     public static ModelCompletion finalAnswer(String content, TokenUsage usage) {
-        return new ModelCompletion(UUID.randomUUID(), "qwen2.5:1.5b", content, List.of(), usage);
+        return new ModelCompletion(
+                UUID.randomUUID(), "aiops-chat-small", ModelFinishReason.STOP, content, List.of(), usage);
+    }
+
+    /** 출력 토큰 한도 도달로 잘린 최종 응답 (finish_reason LENGTH). */
+    public static ModelCompletion truncatedAnswer(String content, TokenUsage usage) {
+        return new ModelCompletion(
+                UUID.randomUUID(), "aiops-chat-small", ModelFinishReason.LENGTH, content, List.of(), usage);
     }
 
     public static ModelCompletion toolCalls(TokenUsage usage, ToolCall... toolCalls) {
-        return new ModelCompletion(UUID.randomUUID(), "qwen2.5:1.5b", null, List.of(toolCalls), usage);
+        return new ModelCompletion(
+                UUID.randomUUID(), "aiops-chat-small", ModelFinishReason.TOOL_CALLS, null, List.of(toolCalls), usage);
     }
 
     public synchronized RecordingModelClient respond(ModelCompletion completion) {

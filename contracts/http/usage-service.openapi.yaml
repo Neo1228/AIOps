@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: usage-service
-  version: 1.0.0
+  version: 1.1.0
   description: |
     워크스페이스 토큰 쿼터. 예약·확정(capture)·해제, ModelUsageRecorded 이벤트 소비(SQS model-usage-events).
     - 예약 상태: RESERVED → CAPTURED | RELEASED | EXPIRED
-    - EXPIRED 전이: 정리 작업(sweeper) 전용, API 미제공
+    - EXPIRED 전이: 정리 작업(sweeper) 전용, API 미제공. expires_at 경과 RESERVED 예약을 주기 정리, 쿼터 반영 사용량 = 이벤트 합계(recorded_tokens)
     - 같은 종료 상태로의 재요청: 200 현재 상태 반환 (멱등), 다른 종료 상태에서의 요청: 409 ILLEGAL_STATUS_TRANSITION
+    - 자기 DB 접근 실패(연결 획득 실패·일시 오류 포함): 500 INTERNAL_ERROR. 하위 서비스 장애 코드(UPSTREAM_*) 미사용
 servers:
   - url: http://localhost:8083
 tags:
@@ -56,8 +57,6 @@ paths:
           $ref: './common.yaml#/components/responses/TooManyRequests'
         '500':
           $ref: './common.yaml#/components/responses/InternalError'
-        '503':
-          $ref: './common.yaml#/components/responses/ServiceUnavailable'
 
   /v1/quota-reservations/{reservation_id}/capture:
     parameters:
@@ -90,8 +89,6 @@ paths:
           $ref: './common.yaml#/components/responses/Conflict'
         '500':
           $ref: './common.yaml#/components/responses/InternalError'
-        '503':
-          $ref: './common.yaml#/components/responses/ServiceUnavailable'
 
   /v1/quota-reservations/{reservation_id}/release:
     parameters:
@@ -116,8 +113,6 @@ paths:
           $ref: './common.yaml#/components/responses/Conflict'
         '500':
           $ref: './common.yaml#/components/responses/InternalError'
-        '503':
-          $ref: './common.yaml#/components/responses/ServiceUnavailable'
 
   /v1/workspaces/{workspace_id}/quota:
     parameters:

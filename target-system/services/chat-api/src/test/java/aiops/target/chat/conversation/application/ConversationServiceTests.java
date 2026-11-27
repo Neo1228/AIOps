@@ -140,6 +140,7 @@ class ConversationServiceTests {
         Message assistant = stored("m-1").assistantMessage();
         assertThat(assistant.status()).isEqualTo(MessageStatus.FAILED);
         assertThat(assistant.error().orElseThrow().code()).isEqualTo(MessageErrorCode.QUOTA_EXCEEDED);
+        assertThat(assistant.error().orElseThrow().httpStatus()).isEqualTo(429);
         assertThat(assistant.runId()).isPresent();
     }
 
@@ -154,7 +155,7 @@ class ConversationServiceTests {
     }
 
     @Test
-    void timeoutBecomesUpstreamTimeoutAndAssistantFails() {
+    void timeoutBecomesUpstreamTimeoutAndAssistantOutcomeUnknown() {
         // 게이트를 열지 않음: 응답 없이 read timeout 경로만 시험
         server.respond(completedWhen(new CountDownLatch(1)));
 
@@ -164,9 +165,67 @@ class ConversationServiceTests {
                         e -> assertThat(e.failure()).isEqualTo(DownstreamFailure.TIMED_OUT));
 
         Message assistant = stored("m-1").assistantMessage();
-        assertThat(assistant.status()).isEqualTo(MessageStatus.FAILED);
+        assertThat(assistant.status()).isEqualTo(MessageStatus.OUTCOME_UNKNOWN);
         assertThat(assistant.error().orElseThrow().code()).isEqualTo(MessageErrorCode.UPSTREAM_TIMEOUT);
         assertThat(assistant.error().orElseThrow().message()).isEqualTo("upstream request timed out");
+        assertThat(assistant.error().orElseThrow().httpStatus()).isEqualTo(504);
+        assertThat(assistant.content()).isEmpty();
+        assertThat(assistant.completedAt()).isPresent();
+    }
+
+    @Test
+    void orchestratorGatewayTimeoutBecomesOutcomeUnknown() {
+        server.respond(problem(504, "UPSTREAM_TIMEOUT"));
+
+        assertThatThrownBy(() -> send("m-1", "hello"))
+                .isInstanceOfSatisfying(
+                        AgentOrchestratorFailedException.class,
+                        e -> assertThat(e.failure()).isEqualTo(DownstreamFailure.TIMED_OUT));
+
+        Message assistant = stored("m-1").assistantMessage();
+        assertThat(assistant.status()).isEqualTo(MessageStatus.OUTCOME_UNKNOWN);
+        assertThat(assistant.error().orElseThrow().httpStatus()).isEqualTo(504);
+    }
+
+    @Test
+    void unavailableOrchestratorStoresServiceUnavailableStatus() {
+        server.respond(problem(503, "UPSTREAM_UNAVAILABLE"));
+
+        assertThatThrownBy(() -> send("m-1", "hello"))
+                .isInstanceOfSatisfying(
+                        AgentOrchestratorFailedException.class,
+                        e -> assertThat(e.failure()).isEqualTo(DownstreamFailure.UNAVAILABLE));
+
+        Message assistant = stored("m-1").assistantMessage();
+        assertThat(assistant.status()).isEqualTo(MessageStatus.FAILED);
+        assertThat(assistant.error().orElseThrow().code()).isEqualTo(MessageErrorCode.UPSTREAM_UNAVAILABLE);
+        assertThat(assistant.error().orElseThrow().httpStatus()).isEqualTo(503);
+    }
+
+    @Test
+    void sameKeyReplaysUnavailableFailureWithOriginalStatus() {
+        server.respond(problem(503, "UPSTREAM_UNAVAILABLE"));
+        assertThatThrownBy(() -> send("m-1", "hello")).isInstanceOf(AgentOrchestratorFailedException.class);
+
+        assertThatThrownBy(() -> send("m-1", "hello"))
+                .isInstanceOfSatisfying(MessageExchangeFailedException.class, e -> {
+                    assertThat(e.error().code()).isEqualTo(MessageErrorCode.UPSTREAM_UNAVAILABLE);
+                    assertThat(e.error().httpStatus()).isEqualTo(503);
+                });
+        assertThat(server.received()).hasSize(1);
+    }
+
+    @Test
+    void sameKeyReplaysOutcomeUnknownAsTimeoutFailure() {
+        server.respond(problem(504, "UPSTREAM_TIMEOUT"));
+        assertThatThrownBy(() -> send("m-1", "hello")).isInstanceOf(AgentOrchestratorFailedException.class);
+
+        assertThatThrownBy(() -> send("m-1", "hello"))
+                .isInstanceOfSatisfying(MessageExchangeFailedException.class, e -> {
+                    assertThat(e.error().code()).isEqualTo(MessageErrorCode.UPSTREAM_TIMEOUT);
+                    assertThat(e.error().httpStatus()).isEqualTo(504);
+                });
+        assertThat(server.received()).hasSize(1);
     }
 
     @Test
@@ -180,6 +239,8 @@ class ConversationServiceTests {
 
         assertThat(stored("m-1").assistantMessage().error().orElseThrow().code())
                 .isEqualTo(MessageErrorCode.UPSTREAM_UNAVAILABLE);
+        assertThat(stored("m-1").assistantMessage().error().orElseThrow().httpStatus())
+                .isEqualTo(502);
     }
 
     @Test

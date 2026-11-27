@@ -13,10 +13,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import aiops.target.orchestrator.config.InMemoryApplicationConfiguration;
 import aiops.target.orchestrator.run.application.AgentRunService;
+import aiops.target.orchestrator.run.domain.AgentRun;
+import aiops.target.orchestrator.run.domain.AgentRunId;
+import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.Downstream;
 import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
+import aiops.target.orchestrator.run.domain.ErrorDetail;
 import aiops.target.orchestrator.run.domain.TokenUsage;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
@@ -124,7 +128,7 @@ class AgentRunControllerTests {
                 .andExpect(jsonPath("$.steps.length()").value(3))
                 .andExpect(jsonPath("$.steps[0].sequence").value(1))
                 .andExpect(jsonPath("$.steps[0].kind").value("MODEL_CALL"))
-                .andExpect(jsonPath("$.steps[0].model").value("qwen2.5:1.5b"))
+                .andExpect(jsonPath("$.steps[0].model").value("aiops-chat-small"))
                 .andExpect(jsonPath("$.steps[1].kind").value("TOOL_CALL"))
                 .andExpect(jsonPath("$.steps[1].tool_name").value("calculator"))
                 .andExpect(jsonPath("$.steps[1].status").value("COMPLETED"))
@@ -173,6 +177,25 @@ class AgentRunControllerTests {
                 .andExpect(jsonPath("$.status").value("OUTCOME_UNKNOWN"))
                 .andExpect(jsonPath("$.steps[0].status").value("TIMED_OUT"))
                 .andExpect(jsonPath("$.completed_at").value(nullValue()));
+    }
+
+    @Test
+    void replayOfRunFailedByReconciliationIsGatewayTimeoutOutcomeUnresolved() throws Exception {
+        models.fail(new DownstreamFailedException(
+                Downstream.LLM_GATEWAY, DownstreamFailure.TIMED_OUT, "upstream request timed out"));
+        String key = UUID.randomUUID().toString();
+        String body = body("hi");
+        String runId = runIdOf(create(key, body));
+        AgentRun run = runs.findById(new AgentRunId(UUID.fromString(runId))).orElseThrow();
+        run.failUnresolvedOutcome(InMemoryApplicationConfiguration.NOW);
+        runs.update(run, AgentRunStatus.OUTCOME_UNKNOWN, ErrorDetail.OUTCOME_UNRESOLVED);
+
+        ResultActions result = create(key, body);
+
+        expectProblem(result, 504, "OUTCOME_UNRESOLVED", "SYSTEM_FAILURE");
+        result.andExpect(jsonPath("$.title").value("Gateway Timeout"))
+                .andExpect(jsonPath("$.detail").value("agent run outcome unresolved"))
+                .andExpect(jsonPath("$.instance").value("/v1/agent-runs/" + runId));
     }
 
     @Test

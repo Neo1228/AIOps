@@ -45,7 +45,7 @@
         "reservation_id": { "type": "string", "format": "uuid" },
         "workspace_id": { "type": "string", "format": "uuid" },
         "request_model": { "description": "요청 모델 별칭", "type": "string", "minLength": 1, "maxLength": 128 },
-        "response_model": { "description": "응답 모델 (업스트림 모델 이름)", "type": "string", "minLength": 1, "maxLength": 128 },
+        "response_model": { "description": "응답 모델 (업스트림 모델 이름). 제공자 응답 헤더 X-Upstream-Model 값, 헤더 부재 시 request_model", "type": "string", "minLength": 1, "maxLength": 128 },
         "input_tokens": { "type": "integer", "minimum": 0 },
         "output_tokens": { "type": "integer", "minimum": 0 }
       }

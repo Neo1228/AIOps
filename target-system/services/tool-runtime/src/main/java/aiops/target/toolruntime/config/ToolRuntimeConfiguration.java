@@ -15,8 +15,8 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -56,7 +56,10 @@ public class ToolRuntimeConfiguration {
         return new ToolRegistry(tools, properties.defaultToolTimeout(), toolTimeouts(properties.toolTimeouts()));
     }
 
-    /** 툴 실행 스레드 풀: 고정 크기 플랫폼 스레드, 무제한 대기열(대기 시간은 실행 timeout에 포함). */
+    /**
+     * 툴 실행 스레드 풀: 고정 크기 플랫폼 스레드, 유한 대기열(대기 시간은 실행 timeout에 포함). 포화 시 제출 거절
+     * ({@link ThreadPoolExecutor.AbortPolicy}) → {@code 503 UPSTREAM_UNAVAILABLE}.
+     */
     @Bean(destroyMethod = "shutdownNow")
     ExecutorService toolExecutor(ToolRuntimeProperties properties) {
         int threads = properties.executionThreads();
@@ -65,8 +68,9 @@ public class ToolRuntimeConfiguration {
                 threads,
                 0,
                 TimeUnit.MILLISECONDS,
-                new LinkedBlockingQueue<>(),
-                Thread.ofPlatform().name("tool-execution-", 1).daemon(true).factory());
+                new ArrayBlockingQueue<>(properties.executionQueueCapacity()),
+                Thread.ofPlatform().name("tool-execution-", 1).daemon(true).factory(),
+                new ThreadPoolExecutor.AbortPolicy());
     }
 
     @Bean

@@ -5,6 +5,7 @@ import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.ModelClient;
 import aiops.target.orchestrator.run.domain.ModelCompletion;
+import aiops.target.orchestrator.run.domain.ModelFinishReason;
 import aiops.target.orchestrator.run.domain.ModelMessage;
 import aiops.target.orchestrator.run.domain.ModelPrompt;
 import aiops.target.orchestrator.run.domain.ModelTool;
@@ -79,11 +80,12 @@ public final class HttpModelClient implements ModelClient {
     private static ModelCompletion toCompletion(InvocationResponse response) {
         if (response.invocationId() == null
                 || response.model() == null
+                || response.finishReason() == null
                 || response.output() == null
                 || response.usage() == null
                 || response.usage().inputTokens() == null
                 || response.usage().outputTokens() == null) {
-            throw invalid("upstream response misses invocation_id, model, output or usage");
+            throw invalid("upstream response misses invocation_id, model, finish_reason, output or usage");
         }
         List<ToolCall> toolCalls = response.output().toolCalls() == null
                 ? List.of()
@@ -94,12 +96,26 @@ public final class HttpModelClient implements ModelClient {
         if (toolCalls.isEmpty() && content == null) {
             throw invalid("upstream response misses both content and tool_calls");
         }
+        ModelFinishReason finishReason = finishReasonOf(response.finishReason());
+        if ((finishReason == ModelFinishReason.TOOL_CALLS) == toolCalls.isEmpty()) {
+            throw invalid("upstream response finish_reason does not match tool_calls");
+        }
         try {
             TokenUsage usage = new TokenUsage(
                     response.usage().inputTokens(), response.usage().outputTokens());
-            return new ModelCompletion(response.invocationId(), response.model(), content, toolCalls, usage);
+            return new ModelCompletion(
+                    response.invocationId(), response.model(), finishReason, content, toolCalls, usage);
         } catch (IllegalArgumentException e) {
             throw invalid("upstream response has negative token usage");
+        }
+    }
+
+    /** 계약 밖 값(새 enum 값 포함)은 해석 불가 응답. */
+    private static ModelFinishReason finishReasonOf(String value) {
+        try {
+            return ModelFinishReason.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw invalid("upstream response has unknown finish_reason");
         }
     }
 

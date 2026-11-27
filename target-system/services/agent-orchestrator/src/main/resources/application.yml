@@ -38,7 +38,8 @@ aiops:
   target:
     # 시간 값 출처: SSM Parameter Store /aiops/target/agent-orchestrator/<kebab-key> (시작 시 1회 조회, 실패·부재 시 아래 대체값, ADR-0008)
     agent-run:
-      # Agent Run 전체 제한 시간. 하위 호출 timeout 합보다 크고 chat-api의 read timeout(25s)보다 작은 값
+      # Agent Run 전체 제한 시간. 예약·모델·툴 호출은 남은 deadline으로 제한, 정산(capture·release)은 deadline 밖 고정 2s.
+      # 최악 Run 시간 20s + 2s = 22s < chat-api read timeout(25s) (design-conventions §6)
       timeout: 20s # /aiops/target/agent-orchestrator/agent-run-timeout
     # 하위 서비스 호출 설정. 하위 서비스마다 HTTP 클라이언트 분리(격벽)
     downstream:
@@ -62,3 +63,11 @@ aiops:
     parameter-store:
       enabled: true
       call-timeout: 2s
+    agent-orchestrator:
+      # 결과 미확인(OUTCOME_UNKNOWN) Run 대사(reconciliation). 모델 호출 결과 조회 API 부재로 기준 시간 경과 시
+      # FAILED(OUTCOME_UNRESOLVED) 확정 + 쿼터 예약 해제
+      reconcile:
+        # OUTCOME_UNKNOWN 진입(updated_at) 후 실패 확정까지 대기 시간. usage-service 예약 TTL(5m)보다 짧은 값
+        after: 2m
+        # 대사 실행 간격 (고정 지연, 첫 실행도 기동 후 이 간격 경과 시점)
+        interval: 30s

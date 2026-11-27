@@ -53,6 +53,7 @@ import org.springframework.transaction.support.TransactionOperations;
  *   <li>종료 전이 저장 후 확정·해제 호출. 호출 실패는 로그만 기록, 예약은 usage-service 만료 처리에 위임
  *   <li>조건부 갱신 충돌 = 동시 취소: 재조회 결과 반환, 저장 전 획득한 예약은 해제
  *   <li>모델 호출 timeout·응답 유실: OUTCOME_UNKNOWN, 쿼터 예약 유지(대사 대상), 재시도 없음
+ *   <li>최종 응답 finish_reason LENGTH: INCOMPLETE(OUTPUT_LIMIT_REACHED), 잘린 응답 기록 + 실제 사용량 확정
  *   <li>Run 마감: 생성 시각 + run timeout. 하위 호출 상한 = 각 read timeout과 남은 시간 중 작은 값
  * </ul>
  */
@@ -66,7 +67,8 @@ public class AgentRunSaga {
     static final String EXECUTE_TOOL = "executeTool";
 
     /** 그대로 전달하는 하위 정책 거절 코드 (Run REJECTED). 그 밖의 거절은 하위 계약 위반으로 보고 FAILED. */
-    private static final Set<String> PROPAGATED_REJECTIONS = Set.of("QUOTA_EXCEEDED", "WORKSPACE_NOT_FOUND");
+    private static final Set<String> PROPAGATED_REJECTIONS =
+            Set.of(ErrorDetail.QUOTA_EXCEEDED, ErrorDetail.WORKSPACE_NOT_FOUND);
 
     private static final Set<AgentRunStatus> RUNNING =
             Set.of(AgentRunStatus.QUEUED, AgentRunStatus.QUOTA_RESERVED, AgentRunStatus.IN_PROGRESS);
@@ -314,6 +316,13 @@ public class AgentRunSaga {
             }
             step.completeModelCall(completion.invocationId(), completion.model(), completion.usage(), now());
             saveStep(step, INVOKE_MODEL);
+            if (completion.isOutputLimitReached()) {
+                // 잘린 최종 응답: 성공(COMPLETED)과 구분, 실제 사용량 확정 (MAX_STEPS_EXCEEDED와 같은 보상 규칙)
+                AgentRunStatus from = run.status();
+                run.reachOutputLimit(Objects.requireNonNullElse(completion.content(), ""), now());
+                return Optional.of(
+                        finish(from, AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED.name(), QuotaAction.CAPTURE));
+            }
             if (completion.isFinalAnswer()) {
                 AgentRunStatus from = run.status();
                 run.complete(completion.content(), now());
@@ -339,7 +348,7 @@ public class AgentRunSaga {
                 return Optional.of(reloaded());
             }
             if (!agent.allowsTool(toolCall.toolName())) {
-                ErrorDetail error = new ErrorDetail("TOOL_NOT_FOUND", "tool is not allowed for this agent");
+                ErrorDetail error = new ErrorDetail(ErrorDetail.TOOL_NOT_FOUND, "tool is not allowed for this agent");
                 step.fail(error, now());
                 saveStep(step, error.code());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));

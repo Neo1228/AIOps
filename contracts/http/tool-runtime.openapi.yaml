@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: tool-runtime
-  version: 1.0.0
+  version: 1.1.0
   description: |
     툴 레지스트리와 실행. 허용 목록, 입력 스키마 검증, 실행 timeout.
     - 툴 사용 여부 판단: agent-orchestrator 책임
-    - 실행 오류: 502 TOOL_EXECUTION_FAILED, 실행 timeout: 504 TOOL_EXECUTION_TIMEOUT
+    - 실행 오류: 502 TOOL_EXECUTION_FAILED, 실행 timeout: 504 TOOL_EXECUTION_TIMEOUT, 실행 대기열 포화: 503 UPSTREAM_UNAVAILABLE
 servers:
   - url: http://localhost:8084
 tags:
@@ -44,6 +44,7 @@ paths:
       description: |
         - 미등록 툴: 404 TOOL_NOT_FOUND
         - 입력 스키마 불일치: 422 INVALID_TOOL_INPUT
+        - 실행 대기열 포화(실행 스레드·대기열 상한 도달): 503 UPSTREAM_UNAVAILABLE, 실행 미시작
       parameters:
         - $ref: './common.yaml#/components/parameters/IdempotencyKey'
         - $ref: './common.yaml#/components/parameters/RequestId'
@@ -79,6 +80,8 @@ paths:
           $ref: './common.yaml#/components/responses/InternalError'
         '502':
           $ref: './common.yaml#/components/responses/BadGateway'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
         '504':
           $ref: './common.yaml#/components/responses/GatewayTimeout'
 

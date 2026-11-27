@@ -39,7 +39,7 @@ public class JdbcMessageRepository implements MessageRepository {
 
     private static final String SELECT_COLUMNS = """
             SELECT message_id, sequence_number, conversation_id, role, status, content, run_id, error_code,
-                   error_message, created_at, completed_at, version
+                   error_message, error_http_status, created_at, completed_at, version
             FROM message
             """;
 
@@ -91,6 +91,7 @@ public class JdbcMessageRepository implements MessageRepository {
                             run_id = :runId,
                             error_code = :errorCode,
                             error_message = :errorMessage,
+                            error_http_status = :errorHttpStatus,
                             completed_at = :completedAt,
                             version = version + 1
                         WHERE message_id = :id
@@ -104,6 +105,9 @@ public class JdbcMessageRepository implements MessageRepository {
                 .param(
                         "errorMessage",
                         message.error().map(MessageError::message).orElse(null))
+                .param(
+                        "errorHttpStatus",
+                        message.error().map(MessageError::httpStatus).orElse(null))
                 .param(
                         "completedAt",
                         message.completedAt().map(JdbcMessageRepository::utc).orElse(null))
@@ -245,6 +249,7 @@ public class JdbcMessageRepository implements MessageRepository {
             UUID runId,
             String errorCode,
             String errorMessage,
+            Integer errorHttpStatus,
             OffsetDateTime createdAt,
             OffsetDateTime completedAt,
             long version) {
@@ -260,6 +265,7 @@ public class JdbcMessageRepository implements MessageRepository {
                     rs.getObject("run_id", UUID.class),
                     rs.getString("error_code"),
                     rs.getString("error_message"),
+                    rs.getObject("error_http_status", Integer.class),
                     rs.getObject("created_at", OffsetDateTime.class),
                     rs.getObject("completed_at", OffsetDateTime.class),
                     rs.getLong("version"));
@@ -273,10 +279,17 @@ public class JdbcMessageRepository implements MessageRepository {
                     MessageStatus.valueOf(status),
                     content,
                     runId == null ? null : new AgentRunId(runId),
-                    errorCode == null ? null : new MessageError(MessageErrorCode.valueOf(errorCode), errorMessage),
+                    errorCode == null ? null : toError(),
                     createdAt.toInstant(),
                     completedAt == null ? null : completedAt.toInstant(),
                     version);
+        }
+
+        /** 상태 미기록 이전 행(error_http_status NULL)은 오류 코드의 대표 상태로 대체. */
+        private MessageError toError() {
+            MessageErrorCode code = MessageErrorCode.valueOf(errorCode);
+            return new MessageError(
+                    code, errorMessage, errorHttpStatus == null ? code.representativeHttpStatus() : errorHttpStatus);
         }
     }
 }

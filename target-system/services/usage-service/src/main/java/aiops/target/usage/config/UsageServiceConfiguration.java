@@ -3,6 +3,7 @@ package aiops.target.usage.config;
 import aiops.target.usage.quota.application.TokenQuotaService;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.reservation.api.ModelUsageEventListener;
+import aiops.target.usage.reservation.api.QuotaReservationExpirySweeper;
 import aiops.target.usage.reservation.api.SqsModelUsageEventPoller;
 import aiops.target.usage.reservation.application.ModelUsageService;
 import aiops.target.usage.reservation.application.QuotaReservationService;
@@ -15,6 +16,9 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.SchedulingConfigurer;
+import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.transaction.support.TransactionOperations;
 import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -24,6 +28,7 @@ import software.amazon.awssdk.services.sqs.SqsClientBuilder;
 /** 유스케이스 조립: 저장소 포트 구현(JDBC), 트랜잭션, 시계, 설정값 주입, SQS 사용량 이벤트 소비자. */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({UsageServiceProperties.class, UsageEventsProperties.class, AwsProperties.class})
+@EnableScheduling
 public class UsageServiceConfiguration {
 
     /** SQS 응답 수신 여유: long polling 대기 + 이 값 = socket timeout. */
@@ -97,5 +102,22 @@ public class UsageServiceConfiguration {
                 new SqsModelUsageEventPoller.Settings(
                         consumer.waitTime(), consumer.maxMessages(), consumer.retryBackoff(), consumer.enabled()),
                 meterRegistry);
+    }
+
+    @Bean
+    QuotaReservationExpirySweeper quotaReservationExpirySweeper(
+            QuotaReservationService quotaReservationService,
+            UsageServiceProperties properties,
+            MeterRegistry meterRegistry) {
+        return new QuotaReservationExpirySweeper(
+                quotaReservationService, properties.expirySweep().batchSize(), meterRegistry);
+    }
+
+    /** 만료 예약 정리 스케줄: 고정 지연, 첫 실행도 interval 이후 (테스트 컨텍스트 기동 직후 실행 회피). */
+    @Bean
+    SchedulingConfigurer quotaReservationExpirySchedule(
+            QuotaReservationExpirySweeper sweeper, UsageServiceProperties properties) {
+        Duration interval = properties.expirySweep().interval();
+        return registrar -> registrar.addFixedDelayTask(new FixedDelayTask(sweeper::sweep, interval, interval));
     }
 }

@@ -132,3 +132,17 @@ cd target-system && SERVER_PORT=18083 AWS_ENDPOINT_URL=http://localhost:4566 AWS
 ## 결정 승인
 
 소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR
+
+## 개정 (2026-11-27)
+
+- 결정: 만료 정리 작업 `QuotaReservationExpirySweeper`가 `expires_at` 경과 `RESERVED` 예약을 `EXPIRED`로 전이 (`FOR UPDATE SKIP LOCKED`, 배치 트랜잭션, 주기 30s·배치 100) [G-01]
+- 만료 과금 규칙: 해제와 같은 처리. 예약 토큰 반환 + 이벤트 합계(`recorded_tokens`)를 쿼터 반영 사용량으로 기록. 만료 이후 도착 이벤트는 증가분만 쿼터 사용량에 가산
+
+```mermaid
+sequenceDiagram
+    participant S as 만료 정리 작업
+    participant DB as usage DB
+    S->>DB: "RESERVED 중 expires_at 경과 행 조회 (FOR UPDATE SKIP LOCKED)"
+    S->>DB: "상태 EXPIRED, 예약 토큰 반환, used_tokens = recorded_tokens"
+    Note over S,DB: "만료 후 이벤트: recorded_tokens 가산, 증가분만 쿼터 반영"
+```

@@ -14,9 +14,12 @@ DEFAULT_UPSTREAM_BASE_URL = "http://host.docker.internal:11434/v1"
 class Settings:
     model_map: Mapping[str, str] = field(default_factory=lambda: parse_model_map(DEFAULT_MODEL_MAP))
     upstream_base_url: str = DEFAULT_UPSTREAM_BASE_URL
-    upstream_timeout_seconds: float = 60.0
+    # 호출 측 llm-gateway read timeout(10s) 아래 값 (design-conventions §6).
+    # 게이트웨이 포기 뒤 업스트림 호출 지속 방지
+    upstream_timeout_seconds: float = 9.0
     default_temperature: float = 0.0
     default_seed: int = 42
+    # 응답 유실 주입 무응답 유지 시간. 호출 측 timeout 발생 보장 목적으로 의도적 초과 (장애 주입 전용)
     drop_hold_seconds: int = 120
     fault_seed: int | None = None
 
@@ -25,7 +28,7 @@ class Settings:
         return cls(
             model_map=parse_model_map(env.get("LLM_PROVIDER_MODEL_MAP") or DEFAULT_MODEL_MAP),
             upstream_base_url=env.get("LLM_PROVIDER_UPSTREAM_BASE_URL") or DEFAULT_UPSTREAM_BASE_URL,
-            upstream_timeout_seconds=float(env.get("LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS") or 60),
+            upstream_timeout_seconds=float(env.get("LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS") or 9),
             default_seed=int(env.get("LLM_PROVIDER_DEFAULT_SEED") or 42),
             drop_hold_seconds=int(env.get("LLM_PROVIDER_DROP_HOLD_SECONDS") or 120),
             fault_seed=int(env["LLM_PROVIDER_FAULT_SEED"]) if env.get("LLM_PROVIDER_FAULT_SEED") else None,

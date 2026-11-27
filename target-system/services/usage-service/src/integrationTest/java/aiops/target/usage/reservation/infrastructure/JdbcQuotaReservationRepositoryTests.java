@@ -15,15 +15,22 @@ import aiops.target.usage.reservation.domain.ReservationId;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionOperations;
 
 @UsageDatabaseTest
 class JdbcQuotaReservationRepositoryTests {
@@ -36,6 +43,9 @@ class JdbcQuotaReservationRepositoryTests {
 
     @Autowired
     JdbcClient jdbcClient;
+
+    @Autowired
+    TransactionOperations transactionOperations;
 
     TestWorkspaces workspaces;
     WorkspaceId workspace;
@@ -157,6 +167,54 @@ class JdbcQuotaReservationRepositoryTests {
         List<ReservationId> ids = repository.listExpiredReservationIds(NOW, 1_000);
 
         assertThat(ids).contains(expired.id()).doesNotContain(alive.id(), closed.id());
+    }
+
+    @Test
+    void concurrentTransactionsListDisjointExpiredReservations() throws Exception {
+        Instant past = NOW.minus(Duration.ofDays(3650)); // 다른 잔여 행보다 앞선 만료 시각
+        List<ReservationId> created = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            QuotaReservation reservation = newReservation(uniqueKey(), past.plusSeconds(i));
+            repository.add(reservation, "reserveQuota");
+            created.add(reservation.id());
+        }
+        CountDownLatch listed = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<List<ReservationId>> first = executor.submit(() -> transactionOperations.execute(status -> {
+                List<ReservationId> ids = repository.listExpiredReservationIds(NOW, 2);
+                listed.countDown();
+                awaitQuietly(finish); // 커밋 전까지 행 잠금 유지
+                return ids;
+            }));
+            assertThat(listed.await(30, TimeUnit.SECONDS)).isTrue();
+
+            List<ReservationId> second =
+                    transactionOperations.execute(status -> repository.listExpiredReservationIds(NOW, 1_000));
+            finish.countDown();
+            List<ReservationId> locked = first.get(30, TimeUnit.SECONDS);
+
+            assertThat(locked).hasSize(2).doesNotContainAnyElementsOf(second);
+            List<ReservationId> union = new ArrayList<>(locked);
+            union.addAll(second);
+            assertThat(union).containsAll(created);
+        } finally {
+            finish.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            if (!latch.await(30, TimeUnit.SECONDS)) {
+                throw new AssertionError("lock holder not released within 30s");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

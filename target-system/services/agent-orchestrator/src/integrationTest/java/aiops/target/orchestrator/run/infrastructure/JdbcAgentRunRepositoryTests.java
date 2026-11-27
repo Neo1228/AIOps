@@ -139,6 +139,26 @@ class JdbcAgentRunRepositoryTests {
     }
 
     @Test
+    void outputLimitReachedRunStoresReasonAndTruncatedOutput() {
+        AgentRun run = testRuns.queued();
+        runs.add(run, "createAgentRun");
+        run.reserveQuota(new ReservationId(UUID.randomUUID()), now());
+        assertThat(runs.update(run, AgentRunStatus.QUEUED, "reserveQuota")).isTrue();
+        run.start(now());
+        assertThat(runs.update(run, AgentRunStatus.QUOTA_RESERVED, "invokeModel"))
+                .isTrue();
+        run.reachOutputLimit("partial", now());
+        assertThat(runs.update(run, AgentRunStatus.IN_PROGRESS, "OUTPUT_LIMIT_REACHED"))
+                .isTrue();
+
+        AgentRun found = runs.findById(run.id()).orElseThrow();
+
+        assertThat(found.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(found.incompleteReason()).contains(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED);
+        assertThat(found.output()).contains("partial");
+    }
+
+    @Test
     void staleTransitionIsRejectedWithoutWrite() {
         AgentRun run = testRuns.queued();
         runs.add(run, "createAgentRun");
@@ -190,5 +210,37 @@ class JdbcAgentRunRepositoryTests {
                         .param("id", run.id().value())
                         .update())
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    /** 다른 테스트 행과 겹치지 않는 과거 시각에 OUTCOME_UNKNOWN 진입한 Run 저장. */
+    private AgentRun storedOutcomeUnknown(Instant enteredAt) {
+        AgentRun run = testRuns.queued();
+        runs.add(run, "createAgentRun");
+        run.reserveQuota(new ReservationId(UUID.randomUUID()), enteredAt);
+        assertThat(runs.update(run, AgentRunStatus.QUEUED, "reserveQuota")).isTrue();
+        run.start(enteredAt);
+        assertThat(runs.update(run, AgentRunStatus.QUOTA_RESERVED, "start")).isTrue();
+        run.markOutcomeUnknown(new ErrorDetail(ErrorDetail.UPSTREAM_TIMEOUT, "upstream request timed out"), enteredAt);
+        assertThat(runs.update(run, AgentRunStatus.IN_PROGRESS, ErrorDetail.UPSTREAM_TIMEOUT))
+                .isTrue();
+        return run;
+    }
+
+    @Test
+    void listOutcomeUnknownRunIdsReturnsRunsUpdatedUntilCutoffOldestFirst() {
+        Instant base = Instant.parse("2000-01-01T00:00:00Z");
+        AgentRun oldest = storedOutcomeUnknown(base);
+        AgentRun atCutoff = storedOutcomeUnknown(base.plusSeconds(1));
+        storedOutcomeUnknown(base.plusSeconds(2));
+        AgentRun inProgress = testRuns.queued();
+        runs.add(inProgress, "createAgentRun");
+        inProgress.reserveQuota(new ReservationId(UUID.randomUUID()), base);
+        runs.update(inProgress, AgentRunStatus.QUEUED, "reserveQuota");
+        inProgress.start(base);
+        runs.update(inProgress, AgentRunStatus.QUOTA_RESERVED, "start");
+
+        assertThat(runs.listOutcomeUnknownRunIds(base.plusSeconds(1), 10)).containsExactly(oldest.id(), atCutoff.id());
+        assertThat(runs.listOutcomeUnknownRunIds(base.plusSeconds(1), 1)).containsExactly(oldest.id());
+        assertThat(runs.listOutcomeUnknownRunIds(base.minusNanos(1000), 10)).isEmpty();
     }
 }

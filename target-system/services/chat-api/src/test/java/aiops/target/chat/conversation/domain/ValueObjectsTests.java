@@ -87,6 +87,9 @@ class ValueObjectsTests {
         assertThat(DownstreamFailure.TIMED_OUT.errorCode()).isEqualTo(MessageErrorCode.UPSTREAM_TIMEOUT);
         assertThat(DownstreamFailure.UNAVAILABLE.errorCode()).isEqualTo(MessageErrorCode.UPSTREAM_UNAVAILABLE);
         assertThat(DownstreamFailure.ERROR_RESPONSE.errorCode()).isEqualTo(MessageErrorCode.UPSTREAM_UNAVAILABLE);
+        assertThat(DownstreamFailure.TIMED_OUT.httpStatus()).isEqualTo(504);
+        assertThat(DownstreamFailure.UNAVAILABLE.httpStatus()).isEqualTo(503);
+        assertThat(DownstreamFailure.ERROR_RESPONSE.httpStatus()).isEqualTo(502);
         assertThat(AgentRunRejection.QUOTA_EXCEEDED.errorCode()).isEqualTo(MessageErrorCode.QUOTA_EXCEEDED);
         assertThat(AgentRunRejection.AGENT_NOT_FOUND.errorCode()).isEqualTo(MessageErrorCode.AGENT_NOT_FOUND);
     }

@@ -40,7 +40,7 @@
 | `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 서비스 5개 | `http://floci:4566`, `us-east-1`, `test`, `test` |
 | `LLM_PROVIDER_UPSTREAM_BASE_URL` | llm-provider | 기본값 `http://host.docker.internal:11434/v1` |
 | `LLM_PROVIDER_MODEL_MAP` | llm-provider | 기본값 `aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b` |
-| `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` | llm-provider | 기본값 `60` |
+| `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` | llm-provider | 기본값 `9`. 호출 측 llm-gateway read timeout(10s) 아래 값 |
 | `LLM_PROVIDER_DEFAULT_SEED` | llm-provider | 기본값 `42`. 요청에 seed 존재 시 요청값 우선, temperature 기본 0 |
 | `LLM_PROVIDER_DROP_HOLD_SECONDS` | llm-provider | 기본값 `120`. 응답 유실 주입 시 무응답 유지 시간 |
 | `LLM_PROVIDER_FAULT_SEED` | llm-provider | 장애 주입 비율 난수 seed. 미지정 시 무작위 |

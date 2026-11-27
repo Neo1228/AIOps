@@ -15,6 +15,7 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 | `events/model-usage-recorded.v1.schema.json` | JSON Schema 2020-12 | llm-gateway | `ModelUsageRecorded` v1 |
 
 - 계약 범위 밖: 외부 LLM 제공자 API(`target-system/external/llm-provider`). 외부 형식(OpenAI Chat Completions 호환 형태) 그대로 사용, llm-gateway가 내부 계약으로 변환
+- 외부 LLM 제공자 응답 헤더 `X-Upstream-Model`: 실제 업스트림 모델 이름. llm-gateway가 이벤트 `response_model`에 기록, 헤더 부재 시 요청 별칭
 
 ## 공통 규칙
 
@@ -22,7 +23,7 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 |---|---|
 | 경로 | `/v1/<복수 명사, kebab-case>`. 상태 전이는 하위 리소스 `POST` (`/capture`, `/release`, `/cancel`) |
 | 생성 | `POST` → `201 Created` + `Location`. `Idempotency-Key` 필수, 같은 키·같은 본문 → 같은 결과, 같은 키·다른 본문 → 422 `IDEMPOTENCY_KEY_REUSED`, 첫 요청 처리 중 → 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS` |
-| 모델 필드 | 요청 `model` = 모델 별칭(`aiops-chat-small`), 응답 `model` = 업스트림 모델 이름. 이벤트는 `request_model`·`response_model` |
+| 모델 필드 | HTTP 요청·응답 `model` = 모델 별칭(`aiops-chat-small`, OpenAI 호환 형태 유지). 실제 업스트림 모델 이름은 이벤트 `response_model` (`request_model` = 별칭) |
 | 필드 | JSON `snake_case`, 시각 ISO-8601 UTC, 식별자 UUID 문자열 |
 | 토큰 필드 | `input_tokens`, `output_tokens` (OTel GenAI 용어. 제공자 형식 토큰 필드는 llm-gateway에서 변환) |
 | 상태 | `status` 필드 1개 + enum. 상태 이름은 형용사·과거분사, 진행 중은 `IN_PROGRESS`, boolean 상태 플래그 금지. enum 정의는 `common.yaml` 한 곳 |
