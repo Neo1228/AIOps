@@ -180,11 +180,10 @@ stateDiagram-v2
     QUOTA_RESERVED --> FAILED: 실행 시작 전 오류 → 보상(쿼터 해제)
     IN_PROGRESS --> IN_PROGRESS: 스텝 추가 (MODEL_CALL / TOOL_CALL)
     IN_PROGRESS --> COMPLETED: 최종 응답 + 확정
-    IN_PROGRESS --> INCOMPLETE: max_steps 초과 → 실제 사용량 확정
+    IN_PROGRESS --> INCOMPLETE: max_steps 초과 또는 출력 한도(finish_reason LENGTH) → 실제 사용량 확정
     IN_PROGRESS --> FAILED: 하위 오류 → 보상(쿼터 해제)
     IN_PROGRESS --> OUTCOME_UNKNOWN: 모델 호출 timeout·응답 유실
-    OUTCOME_UNKNOWN --> COMPLETED: 대사(reconciliation) 결과 성공
-    OUTCOME_UNKNOWN --> FAILED: 대사 결과 실패 → 보상
+    OUTCOME_UNKNOWN --> FAILED: 대사기 reconcile.after(2m) 경과 → OUTCOME_UNRESOLVED, 쿼터 해제
     QUEUED --> CANCELLED
     QUOTA_RESERVED --> CANCELLED: → 보상
     IN_PROGRESS --> CANCELLED: → 보상
@@ -197,10 +196,10 @@ stateDiagram-v2
 
 | 항목 | 규칙 |
 | --- | --- |
-| `INCOMPLETE` | 한도 도달 종료. 시스템 장애와 구분. `incomplete_reason=MAX_STEPS_EXCEEDED`, 보상은 해제(release) 대신 실제 사용량 확정(capture). 근거: OpenAI Responses `incomplete` + `incomplete_details.reason` |
+| `INCOMPLETE` | 한도 도달 종료. 시스템 장애와 구분. `incomplete_reason`: `MAX_STEPS_EXCEEDED`(스텝 한도), `OUTPUT_LIMIT_REACHED`(모델 `finish_reason=LENGTH`, 잘린 응답을 `output`에 기록). 보상은 해제(release) 대신 실제 사용량 확정(capture). 근거: OpenAI Responses `incomplete` + `incomplete_details.reason` |
 | `FAILED` | 시스템 장애. `error`(`code`, `message`) 기록, DB·로그 키 `error_code` |
 | `REJECTED` | 정책 거절. 시스템 장애와 구분. 하위 거절 코드(`QUOTA_EXCEEDED`, `WORKSPACE_NOT_FOUND`)를 `error`에 기록 |
-| `OUTCOME_UNKNOWN` | 모델 호출 timeout·응답 유실. 쿼터 예약 유지(대사 대상), 재시도 미실행. 원인 코드를 `error`에 기록 |
+| `OUTCOME_UNKNOWN` | 모델 호출 timeout·응답 유실. 쿼터 예약 유지(대사 대상), 재시도 미실행. 원인 코드를 `error`에 기록. 모델 호출 결과 조회 API 부재로 대사기(`AgentRunReconciler`)가 진입 후 2분 경과 Run을 `FAILED`(`OUTCOME_UNRESOLVED`)로 종료하고 예약 해제. 같은 키 재요청은 `504 OUTCOME_UNRESOLVED` (ADR-0008) |
 | `max_steps` | MODEL_CALL + TOOL_CALL 합계. 새 스텝 시작 전 한도 도달 시 `INCOMPLETE` |
 | 보상 순서 | 종료 상태 저장(조건부 갱신) 후 확정·해제 호출. 동시 취소와 경합 시 종료 전이 하나만 성공 (ADR-0008) |
 | 보상 실패 | `compensation_pending=true` 플래그 대신 별도 상태 `COMPENSATION_FAILED` 추가로 확장 (boolean 플래그 금지, design-conventions §4). Phase 0 현재: 로그 기록, 예약은 usage-service 만료 처리 |
@@ -228,12 +227,15 @@ stateDiagram-v2
     ACCEPTED --> [*]
     [*] --> IN_PROGRESS: 어시스턴트 메시지
     IN_PROGRESS --> COMPLETED: Run 완료 저장
-    IN_PROGRESS --> FAILED: 하위 오류 또는 결과 미확인 기록
+    IN_PROGRESS --> FAILED: 하위 오류
+    IN_PROGRESS --> OUTCOME_UNKNOWN: 오케스트레이터 timeout 또는 504
+    OUTCOME_UNKNOWN --> COMPLETED: Run 결과 대사 성공
+    OUTCOME_UNKNOWN --> FAILED: Run 결과 대사 실패
     COMPLETED --> [*]
     FAILED --> [*]
 ```
 
-메시지 상태: 결과 미확인 상태 부재. Run이 `OUTCOME_UNKNOWN`이면 어시스턴트 메시지는 `FAILED`로 기록하고 `run_id`를 대사(reconciliation) 근거로 저장 (ADR-0009).
+`OUTCOME_UNKNOWN`: 오케스트레이터 응답 없음 또는 `504`. 응답은 `504` 유지, `run_id`를 대사 근거로 저장. 멱등 재응답은 저장한 원래 HTTP 상태(`error_http_status`: 502·503·504) 반환 (ADR-0009). `OUTCOME_UNKNOWN` 이후 전이를 수행하는 chat-api 대사 작업은 미구현.
 
 ### QuotaReservation (usage-service)
 
@@ -242,7 +244,7 @@ stateDiagram-v2
     [*] --> RESERVED
     RESERVED --> CAPTURED: 확정 (실제 사용량 확정, 잔여 토큰 반환)
     RESERVED --> RELEASED: 보상 (전량 반환)
-    RESERVED --> EXPIRED: 만료 시각 경과
+    RESERVED --> EXPIRED: 만료 시각 경과 (만료 정리 작업 QuotaReservationExpirySweeper)
     CAPTURED --> [*]
     RELEASED --> [*]
     EXPIRED --> [*]
@@ -254,7 +256,7 @@ stateDiagram-v2
 | --- | --- |
 | `RESERVED` | 예약의 이벤트 합계(`recorded_tokens`)에 입력 + 출력 토큰 가산. 쿼터 반영 0 (예약량이 쿼터 점유 중) |
 | 확정 시점 | 쿼터 반영 사용량(`used_tokens`) = max(확정 요청 값, 이벤트 합계) |
-| 해제·만료 시점 | 쿼터 반영 사용량 = 이벤트 합계 (이미 소비된 토큰) |
+| 해제·만료 시점 | 쿼터 반영 사용량 = 이벤트 합계 (이미 소비된 토큰). 만료는 해제와 같은 처리: 예약 토큰 반환 + 이벤트 합계 반영 |
 | `CAPTURED`·`RELEASED`·`EXPIRED` 이후 도착 | 이벤트 합계 가산 후 쿼터 반영 사용량 증가분만 쿼터 사용량에 직접 가산 (확정 요청 값과의 이중 계산 방지) |
 | 미등록 예약, 워크스페이스·Run 불일치, 계약 위반 | 미확인(ack 없음) → 5회 수신 후 DLQ |
 

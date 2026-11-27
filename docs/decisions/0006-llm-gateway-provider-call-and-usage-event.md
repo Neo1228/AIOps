@@ -114,3 +114,17 @@ make llm-down
 ```
 
 - 환경: macOS arm64, Docker Compose, Floci 2.5.0, Ollama 모델 `qwen2.5:1.5b`(`aiops-chat-small`)
+
+## 개정 (2026-11-27)
+
+- 결정: HTTP 응답·스텝 `model` = 요청 모델 별칭, 이벤트 `response_model` = llm-provider 응답 헤더 `X-Upstream-Model` 값(실제 업스트림 모델), 헤더 부재 시 요청 별칭 [G-04, #38]
+- 근거: 별칭과 실제 모델의 혼용으로 사용량 집계 키 불일치
+
+```mermaid
+sequenceDiagram
+    participant G as llm-gateway
+    participant P as llm-provider
+    participant K as 이벤트 브로커
+    G->>P: "POST /v1/chat/completions (model=별칭)"
+    P-->>G: "200, 본문 model=별칭, 헤더 X-Upstream-Model=실제 모델"
+    G->>K: "ModelUsageRecorded (response_model=헤더 값 또는 별칭)"

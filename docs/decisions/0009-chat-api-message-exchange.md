@@ -133,3 +133,19 @@ make test-integration   # Gradle integrationTest: localhost:5432/chat (사용자
 ## 결정 승인
 
 소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR
+
+## 개정 (2026-11-27)
+
+- 결정 1: 메시지 상태 `OUTCOME_UNKNOWN` 추가. 오케스트레이터 timeout·`504` 시 어시스턴트 메시지를 `FAILED` 대신 `OUTCOME_UNKNOWN`으로 기록, 응답은 `504` 유지, `run_id`를 대사 근거로 저장 [G-03]
+- 결정 2: 멱등 재응답의 HTTP 상태 보존. 실패 시 `error_http_status`(502·503·504) 저장, 같은 키 재요청에 원래 상태 반환 [G-10]
+- 남은 한계: `OUTCOME_UNKNOWN` 메시지를 Run 결과로 확정하는 chat-api 대사 작업 미구현
+
+```mermaid
+stateDiagram-v2
+    [*] --> IN_PROGRESS
+    IN_PROGRESS --> COMPLETED: "Run 완료"
+    IN_PROGRESS --> FAILED: "하위 오류 (error_http_status 저장)"
+    IN_PROGRESS --> OUTCOME_UNKNOWN: "오케스트레이터 timeout 또는 504"
+    OUTCOME_UNKNOWN --> COMPLETED: "대사 성공"
+    OUTCOME_UNKNOWN --> FAILED: "대사 실패"
+```

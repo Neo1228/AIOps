@@ -128,3 +128,17 @@ sequenceDiagram
 ## 결정 승인
 
 소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR
+
+## 개정 (2026-11-27)
+
+- 결정 1: `OUTCOME_UNKNOWN` 대사. 모델 호출 결과 조회 API 부재로 `AgentRunReconciler`가 진입 후 `reconcile.after`(2m) 경과 Run을 `FAILED`(`OUTCOME_UNRESOLVED`)로 종료하고 쿼터 예약 해제. 다중 인스턴스 경합은 조건부 갱신으로 판정. 같은 키 재요청은 `504 OUTCOME_UNRESOLVED` [G-09]
+- 결정 2: 모델 `finish_reason=LENGTH`는 `INCOMPLETE`(`OUTPUT_LIMIT_REACHED`). 잘린 응답을 `output`에 기록, 실제 사용량 확정(capture) [G-14]
+
+```mermaid
+stateDiagram-v2
+    IN_PROGRESS --> INCOMPLETE: "finish_reason LENGTH (OUTPUT_LIMIT_REACHED) → capture"
+    IN_PROGRESS --> OUTCOME_UNKNOWN: "모델 호출 timeout·응답 유실"
+    OUTCOME_UNKNOWN --> FAILED: "reconcile.after 경과 (OUTCOME_UNRESOLVED) → release"
+    INCOMPLETE --> [*]
+    FAILED --> [*]
+```
