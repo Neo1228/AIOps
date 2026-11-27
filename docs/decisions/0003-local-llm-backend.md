@@ -58,7 +58,9 @@ EXP-0001 (`docs/experiments/0001-llm-provider-baseline.md`, run_id `r-20261127-f
 ## 도입 결과
 
 - EXP-0001(`docs/experiments/0001-llm-provider-baseline.md`, run_id `r-20261127-fec3`): p95 `aiops-chat-small` 333~473 ms, `aiops-chat-large` 526~763 ms, 10회 반복 출력 일치율 1.0
-- 호스트 메모리 사용량, 동시 요청 지연, Compose 경로 지연, 툴 호출 성공률은 미측정
+- EXP-0001 2차 측정(run_id `r-20261127-f7a7`): 툴 호출 성공률 small 0.67, large 0.67 (고정 프롬프트 3종, 기준 0.9 미달). 실패는 모델 인자 생성 오류(괄호 누락, 자릿수 누락), 같은 오답 재현
+- 판단: 장애 실험에는 현재 모델 유지, 에이전트 정답 품질을 지표로 쓰는 실험 전 상위 단계(큰 모델·호스팅 API) 재검토
+- 호스트 메모리 사용량, 동시 요청 지연은 미측정
 
 ## 트레이드오프
 
