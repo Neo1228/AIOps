@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import aiops.target.usage.TestWorkspaces;
 import aiops.target.usage.quota.domain.WorkspaceId;
+import com.zaxxer.hikari.HikariDataSource;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.URI;
@@ -14,6 +15,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,9 @@ class DbConnectionHoldIntegrationTests {
     @Autowired
     MeterRegistry meterRegistry;
 
+    @Autowired
+    DataSource dataSource;
+
     TestWorkspaces workspaces;
     WorkspaceId workspace;
 
@@ -84,7 +89,10 @@ class DbConnectionHoldIntegrationTests {
         long started = System.nanoTime();
         CompletableFuture<HttpResponse<String>> waiting =
                 httpClient.sendAsync(reserveRequest(), HttpResponse.BodyHandlers.ofString());
-        boolean pendingObserved = eventually(() -> gauge("hikaricp.connections.pending") >= 1, CONNECTION_TIMEOUT);
+        // 대기 스레드는 HikariPoolMXBean 실시간 값으로 확인. Micrometer 게이지는 HikariCP PoolStats 1초 캐시라
+        // 획득 대기 1s 설정에서는 대기 구간을 놓칠 수 있음. 관측 창은 응답 완료 시점까지
+        boolean pendingObserved =
+                eventually(() -> threadsAwaitingConnection() >= 1, () -> !waiting.isDone(), Duration.ofSeconds(10));
         HttpResponse<String> response = waiting.get();
         Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
 
@@ -182,10 +190,27 @@ class DbConnectionHoldIntegrationTests {
                 .count();
     }
 
+    private int threadsAwaitingConnection() {
+        try {
+            return dataSource
+                    .unwrap(HikariDataSource.class)
+                    .getHikariPoolMXBean()
+                    .getThreadsAwaitingConnection();
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** 실제 풀·스케줄러 상태 대기: 조건 충족까지 짧은 간격 재확인, 상한 초과 시 false. */
     private static boolean eventually(BooleanSupplier condition, Duration limit) throws InterruptedException {
+        return eventually(condition, () -> true, limit);
+    }
+
+    /** 실제 풀·스케줄러 상태 대기: `stillRelevant`가 참인 동안 조건 재확인, 상한 초과 시 false. */
+    private static boolean eventually(BooleanSupplier condition, BooleanSupplier stillRelevant, Duration limit)
+            throws InterruptedException {
         long deadline = System.nanoTime() + limit.toNanos();
-        while (System.nanoTime() < deadline) {
+        while (System.nanoTime() < deadline && stillRelevant.getAsBoolean()) {
             if (condition.getAsBoolean()) {
                 return true;
             }
