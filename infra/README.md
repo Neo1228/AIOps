@@ -115,6 +115,33 @@ curl -s -X DELETE localhost:8090/admin/faults
 
 - 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
 - 초기화 실패 시 Floci 종료 (fail-fast)
+- `/aip/usage-service/db-max-pool-size`: usage-service 미연동 (P0-15 착수 시 연동). 현재 값 출처는 애플리케이션 속성 `aip.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIP_USAGESERVICE_DBMAXPOOLSIZE`로 변경)
+
+## usage-service DB 스키마와 워크스페이스 시드
+
+- 스키마: usage-service 기동 시 Flyway 적용 (`target-system/services/usage-service/src/main/resources/db/migration/`, ADR-0004). 이력 테이블 `flyway_schema_history`
+- 시드(`V2__seed_workspaces.sql`): 실험용 워크스페이스 쿼터. 기간 2026-01-01 ~ 2027-01-01 UTC
+
+| workspace_id | `limit_tokens` | 용도 |
+|---|---|---|
+| `00000000-0000-4000-8000-000000000001` | 100,000,000 | 기본 워크스페이스. 일반 대화·부하 실험 |
+| `00000000-0000-4000-8000-000000000002` | 1,000 | 소량 한도 워크스페이스. 쿼터 소진 경로(`429 QUOTA_EXCEEDED`) 확인 |
+
+```sh
+curl -s localhost:8083/v1/workspaces/00000000-0000-4000-8000-000000000001/quota
+curl -s -X POST localhost:8083/v1/quota-reservations -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"workspace_id":"00000000-0000-4000-8000-000000000002","run_id":"'"$(uuidgen)"'","requested_tokens":1001}'
+```
+
+확정 사용량 초기화(실험 간 상태 정리). `reserved_tokens`는 RESERVED 예약 합계와의 일치를 위해 유지:
+
+```sh
+docker compose -f infra/compose.yaml exec postgres psql -U usage -d usage \
+  -c "UPDATE token_quota SET used_tokens = 0, version = version + 1, updated_at = now()"
+```
+
+- DB 통합 테스트: `make test-integration` (선행 `make up`). 테스트는 무작위 워크스페이스 생성 후 삭제, 시드 행 미변경
 
 ## 확인 명령
 

@@ -38,7 +38,7 @@ supersedes:
 | --- | --- |
 | 현재 단계 | 캐시·조정 L0: 미도입, 정합성은 조건부 UPDATE·unique 제약 (기술 단계표 캐시·조정). DB 접근 계층·스키마 관리 도구는 단계표 밖 구현 선택 |
 | 하위·대체 기술과 가정 시나리오 | JPA(Hibernate): 쿼터 행 원자 갱신에 네이티브 쿼리 필요, flush 시점과 지연 로딩의 실행 SQL 은닉으로 S05 원인 해석 방해 → 기각. `schema.sql`: 기동마다 재실행, 버전 기록 부재 → 변경 추적 데이터 미확보로 기각. `SELECT ... FOR UPDATE`: 같은 정합성, 왕복 2회와 애플리케이션 계산 구간 동안 행 잠금 유지 → 조건부 UPDATE 1회 대비 잠금 보유 시간 증가(가정)로 미선택. PostgreSQL advisory lock(L2): 행 잠금으로 충분, 상향 근거 미측정 → 미도입. 내장 DB(H2): `ON CONFLICT`, 부분 인덱스, `timestamptz` 방언 차이로 검증 의미 저하 → 기각. Testcontainers: 게이트 기술, Compose PostgreSQL로 같은 엔진·버전 검증 가능 → 미도입 |
-| 상향 조건 | advisory lock(L2): 같은 워크스페이스 동시 예약의 행 잠금 대기 p95가 agent-orchestrator → usage-service read timeout(2s)의 절반 초과 측정 시. Testcontainers: CI의 Compose 기동 불가, 또는 테스트 간 DB 상태 간섭으로 재현 실패 확인 시 |
+| 상향 조건 | advisory lock(L2): 같은 워크스페이스 동시 예약의 행 잠금 대기 p95가 agent-orchestrator → usage-service read timeout(2s, design-conventions §6 초기값·가정)의 절반 초과 측정 시. Testcontainers: CI의 Compose 기동 불가, 또는 테스트 간 DB 상태 간섭으로 재현 실패 확인 시 |
 
 ## 기술 후보
 
@@ -62,14 +62,25 @@ supersedes:
 | Flyway | `V1__` 스키마, `V2__` 실험용 워크스페이스 시드 분리. 마이그레이션 버전 자체가 변경 이력 데이터. Spring Boot 4의 자동 구성 모듈 분리로 `spring-boot-starter-flyway` + PostgreSQL 지원 모듈(`flyway-database-postgresql`) 사용 |
 | 쿼터 갱신: 조건부 UPDATE 1회 | `UPDATE token_quota SET reserved_tokens = reserved_tokens + :n ... WHERE workspace_id = :id AND limit_tokens - used_tokens - reserved_tokens >= :n`. READ COMMITTED에서도 대기 후 갱신 행 기준 술어 재평가 → 동시 예약의 한도 초과 불가. 행 잠금은 같은 워크스페이스 예약 직렬화 지점(S04 재현 위치)으로 유지 |
 | 예약 트랜잭션 순서 | 멱등 키 조회 → 워크스페이스 존재 확인 → 예약 행 INSERT → 전이 이력 INSERT → 쿼터 행 UPDATE(마지막) → COMMIT. 쿼터 행 잠금 보유 구간을 UPDATE~COMMIT으로 축소. 쿼터 부족 시 롤백으로 예약 행 미생성 |
-| 상태 전이 | `UPDATE quota_reservation SET status = :to, version = version + 1 ... WHERE reservation_id = :id AND status = :from AND version = :version`. 갱신 행 0이면 재조회 후 1회 재판정(종료 상태의 같은 요청은 200, 다른 종료 상태는 409) |
-| 멱등성 | `quota_reservation.idempotency_key` unique 제약 + `INSERT ... ON CONFLICT DO NOTHING`. 같은 키·같은 본문(workspace_id, run_id, requested_tokens 일치) → 기존 예약 반환, 다른 본문 → `422 IDEMPOTENCY_KEY_REUSED`. 같은 키 동시 요청은 unique 인덱스 대기 후 기존 예약 반환 → `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` 미발생 |
+| 상태 전이 | `UPDATE quota_reservation SET status = :to, version = version + 1 ... WHERE reservation_id = :id AND status = :from AND version = :version`. 갱신 행 0이면 재조회 후 재판정, 최대 3회(종료 상태의 같은 요청은 200, 다른 종료 상태는 409) |
+| 멱등성 | `quota_reservation.idempotency_key` unique 제약 + `INSERT ... ON CONFLICT DO NOTHING`. 같은 키·같은 본문(workspace_id, run_id, requested_tokens 일치) → 기존 예약 반환, 다른 본문 → `422 IDEMPOTENCY_KEY_REUSED`. 같은 키 동시 요청은 unique 인덱스 대기 후 기존 예약 반환. 재판정 3회 안에 미확정 시 `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`. 키 범위는 서비스 전역(호출자 agent-orchestrator 1개, 키 값 UUID 전제) |
+| 확정 사용량 | `input_tokens + output_tokens`가 예약량 초과여도 실제 사용량 그대로 기록. 잔여량은 0 하한(`TokenQuota.remainingTokens`). 근거: 이미 소비된 토큰의 과금 누락 방지 |
 | 테스트 분리 | `make check`: domain 단독 테스트, application 테스트(`InMemory*` 포트 대역), Spring MVC slice 테스트. `make test-integration`: Gradle `integrationTest` 소스 세트·태스크, Compose PostgreSQL(`usage` DB) 연결. DB 미기동 시 건너뛰기 대신 실패 |
 | 커넥션 풀 크기 | `aip.usage-service.db-max-pool-size`(기본 10) → `spring.datasource.hikari.maximum-pool-size`. SSM 파라미터 `/aip/usage-service/db-max-pool-size`와 같은 이름. SSM 연동은 P0-15 착수 시 |
 
 ## 도입 결과
 
-통합 테스트·수동 확인 결과는 P0-05 검증 후 기록. 같은 조건 전후 비교 대상 부재(첫 구현).
+같은 조건 전후 비교 대상 부재(첫 구현). 검증 결과 (2026-11-27, 커밋 `0bf4352` 기준, macOS arm64, Compose PostgreSQL 17.12):
+
+| 검사 | 명령 | 결과 |
+| --- | --- | --- |
+| DB 비의존 테스트 | `make check` | 통과 (usage-service 단위·application·MVC slice·ArchUnit·계약 테스트 포함) |
+| DB 통합 테스트 | `make test-integration` | 4개 클래스 19건 통과: `JdbcTokenQuotaRepositoryTests` 7, `JdbcQuotaReservationRepositoryTests` 8, `QuotaReservationServiceConcurrencyTests` 2, `DatabasePoolMetricsTests` 2 |
+| 동시 예약 원자성 | `QuotaReservationServiceConcurrencyTests` | 한도 100, 스레드 8개로 10 토큰 예약 20건 동시 실행 → 성공 10건, `QuotaExceededException` 10건, `reserved_tokens` 100. 같은 멱등 키 20건 → 예약 1건 |
+| DB 미기동 시 실패 | `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5499/usage ./gradlew :services:usage-service:integrationTest` | 19건 전부 실패, 빌드 실패(건너뛰기 없음) |
+| HikariCP 지표 | `curl -s localhost:8083/actuator/prometheus` | `hikaricp_connections_active`·`_idle`·`_pending`·`_max`·`_timeout_total` 노출, 태그 `pool="usage-db"` |
+
+- 예약 지연·잠금 대기 시간은 미측정 (P0-15에서 측정)
 
 ## 트레이드오프
 
@@ -83,7 +94,9 @@ supersedes:
 - 쿼터 기간 갱신(rollover) 미구현: 워크스페이스당 쿼터 행 1개, 기간 경계 미검사
 - 만료(`EXPIRED`) 정리 작업(sweeper) 스케줄 미구현: 도메인 메서드와 만료 대상 조회만 존재
 - 같은 워크스페이스 고빈도 예약 시 쿼터 행 잠금 경합(S04 재현 대상). 대응은 측정 후 단계표 L2 검토
-- `trace_id` 컬럼은 OTel 도입(P0-11) 전까지 빈 값
+- `trace_id` 컬럼과 Problem `trace_id`는 OTel 도입(P0-11) 전까지 빈 값. 사건 로그의 JSON 구조화 출력도 P0-11
+- 예약 응답 본문은 커밋 후 재조회 값: 응답 직전의 다른 요청 전이(예: 확정)가 반영될 가능성
+- V2 시드 기간 종료(2027-01-01) 이후 기간 의미 상실. 기간 갱신 구현 전 새 마이그레이션으로 기간 연장 필요
 
 ## 재현 조건
 
