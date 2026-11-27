@@ -78,7 +78,9 @@ supersedes:
 
 ## 재현 조건
 
-해당 없음 — 구현 전. P0-11 구현 PR이 커밋 SHA, Collector 설정 경로, 측정 명령을 이 절에 추가.
+- Collector 설정: `infra/otel/collector.yaml` (file exporter → `infra/otel/output/traces.jsonl`, `debug` exporter, 자체 지표 :8888)
+- trace 트리 조회: `python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --latest-root "POST /v1/conversations/{conversation_id}/messages" --follow-links --strict` (표준 라이브러리, jq 대체)
+- 계측 방식: ADR-0011. 상향 판정용 S06·S07 측정 run은 미실시
 
 ## 결정 승인
 

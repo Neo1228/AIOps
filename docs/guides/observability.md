@@ -1,0 +1,60 @@
+# 관측 가이드
+
+target 서비스의 trace·지표·로그 확인 절차. 근거: ADR-0005(trace 저장), ADR-0011(계측 방식). 이름 규칙: `design-conventions.md` §7.
+
+## 구성
+
+| 대상 | 수단 | 위치 |
+| --- | --- | --- |
+| trace | OpenTelemetry Java agent(자동: Spring MVC, JDK HttpClient, JDBC, AWS SDK) + 수동 span(GenAI, SQS) → OTLP → Collector file exporter | `infra/otel/output/traces.jsonl` |
+| 지표 | Micrometer `/actuator/prometheus` → Prometheus 15s scrape | <http://127.0.0.1:19090> |
+| 화면 | Grafana 대시보드 "AIOps target 서비스 개요" | <http://127.0.0.1:13000> |
+| 로그 | Spring Boot 구조화 로그(logstash JSON 한 줄), agent가 MDC에 `trace_id`·`span_id` 기록 | 컨테이너 stdout |
+| 상태 이력 | `*_status_history.trace_id` = 전이 시점 trace ID | 서비스 DB |
+| 오류 응답 | `ProblemDetail.trace_id` | HTTP 응답 본문 |
+
+## span 이름
+
+| 위치 | span | kind |
+| --- | --- | --- |
+| agent-orchestrator | `invoke_agent {agent_name}` → `chat {model}`, `execute_tool {tool_name}` | INTERNAL, CLIENT, INTERNAL |
+| tool-runtime | `execute_tool {tool_name}` | INTERNAL |
+| llm-gateway | `send model-usage-events` (메시지 속성 `traceparent` = 이 span). 서버 span에 `gen_ai.request.model`, `gen_ai.response.model`(`X-Upstream-Model`) | PRODUCER |
+| llm-provider (Python) | `POST /v1/chat/completions`(FastAPI) → 업스트림 `POST`(httpx). `/health` 제외 | SERVER, CLIENT |
+| usage-service | `process model-usage-events` (부모 = 메시지 속성 `traceparent`) | CONSUMER |
+| 전 서비스 | HTTP `{method} {route}`, JDBC `{operation} {table}` (agent) | SERVER, CLIENT |
+
+## trace 확인
+
+```bash
+python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --list
+python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl \
+  --latest-root "POST /v1/conversations/{conversation_id}/messages" --follow-links --strict
+python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-id <오류 응답 trace_id>
+```
+
+- 출력: 서비스 경유 순서, span 트리(시작 오프셋, 길이, GenAI·HTTP 주요 속성), 부모 누락 표시 `PARENT_MISSING`
+- `--strict`: 부모 누락 1건 이상이면 종료 코드 1 (ADR-0005 요구사항 판정)
+- Collector 제외 span: `/actuator/*`·`/admin/*` 요청, 빈 SQL(커넥션 검증)
+
+## 지표 대응표
+
+| 문서 이름 (OTel semconv) | Prometheus 이름 |
+| --- | --- |
+| `http.server.request.duration` | `http_server_request_duration_seconds_*` (태그 `http_route`, `http_response_status_code`, `error_type`) |
+| `gen_ai.client.inference.duration` | `gen_ai_client_inference_duration_seconds_*` |
+| `gen_ai.client.inference.operation.input_tokens`·`output_tokens` | `gen_ai_client_inference_operation_input_tokens_*`·`output_tokens_*` |
+| `gen_ai.invoke_agent.duration`, `.inference_calls`, `.tool_calls` | `gen_ai_invoke_agent_duration_seconds_*`, `gen_ai_invoke_agent_inference_calls_*`, `gen_ai_invoke_agent_tool_calls_*` |
+| `gen_ai.execute_tool.duration` | `gen_ai_execute_tool_duration_seconds_*` (agent-orchestrator·tool-runtime, `job`으로 구분) |
+| `db.client.connection.count{state=used}` | `hikaricp_connections_active` |
+| `db.client.connection.pending_requests` | `hikaricp_connections_pending` |
+| `db.client.connection.timeouts` | `hikaricp_connections_timeout_total` |
+| `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration` | `messaging_client_sent_messages_total`, `messaging_client_consumed_messages_total`, `messaging_process_duration_seconds_*` |
+
+- 지표 태그 `error.type`: 빈 값 = 성공
+- 실험 전후 비교: 대시보드 변수 `baseline_offset`(점선 = offset 이전 같은 길이 구간)
+
+## 호스트 실행
+
+- `./gradlew :services:<svc>:bootRun`: agent 자동 부착(`build/otel/opentelemetry-javaagent.jar`), 기본 Collector `http://localhost:4318`. `OTEL_*` 환경 변수로 덮어쓰기
+- Collector 미가동 시 서비스 동작 동일, agent 내보내기 실패 경고만 기록
