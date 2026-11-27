@@ -12,6 +12,9 @@ spring:
     hikari:
       pool-name: usage-db
       maximum-pool-size: ${aiops.target.usage-service.db-max-pool-size}
+      # 커넥션 획득 대기 상한(ms). HikariCP 기본값 30s 명시, 실험용 조정 아님. 호출 측 read timeout(orchestrator 2s)보다 김:
+      # 풀 고갈 시 호출 측 timeout이 먼저 발생, 대기 요청은 최대 30s Tomcat 스레드 점유 (design-conventions §6, ADR-0012)
+      connection-timeout: 30000
   flyway:
     locations: classpath:db/migration
   jackson:
@@ -36,7 +39,7 @@ management:
 
 aiops:
   target:
-    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 연동은 P0-15 착수 시
+    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 연동 미구현 (현재 값 출처: 이 파일·환경 변수)
     usage-service:
       # HikariCP 최대 커넥션 수
       db-max-pool-size: 10
@@ -48,6 +51,9 @@ aiops:
         interval: 30s
         # 트랜잭션 1회 최대 처리 건수
         batch-size: 100
+      # 장애 주입 관리 API(/admin/faults/**) 활성 여부. 기본 비활성, Compose 로컬 환경에서만 true (ADR-0012)
+      fault-injection:
+        enabled: false
     # ModelUsageRecorded 소비 대상 SQS 큐 (DLQ: model-usage-events-dlq, maxReceiveCount 5). 처리 규칙: ADR-0010
     usage-events:
       queue-name: model-usage-events
