@@ -48,11 +48,11 @@
 - [ ] **P0-11 관측 환경**: OpenTelemetry(trace, log), Prometheus, Grafana
   - 결정 완료 (ADR-0005, accepted): trace 저장은 OTel Collector file exporter(jsonl) + jq. Jaeger는 측정 뒤 상향 후보 (게이트 기술)
   - 완료 조건: 메시지 1건의 trace에서 chat-api → orchestrator → usage·llm-gateway·tool-runtime → 제공자 span 연결 확인, SQS 메시지 경유 trace 연결 확인
-- [ ] **P0-12 부하 생성기** (`experiments/loadgen/`)
+- [x] **P0-12 부하 생성기** (`experiments/src/aiops_experiments/loadgen/`)
   - 완료 조건: 고정 RPS·시드·시간, 요청별 결과(시각, 상태 코드, 지연, 오류 코드)를 `experiments/runs/<run_id>/load.jsonl`에 기록
-- [ ] **P0-13 실험 실행기** (`experiments/runner/`)
+- [x] **P0-13 실험 실행기** (`experiments/src/aiops_experiments/runner/`)
   - 완료 조건: baseline → inject → hold → remove → recover 자동 실행, 관측 데이터(`experiments/runs/<run_id>/`)와 정답(`evaluation/ground-truth/<run_id>.json`) 분리 생성, 중단·실패 시에도 주입 해제
-- [ ] **P0-14 S01 정상 입력 오류**: 4xx 정책 거절 기록, 시스템 장애 지표 불변
+- [x] **P0-14 S01 정상 입력 오류**: 4xx 정책 거절 기록, 시스템 장애 지표 불변 (EXP-0002)
 - [ ] **P0-15 S03 usage-service DB 커넥션 풀 고갈**
   - 결정 필요: `db.connection-hold` 메커니즘 (커넥션 점유 스위치 / pool 축소 / `pg_sleep`)
   - 완료 조건: 엣지 `504 UPSTREAM_TIMEOUT`, usage-service의 Hikari pending·timeout 지표와 DB span에서 원인 관측
