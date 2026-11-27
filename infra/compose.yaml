@@ -90,6 +90,9 @@ services:
       LLM_PROVIDER_MODEL_MAP: ${LLM_PROVIDER_MODEL_MAP:-aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b}
       LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS: ${LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS:-9}
       LLM_PROVIDER_DEFAULT_SEED: ${LLM_PROVIDER_DEFAULT_SEED:-42}
+      # trace (ADR-0011): FastAPI 서버·httpx 업스트림 span. 엔드포인트 미설정 시 미기록
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: llm-provider
     ports:
       - "127.0.0.1:8090:8090"
     healthcheck:

@@ -22,10 +22,12 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from opentelemetry.trace import TracerProvider
 from pydantic import BaseModel, ConfigDict, Field
 
 from llm_provider.faults import MAX_LATENCY_MS, MAX_TTL_SECONDS, FaultState
 from llm_provider.settings import Settings
+from llm_provider.telemetry import instrument_app, instrument_client, tracer_provider_from_env
 
 DROP_POLL_SECONDS = 1.0
 UPSTREAM_MODEL_HEADER = "X-Upstream-Model"
@@ -68,9 +70,11 @@ def create_app(
     faults: FaultState | None = None,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     transport: httpx.AsyncBaseTransport | None = None,
+    tracer_provider: TracerProvider | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     faults = faults or FaultState(seed=settings.fault_seed)
+    tracer_provider = tracer_provider or tracer_provider_from_env()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -79,10 +83,12 @@ def create_app(
         )
         base_url = settings.upstream_base_url.rstrip("/") + "/"
         async with httpx.AsyncClient(base_url=base_url, timeout=timeout, transport=transport) as client:
+            instrument_client(client, tracer_provider)
             app.state.upstream = client
             yield
 
     app = FastAPI(title="llm-provider", lifespan=lifespan)
+    instrument_app(app, tracer_provider)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
