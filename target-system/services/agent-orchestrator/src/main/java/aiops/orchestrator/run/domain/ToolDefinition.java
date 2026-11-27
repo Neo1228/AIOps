@@ -1,5 +1,7 @@
 package aiops.orchestrator.run.domain;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -14,6 +16,7 @@ public record ToolDefinition(String toolName, String description, Map<String, Ob
 
     public ToolDefinition {
         Objects.requireNonNull(toolName, "toolName must not be null");
-        inputSchema = Map.copyOf(Objects.requireNonNull(inputSchema, "inputSchema must not be null"));
+        inputSchema = Collections.unmodifiableMap(
+                new LinkedHashMap<>(Objects.requireNonNull(inputSchema, "inputSchema must not be null")));
     }
 }
