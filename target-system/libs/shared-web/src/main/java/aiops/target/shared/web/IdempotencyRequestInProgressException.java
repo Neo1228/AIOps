@@ -10,6 +10,6 @@ public class IdempotencyRequestInProgressException extends RuntimeException {
     }
 
     public IdempotencyRequestInProgressException(Object idempotencyKey, int attempts) {
-        super("request with the same idempotency key not settled after " + attempts + " attempts: " + idempotencyKey);
+        super("request with the same idempotency key not resolved after " + attempts + " attempts: " + idempotencyKey);
     }
 }

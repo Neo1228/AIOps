@@ -1,6 +1,5 @@
 package aiops.target.shared.web;
 
-import aiops.target.shared.web.StandardHeaders;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,12 +27,12 @@ public class RequestIdFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        String requestId = request.getHeader(StandardHeaders.REQUEST_ID);
+        String requestId = request.getHeader(HeaderNames.REQUEST_ID);
         if (requestId == null || requestId.isBlank() || requestId.length() > MAX_LENGTH) {
             requestId = UUID.randomUUID().toString();
         }
         request.setAttribute(ATTRIBUTE, requestId);
-        response.setHeader(StandardHeaders.REQUEST_ID, requestId);
+        response.setHeader(HeaderNames.REQUEST_ID, requestId);
         chain.doFilter(request, response);
     }
 }

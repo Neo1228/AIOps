@@ -2,7 +2,7 @@ package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.domain.CalculatorTool;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
-import aiops.target.toolruntime.execution.infrastructure.BoundedMemoryIdempotencyRecords;
+import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeSearchTool;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
@@ -56,7 +56,7 @@ public class InMemoryApplicationConfiguration {
     ToolExecutionService toolExecutionService(ToolRegistry toolRegistry, ExecutorService toolExecutor) {
         return new ToolExecutionService(
                 toolRegistry,
-                new BoundedMemoryIdempotencyRecords(1_000, Duration.ofMinutes(10)),
+                new InMemoryIdempotencyStore(1_000, Duration.ofMinutes(10)),
                 toolExecutor,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }

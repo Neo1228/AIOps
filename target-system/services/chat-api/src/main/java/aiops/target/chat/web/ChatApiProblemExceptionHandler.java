@@ -1,8 +1,5 @@
 package aiops.target.chat.web;
 
-import aiops.target.shared.web.ProblemExceptionHandler;
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.chat.conversation.application.MessageExchangeFailedException;
 import aiops.target.chat.conversation.domain.AgentOrchestratorFailedException;
 import aiops.target.chat.conversation.domain.AgentRunRejectedException;
@@ -10,17 +7,14 @@ import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.InvalidMessageException;
 import aiops.target.chat.conversation.domain.InvalidPageTokenException;
 import aiops.target.chat.conversation.domain.MessageErrorCode;
-import aiops.target.shared.web.ErrorCategory;
-import aiops.target.shared.web.MediaTypes;
-import aiops.target.shared.web.Problem;
+import aiops.target.shared.web.ProblemDetail;
+import aiops.target.shared.web.ProblemExceptionHandler;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -44,23 +38,25 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ProblemExceptionHandler.class);
+
     @ExceptionHandler(InvalidMessageException.class)
-    ResponseEntity<Problem> invalidMessage(InvalidMessageException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidMessage(InvalidMessageException e, HttpServletRequest request) {
         return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_MESSAGE, e.getMessage(), request);
     }
 
     @ExceptionHandler(ConversationNotFoundException.class)
-    ResponseEntity<Problem> conversationNotFound(ConversationNotFoundException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> conversationNotFound(ConversationNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.CONVERSATION_NOT_FOUND, "conversation not found", request);
     }
 
     @ExceptionHandler(AgentRunRejectedException.class)
-    ResponseEntity<Problem> agentRunRejected(AgentRunRejectedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> agentRunRejected(AgentRunRejectedException e, HttpServletRequest request) {
         return messageFailed(e.rejection().errorCode(), e.getMessage(), request);
     }
 
     @ExceptionHandler(AgentOrchestratorFailedException.class)
-    ResponseEntity<Problem> agentOrchestratorFailed(AgentOrchestratorFailedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> agentOrchestratorFailed(
+            AgentOrchestratorFailedException e, HttpServletRequest request) {
         HttpStatus status = switch (e.failure()) {
             case TIMED_OUT -> HttpStatus.GATEWAY_TIMEOUT;
             case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
@@ -71,7 +67,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
 
     /** 멱등 재요청: 기록된 오류 코드의 대표 상태로 응답 (UPSTREAM_UNAVAILABLE은 502, ADR-0009). */
     @ExceptionHandler(MessageExchangeFailedException.class)
-    ResponseEntity<Problem> messageExchangeFailed(MessageExchangeFailedException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> messageExchangeFailed(MessageExchangeFailedException e, HttpServletRequest request) {
         return messageFailed(e.error().code(), e.error().message(), request);
     }
 
@@ -83,7 +79,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
         MethodArgumentTypeMismatchException.class,
         InvalidPageTokenException.class
     })
-    ResponseEntity<Problem> invalidRequest(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> invalidRequest(Exception e, HttpServletRequest request) {
         return problem(
                 HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, "request does not match the API contract", request);
     }
@@ -94,7 +90,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
         TransientDataAccessException.class,
         CannotCreateTransactionException.class
     })
-    ResponseEntity<Problem> databaseUnavailable(RuntimeException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> databaseUnavailable(RuntimeException e, HttpServletRequest request) {
         log.warn("request failed on database access: {}", e.toString());
         return problem(
                 HttpStatus.SERVICE_UNAVAILABLE,
@@ -105,7 +101,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
 
     /** 그 밖의 예외. Spring MVC 오류(라우트 부재, 메서드·미디어 타입 불일치)는 상태 코드 유지. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Problem> unexpected(Exception e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> unexpected(Exception e, HttpServletRequest request) {
         if (e instanceof ErrorResponse errorResponse
                 && errorResponse.getStatusCode().is4xxClientError()) {
             return problem(
@@ -118,7 +114,7 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "internal error", request);
     }
 
-    private static ResponseEntity<Problem> messageFailed(
+    private static ResponseEntity<ProblemDetail> messageFailed(
             MessageErrorCode code, String detail, HttpServletRequest request) {
         HttpStatus status = switch (code) {
             case AGENT_NOT_FOUND, WORKSPACE_NOT_FOUND -> HttpStatus.NOT_FOUND;

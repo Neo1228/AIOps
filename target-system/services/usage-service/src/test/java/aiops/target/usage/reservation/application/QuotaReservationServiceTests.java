@@ -1,11 +1,12 @@
 package aiops.target.usage.reservation.application;
 
-import aiops.target.shared.web.IdempotencyRequestInProgressException;
-import aiops.target.shared.web.IdempotencyKeyReusedException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import aiops.target.shared.web.IdempotencyKeyReusedException;
+import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.shared.web.IllegalStatusTransitionException;
+import aiops.target.usage.fixture.InMemoryTransactions;
 import aiops.target.usage.quota.domain.QuotaExceededException;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.TokenQuota;
@@ -21,7 +22,6 @@ import aiops.target.usage.reservation.domain.QuotaReservationStatus;
 import aiops.target.usage.reservation.domain.ReservationId;
 import aiops.target.usage.reservation.infrastructure.InMemoryQuotaReservationRepository;
 import aiops.target.usage.reservation.infrastructure.InMemoryQuotaReservationRepository.StatusChange;
-import aiops.target.usage.fixture.InMemoryTransactions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -223,7 +223,7 @@ class QuotaReservationServiceTests {
     }
 
     @Test
-    void unsettledIdempotencyKeyContentionIsReportedAsInProgress() {
+    void unresolvedIdempotencyKeyContentionIsReportedAsInProgress() {
         QuotaReservationRepository contended = new QuotaReservationRepository() {
             @Override
             public Optional<QuotaReservation> findById(ReservationId id) {

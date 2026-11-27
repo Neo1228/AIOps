@@ -8,13 +8,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
-class ProblemTests {
+class ProblemDetailTests {
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
-    private static Problem problem(String code) {
-        return new Problem(
-                Problem.ABOUT_BLANK,
+    private static ProblemDetail problem(String code) {
+        return new ProblemDetail(
+                ProblemDetail.ABOUT_BLANK,
                 "Too Many Requests",
                 429,
                 "workspace quota exceeded",
@@ -27,8 +27,8 @@ class ProblemTests {
 
     @Test
     void serializesRfc9457MembersAndSnakeCaseExtensions() {
-        var problem = new Problem(
-                Problem.ABOUT_BLANK,
+        var problem = new ProblemDetail(
+                ProblemDetail.ABOUT_BLANK,
                 "Gateway Timeout",
                 504,
                 "upstream request timed out",
@@ -60,7 +60,7 @@ class ProblemTests {
                 + "\"detail\":\"workspace quota exceeded\",\"code\":\"QUOTA_EXCEEDED\","
                 + "\"category\":\"POLICY_REJECTION\"}";
 
-        Problem parsed = jsonMapper.readValue(json, Problem.class);
+        ProblemDetail parsed = jsonMapper.readValue(json, ProblemDetail.class);
 
         assertThat(parsed).isEqualTo(problem("QUOTA_EXCEEDED"));
     }
@@ -79,8 +79,8 @@ class ProblemTests {
     @ParameterizedTest
     @ValueSource(ints = {200, 399, 600})
     void rejectsNonErrorStatus(int status) {
-        assertThatThrownBy(() -> new Problem(
-                        Problem.ABOUT_BLANK,
+        assertThatThrownBy(() -> new ProblemDetail(
+                        ProblemDetail.ABOUT_BLANK,
                         "OK",
                         status,
                         null,
@@ -94,13 +94,13 @@ class ProblemTests {
 
     @Test
     void rejectsMissingCategory() {
-        assertThatThrownBy(() -> new Problem(
-                        Problem.ABOUT_BLANK, "Bad Request", 400, null, null, "INVALID_MESSAGE", null, null, null))
+        assertThatThrownBy(() -> new ProblemDetail(
+                        ProblemDetail.ABOUT_BLANK, "Bad Request", 400, null, null, "INVALID_MESSAGE", null, null, null))
                 .isInstanceOf(NullPointerException.class);
     }
 
     @Test
     void problemMediaTypeIsRfc9457() {
-        assertThat(MediaTypes.PROBLEM_JSON).isEqualTo("application/problem+json");
+        assertThat(ProblemDetail.CONTENT_TYPE).isEqualTo("application/problem+json");
     }
 }

@@ -1,6 +1,6 @@
 package aiops.target.usage.reservation.api;
 
-import aiops.target.shared.web.StandardHeaders;
+import aiops.target.shared.web.HeaderNames;
 import aiops.target.usage.quota.domain.TokenCount;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.application.QuotaReservationService;
@@ -35,7 +35,7 @@ public class QuotaReservationController {
     /** operationId {@code reserveQuota}. 같은 멱등 키·같은 본문 재요청은 같은 201 응답. */
     @PostMapping
     public ResponseEntity<QuotaReservationResponse> reserveQuota(
-            @RequestHeader(StandardHeaders.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
+            @RequestHeader(HeaderNames.IDEMPOTENCY_KEY) @NotBlank @Size(max = IdempotencyKey.MAX_LENGTH)
                     String idempotencyKey,
             @Valid @RequestBody ReserveQuotaRequest request) {
         ReservationId id = service.reserveQuota(new ReserveQuotaCommand(

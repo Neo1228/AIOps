@@ -12,12 +12,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-class BoundedMemoryIdempotencyRecordsTests {
+class InMemoryIdempotencyStoreTests {
 
     private static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
 
-    private final BoundedMemoryIdempotencyRecords records =
-            new BoundedMemoryIdempotencyRecords(2, Duration.ofMinutes(1));
+    private final InMemoryIdempotencyStore records = new InMemoryIdempotencyStore(2, Duration.ofMinutes(1));
     private final ToolExecutionRequest request =
             new ToolExecutionRequest(UUID.randomUUID(), UUID.randomUUID(), "call_1", new ToolName("echo"), Map.of());
 
