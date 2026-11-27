@@ -15,8 +15,8 @@
 
 ```mermaid
 flowchart LR
-    user[Load Generator] -->|POST /v1/conversations/{id}/messages| chat[chat-api :8080<br/>엣지]
-    chat -->|POST /v1/agent-runs| orch[agent-orchestrator :8081<br/>오케스트레이션 사가(saga)]
+    user[Load Generator] -->|"POST /v1/conversations/{id}/messages"| chat[chat-api :8080<br/>엣지]
+    chat -->|POST /v1/agent-runs| orch["agent-orchestrator :8081<br/>오케스트레이션 사가(saga)"]
     orch -->|POST /v1/quota-reservations| usage[usage-service :8083]
     orch -->|POST /v1/model-invocations| lgw[llm-gateway :8082]
     orch -->|POST /v1/tool-executions| tools[tool-runtime :8084]
