@@ -28,7 +28,7 @@
 
 ### 서비스 구현
 
-- [ ] **P0-05 usage-service: 쿼터 예약·확정·해제**
+- [x] **P0-05 usage-service: 쿼터 예약·확정·해제**
   - 결정 (ADR-0004): DB 접근 `JdbcClient`, 스키마 관리 Flyway, DB 테스트는 Compose PostgreSQL 통합 테스트(`make test-integration`, Testcontainers 미도입)
   - 완료 조건: 예약 상태 머신의 DB 원자 전이(조건부 UPDATE), 쿼터 부족 시 `429 QUOTA_EXCEEDED`, HikariCP 지표 노출
 - [ ] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**

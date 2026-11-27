@@ -8,8 +8,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | Phase | 0 — 최소 장애 실험 환경 구축 |
-| 진행 중 작업 | P0-05 usage-service 쿼터 예약·확정·해제 (ADR-0004) |
-| 다음 작업 | P0-05 구현과 검증 |
+| 진행 중 작업 | 미지정 (P0-05 완료, 브랜치 `feat/p0-05-usage-service`, 이슈 #1) |
+| 다음 작업 | P0-06 llm-gateway 제공자 호출과 사용량 이벤트 |
 
 ## 열린 질문
 
@@ -24,9 +24,8 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-11-27 — P0-05 완료(ADR-0004: `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트). 예약 API 4종, 조건부 UPDATE 전이와 이력, 쿼터 행 원자 갱신, `429 QUOTA_EXCEEDED`, HikariCP 지표(`pool="usage-db"`). `make check`·`make test-integration`(19건) 통과. 후속: 만료 sweeper 스케줄(도메인 `expire`·`listExpiredReservationIds`만 존재), 쿼터 기간 갱신(V2 시드 기간 2027-01-01까지), `db-max-pool-size` SSM 연동(P0-15), 사건 로그 JSON 출력·`trace_id`(P0-11)
 - 2026-11-27 — P0-04 완료. `make up` 컨테이너 8개 healthy, Floci SQS·SSM 확인, 컨테이너 → 호스트 Ollama 연결 확인, `make down` 정리 확인. 측정값은 ADR-0002 도입 결과
 - 2026-11-27 — P0-03 완료. 호스트 Ollama 0.40.18 설치, qwen2.5 1.5b·3b 준비. EXP-0001: p95 1초 미만, 출력 일치율 1.0, 지연 주입·TTL 해제 확인
 - 2026-11-27 — P0-02 완료. 계약 lint 통과, `libs/contract-testing`으로 Java enum과 `common.yaml` 일치 검사(AgentRun·AgentStep·QuotaReservation·ErrorCategory). Java 패키지 접두사 `aiops`, Gradle 데몬 비활성화
 - 2026-11-27 — P0-01 완료. `make check` 전체 통과(guardrails 9개 검사, Java·Python 테스트, lint 11종). P0-03 llm-provider 구현 완료, 지연·출력 일치율 측정은 호스트 Ollama 설치 후 진행. `make up` 미실행
-- 2026-11-27 — 업계 표준 명명 정렬(`naming-reference.md` §10 19건: `llm-gateway`, 확정 `capture`, `QUEUED`·`IN_PROGRESS`·`INCOMPLETE`, `ToolExecution`, RFC 9457 오류 형식, OTel GenAI 관측 이름). 기술 단계표와 R13(단계적 기술 도입), ADR `## 단계 검토` 필수 절 추가. 프로젝트 이름 AIOps 고정
-- 2026-11-27 — P0-01 진행. 분산 AIP 구조(ADR-0002), 설계 규칙, 명명 기준, OMP 하네스, 품질 게이트, Gradle 멀티 프로젝트 골격, 외부 LLM 제공자(llm-provider), Compose·Floci 구성 작성
