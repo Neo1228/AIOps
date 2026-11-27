@@ -1,0 +1,64 @@
+"""오류 Event 지문 (PROJECT.md §6.2 A1·A2). 규칙 기반 정규화, LLM 미사용 (AGENTS.md R5).
+
+| 방식 | 지문 구성 |
+| --- | --- |
+| a1 | 오류 코드 + 원본 메시지 (정확 일치) |
+| a2 | 오류 코드 + 가변값(UUID, ISO 시각, 16진 ID, 숫자) 치환 메시지 |
+| a2-location | a2 + 서비스 + 로거 + 예외 클래스 (코드 위치) |
+"""
+
+import re
+from enum import StrEnum
+
+from incident_intelligence.ingestion.domain.event import Event
+
+SEPARATOR = " | "
+
+
+class FingerprintMethod(StrEnum):
+    A1 = "a1"
+    A2 = "a2"
+    A2_LOCATION = "a2-location"
+
+
+# 치환 순서 중요: UUID → 시각 → 16진 ID → 숫자 (앞 규칙의 일부 숫자를 뒤 규칙이 덮어쓰지 않도록)
+NORMALIZATION_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"),
+        "<uuid>",
+    ),
+    (
+        re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"),
+        "<time>",
+    ),
+    # 숫자·문자가 섞인 8자 이상 16진 문자열 (trace_id, span_id, 해시)
+    (re.compile(r"\b(?=[0-9a-fA-F]*\d)(?=[0-9a-fA-F]*[a-fA-F])[0-9a-fA-F]{8,}\b"), "<hex>"),
+    # 영문자·밑줄 뒤에 붙지 않은 숫자 (식별자 일부 `http2`, `v1` 보존). 소수는 정수부·소수부 각각 치환
+    (re.compile(r"(?<![A-Za-z_])\d+"), "<num>"),
+)
+
+
+def normalize_message(message: str) -> str:
+    normalized = message
+    for pattern, replacement in NORMALIZATION_RULES:
+        normalized = pattern.sub(replacement, normalized)
+    return normalized
+
+
+def fingerprint(event: Event, method: FingerprintMethod) -> str:
+    code = event.error_code or ""
+    match method:
+        case FingerprintMethod.A1:
+            return f"{code}{SEPARATOR}{event.message}"
+        case FingerprintMethod.A2:
+            return f"{code}{SEPARATOR}{normalize_message(event.message)}"
+        case FingerprintMethod.A2_LOCATION:
+            return SEPARATOR.join(
+                (
+                    code,
+                    normalize_message(event.message),
+                    f"service={event.service}",
+                    f"logger={event.logger or ''}",
+                    f"exception={event.exception_class or ''}",
+                )
+            )
