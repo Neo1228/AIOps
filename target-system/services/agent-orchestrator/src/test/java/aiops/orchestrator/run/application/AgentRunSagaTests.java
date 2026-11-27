@@ -1,0 +1,501 @@
+package aiops.orchestrator.run.application;
+
+import static aiops.orchestrator.run.infrastructure.RecordingModelClient.finalAnswer;
+import static aiops.orchestrator.run.infrastructure.RecordingModelClient.toolCalls;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+
+import aiops.orchestrator.agent.domain.AgentDefinition;
+import aiops.orchestrator.agent.domain.AgentId;
+import aiops.orchestrator.agent.domain.AgentNotFoundException;
+import aiops.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
+import aiops.orchestrator.run.domain.AgentRun;
+import aiops.orchestrator.run.domain.AgentRunId;
+import aiops.orchestrator.run.domain.AgentRunIncompleteReason;
+import aiops.orchestrator.run.domain.AgentRunRequest;
+import aiops.orchestrator.run.domain.AgentRunStatus;
+import aiops.orchestrator.run.domain.AgentStep;
+import aiops.orchestrator.run.domain.AgentStepKind;
+import aiops.orchestrator.run.domain.AgentStepStatus;
+import aiops.orchestrator.run.domain.ConversationId;
+import aiops.orchestrator.run.domain.Downstream;
+import aiops.orchestrator.run.domain.DownstreamFailedException;
+import aiops.orchestrator.run.domain.DownstreamFailure;
+import aiops.orchestrator.run.domain.DownstreamRejectedException;
+import aiops.orchestrator.run.domain.IdempotencyKey;
+import aiops.orchestrator.run.domain.InputMessage;
+import aiops.orchestrator.run.domain.MessageId;
+import aiops.orchestrator.run.domain.MessageRole;
+import aiops.orchestrator.run.domain.ModelMessage;
+import aiops.orchestrator.run.domain.ModelMessageRole;
+import aiops.orchestrator.run.domain.ModelPrompt;
+import aiops.orchestrator.run.domain.ModelTool;
+import aiops.orchestrator.run.domain.TokenUsage;
+import aiops.orchestrator.run.domain.ToolCall;
+import aiops.orchestrator.run.domain.WorkspaceId;
+import aiops.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
+import aiops.orchestrator.run.infrastructure.InMemoryAgentRunRepository.History;
+import aiops.orchestrator.run.infrastructure.RecordingModelClient;
+import aiops.orchestrator.run.infrastructure.RecordingQuotaClient;
+import aiops.orchestrator.run.infrastructure.RecordingToolClient;
+import aiops.orchestrator.support.FixedClock;
+import aiops.orchestrator.support.InMemoryTransactions;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** 사가 흐름 검증: 하위 서비스는 Recording 테스트 대역, 저장소는 메모리 테스트 대역. */
+class AgentRunSagaTests {
+
+    private static final Instant T0 = Instant.parse("2026-11-27T10:00:00Z");
+    private static final Duration RUN_TIMEOUT = Duration.ofSeconds(20);
+    private static final ToolCall CALCULATE = new ToolCall("call_1", "calculator", Map.of("expression", "12*7"));
+
+    private final InMemoryAgentDefinitionRepository agents = new InMemoryAgentDefinitionRepository();
+    private final InMemoryAgentRunRepository runs = new InMemoryAgentRunRepository();
+    private final RecordingQuotaClient quota = new RecordingQuotaClient();
+    private final RecordingModelClient models = new RecordingModelClient();
+    private final RecordingToolClient tools = new RecordingToolClient();
+    private final FixedClock clock = new FixedClock(T0);
+    private final InMemoryTransactions transactions = new InMemoryTransactions(runs);
+    private final IdempotencyKey currentKey = new IdempotencyKey("cancel-" + UUID.randomUUID());
+
+    private AgentRunSaga saga;
+    private AgentRunService service;
+    private AgentDefinition toolAgent;
+    private AgentDefinition plainAgent;
+
+    @BeforeEach
+    void setUp() {
+        saga = new AgentRunSaga(agents, runs, quota, models, tools, transactions, clock, RUN_TIMEOUT);
+        service = new AgentRunService(runs, quota, transactions, clock);
+        toolAgent = agents.put(agent(List.of("calculator", "current_time"), 6));
+        plainAgent = agents.put(agent(List.of(), 1));
+    }
+
+    private static AgentDefinition agent(List<String> tools, int maxSteps) {
+        return new AgentDefinition(
+                new AgentId(UUID.randomUUID()), "assistant", "aip-chat-small", "be brief", tools, maxSteps, 256, 4000);
+    }
+
+    private static AgentRunRequest request(AgentDefinition agent, String content) {
+        return new AgentRunRequest(
+                new WorkspaceId(UUID.randomUUID()),
+                agent.id(),
+                new ConversationId(UUID.randomUUID()),
+                new MessageId(UUID.randomUUID()),
+                List.of(new InputMessage(MessageRole.USER, content)));
+    }
+
+    private AgentRun create(AgentRunRequest request) {
+        return saga.createAgentRun(new CreateAgentRunCommand(
+                request, new IdempotencyKey(UUID.randomUUID().toString()), Optional.empty()));
+    }
+
+    private AgentRun create(AgentDefinition agent) {
+        return create(request(agent, "what is 12 times 7?"));
+    }
+
+    private AgentRun stored(AgentRun run) {
+        return runs.findById(run.id()).orElseThrow();
+    }
+
+    private List<String> statusHistory(AgentRun run) {
+        return runs.runHistory(run.id()).stream().map(History::to).toList();
+    }
+
+    private static DownstreamFailedException failure(Downstream downstream, DownstreamFailure failure) {
+        return new DownstreamFailedException(downstream, failure, "upstream request timed out");
+    }
+
+    @Test
+    void completesRunWithoutToolsAndCapturesActualUsage() {
+        models.respond(finalAnswer("hello", new TokenUsage(100, 20)));
+
+        AgentRun run = create(request(plainAgent, "hi"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(run.output()).contains("hello");
+        assertThat(stored(run).status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(statusHistory(run)).containsExactly("QUEUED", "QUOTA_RESERVED", "IN_PROGRESS", "COMPLETED");
+        assertThat(quota.reservations).singleElement().satisfies(reservation -> {
+            assertThat(reservation.runId()).isEqualTo(run.id());
+            assertThat(reservation.requestedTokens()).isEqualTo(4000);
+            assertThat(reservation.idempotencyKey()).isEqualTo("agent-run-" + run.id());
+            assertThat(reservation.timeout()).isEqualTo(RUN_TIMEOUT);
+        });
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(100, 20));
+        assertThat(quota.released).isEmpty();
+        assertThat(tools.listCalls).hasValue(0);
+        ModelPrompt prompt = models.invocations.getFirst().prompt();
+        assertThat(prompt.model()).isEqualTo("aip-chat-small");
+        assertThat(prompt.tools()).isEmpty();
+        assertThat(prompt.maxOutputTokens()).isEqualTo(256);
+        assertThat(prompt.messages())
+                .extracting(ModelMessage::role, ModelMessage::content)
+                .containsExactly(tuple(ModelMessageRole.SYSTEM, "be brief"), tuple(ModelMessageRole.USER, "hi"));
+        AgentStep step = stored(run).steps().getFirst();
+        assertThat(step.kind()).isEqualTo(AgentStepKind.MODEL_CALL);
+        assertThat(step.status()).isEqualTo(AgentStepStatus.COMPLETED);
+        assertThat(step.model()).contains("qwen2.5:1.5b");
+        assertThat(models.invocations.getFirst().idempotencyKey())
+                .isEqualTo(step.id().toString());
+    }
+
+    @Test
+    void executesToolCallsAndReturnsResultsToModel() {
+        models.respond(toolCalls(new TokenUsage(120, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(150, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(run.output()).contains("84");
+        assertThat(stored(run).steps())
+                .extracting(AgentStep::sequence, AgentStep::kind, AgentStep::status)
+                .containsExactly(
+                        tuple(1, AgentStepKind.MODEL_CALL, AgentStepStatus.COMPLETED),
+                        tuple(2, AgentStepKind.TOOL_CALL, AgentStepStatus.COMPLETED),
+                        tuple(3, AgentStepKind.MODEL_CALL, AgentStepStatus.COMPLETED));
+        assertThat(stored(run).steps().get(1).toolName()).contains("calculator");
+        assertThat(stored(run).steps().get(1).invocationId()).isPresent();
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(270, 15));
+        assertThat(models.invocations.getFirst().prompt().tools())
+                .extracting(ModelTool::toolName)
+                .containsExactly("calculator", "current_time");
+        List<ModelMessage> second = models.invocations.get(1).prompt().messages();
+        assertThat(second).hasSize(4);
+        assertThat(second.get(2).role()).isEqualTo(ModelMessageRole.ASSISTANT);
+        assertThat(second.get(2).toolCalls()).containsExactly(CALCULATE);
+        assertThat(second.get(3).role()).isEqualTo(ModelMessageRole.TOOL);
+        assertThat(second.get(3).toolCallId()).isEqualTo("call_1");
+        assertThat(second.get(3).content()).contains("\"result\":\"84\"");
+        assertThat(tools.executions.getFirst().idempotencyKey())
+                .isEqualTo(stored(run).steps().get(1).id().toString());
+    }
+
+    @Test
+    void marksRunIncompleteAndCapturesUsageWhenMaxStepsExceeded() {
+        AgentDefinition limited = agents.put(agent(List.of("calculator"), 3));
+        models.respondAlways(toolCalls(new TokenUsage(100, 10), CALCULATE));
+        tools.respond("{\"result\":\"84\"}").respond("{\"result\":\"84\"}");
+
+        AgentRun run = create(limited);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(run.output()).isEmpty();
+        assertThat(stored(run).steps()).hasSize(3);
+        assertThat(models.invocations).hasSize(2);
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(200, 20));
+        assertThat(quota.released).isEmpty();
+        assertThat(runs.runHistory(run.id()).getLast().reason()).isEqualTo("MAX_STEPS_EXCEEDED");
+    }
+
+    @Test
+    void rejectsRunWhenQuotaIsExhausted() {
+        quota.failReserve(new DownstreamRejectedException(
+                Downstream.USAGE_SERVICE, "QUOTA_EXCEEDED", 429, "workspace quota exceeded"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.REJECTED);
+        assertThat(run.error()).hasValueSatisfying(error -> {
+            assertThat(error.code()).isEqualTo("QUOTA_EXCEEDED");
+            assertThat(error.message()).isEqualTo("workspace quota exceeded");
+        });
+        assertThat(run.reservationId()).isEmpty();
+        assertThat(models.invocations).isEmpty();
+        assertThat(quota.released).isEmpty();
+        assertThat(statusHistory(run)).containsExactly("QUEUED", "REJECTED");
+    }
+
+    @Test
+    void failsRunWhenUnexpectedQuotaRejectionArrives() {
+        quota.failReserve(new DownstreamRejectedException(
+                Downstream.USAGE_SERVICE, "INVALID_REQUEST", 400, "request does not match the API contract"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_UNAVAILABLE"));
+    }
+
+    @Test
+    void failsRunWithoutCompensationWhenReservationTimesOut() {
+        quota.failReserve(failure(Downstream.USAGE_SERVICE, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_TIMEOUT"));
+        assertThat(quota.released).isEmpty();
+        assertThat(statusHistory(run)).containsExactly("QUEUED", "FAILED");
+    }
+
+    @Test
+    void marksOutcomeUnknownAndKeepsReservationWhenModelCallTimesOut() {
+        models.fail(failure(Downstream.LLM_GATEWAY, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.OUTCOME_UNKNOWN);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_TIMEOUT"));
+        assertThat(run.completedAt()).isEmpty();
+        assertThat(stored(run).steps()).singleElement().satisfies(step -> {
+            assertThat(step.status()).isEqualTo(AgentStepStatus.TIMED_OUT);
+            assertThat(step.error())
+                    .hasValueSatisfying(e -> assertThat(e.code()).isEqualTo("UPSTREAM_TIMEOUT"));
+        });
+        assertThat(models.invocations).hasSize(1);
+        assertThat(quota.released).isEmpty();
+        assertThat(quota.captured).isEmpty();
+    }
+
+    @Test
+    void marksOutcomeUnknownWhenModelResponseIsLost() {
+        models.fail(new DownstreamFailedException(
+                Downstream.LLM_GATEWAY, DownstreamFailure.NO_RESPONSE, "upstream connection closed without response"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.OUTCOME_UNKNOWN);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_UNAVAILABLE"));
+        assertThat(stored(run).steps().getFirst().status()).isEqualTo(AgentStepStatus.FAILED);
+        assertThat(quota.released).isEmpty();
+    }
+
+    @Test
+    void failsRunAndReleasesReservationWhenModelGatewayRespondsWithError() {
+        models.fail(new DownstreamFailedException(
+                Downstream.LLM_GATEWAY, DownstreamFailure.ERROR_RESPONSE, "upstream responded with status 502"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error()).hasValueSatisfying(error -> {
+            assertThat(error.code()).isEqualTo("UPSTREAM_UNAVAILABLE");
+            assertThat(error.message()).doesNotContain("llm-gateway");
+        });
+        assertThat(stored(run).steps().getFirst().status()).isEqualTo(AgentStepStatus.FAILED);
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+        assertThat(quota.captured).isEmpty();
+    }
+
+    @Test
+    void failsRunAndReleasesReservationWhenToolExecutionFails() {
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE));
+        tools.fail(new DownstreamFailedException(
+                Downstream.TOOL_RUNTIME, DownstreamFailure.ERROR_RESPONSE, "upstream responded with status 502"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_UNAVAILABLE"));
+        assertThat(stored(run).steps().get(1).status()).isEqualTo(AgentStepStatus.FAILED);
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+    }
+
+    @Test
+    void failsRunWithTimeoutWhenToolExecutionTimesOut() {
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE));
+        tools.fail(failure(Downstream.TOOL_RUNTIME, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("UPSTREAM_TIMEOUT"));
+        assertThat(stored(run).steps().get(1).status()).isEqualTo(AgentStepStatus.TIMED_OUT);
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+    }
+
+    @Test
+    void returnsToolRejectionToModelAndContinues() {
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("cannot compute", new TokenUsage(120, 5)));
+        tools.fail(new DownstreamRejectedException(
+                Downstream.TOOL_RUNTIME, "INVALID_TOOL_INPUT", 422, "expression: division by zero"));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(stored(run).steps().get(1).status()).isEqualTo(AgentStepStatus.FAILED);
+        assertThat(stored(run).steps().get(1).error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("INVALID_TOOL_INPUT"));
+        ModelMessage toolMessage = models.invocations.get(1).prompt().messages().getLast();
+        assertThat(toolMessage.role()).isEqualTo(ModelMessageRole.TOOL);
+        assertThat(toolMessage.content()).isEqualTo("tool error INVALID_TOOL_INPUT: expression: division by zero");
+    }
+
+    @Test
+    void refusesToolOutsideAgentDefinitionWithoutCallingToolRuntime() {
+        ToolCall search = new ToolCall("call_9", "knowledge_search", Map.of("query", "quota"));
+        models.respond(toolCalls(new TokenUsage(100, 10), search)).respond(finalAnswer("ok", new TokenUsage(1, 1)));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).isEmpty();
+        assertThat(stored(run).steps().get(1).error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo("TOOL_NOT_FOUND"));
+    }
+
+    @Test
+    void failsRunAndReleasesWhenToolListIsUnavailable() {
+        tools.failList(failure(Downstream.TOOL_RUNTIME, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(statusHistory(run)).containsExactly("QUEUED", "QUOTA_RESERVED", "FAILED");
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+        assertThat(models.invocations).isEmpty();
+    }
+
+    @Test
+    void failsRunWhenDeadlineExpiresBetweenSteps() {
+        models.respondAfter(
+                () -> clock.advance(RUN_TIMEOUT.plusSeconds(1)), toolCalls(new TokenUsage(100, 10), CALCULATE));
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error()).hasValueSatisfying(error -> {
+            assertThat(error.code()).isEqualTo("UPSTREAM_TIMEOUT");
+            assertThat(error.message()).isEqualTo("agent run deadline exceeded");
+        });
+        assertThat(tools.executions).isEmpty();
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+    }
+
+    @Test
+    void passesRemainingRunTimeAsCallTimeout() {
+        models.respondAfter(() -> clock.advance(Duration.ofSeconds(8)), toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(1, 1)));
+        tools.respond("{}");
+
+        create(toolAgent);
+
+        assertThat(models.invocations.getFirst().timeout()).isEqualTo(RUN_TIMEOUT);
+        assertThat(tools.executions.getFirst().timeout()).isEqualTo(Duration.ofSeconds(12));
+        assertThat(models.invocations.get(1).timeout()).isEqualTo(Duration.ofSeconds(12));
+    }
+
+    @Test
+    void cancellationDuringModelCallStopsRunWithoutCapture() {
+        AtomicReference<AgentRun> cancelled = new AtomicReference<>();
+        models.respondAfter(
+                () -> {
+                    AgentRunId runId =
+                            runs.findByIdempotencyKey(currentKey).orElseThrow().id();
+                    cancelled.set(service.cancelAgentRun(runId, Optional.empty()));
+                },
+                toolCalls(new TokenUsage(100, 10), CALCULATE));
+
+        AgentRun run =
+                saga.createAgentRun(new CreateAgentRunCommand(request(toolAgent, "q"), currentKey, Optional.empty()));
+
+        assertThat(cancelled.get().status()).isEqualTo(AgentRunStatus.CANCELLED);
+        assertThat(run.status()).isEqualTo(AgentRunStatus.CANCELLED);
+        assertThat(stored(run).status()).isEqualTo(AgentRunStatus.CANCELLED);
+        assertThat(stored(run).steps())
+                .singleElement()
+                .satisfies(step -> assertThat(step.status()).isEqualTo(AgentStepStatus.COMPLETED));
+        assertThat(tools.executions).isEmpty();
+        assertThat(models.invocations).hasSize(1);
+        assertThat(quota.released).containsExactly(run.reservationId().orElseThrow());
+        assertThat(quota.captured).isEmpty();
+    }
+
+    @Test
+    void cancellationDuringReservationReleasesUnsavedReservation() {
+        quota.beforeReserveReturns(() -> service.cancelAgentRun(
+                runs.findByIdempotencyKey(currentKey).orElseThrow().id(), Optional.empty()));
+
+        AgentRun run =
+                saga.createAgentRun(new CreateAgentRunCommand(request(toolAgent, "q"), currentKey, Optional.empty()));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.CANCELLED);
+        assertThat(run.reservationId()).isEmpty();
+        assertThat(quota.released).containsExactly(quota.reservations.getFirst().reservationId());
+        assertThat(models.invocations).isEmpty();
+    }
+
+    @Test
+    void replaysFinishedRunForSameKeyAndBody() {
+        models.respond(finalAnswer("hello", new TokenUsage(10, 2)));
+        AgentRunRequest request = request(plainAgent, "hi");
+        CreateAgentRunCommand command =
+                new CreateAgentRunCommand(request, new IdempotencyKey("same-key"), Optional.empty());
+
+        AgentRun first = saga.createAgentRun(command);
+        AgentRun second = saga.createAgentRun(command);
+
+        assertThat(second.id()).isEqualTo(first.id());
+        assertThat(second.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(models.invocations).hasSize(1);
+        assertThat(runs.runCount()).isEqualTo(1);
+        assertThatThrownBy(() -> saga.createAgentRun(new CreateAgentRunCommand(
+                        request(plainAgent, "other"), new IdempotencyKey("same-key"), Optional.empty())))
+                .isInstanceOf(IdempotencyKeyReusedException.class);
+    }
+
+    @Test
+    void rejectsSameKeyWhileRunIsInProgress() {
+        AgentRunRequest request = request(plainAgent, "hi");
+        IdempotencyKey key = new IdempotencyKey("busy-key");
+        runs.add(AgentRun.queue(AgentRunId.newId(), request, key, T0), "createAgentRun");
+
+        assertThatThrownBy(() -> saga.createAgentRun(new CreateAgentRunCommand(request, key, Optional.empty())))
+                .isInstanceOf(IdempotencyRequestInProgressException.class);
+    }
+
+    @Test
+    void rejectsUnknownAgentWithoutCreatingRun() {
+        AgentDefinition unknown = agent(List.of(), 1);
+
+        assertThatThrownBy(() -> create(unknown)).isInstanceOf(AgentNotFoundException.class);
+        assertThat(runs.runCount()).isZero();
+        assertThat(quota.reservations).isEmpty();
+    }
+
+    @Test
+    void completesRunEvenWhenCaptureFails() {
+        models.respond(finalAnswer("hello", new TokenUsage(10, 2)));
+        quota.failCapture(failure(Downstream.USAGE_SERVICE, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(plainAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(stored(run).status()).isEqualTo(AgentRunStatus.COMPLETED);
+    }
+
+    @Test
+    void failsRunAndReleasesWhenUnexpectedErrorOccurs() {
+        models.fail(new IllegalStateException("broken"));
+
+        assertThatThrownBy(() -> create(toolAgent)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(quota.reservations).singleElement().satisfies(reservation -> {
+            AgentRun failed = runs.findById(reservation.runId()).orElseThrow();
+            assertThat(failed.status()).isEqualTo(AgentRunStatus.FAILED);
+            assertThat(failed.error())
+                    .hasValueSatisfying(e -> assertThat(e.code()).isEqualTo("INTERNAL_ERROR"));
+            assertThat(quota.released).containsExactly(reservation.reservationId());
+        });
+    }
+}
