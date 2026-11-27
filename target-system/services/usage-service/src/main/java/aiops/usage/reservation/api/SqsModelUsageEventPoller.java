@@ -60,7 +60,9 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
     private final Counter consumed;
     private final Object monitor = new Object();
     private volatile boolean running;
-    private Thread worker;
+    /** 현재 작업 스레드. 정지·재시작 시 교체 → 이전 스레드는 자기 참조 불일치로 루프 종료 (작업 스레드 중복 방지). */
+    private volatile Thread worker;
+
     private String queueUrl;
 
     public SqsModelUsageEventPoller(
@@ -110,6 +112,7 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
             }
             running = false;
             current = worker;
+            worker = null;
             monitor.notifyAll(); // 재시도 대기 즉시 해제
         }
         try {
@@ -137,7 +140,7 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
     }
 
     private void pollLoop() {
-        while (running) {
+        while (isCurrentWorker()) {
             try {
                 pollOnce();
             } catch (RuntimeException e) {
@@ -197,16 +200,22 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
         return queueUrl;
     }
 
+    private boolean isCurrentWorker() {
+        return running && worker == Thread.currentThread();
+    }
+
     private void pauseBeforeRetry() {
         synchronized (monitor) {
-            if (!running) {
+            if (!isCurrentWorker()) {
                 return;
             }
             try {
                 monitor.wait(Math.max(1, settings.retryBackoff().toMillis()));
             } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                running = false;
+                Thread.currentThread().interrupt(); // 대기 중 인터럽트: 이 작업 스레드만 종료
+                if (worker == Thread.currentThread()) {
+                    running = false;
+                }
             }
         }
     }
