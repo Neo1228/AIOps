@@ -20,4 +20,17 @@ public final class ContractEnumAssertions {
                 javaValues,
                 () -> enumType.getSimpleName() + " must match " + contractFile + "#/components/schemas/" + schemaName);
     }
+
+    /** 스키마 속성에 인라인 정의된 enum과 Java enum의 순서·구성 일치 검증. */
+    public static void assertPropertyEnumMatchesContract(
+            Class<? extends Enum<?>> enumType, String contractFile, String schemaName, String propertyName) {
+        List<String> javaValues =
+                Arrays.stream(enumType.getEnumConstants()).map(Enum::name).toList();
+        List<String> contractValues = ContractSchemas.load(contractFile).propertyEnumValues(schemaName, propertyName);
+        assertEquals(
+                contractValues,
+                javaValues,
+                () -> enumType.getSimpleName() + " must match " + contractFile + "#/components/schemas/" + schemaName
+                        + "/properties/" + propertyName);
+    }
 }

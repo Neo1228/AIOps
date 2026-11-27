@@ -43,6 +43,18 @@ public final class ContractSchemas {
         return values.stream().map(String::valueOf).toList();
     }
 
+    /** 스키마 schemaName의 속성 propertyName에 인라인 정의된 문자열 enum 값 목록. */
+    public List<String> propertyEnumValues(String schemaName, String propertyName) {
+        Object schema = schemas.get(schemaName);
+        if (schema instanceof Map<?, ?> map
+                && map.get("properties") instanceof Map<?, ?> properties
+                && properties.get(propertyName) instanceof Map<?, ?> property
+                && property.get("enum") instanceof List<?> values) {
+            return values.stream().map(String::valueOf).toList();
+        }
+        throw new IllegalArgumentException("enum property not found: " + schemaName + "." + propertyName);
+    }
+
     static Path locate(Path start, String fileName) {
         for (Path dir = start; dir != null; dir = dir.getParent()) {
             Path candidate = dir.resolve(HTTP_CONTRACTS).resolve(fileName);
