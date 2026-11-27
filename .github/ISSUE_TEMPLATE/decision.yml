@@ -12,27 +12,39 @@ body:
     id: problem
     attributes:
       label: 문제
-      description: 발생 조건과 영향
+      description: 발생 조건, 영향 범위, 관련 작업 ID·이슈
     validations:
       required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 현재 구조
+      description: 결정 대상이 놓인 구성과 흐름 (Mermaid)
+      value: |
+        ```mermaid
+        flowchart LR
+            A[구성 요소] --> B[결정 대상]
+        ```
   - type: textarea
     id: ladder
     attributes:
       label: 단계 검토
       description: 현재 단계, 하위·대체 기술과 가정 시나리오, 상향 조건 (`docs/guides/tech-adoption.md` 기술 단계표)
-      placeholder: |
+      value: |
         | 단계 | 기술 | 가정 시나리오 | 한계·상향 조건 |
         | --- | --- | --- | --- |
+        | | | | |
     validations:
       required: true
   - type: textarea
     id: candidates
     attributes:
       label: 후보 비교
-      description: '"도입하지 않음"과 "기존 구조 개선" 포함'
-      placeholder: |
-        | 후보 | 장점 | 단점 | 측정 결과 |
-        | --- | --- | --- | --- |
+      description: '"도입하지 않음"과 "기존 구조 개선" 포함. 외부 사례 출처 기재'
+      value: |
+        | 후보 | 장점 | 단점 | 측정 결과 | 외부 사례 |
+        | --- | --- | --- | --- | --- |
+        | | | | | |
     validations:
       required: true
   - type: textarea
@@ -40,6 +52,11 @@ body:
     attributes:
       label: 측정 계획·근거
       description: 실험 조건, 지표, 원시 데이터 경로
+  - type: textarea
+    id: consequence
+    attributes:
+      label: 결정 시 영향
+      description: 계약·DB·설정·운영 변경, 되돌리기 비용
   - type: input
     id: adr
     attributes:
