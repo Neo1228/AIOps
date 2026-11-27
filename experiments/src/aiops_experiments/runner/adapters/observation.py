@@ -20,8 +20,8 @@ from typing import Any
 
 import httpx
 
-from aiops_experiments.loadgen.adapters.manifest import write_manifest
 from aiops_experiments.loadgen.application.generator import LoadGenerator
+from aiops_experiments.run_manifest import write_manifest
 
 # target-system.md §1 포트. llm-provider는 Prometheus 엔드포인트 없음
 PROMETHEUS_TARGETS = {

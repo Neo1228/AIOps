@@ -57,3 +57,19 @@ def test_schedule_rejects_gap_between_windows() -> None:
 def test_schedule_rejects_non_positive_rps() -> None:
     with pytest.raises(ValueError):
         LoadSchedule.from_durations(0.0, [10])
+
+
+def test_uniform_splits_total_into_fixed_length_windows_with_short_tail() -> None:
+    schedule = LoadSchedule.uniform(1.0, 25.0, 10.0)
+
+    assert [(w.window_id, w.start_seconds, w.end_seconds) for w in schedule.windows] == [
+        ("w1", 0.0, 10.0),
+        ("w2", 10.0, 20.0),
+        ("w3", 20.0, 25.0),
+    ]
+
+
+@pytest.mark.parametrize(("total", "window"), [(0.0, 10.0), (10.0, 0.0)])
+def test_uniform_rejects_non_positive_lengths(total: float, window: float) -> None:
+    with pytest.raises(ValueError):
+        LoadSchedule.uniform(1.0, total, window)

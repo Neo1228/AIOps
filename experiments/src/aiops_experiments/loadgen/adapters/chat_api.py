@@ -18,6 +18,8 @@ UNKNOWN_AGENT_ID = "00000000-0000-4000-8000-0000000001ff"
 # chat-api → agent-orchestrator read timeout(25초, infra/README.md SSM 표)보다 긴 값
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_CONVERSATION_COUNT = 8
+# 연결 수 상한 없음: 연결 풀 대기가 열린 루프 발사를 막는 상황(coordinated omission) 방지
+CONNECTION_LIMITS = httpx.Limits(max_connections=None, max_keepalive_connections=20)
 
 
 class ChatApiError(RuntimeError):
@@ -79,7 +81,7 @@ class ChatApiMessageSender:
             )
         except httpx.TimeoutException:
             return SendResult(None, CLIENT_TIMEOUT, request_id)
-        except httpx.TransportError:
+        except httpx.HTTPError:  # 전송 오류·응답 해석 오류
             return SendResult(None, CLIENT_TRANSPORT_ERROR, request_id)
         return SendResult(
             response.status_code,

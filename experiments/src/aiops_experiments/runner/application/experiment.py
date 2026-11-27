@@ -1,8 +1,9 @@
 """단계별 실험 실행: baseline → inject → hold → remove → recover.
 
-- 부하는 전체 단계에 걸쳐 열린 루프로 실행, 단계 i = 관측 구간 w{i+1}
-- 단계 경계마다 관측 스냅숏, 주입·해제·확인 사건은 정답 기록 한정 (AGENTS.md R4)
-- 주입 해제 보장: 주입 시도 시점부터 정리 대상 등록, `finally`에서 미해제 주입 해제·확인.
+- 부하는 전체 단계에 걸쳐 열린 루프로 실행. 관측 구간은 단계와 무관한 고정 길이
+- 관측 스냅숏은 구간 경계(고정 주기)마다, 주입·해제·확인 사건과 단계 시각은 정답 기록 한정 (AGENTS.md R4)
+- 부하 작업 실패 시 즉시 중단(단계 진행 중 부하 없는 관측 방지)
+- 주입 해제 보장: 주입 시도 시점부터 정리 대상 등록, `finally`에서 단계 진행 중단 후 미해제 주입 해제·확인.
   SIGINT·SIGTERM은 실행 작업 취소로 변환 → 같은 `finally` 경로. 강제 종료(SIGKILL)는 주입 TTL 만료로 해제 (R6)
 """
 
@@ -17,8 +18,9 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 from aiops_experiments.loadgen.application.generator import Clock, LoadGenerator, SystemClock, sleep_until
-from aiops_experiments.loadgen.domain.schedule import window_id
 from aiops_experiments.runner.domain.scenario import Phase, PhaseName, Scenario
+
+_PHASE_ACTION, _SNAPSHOT_ACTION = 0, 1  # 같은 시각이면 단계 동작 먼저(주입 시각 지연 방지)
 
 HANDLED_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
@@ -109,18 +111,17 @@ class ExperimentRunner:
         start = self._clock.monotonic() + self._lead_seconds
         started_at = self._clock.utc_now()
         load_task: asyncio.Task[None] | None = None
+        timeline_task: asyncio.Task[None] | None = None
         try:
             await sleep_until(self._clock, start)
             started_at = self._clock.utc_now()
             self._truth.update(started_at=started_at.isoformat(timespec="milliseconds"))
             load_task = asyncio.create_task(self._load.run(start))
-            for index, phase in enumerate(self._scenario.phases):
-                await sleep_until(self._clock, start + self._scenario.phase_start_seconds(phase.name))
-                await self._enter_phase(index, phase)
-            await sleep_until(self._clock, start + self._load.schedule.duration_seconds)
-            await self._snapshot(len(self._scenario.phases))
-            self._truth.record("load_drain_started")
-            await load_task
+            timeline_task = asyncio.create_task(self._run_timeline(start))
+            await asyncio.wait({load_task, timeline_task}, return_when=asyncio.FIRST_EXCEPTION)
+            for child in (timeline_task, load_task):
+                if child.done() and (failure := child.exception()) is not None:
+                    raise failure
             status = ExperimentStatus.COMPLETED
         except asyncio.CancelledError:
             task.uncancel()
@@ -129,11 +130,15 @@ class ExperimentRunner:
             error = f"{type(exc).__name__}: {exc}"
         finally:
             self._accepting_signals = False  # 정리 중 신호의 정리 작업 취소 방지
+            if timeline_task is not None and not timeline_task.done():
+                timeline_task.cancel()  # 정리 뒤 주입 재적용 방지: 단계 진행 먼저 중단
+                await asyncio.gather(timeline_task, return_exceptions=True)
             if error:
                 self._truth.record("run_aborted", status=status.value, error=error)
             cleanup_verified = await self._cleanup()
-            if load_task is not None and not load_task.done():
-                load_task.cancel()
+            if load_task is not None:
+                if not load_task.done():
+                    load_task.cancel()
                 await asyncio.gather(load_task, return_exceptions=True)
             ended_at = self._clock.utc_now()
             observation = await self._finalize_collectors(started_at, ended_at)
@@ -149,9 +154,25 @@ class ExperimentRunner:
             )
         return ExperimentOutcome(status, started_at, ended_at, cleanup_verified, error)
 
-    async def _enter_phase(self, index: int, phase: Phase) -> None:
-        await self._snapshot(index)
-        self._truth.record("phase_started", phase=phase.name.value, window=window_id(index))
+    async def _run_timeline(self, start: float) -> None:
+        schedule = self._load.schedule
+        boundaries = [window.start_seconds for window in schedule.windows] + [schedule.duration_seconds]
+        actions: list[tuple[float, int, int]] = [
+            (self._scenario.phase_start_seconds(phase.name), _PHASE_ACTION, index)
+            for index, phase in enumerate(self._scenario.phases)
+        ]
+        actions += [(offset, _SNAPSHOT_ACTION, boundary) for boundary, offset in enumerate(boundaries)]
+        for offset, action, index in sorted(actions):
+            await sleep_until(self._clock, start + offset)
+            if action == _PHASE_ACTION:
+                await self._enter_phase(self._scenario.phases[index], offset)
+            else:
+                await self._snapshot(index)
+        self._truth.record("load_drain_started")
+
+    async def _enter_phase(self, phase: Phase, offset: float) -> None:
+        window = self._load.schedule.window_at(offset).window_id
+        self._truth.record("phase_started", phase=phase.name.value, offset_seconds=offset, window=window)
         match phase.name:
             case PhaseName.INJECT:
                 ttl = self._scenario.injection_ttl_seconds()

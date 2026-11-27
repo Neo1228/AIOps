@@ -2,7 +2,8 @@
 
 - 요청 i의 예약 발사 시각: 시작 + i / rps. 이전 요청의 응답 대기와 무관 (동시 요청 수 상한 없음).
   닫힌 루프(동시성 고정)는 대상 지연 증가 시 발사 속도가 함께 줄어 장애 증상을 가림 (coordinated omission)
-- 구간 id: 순서 기반 중립 이름 `w1..wN`. 구간과 실험 단계의 대응은 정답 파일 한정 (AGENTS.md R4)
+- 구간: 고정 길이 시간 구간, id는 순서 기반 중립 이름 `w1..wN`. 실험 단계와 무관한 경계 →
+  관측 데이터에서 주입 시작·종료 시각 추론 불가. 단계와 구간의 대응은 정답 파일 한정 (AGENTS.md R4)
 """
 
 from __future__ import annotations
@@ -58,6 +59,18 @@ class LoadSchedule:
             windows.append(Window(window_id(index), start, start + duration))
             start += duration
         return cls(rps, tuple(windows))
+
+    @classmethod
+    def uniform(cls, rps: float, total_seconds: float, window_seconds: float) -> LoadSchedule:
+        """고정 길이 구간 분할. 마지막 구간만 짧을 수 있음."""
+        if window_seconds <= 0:
+            raise ValueError("window_seconds must be > 0")
+        if total_seconds <= 0:
+            raise ValueError("total_seconds must be > 0")
+        durations: list[float] = []
+        while (start := len(durations) * window_seconds) < total_seconds - _EPSILON:
+            durations.append(min(window_seconds, total_seconds - start))
+        return cls.from_durations(rps, durations)
 
     @property
     def duration_seconds(self) -> float:

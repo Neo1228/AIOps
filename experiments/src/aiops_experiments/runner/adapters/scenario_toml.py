@@ -8,6 +8,7 @@ from typing import Any
 
 from aiops_experiments.runner.domain.scenario import (
     DEFAULT_TTL_MARGIN_SECONDS,
+    DEFAULT_WINDOW_SECONDS,
     ExpectedRootCause,
     Injection,
     LoadProfile,
@@ -19,12 +20,17 @@ from aiops_experiments.runner.domain.scenario import (
 
 
 def load_scenario(path: Path) -> Scenario:
-    with path.open("rb") as file:
-        document = tomllib.load(file)
+    try:
+        with path.open("rb") as file:
+            document = tomllib.load(file)
+    except tomllib.TOMLDecodeError as exc:
+        raise ScenarioError(f"{path}: invalid TOML: {exc}") from exc
     try:
         return parse_scenario(document)
-    except (KeyError, TypeError) as exc:
-        raise ScenarioError(f"{path}: missing or malformed field {exc}") from exc
+    except ScenarioError as exc:
+        raise ScenarioError(f"{path}: {exc}") from exc
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ScenarioError(f"{path}: missing or malformed field {exc!r}") from exc
 
 
 def parse_scenario(document: dict[str, Any]) -> Scenario:
@@ -45,6 +51,7 @@ def parse_scenario(document: dict[str, Any]) -> Scenario:
             rps=float(load["rps"]),
             seed=int(load["seed"]),
             invalid_ratio=float(load.get("invalid_ratio", 0.0)),
+            window_seconds=float(load.get("window_seconds", DEFAULT_WINDOW_SECONDS)),
         ),
         expected_root_cause=ExpectedRootCause(str(cause["service"]), str(cause["description"])),
         ttl_margin_seconds=int(document.get("ttl_margin_seconds", DEFAULT_TTL_MARGIN_SECONDS)),

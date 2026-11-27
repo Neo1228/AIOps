@@ -41,13 +41,13 @@ def test_parse_scenario_reads_phases_load_and_injections() -> None:
     assert dict(scenario.injections[0].params) == {"latency_ms": 15000}
 
 
-def test_window_phases_map_neutral_windows_to_phase_order() -> None:
+def test_window_phases_list_phases_overlapping_fixed_length_windows() -> None:
     assert _parse().window_phases() == {
-        "w1": "baseline",
-        "w2": "inject",
-        "w3": "hold",
-        "w4": "remove",
-        "w5": "recover",
+        "w1": ["baseline"],
+        "w2": ["inject", "hold"],
+        "w3": ["hold"],
+        "w4": ["hold", "remove"],
+        "w5": ["recover"],
     }
 
 
@@ -58,14 +58,21 @@ def test_injection_ttl_covers_inject_and_hold_plus_margin() -> None:
     assert scenario.phase_start_seconds(PhaseName.REMOVE) == 35
 
 
-def test_load_schedule_windows_follow_phase_durations() -> None:
-    schedule = _parse().load_schedule()
+def test_load_schedule_uses_fixed_length_windows_independent_of_phases() -> None:
+    schedule = _parse(SCENARIO.replace("seed = 7", "seed = 7\nwindow_seconds = 15")).load_schedule()
 
-    assert [(w.window_id, w.start_seconds, w.end_seconds) for w in schedule.windows][:2] == [
-        ("w1", 0.0, 10.0),
-        ("w2", 10.0, 15.0),
+    assert [(w.window_id, w.start_seconds, w.end_seconds) for w in schedule.windows] == [
+        ("w1", 0.0, 15.0),
+        ("w2", 15.0, 30.0),
+        ("w3", 30.0, 45.0),
+        ("w4", 45.0, 50.0),
     ]
     assert schedule.rps == 2.0
+
+
+def test_scenario_rejects_id_outside_scenario_range() -> None:
+    with pytest.raises(ScenarioError):
+        _parse(SCENARIO.replace('id = "S99"', 'id = "baseline"'))
 
 
 def test_with_overrides_replaces_all_phase_durations_and_rps() -> None:

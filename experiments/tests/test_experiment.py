@@ -35,6 +35,8 @@ from aiops_experiments.runner.domain.scenario import (
 )
 
 PHASE_SECONDS = 0.2
+WINDOW_SECONDS = 0.1
+HOLD_BOUNDARY = 5  # 0.5초: hold(0.4~0.6초) 도중
 GROUND_TRUTH_TERMS = re.compile(
     r"S06|\b(baseline|inject|hold|remove|recover)\b|provider\.latency|admin/faults"
 )
@@ -46,13 +48,27 @@ def _scenario() -> Scenario:
         title="provider slow",
         phases=tuple(Phase(name, PHASE_SECONDS) for name in PhaseName),
         injections=(Injection("provider.latency", {"latency_ms": 15000}),),
-        load=LoadProfile(rps=20.0, seed=3),
+        load=LoadProfile(rps=20.0, seed=3, window_seconds=WINDOW_SECONDS),
         expected_root_cause=ExpectedRootCause("llm-provider", "slow upstream"),
     )
 
 
 class InstantSender:
     async def send(self, payload: MessagePayload) -> SendResult:
+        return SendResult(201, None, "req")
+
+
+class FailingSender:
+    """n번째 송신부터 예외. 부하 작업 실패 경로 확인용."""
+
+    def __init__(self, fail_from: int) -> None:
+        self.fail_from = fail_from
+        self.calls = 0
+
+    async def send(self, payload: MessagePayload) -> SendResult:
+        self.calls += 1
+        if self.calls >= self.fail_from:
+            raise RuntimeError("sender broke")
         return SendResult(201, None, "req")
 
 
@@ -76,7 +92,10 @@ class BoundaryFileCollector:
 
 
 def _run(
-    tmp_path: Path, server: FaultAdminServer, on_boundary: Mapping[int, Any] | None = None
+    tmp_path: Path,
+    server: FaultAdminServer,
+    on_boundary: Mapping[int, Any] | None = None,
+    sender: Any = None,
 ) -> tuple[ExperimentOutcome, Path, dict[str, Any], BoundaryFileCollector]:
     scenario = _scenario()
     run_dir = tmp_path / "runs" / "r-20261127-0001"
@@ -88,7 +107,7 @@ def _run(
         mix = MessageMix(scenario.load.seed)
         async with httpx.AsyncClient(base_url=server.url) as client:
             with JsonlRecordSink(run_dir / LOAD_FILE_NAME) as sink:
-                generator = LoadGenerator(scenario.load_schedule(), mix, InstantSender(), sink)
+                generator = LoadGenerator(scenario.load_schedule(), mix, sender or InstantSender(), sink)
                 runner = ExperimentRunner(
                     scenario,
                     generator,
@@ -112,7 +131,7 @@ def test_run_executes_phases_and_removes_injection(tmp_path: Path, fault_admin: 
     outcome, run_dir, truth, collector = _run(tmp_path, fault_admin)
 
     assert outcome.status is ExperimentStatus.COMPLETED and outcome.cleanup_verified
-    assert collector.boundaries == [0, 1, 2, 3, 4, 5]
+    assert collector.boundaries == list(range(11))
     put = fault_admin.requests[0]
     assert put == ("PUT", {"latency_ms": 15000, "ttl_seconds": 31})
     assert fault_admin.methods().count("DELETE") == 1 and not fault_admin.active()
@@ -121,7 +140,7 @@ def test_run_executes_phases_and_removes_injection(tmp_path: Path, fault_admin: 
     ]
     assert _events(truth).index("injection_applied") < _events(truth).index("injection_removed")
     windows = [json.loads(line)["window"] for line in (run_dir / LOAD_FILE_NAME).read_text().splitlines()]
-    assert sorted(set(windows)) == ["w1", "w2", "w3", "w4", "w5"]
+    assert set(windows) == {f"w{i}" for i in range(1, 11)}
     assert truth["status"] == "completed" and truth["load_record_count"] == len(windows)
 
 
@@ -134,6 +153,23 @@ def test_observation_files_exclude_ground_truth_terms(tmp_path: Path, fault_admi
         assert not GROUND_TRUTH_TERMS.search(path.read_text()), path
     assert GROUND_TRUTH_TERMS.search(json.dumps(truth))
     assert any("injection_applied" in line for line in truth["runner_log"])
+    windows = json.loads((run_dir / "run.json").read_text())["windows"]
+    durations = {
+        round((datetime.fromisoformat(w["end"]) - datetime.fromisoformat(w["start"])).total_seconds(), 3)
+        for w in windows
+    }
+    assert len(windows) == 10 and durations == {WINDOW_SECONDS}
+
+
+def test_run_aborts_and_removes_injection_when_load_fails(
+    tmp_path: Path, fault_admin: FaultAdminServer
+) -> None:
+    outcome, _, truth, collector = _run(tmp_path, fault_admin, sender=FailingSender(fail_from=8))
+
+    assert outcome.status is ExperimentStatus.FAILED and "sender broke" in (outcome.error or "")
+    assert outcome.cleanup_verified and not fault_admin.active()
+    assert collector.boundaries[-1] < 10
+    assert truth["status"] == "failed"
 
 
 def test_run_removes_injection_when_runner_fails_during_hold(
@@ -142,7 +178,7 @@ def test_run_removes_injection_when_runner_fails_during_hold(
     def fail() -> None:
         raise RuntimeError("collector broke")
 
-    outcome, _, truth, _ = _run(tmp_path, fault_admin, {2: fail})
+    outcome, _, truth, _ = _run(tmp_path, fault_admin, {HOLD_BOUNDARY: fail})
 
     assert outcome.status is ExperimentStatus.FAILED and "collector broke" in (outcome.error or "")
     assert outcome.cleanup_verified
@@ -154,13 +190,13 @@ def test_run_removes_injection_when_terminated_by_signal(
     tmp_path: Path, fault_admin: FaultAdminServer
 ) -> None:
     outcome, _, truth, collector = _run(
-        tmp_path, fault_admin, {2: lambda: os.kill(os.getpid(), signal.SIGTERM)}
+        tmp_path, fault_admin, {HOLD_BOUNDARY: lambda: os.kill(os.getpid(), signal.SIGTERM)}
     )
 
     assert outcome.status is ExperimentStatus.CANCELLED and "SIGTERM" in (outcome.error or "")
     assert outcome.cleanup_verified and not fault_admin.active()
     assert "DELETE" in fault_admin.methods()
-    assert collector.boundaries == [0, 1, 2]
+    assert collector.boundaries == list(range(HOLD_BOUNDARY + 1))
     assert truth["status"] == "cancelled"
     assert signal.getsignal(signal.SIGTERM) == signal.SIG_DFL
 

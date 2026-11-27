@@ -9,10 +9,12 @@ import argparse
 import asyncio
 import sys
 from pathlib import Path
+from typing import Any
 
 import httpx
 
 from aiops_experiments.loadgen.adapters.chat_api import (
+    CONNECTION_LIMITS,
     DEFAULT_AGENT_ID,
     DEFAULT_TIMEOUT_SECONDS,
     DEFAULT_WORKSPACE_ID,
@@ -63,35 +65,46 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def ground_truth_header(
+    scenario: Scenario, scenario_path: Path, run_id: str, run_dir: Path
+) -> dict[str, Any]:
+    """정답 파일 초기 내용: 시나리오, 주입 조건, 단계 계획 시각, 구간별 겹치는 단계."""
+    return {
+        "run_id": run_id,
+        "scenario_id": scenario.scenario_id,
+        "title": scenario.title,
+        "scenario_file": str(scenario_path),
+        "expected_root_cause": vars(scenario.expected_root_cause),
+        "injections": [
+            {
+                "mechanism": i.mechanism,
+                "params": dict(i.params),
+                "ttl_seconds": scenario.injection_ttl_seconds(),
+            }
+            for i in scenario.injections
+        ],
+        "load": vars(scenario.load),
+        "phases": [
+            {
+                "phase": phase.name.value,
+                "start_offset_seconds": scenario.phase_start_seconds(phase.name),
+                "duration_seconds": phase.duration_seconds,
+            }
+            for phase in scenario.phases
+        ],
+        "window_phases": scenario.window_phases(),
+        "observation_dir": str(run_dir),
+        "status": "running",
+    }
+
+
 async def execute(
     args: argparse.Namespace, scenario: Scenario, scenario_path: Path
 ) -> tuple[str, ExperimentOutcome]:
     run_id, run_dir = allocate_run_dir(args.runs_dir)
     truth = GroundTruthFile(
         args.ground_truth_dir / f"{run_id}.json",
-        {
-            "run_id": run_id,
-            "scenario_id": scenario.scenario_id,
-            "title": scenario.title,
-            "scenario_file": str(scenario_path),
-            "expected_root_cause": vars(scenario.expected_root_cause),
-            "injections": [
-                {
-                    "mechanism": i.mechanism,
-                    "params": dict(i.params),
-                    "ttl_seconds": scenario.injection_ttl_seconds(),
-                }
-                for i in scenario.injections
-            ],
-            "load": vars(scenario.load),
-            "phases": [
-                {"phase": p.name.value, "duration_seconds": p.duration_seconds, "window": w}
-                for p, w in zip(scenario.phases, scenario.window_phases(), strict=True)
-            ],
-            "window_phases": scenario.window_phases(),
-            "observation_dir": str(run_dir),
-            "status": "running",
-        },
+        ground_truth_header(scenario, scenario_path, run_id, run_dir),
     )
     print(f"run_id={run_id} observation={run_dir} ground_truth={truth.path}", flush=True)
     try:
@@ -106,7 +119,7 @@ async def _run_experiment(
 ) -> ExperimentOutcome:
     timeout = httpx.Timeout(DEFAULT_TIMEOUT_SECONDS)
     async with (
-        httpx.AsyncClient(base_url=args.chat_api_url, timeout=timeout) as chat,
+        httpx.AsyncClient(base_url=args.chat_api_url, timeout=timeout, limits=CONNECTION_LIMITS) as chat,
         httpx.AsyncClient(base_url=args.llm_provider_url, timeout=httpx.Timeout(5.0)) as provider,
         httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as metrics,
     ):

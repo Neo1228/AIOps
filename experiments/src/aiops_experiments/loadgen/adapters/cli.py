@@ -13,17 +13,18 @@ from pathlib import Path
 import httpx
 
 from aiops_experiments.loadgen.adapters.chat_api import (
+    CONNECTION_LIMITS,
     DEFAULT_AGENT_ID,
     DEFAULT_TIMEOUT_SECONDS,
     DEFAULT_WORKSPACE_ID,
     ChatApiMessageSender,
 )
 from aiops_experiments.loadgen.adapters.jsonl import LOAD_FILE_NAME, JsonlRecordSink
-from aiops_experiments.loadgen.adapters.manifest import write_manifest
 from aiops_experiments.loadgen.application.generator import LoadGenerator, SystemClock
 from aiops_experiments.loadgen.domain.schedule import LoadSchedule
 from aiops_experiments.loadgen.domain.workload import MessageMix
 from aiops_experiments.run_id import allocate_run_dir
+from aiops_experiments.run_manifest import write_manifest
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -42,7 +43,9 @@ async def run(args: argparse.Namespace) -> str:
     schedule = LoadSchedule.from_durations(args.rps, [args.duration])
     run_id, run_dir = allocate_run_dir(args.runs_dir)
     clock = SystemClock()
-    async with httpx.AsyncClient(base_url=args.chat_api_url, timeout=DEFAULT_TIMEOUT_SECONDS) as client:
+    async with httpx.AsyncClient(
+        base_url=args.chat_api_url, timeout=DEFAULT_TIMEOUT_SECONDS, limits=CONNECTION_LIMITS
+    ) as client:
         sender = await ChatApiMessageSender.prepare(client, args.workspace_id, args.agent_id)
         with JsonlRecordSink(run_dir / LOAD_FILE_NAME) as sink:
             generator = LoadGenerator(schedule, MessageMix(args.seed), sender, sink, clock)
