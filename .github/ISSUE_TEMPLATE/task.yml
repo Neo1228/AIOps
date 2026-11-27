@@ -8,6 +8,7 @@ body:
       value: |
         - 작업 하나 = 이슈 하나. 작업 ID와 완료 조건은 `docs/ROADMAP.md` 원문 그대로 기재
         - 현재 Phase 밖 작업 금지 (AGENTS.md R1)
+        - 구성·흐름·상태는 Mermaid 그림으로 표현 (GitHub 렌더링 지원)
   - type: input
     id: task-id
     attributes:
@@ -29,28 +30,63 @@ body:
     validations:
       required: true
   - type: textarea
+    id: background
+    attributes:
+      label: 배경과 목적
+      description: 이 작업이 프로젝트 목표(동일 증상 ≠ 동일 원인 검증 등)에 기여하는 방식, 선행·후속 작업
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 범위
+      description: 포함·제외 항목. 제외 항목은 담당 작업 ID 기재
+      value: |
+        | 포함 | 제외 (담당 작업) |
+        | --- | --- |
+        | | |
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: 설계 그림
+      description: 대상 구성 요소와 호출 흐름, 상태 전이를 Mermaid로 표현 (flowchart, sequenceDiagram, stateDiagram-v2)
+      value: |
+        ```mermaid
+        flowchart LR
+            A[호출자] --> B[대상 서비스]
+            B --> C[(저장소)]
+        ```
+  - type: textarea
     id: done-criteria
     attributes:
       label: 완료 조건
       description: ROADMAP 원문. 확인 가능한 결과로 기재
       placeholder: |
-        - 쿼터 부족 시 `429 QUOTA_EXCEEDED`
-        - `make test-integration` 통과
+        - [ ] 쿼터 부족 시 `429 QUOTA_EXCEEDED`
+        - [ ] `make test-integration` 통과
     validations:
       required: true
   - type: textarea
     id: decisions
     attributes:
       label: 결정 필요 사항
-      description: 열린 질문과 기본안. 게이트 기술이 필요하면 ADR(`proposed`) 선행
-      placeholder: |
-        | 질문 | 후보 | 기본안 |
+      description: 열린 질문, 후보, 기본안. 게이트 기술이 필요하면 ADR(`proposed`) 선행
+      value: |
+        | 질문 | 후보 (하위 단계 → 상위 단계) | 기본안 |
         | --- | --- | --- |
+        | | | |
+  - type: textarea
+    id: risks
+    attributes:
+      label: 위험과 확인 방법
+      description: 동시성, 중복, timeout, 데이터 정합성 등 예상 위험과 검증 방법
   - type: textarea
     id: evidence
     attributes:
       label: 완료 증거
-      description: 작업 종료 시 작성. 명령, run_id, 산출물 경로 (R3)
+      description: 작업 종료 시 작성. 명령, run_id, 산출물 경로, PR 링크 (R3)
   - type: checkboxes
     id: gates
     attributes:

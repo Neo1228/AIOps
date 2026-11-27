@@ -17,6 +17,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: impact
+    attributes:
+      label: 영향
+      description: 영향받는 서비스·작업·실험, 발생 빈도(항상·간헐·1회)
+    validations:
+      required: true
+  - type: textarea
     id: reproduce
     attributes:
       label: 재현 절차
@@ -33,6 +40,19 @@ body:
     validations:
       required: true
   - type: textarea
+    id: flow
+    attributes:
+      label: 발생 지점
+      description: 실패가 일어난 호출 흐름 (Mermaid sequenceDiagram 권장)
+      value: |
+        ```mermaid
+        sequenceDiagram
+            participant A as 호출자
+            participant B as 실패 지점
+            A->>B: 요청
+            B--xA: 실패
+        ```
+  - type: textarea
     id: cause
     attributes:
       label: 원인
@@ -41,4 +61,4 @@ body:
     id: fix
     attributes:
       label: 조치와 확인
-      description: 수정 커밋, 재현 절차 재실행 결과
+      description: 수정 커밋·PR, 재현 절차 재실행 결과, 재발 방지(테스트·검사 추가)
