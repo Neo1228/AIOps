@@ -19,6 +19,7 @@
 | GitHub Actions | `lint-actions` | actionlint 1.7.12(로컬 설치본, 없으면 Docker 이미지) | `.github/workflows/*.yml` | 기본 규칙 | make check, CI |
 | 규칙 검사기 테스트 | `test-guardrails` | Python unittest | `tools/guardrails/` | — | make check, CI |
 | Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/architecture-rules` | make check, CI |
+| DB 통합 테스트 | `test-integration` | Gradle `integrationTest`(별도 소스 세트) | `target-system/services/usage-service/src/integrationTest/` | Compose PostgreSQL `usage` DB(localhost:5432). DB 미기동 시 건너뛰기 대신 실패(ADR-0004) | DB 저장소·스키마 변경 시 수동. `make check`·CI 제외 |
 | Python 테스트 | `test-py` | pytest(각 `uv.lock`) | `tests/`가 있는 `pyproject.toml` 프로젝트(자동 탐색) | 각 `pyproject.toml` | make check, CI |
 | 편집기 공통 형식 | — | EditorConfig | 저장소 전체 | `.editorconfig` | 편집 시점 |
 
@@ -28,6 +29,7 @@
 | --- | --- | --- |
 | `make pre-commit` | 작성자 확인, 규칙 검사, 스테이징된 `*.md` 문체, 스테이징된 셸 스크립트 | `.githooks/pre-commit`에서 호출. 수 초 이내 |
 | `make check` | `lint` + `test` 전체 | 작업 완료 조건, CI(`.github/workflows/check.yml`) |
+| `make test-integration` | usage-service DB 통합 테스트 | 선행 `make up`. 저장소 SQL·마이그레이션·동시 예약 검증 |
 | `make -k lint` | 모든 정적 검사, 실패해도 계속 | 실패 목록 한 번에 확인 |
 | `make lint-docs FILES="a.md b.md"` | 지정 파일만 | 문서 수정 중 확인. `lint-shell`, `lint-md`도 같은 변수 지원 |
 | `make lint-docs STAGED=1` | 스테이징 파일만 | pre-commit과 같은 범위 |

@@ -4,6 +4,19 @@ spring:
   threads:
     virtual:
       enabled: false # 스레드 풀 고갈 재현용 플랫폼 스레드. 변경 시 ADR 필요
+  # 기본값: 호스트 실행(Compose PostgreSQL 127.0.0.1:5432). Compose 컨테이너는 SPRING_DATASOURCE_* 환경 변수로 대체
+  datasource:
+    url: jdbc:postgresql://localhost:5432/usage
+    username: usage
+    password: usage
+    hikari:
+      pool-name: usage-db
+      maximum-pool-size: ${aip.usage-service.db-max-pool-size}
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true # 계약 요청 스키마 additionalProperties: false
 
 server:
   port: 8083
@@ -22,6 +35,12 @@ management:
       application: ${spring.application.name}
 
 aip:
+  # 키 이름: SSM 파라미터 /aip/usage-service/<key>와 동일. SSM 연동은 P0-15 착수 시
+  usage-service:
+    # HikariCP 최대 커넥션 수
+    db-max-pool-size: 10
+    # 예약 만료 시각 = 생성 시각 + reservation-ttl (가정값. Agent Run 제한 20s 대비 여유)
+    reservation-ttl: 5m
   # ModelUsageRecorded 소비 대상 SQS 큐 (DLQ: model-usage-events-dlq)
   usage-events:
     queue-name: model-usage-events

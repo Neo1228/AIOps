@@ -64,7 +64,7 @@ WORKFLOW_RE   := ^\.github/workflows/[^/]+\.ya?ml$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions \
-	test-guardrails test-java test-py
+	test-guardrails test-java test-py test-integration
 
 ##@ 종합
 
@@ -183,6 +183,10 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  echo "==> test-py: pytest(uv.lock 버전) — $$dir"; \
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
+
+test-integration: ## DB 통합 테스트(Gradle integrationTest, Compose PostgreSQL). 선행: make up. make check 제외
+	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose PostgreSQL localhost:5432 필요)"
+	@$(GRADLE) integrationTest
 
 ##@ 로컬 환경
 
