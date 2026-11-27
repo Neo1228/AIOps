@@ -1,0 +1,27 @@
+# S01 정상 입력 오류 (PROJECT.md §4.3, docs/architecture/target-system.md §6)
+# 장애 아님: 클라이언트 입력 오류의 4xx 거절. 시스템 장애 지표 불변이 기대 결과 (ROADMAP P0-14)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S01-invalid-input.toml
+id = "S01"
+title = "정상 입력 오류"
+
+[expected_root_cause]
+service = "chat-api"
+description = "클라이언트 입력 오류(빈 내용, 공백 내용, 길이 초과, 없는 에이전트). 400 INVALID_MESSAGE·404 AGENT_NOT_FOUND 정책 거절, 시스템 장애 아님"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+# 부하 생성기의 무효 입력 비율 변경. 대상 시스템 상태 변경 없음
+[[injections]]
+mechanism = "request.invalid-payload"
+params = { ratio = 0.5 }

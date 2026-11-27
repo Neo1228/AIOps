@@ -1,0 +1,27 @@
+# S06 LLM 제공자 응답 지연 (PROJECT.md §4.3, docs/architecture/target-system.md §6)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml
+id = "S06"
+title = "LLM 제공자 응답 지연"
+
+[expected_root_cause]
+service = "llm-provider"
+description = "제공자 응답 지연이 llm-gateway 제공자 호출 read timeout(10초)을 초과, 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+# 단계 길이(초). 순서 고정: baseline → inject → hold → remove → recover
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+# 지연 15초: llm-gateway → llm-provider read timeout 10초 초과 (infra/README.md SSM 표)
+[[injections]]
+mechanism = "provider.latency"
+params = { latency_ms = 15000 }

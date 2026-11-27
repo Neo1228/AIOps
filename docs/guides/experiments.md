@@ -35,9 +35,9 @@
 baseline (정상 부하) → inject (주입) → hold (장애 유지) → remove (해제) → recover (회복 확인)
 ```
 
-- 단계별 길이: 시나리오 정의에 기재
-- 모든 주입에 TTL 필수. 실행기 비정상 종료 시에도 주입 자동 해제
-- 실행기의 `finally` 해제 호출 + 해제 성공 확인
+- 단계별 길이: 시나리오 정의에 기재 (형식: `evaluation/scenarios/README.md`)
+- 모든 주입에 TTL 필수. 실행기 비정상 종료(SIGKILL 포함) 시 TTL 만료로 자동 해제
+- 실행기의 `finally` 해제 호출 + 해제 성공 확인. SIGINT·SIGTERM도 같은 `finally` 경로
 
 ```mermaid
 stateDiagram-v2
@@ -50,6 +50,67 @@ stateDiagram-v2
     inject --> remove: 주입 실패
     hold --> remove: 실행기 오류
 ```
+
+| 단계 시작 | 실행기 동작 | 정답 기록 사건 |
+| --- | --- | --- |
+| baseline | 부하 시작 | `phase_started` |
+| inject | 주입 요청(TTL = inject + hold + 여유 30초), 활성 확인 | `injection_applied`, `injection_active_verified` |
+| hold | 활성 재확인 | `injection_active_verified` |
+| remove | 해제 요청, 비활성 확인(GET) | `injection_removed` |
+| recover | 비활성 재확인 | `injection_absence_verified` |
+| recover 종료 | 진행 중 요청 완료 대기, 컨테이너 로그 수집 | `load_drain_started` |
+| 오류·신호·부하 작업 실패 | 단계 진행 중단, 미해제 주입 해제·확인(최대 3회) | `run_aborted`, `cleanup_removed` 또는 `cleanup_unverified` |
+
+- 관측 구간: 단계와 무관한 고정 길이(`[load] window_seconds`, 기본 10초) 시간 구간. 구간 경계 = 지표 스냅숏 시각(고정 주기)
+- 단계 시작과 구간 경계가 같은 시각이면 단계 동작 먼저(주입 시각 지연 방지)
+- 주입 요청 실패도 정리 대상: 요청 시도 시점부터 해제 목록 등록
+- 해제 미확인 시 종료 코드 3, 정답 파일 `cleanup_verified: false`. 남은 주입은 TTL 만료까지 유지
+
+## 실행 방법
+
+선행: `make up`, LLM 응답이 필요한 실행은 `make llm-up` (종료 후 `make llm-down`).
+
+| 명령 | 용도 |
+| --- | --- |
+| `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 |
+| `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
+| `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
+
+| 종료 코드 | 뜻 |
+| --- | --- |
+| 0 | 완료 |
+| 1 | 실행 실패 (정리 경로 수행) |
+| 2 | 시나리오 거부 (형식 오류, 미구현 메커니즘). 실행 산출물 미생성 |
+| 3 | 주입 해제 미확인 |
+| 130 | 신호 중단 (정리 경로 수행) |
+
+## 실행 산출물
+
+| 위치 | 파일 | 내용 |
+| --- | --- | --- |
+| `experiments/runs/<run_id>/` | `load.jsonl` | 요청 1건당 1줄: `ts`, `window`, `status`, `latency_ms`, `error_code`, `request_id`, `lag_ms` |
+| | `run.json` | 실행 시작·종료 시각, 고정 길이 구간 시각, RPS·시드·대상 URL, 기록 건수 |
+| | `metrics/b<n>-<서비스>.prom`, `metrics/snapshots.jsonl` | 구간 경계(고정 주기)마다 서비스 5개 `/actuator/prometheus` 원문과 수집 결과 |
+| | `logs/<서비스>.log` | 실행 구간 컨테이너 로그 (`docker compose logs --since --until --timestamps`) |
+| `evaluation/ground-truth/<run_id>.json` | — | 시나리오 ID, 기대 원인, 주입 메커니즘·파라미터·TTL, 단계↔구간 대응, 사건 시각, 실행기 로그, 입력 종류 집계 |
+
+- 구간 id `w1`~`wN`: 순서 기반 중립 이름, 단계와 무관한 고정 주기 경계. 단계 시각과 구간별 겹치는 단계 목록은 정답 파일(`events`, `window_phases`) 한정
+- 중단 실행의 정답 파일 `load_payload_counts`(발사 수)와 `load_record_count`(기록 수) 차이: 취소된 진행 중 요청은 미기록
+- `error_code`: chat-api Problem 본문 `code`. 응답 미수신은 `CLIENT_TIMEOUT`(30초), `CLIENT_TRANSPORT_ERROR`
+- 관측 로그 제외 대상: 주입 제어 요청(`/admin/` 경로) 접근 로그 줄. 제외 건수는 정답 파일 `observation` 항목
+- 무효 입력 종류(빈 내용, 공백, 길이 초과, 없는 에이전트)는 `load.jsonl` 미기록, 정답 파일 `load_payload_counts` 한정
+
+## 부하 생성기
+
+| 항목 | 결정 | 근거 |
+| --- | --- | --- |
+| 발사 방식 | 열린 루프: 요청 i 예약 시각 = 시작 + i / RPS, 응답 대기와 무관 | 닫힌 루프(동시성 고정)는 지연 증가 시 발사 속도도 감소 → 장애 구간 요청 수 축소(coordinated omission) |
+| 결정성 | 시드 기반 메시지 선택, 요청마다 난수 2개 고정 소비 | 무효 입력 비율 변경과 무관한 같은 순서 |
+| 대상 | 기본 워크스페이스 `...0001`, 에이전트 `assistant-plain`(`...0102`), 대화 8개 순환 | 툴 호출 없는 1단계 Run으로 LLM 호출 수 고정 |
+| 연결 수 | 상한 없음(httpx `max_connections=None`), 응답 대기 30초 | 연결 풀 대기의 발사 지연 방지 (지연 주입 시 동시 요청 수 증가) |
+| 자체 한계 측정 | `lag_ms`: 예약 시각 대비 실제 발사 지연 | 부하 도구 상향 조건 측정값 |
+
+기술 단계: L0 표준 asyncio + httpx 스크립트. 게이트 기술 k6(ROADMAP 게이트 표)는 `lag_ms` p95 증가로 목표 RPS 미달 확인 시 ADR로 검토 (`docs/guides/tech-adoption.md` 부하 생성 표).
 
 ## 수치 보고 규칙 (AGENTS.md R3)
 

@@ -101,10 +101,17 @@
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
-| L0 **현재** | llm-provider 주입 API | `provider.latency`, `provider.error-rate`, `provider.response-drop` (S06, S07) | 애플리케이션 수준 주입으로 재현 불가 장애 존재 |
+| L0 **현재** | llm-provider 주입 API, 부하 생성기 입력 변경 | `provider.latency`, `provider.error-rate`, `provider.response-drop` (S06, S07), `request.invalid-payload` (S01) | 애플리케이션 수준 주입으로 재현 불가 장애 존재 |
 | L1 **현재** | 설정 변경 | `config.parameter`(SSM), `deploy.version`(이미지 태그) (S09, S10) | 네트워크 계층 장애(지연·단절·대역폭) 요구 |
 | L2 | Toxiproxy | usage-service ↔ PostgreSQL 연결 지연·단절 | 노드·컨테이너·클라우드 자원 장애 요구 |
 | L3 | Chaos Mesh / AWS FIS | Kubernetes 파드·노드 장애, AWS 자원 장애 (Phase 7–8) | — |
+
+### 부하 생성
+
+| 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
+| --- | --- | --- | --- |
+| L0 **현재** | 열린 루프 Python 스크립트 (asyncio + httpx, `experiments/`) | 단일 호스트 수 RPS 고정 부하, 실행기와 같은 프로세스의 구간 경계 공유 | 목표 RPS에서 `lag_ms`(예약 대비 발사 지연) p95 증가, 발사 누락 |
+| L1 | k6 | 수백 RPS 이상 부하, 시나리오별 부하 모양(ramp) 요구 | — |
 
 ### 배포·실행
 
