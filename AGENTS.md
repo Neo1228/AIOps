@@ -5,7 +5,7 @@ AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근�
 | 용어 | 범위 |
 | --- | --- |
 | **AIOps** | 프로젝트 전체 (이 저장소) |
-| **AIP** | 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (`target-system/`) |
+| **target** | 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (`target-system/`) |
 | **Incident Intelligence** | 장애 분석 시스템 (`intelligence/`, Phase 1부터) |
 
 ## 0. 세션 시작 순서
@@ -14,7 +14,7 @@ AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근�
 | --- | --- | --- |
 | 1 | `docs/STATUS.md` | 현재 Phase, 진행 중 작업, 열린 질문, 직전 인계 메모 |
 | 2 | `docs/ROADMAP.md` | 현재 Phase 작업과 완료 조건 |
-| 3 | `docs/architecture/target-system.md` | 장애 대상 시스템(AIP) 구성, 흐름, 상태 모델 |
+| 3 | `docs/architecture/target-system.md` | 장애 대상 시스템(target) 구성, 흐름, 상태 모델 |
 | 4 | `docs/guides/design-conventions.md`, `docs/guides/naming-reference.md` | 구조·명사·상태·동작 규칙, 업계 표준 용어(이름의 최종 근거) |
 | 5 | `docs/PROJECT.md` | 원본 기획서. 작업과 관련된 절만 |
 
@@ -36,19 +36,19 @@ AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근�
 
 | # | 규칙 | 기계적 검사 |
 | --- | --- | --- |
-| R1 | **현재 Phase 범위만 작업.** 이후 Phase 기능의 선행 구현 금지. 장애 대상 시스템(AIP)은 실험에 필요한 수준까지만 구현 | 리뷰 |
+| R1 | **현재 Phase 범위만 작업.** 이후 Phase 기능의 선행 구현 금지. 장애 대상 시스템(target)은 실험에 필요한 수준까지만 구현 | 리뷰 |
 | R2 | **게이트 기술은 채택(accepted) ADR 없이 도입 금지.** 목록: `tools/guardrails/guardrails.py`의 `GATED_TECH`. AWS 서비스는 `ALLOWED_AWS_SERVICES`(현재 SQS, SSM)만 허용 | `make lint-guardrails` |
 | R3 | **수치 날조 금지.** 문서·커밋·답변의 측정값에는 원시 결과 경로와 재현 명령 필수. 미측정 값은 "가정"·"목표"로 표시. 같은 조건의 전후 비교 없는 "개선" 표현 금지 | 실험 보고서 형식 검사 |
 | R4 | **정답 데이터 격리.** `evaluation/`(시나리오 정의·주입 조건·정답)을 `intelligence/` 코드에서 읽기·import·경로 참조 금지. `target-system/`, `contracts/`의 코드·로그·헤더·지표 라벨에 시나리오 ID(S01~S14)와 원인 라벨 금지. 장애 주입 스위치는 **메커니즘** 이름 사용(`provider.latency`, `db.connection-hold`) | `make lint-guardrails` |
 | R5 | **규칙·알고리즘으로 풀리는 판단은 일반 코드로 처리.** 정규화, 중복 제거, 권한 검증, 근거 ID 검증, 그래프 탐색에 LLM 호출 금지 (PROJECT.md §11.1) | 리뷰 |
-| R6 | **장애 주입은 로컬 격리 환경에서만.** 모든 주입에 해제 수단(reset)과 자동 만료(TTL) 필수. 실험 실패 시에도 주입 상태 정리 | 테스트 |
+| R6 | **장애 주입은 로컬 격리 환경에서만.** 모든 주입에 해제 구현 방식(reset)과 자동 만료(TTL) 필수. 실험 실패 시에도 주입 상태 정리 | 테스트 |
 | R7 | **`docs/PROJECT.md` 수정 금지.** 변경은 사용자 승인 후 `make approve-spec`으로 체크섬 갱신 | `make lint-guardrails`, hook |
 | R8 | **검증 약화 금지.** 실패 테스트 삭제, assert 완화, 완료 조건 변경, guardrail 우회(`--no-verify` 포함) 금지. 실패 시 원인 보고 | 리뷰, hook |
 | R9 | **실패와 누락 은폐 금지.** 미실행 검사, 재현 실패, 부분 결과를 그대로 보고 (PROJECT.md §15 원칙을 개발 과정에도 동일 적용) | 리뷰 |
 | R10 | **파괴적 명령은 사용자 승인 필수.** `git push --force`, `git reset --hard`, `docker system/volume prune`, 실험 결과 삭제, 저장소 밖 파일 수정 | `.omp/config.yml`, hook |
 | R11 | **GitHub 작업은 `Neo1228` 계정만 사용.** 커밋 작성자 `Neo1228 <162654709+Neo1228@users.noreply.github.com>`. 다른 계정 전환·토큰 사용 금지 | hook, `tools/git-identity.sh` |
 | R12 | **문서는 결정과 근거만 기록.** 대화 경위 기록 금지. 한국어 문서는 korean-noun-style(명사 종결 개조식) 준수 | `make lint-docs` |
-| R13 | **단계적 기술 도입.** 고도화 기술은 하위·대체 기술의 합리적 시나리오 검토 → 한계 측정 → 한 단계씩 상향. 기준: `docs/guides/tech-adoption.md` 기술 단계표. ADR에 `## 단계 검토`(현재 단계, 하위·대체 기술과 가정 시나리오, 상향 조건) 필수 | `make lint-guardrails`(ADR 절), 리뷰 |
+| R13 | **단계적 기술 도입.** 고도화 기술은 하위·대체 기술의 합리적 시나리오 검토 → 한계 측정 → 한 단계씩 상향. 기준: `docs/guides/tech-adoption.md` 기술 단계표. ADR에 `## 단계 검토`(현재 단계, 하위·대체 기술과 검토한 대안, 상향 조건) 필수 | `make lint-guardrails`(ADR 절), 리뷰 |
 
 ### 사용자 확인이 필요한 경우
 
@@ -91,7 +91,7 @@ docs/
   experiments/              실험 보고서 (원시 데이터 링크 필수)
   guides/                   설계 규칙, 명명 기준, 품질 게이트, 기술 도입, 실험 가이드
 contracts/                  서비스 HTTP API(OpenAPI)와 이벤트(JSON Schema) 계약
-target-system/              AIP: Gradle 멀티 프로젝트 (services/, libs/) + external/
+target-system/              target: Gradle 멀티 프로젝트 (services/, libs/) + external/
 infra/                      Docker Compose, Floci(AWS 에뮬레이터) init, DB init
 experiments/                실험 실행기, 부하 생성기, 실행 산출물(runs/, git 제외)
 evaluation/                 [분석 Agent 접근 금지] 시나리오 정의, 주입 조건, 정답 (R4)
@@ -130,7 +130,7 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 | 패턴 | 위반 규칙 | 대신 할 일 |
 | --- | --- | --- |
 | "나중에 필요할 것 같아서" Kafka·Redis·벡터 DB·Temporal 선설치 | R2, R13 | 기술 단계표의 하위 단계부터 한계 측정 |
-| 시나리오 구현 중 AIP 기능 확장 (결제, 플러그인 마켓 등) | R1 | 실험에 필요한 경로만 구현 |
+| 시나리오 구현 중 target 기능 확장 (결제, 플러그인 마켓 등) | R1 | 실험에 필요한 경로만 구현 |
 | 결과 표 빈칸에 그럴듯한 숫자 기입 | R3 | "미측정" 표기 |
 | 디버깅 편의로 로그에 `scenario=S03` 기록 | R4 | 메커니즘 이름과 무작위 run_id 사용 |
 | 실패 테스트를 테스트 쪽 수정으로 통과 | R8 | 구현과 테스트 중 무엇이 틀렸는지 먼저 증명 |

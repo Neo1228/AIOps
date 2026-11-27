@@ -1,6 +1,6 @@
-# infra: AIP 로컬 실험 환경
+# infra: target 로컬 실험 환경
 
-장애 대상 시스템(AIP)의 Docker Compose 구성, Floci(AWS 에뮬레이터) 초기화 스크립트, PostgreSQL 초기화 SQL. 근거: `docs/architecture/target-system.md`, ADR-0002.
+장애 대상 시스템(target)의 Docker Compose 구성, Floci(AWS 에뮬레이터) 초기화 스크립트, PostgreSQL 초기화 SQL. 근거: `docs/architecture/target-system.md`, ADR-0002.
 
 ## 파일
 
@@ -8,7 +8,7 @@
 |---|---|
 | `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL, Floci, llm-provider, Spring Boot 서비스 5개 |
 | `postgres/init/01-databases.sql` | 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행 |
-| `aws/init/ready.d/01-aip-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
+| `aws/init/ready.d/01-aiops-target-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
 
 ## 구성 요소
 
@@ -39,7 +39,7 @@
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | chat-api, agent-orchestrator, usage-service | `jdbc:postgresql://postgres:5432/<db>`, 사용자·비밀번호는 DB 이름과 동일 |
 | `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 서비스 5개 | `http://floci:4566`, `us-east-1`, `test`, `test` |
 | `LLM_PROVIDER_UPSTREAM_BASE_URL` | llm-provider | 기본값 `http://host.docker.internal:11434/v1` |
-| `LLM_PROVIDER_MODEL_MAP` | llm-provider | 기본값 `aip-chat-small=qwen2.5:1.5b,aip-chat-large=qwen2.5:3b` |
+| `LLM_PROVIDER_MODEL_MAP` | llm-provider | 기본값 `aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b` |
 | `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` | llm-provider | 기본값 `60` |
 | `LLM_PROVIDER_DEFAULT_SEED` | llm-provider | 기본값 `42`. 요청에 seed 존재 시 요청값 우선, temperature 기본 0 |
 | `LLM_PROVIDER_DROP_HOLD_SECONDS` | llm-provider | 기본값 `120`. 응답 유실 주입 시 무응답 유지 시간 |
@@ -47,7 +47,7 @@
 
 ## 로컬 모델 (Ollama)
 
-`llm-provider`: 모델 별칭(`aip-chat-small`, `aip-chat-large`)을 호스트 Ollama 모델로 매핑하는 프록시. Ollama는 compose 밖 호스트에서 직접 실행 (Apple Silicon GPU 사용).
+`llm-provider`: 모델 별칭(`aiops-chat-small`, `aiops-chat-large`)을 호스트 Ollama 모델로 매핑하는 프록시. Ollama는 compose 밖 호스트에서 직접 실행 (Apple Silicon GPU 사용).
 
 ### 준비 절차 (최초 1회)
 
@@ -55,8 +55,8 @@
 |---|---|---|
 | 1 | `brew install ollama` | macOS |
 | 2 | `make llm-up` | 실험 시에만 기동(`tools/ollama.sh`, pid·로그는 `.run/`), 종료는 `make llm-down`. 상주 서비스(`brew services`) 미사용 |
-| 3 | `ollama pull qwen2.5:1.5b` | `aip-chat-small` 대상 |
-| 4 | `ollama pull qwen2.5:3b` | `aip-chat-large` 대상 |
+| 3 | `ollama pull qwen2.5:1.5b` | `aiops-chat-small` 대상 |
+| 4 | `ollama pull qwen2.5:3b` | `aiops-chat-large` 대상 |
 | 5 | `curl -s http://localhost:11434/v1/models` | 두 모델 표시 확인 |
 | 6 | `curl -s http://localhost:8090/health/upstream` | compose 기동 후. `{"status":"UP","missing_models":[]}` 확인 |
 
@@ -101,21 +101,21 @@ curl -s -X DELETE localhost:8090/admin/faults
 
 ### SSM Parameter Store
 
-경로 규칙: `/aip/<service>/<kebab-key>`, 타입 `String`. timeout 초기값 근거: `docs/guides/design-conventions.md` §6.
+경로 규칙: `/aiops/target/<service>/<kebab-key>`, 타입 `String`. timeout 초기값 근거: `docs/guides/design-conventions.md` §6.
 
 | 파라미터 | 초기값 | 대상 호출 |
 |---|---|---|
-| `/aip/chat-api/agent-orchestrator-read-timeout` | `25s` | chat-api → agent-orchestrator |
-| `/aip/agent-orchestrator/agent-run-timeout` | `20s` | Agent Run 전체 |
-| `/aip/agent-orchestrator/usage-service-read-timeout` | `2s` | agent-orchestrator → usage-service |
-| `/aip/agent-orchestrator/llm-gateway-read-timeout` | `12s` | agent-orchestrator → llm-gateway |
-| `/aip/agent-orchestrator/tool-runtime-read-timeout` | `5s` | agent-orchestrator → tool-runtime |
-| `/aip/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
-| `/aip/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
+| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | `25s` | chat-api → agent-orchestrator |
+| `/aiops/target/agent-orchestrator/agent-run-timeout` | `20s` | Agent Run 전체 |
+| `/aiops/target/agent-orchestrator/usage-service-read-timeout` | `2s` | agent-orchestrator → usage-service |
+| `/aiops/target/agent-orchestrator/llm-gateway-read-timeout` | `12s` | agent-orchestrator → llm-gateway |
+| `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `5s` | agent-orchestrator → tool-runtime |
+| `/aiops/target/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
+| `/aiops/target/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
 
 - 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
 - 초기화 실패 시 Floci 종료 (fail-fast)
-- `/aip/usage-service/db-max-pool-size`: usage-service 미연동 (P0-15 착수 시 연동). 현재 값 출처는 애플리케이션 속성 `aip.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIP_USAGESERVICE_DBMAXPOOLSIZE`로 변경)
+- `/aiops/target/usage-service/db-max-pool-size`: usage-service 미연동 (P0-15 착수 시 연동). 현재 값 출처는 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`로 변경)
 
 ## usage-service DB 스키마와 워크스페이스 시드
 
@@ -173,7 +173,7 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-e
 aws --endpoint-url http://localhost:4566 sqs list-queues
 aws --endpoint-url http://localhost:4566 sqs get-queue-attributes \
   --queue-url http://localhost:4566/000000000000/model-usage-events --attribute-names All
-aws --endpoint-url http://localhost:4566 ssm get-parameters-by-path --path /aip --recursive
+aws --endpoint-url http://localhost:4566 ssm get-parameters-by-path --path /aiops/target --recursive
 docker compose -f infra/compose.yaml exec floci aws sqs list-queues   # 컨테이너 내부 CLI
 ```
 
@@ -201,13 +201,13 @@ docker compose -f infra/compose.yaml ps
 | 순서 | 작업 |
 |---|---|
 | 1 | 이벤트 계약 `contracts/events/<event-name>.v<N>.schema.json` 작성 |
-| 2 | `01-aip-resources.sh`의 `QUEUES`에 DLQ, 원본 큐 순서로 한 줄씩 추가 |
+| 2 | `01-aiops-target-resources.sh`의 `QUEUES`에 DLQ, 원본 큐 순서로 한 줄씩 추가 |
 | 3 | 이 문서 SQS 표 갱신 |
 
 ### 새 SSM 파라미터
 
 | 순서 | 작업 |
 |---|---|
-| 1 | 이름 결정: `/aip/<service>/<kebab-key>` |
-| 2 | `01-aip-resources.sh`의 `PARAMETERS`에 `"<이름> <값>"` 한 줄 추가 |
+| 1 | 이름 결정: `/aiops/target/<service>/<kebab-key>` |
+| 2 | `01-aiops-target-resources.sh`의 `PARAMETERS`에 `"<이름> <값>"` 한 줄 추가 |
 | 3 | 이 문서 SSM 표 갱신, timeout이면 timeout 예산(하위 합 < 상위) 재확인 |

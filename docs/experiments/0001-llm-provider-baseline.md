@@ -15,7 +15,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 경로 | 측정 스크립트 → llm-provider(호스트 프로세스, 127.0.0.1:8090) → Ollama 0.40.18 (127.0.0.1:11434) |
-| 모델 | `aip-chat-small` = `qwen2.5:1.5b`(digest `65ec06548149`), `aip-chat-large` = `qwen2.5:3b`(digest `357c53fb659c`) |
+| 모델 | `aiops-chat-small` = `qwen2.5:1.5b`(digest `65ec06548149`), `aiops-chat-large` = `qwen2.5:3b`(digest `357c53fb659c`) |
 | 요청 | `plain`: 한 문장 답변 요청, `tool`: `calculator` 툴 정의 포함 산술 요청 |
 | 반복 | 조합별 10회, 워밍업 1회 제외, 순차 실행 |
 | 결정성 설정 | llm-provider 기본값 temperature 0, seed 42 |
@@ -27,10 +27,10 @@ run_id `r-20261127-fec3`
 
 | 모델 | 요청 | p50 (ms) | p95 (ms) | 출력 일치율 |
 | --- | --- | --- | --- | --- |
-| aip-chat-small | plain | 303.8 | 332.5 | 1.0 |
-| aip-chat-small | tool | 403.1 | 472.7 | 1.0 |
-| aip-chat-large | plain | 464.5 | 525.8 | 1.0 |
-| aip-chat-large | tool | 651.0 | 763.3 | 1.0 |
+| aiops-chat-small | plain | 303.8 | 332.5 | 1.0 |
+| aiops-chat-small | tool | 403.1 | 472.7 | 1.0 |
+| aiops-chat-large | plain | 464.5 | 525.8 | 1.0 |
+| aiops-chat-large | tool | 651.0 | 763.3 | 1.0 |
 
 장애 주입 확인 (같은 날 수동 실행): `latency_ms=2000, ttl_seconds=5` 주입 중 응답 2.58초, TTL 경과 후 주입 해제 확인, 응답 0.16초.
 

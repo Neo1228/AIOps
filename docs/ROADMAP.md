@@ -10,7 +10,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 목표 | 분산 AIP에서 관측 가능한 장애의 반복 재현, 오류 메시지 기반 분류의 한계를 검증할 데이터 확보 |
+| 목표 | 분산 대상 시스템에서 관측 가능한 장애의 반복 재현, 오류 메시지 기반 분류의 한계를 검증할 데이터 확보 |
 | 대상 구조 | `docs/architecture/target-system.md` (서비스 5개 + 외부 LLM 제공자(llm-provider) + Floci) |
 | 제외 기술 | Kafka, Redis, Elasticsearch, Neo4j, Kubernetes, Temporal, LangGraph, Multi-Agent, 호스팅 LLM API |
 
@@ -36,7 +36,7 @@
 - [x] **P0-07 tool-runtime: 툴 레지스트리와 실행**
   - 결정 (ADR-0007, proposed): 산술식 구문 분석기 직접 구현, 프로세스 안 BM25 검색, 입력 스키마 부분 집합 검증, 스레드 풀 timeout, 프로세스 메모리 멱등 기록
   - 완료 조건: 실제 동작 툴 `calculator`·`knowledge_search`·`current_time`, 허용 목록 밖 툴 거절, 입력 스키마 검증, 실행 timeout 적용
-- [x] **P0-08 agent-orchestrator: Agent Run 사가**
+- [x] **P0-08 agent-orchestrator: Agent Run 사가(saga)**
   - 완료 조건: 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 흐름, 실패 시 보상(쿼터 해제), Run·Step 상태와 전이 이력 저장, `max_steps` 초과 시 `INCOMPLETE` + 실제 사용량 확정
 - [x] **P0-09 chat-api: 대화·메시지 API**
   - 완료 조건: `Idempotency-Key` 멱등 처리, 입력 오류 `400 INVALID_MESSAGE`, 하위 시스템 장애의 `UPSTREAM_TIMEOUT`/`UPSTREAM_UNAVAILABLE` 변환, 하위 정책 거절의 그대로 전달

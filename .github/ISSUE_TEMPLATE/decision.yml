@@ -29,9 +29,9 @@ body:
     id: ladder
     attributes:
       label: 단계 검토
-      description: 현재 단계, 하위·대체 기술과 가정 시나리오, 상향 조건 (`docs/guides/tech-adoption.md` 기술 단계표)
+      description: 현재 단계, 하위·대체 기술과 검토한 대안, 상향 조건 (`docs/guides/tech-adoption.md` 기술 단계표)
       value: |
-        | 단계 | 기술 | 가정 시나리오 | 한계·상향 조건 |
+        | 단계 | 기술 | 검토한 대안 | 한계·상향 조건 |
         | --- | --- | --- | --- |
         | | | | |
     validations:

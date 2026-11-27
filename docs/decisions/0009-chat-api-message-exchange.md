@@ -12,7 +12,7 @@ supersedes:
 
 - 메시지 1건 = Agent Run 1건의 동기 처리 필요 (P0-09, `contracts/http/chat-api.openapi.yaml` `sendMessage`)
 - 클라이언트 재전송(timeout 뒤 재시도, 중복 클릭)의 Agent Run 중복 실행과 토큰 중복 소비 방지 필요
-- Agent Run은 최대 20s(`/aip/agent-orchestrator/agent-run-timeout`, 가정값) 소요. 이 구간의 DB 커넥션 점유 시 엣지 커넥션 풀 고갈
+- Agent Run은 최대 20s(`/aiops/target/agent-orchestrator/agent-run-timeout`, 초기값) 소요. 이 구간의 DB 커넥션 점유 시 엣지 커넥션 풀 고갈
 - 하위 정책 거절과 하위 시스템 장애의 엣지 응답 구분 필요 (design-conventions §5.4)
 
 ## 기존 방식
@@ -30,14 +30,14 @@ supersedes:
 - 하위 정책 거절(`AGENT_NOT_FOUND`, `WORKSPACE_NOT_FOUND`, `QUOTA_EXCEEDED`) 같은 코드·상태 전달
 - 하위 시스템 장애 `504 UPSTREAM_TIMEOUT`, `502·503 UPSTREAM_UNAVAILABLE` 변환. 응답 본문의 하위 서비스 이름 금지, 로그 `server.service.name` 기록
 - DB 트랜잭션 안 원격 호출 금지 (design-conventions §6)
-- read timeout: SSM `/aip/chat-api/agent-orchestrator-read-timeout` (초기값 25s, 가정)
+- read timeout: SSM `/aiops/target/chat-api/agent-orchestrator-read-timeout` (초기값 25s, 가정)
 
 ## 단계 검토
 
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | 캐시·조정 L0: 미도입, 멱등성은 PostgreSQL unique 제약 + `ON CONFLICT DO NOTHING`, 상태 전이는 조건부 UPDATE (ADR-0004 방식). 하위 호출은 동기 HTTP(비동기 메시징 단계표 밖) |
-| 하위·대체 기술과 가정 시나리오 | 프로세스 메모리 멱등 기록(ADR-0006·0007 방식): 재시작 시 기록 소실 → 재전송이 Agent Run 재실행(토큰 중복 소비)으로 이어짐, chat-api는 대화·메시지를 이미 DB에 저장 → 같은 DB 행에 키 기록으로 충분, 기각. 단일 트랜잭션(저장 + 호출 + 완료): Agent Run 동안 커넥션 점유 → 동시 메시지 수 = 풀 크기 상한, 규칙 위반으로 기각. 비동기 처리(202 + 폴링, SQS): 계약상 동기 201, 상향 근거 미측정 → 미도입. Redis 멱등 저장(L1): 게이트 기술, DB unique 제약으로 충분 → 미도입 |
+| 하위·대체 기술과 검토한 대안 | 프로세스 메모리 멱등 기록(ADR-0006·0007 방식): 재시작 시 기록 소실 → 재전송이 Agent Run 재실행(토큰 중복 소비)으로 이어짐, chat-api는 대화·메시지를 이미 DB에 저장 → 같은 DB 행에 키 기록으로 충분, 기각. 단일 트랜잭션(저장 + 호출 + 완료): Agent Run 동안 커넥션 점유 → 동시 메시지 수 = 풀 크기 상한, 규칙 위반으로 기각. 비동기 처리(202 + 폴링, SQS): 계약상 동기 201, 상향 근거 미측정 → 미도입. Redis 멱등 저장(L1): 게이트 기술, DB unique 제약으로 충분 → 미도입 |
 | 상향 조건 | 비동기 처리: 동기 경로의 엣지 스레드·커넥션 점유가 원인인 지연 전파를 측정으로 확인 시(장애 재현 작업). Redis(L1): 멱등 키 조회·삽입이 chat DB 부하 상위 쿼리로 측정 시 |
 
 ## 기술 후보
@@ -49,7 +49,7 @@ supersedes:
 | 멱등 기록: 프로세스 메모리 | 구현 단순 | 재시작·다중 인스턴스에서 중복 실행 | 미해당 |
 | 트랜잭션: 2단계(시작·종료) + 호출은 트랜잭션 밖 (선택) | 커넥션 점유 구간 최소 | 호출 중 프로세스 종료 시 `IN_PROGRESS` 잔류 | 미해당 |
 | 트랜잭션: 단일 | 원자성 단순 | 규칙 위반, 풀 고갈 | 미해당 |
-| 하위 호출: JDK `HttpClient` (선택) | 추가 의존 부재, ADR-0006과 같은 timeout·격벽 방식 | 응답 매핑 수작업 | 미해당 |
+| 하위 호출: JDK `HttpClient` (선택) | 추가 의존 부재, ADR-0006과 같은 timeout·격벽(bulkhead) 방식 | 응답 매핑 수작업 | 미해당 |
 | 미도입 (멱등 미지원) | 단순 | 계약·완료 조건 위반 | 미해당 |
 
 ## 선정 이유
@@ -63,7 +63,7 @@ supersedes:
 | Agent Run 멱등 키 | 사용자 메시지 ID. chat-api 재요청 판정을 우회한 같은 메시지의 재호출의 오케스트레이터 측 귀결: 같은 Run |
 | 하위 응답 매핑 | 201 `COMPLETED`·`INCOMPLETE` → 어시스턴트 `COMPLETED`(출력 내용). 404 `AGENT_NOT_FOUND`·`WORKSPACE_NOT_FOUND`, 429 `QUOTA_EXCEEDED` → 같은 코드 전달. timeout·504 → `504 UPSTREAM_TIMEOUT`. 연결 실패·503 → `503 UPSTREAM_UNAVAILABLE`. 그 밖의 오류 응답·해석 불가 본문·201의 그 밖 상태(`CANCELLED` 등) → `502 UPSTREAM_UNAVAILABLE`. 모든 실패는 어시스턴트 `FAILED` + `error` 저장 후 응답 |
 | 실패 기록의 run_id | 실패 Problem의 `instance`(`/v1/agent-runs/{run_id}`) 존재 시 어시스턴트 메시지 `run_id`에 기록. 대사(reconcile) 근거 |
-| read timeout | 시작 시 SSM 1회 조회, 실패·부재·해석 불가 시 `aip.downstream.agent-orchestrator.read-timeout`(25s). 요청 전체 상한(연결·헤더·본문). 재시도 0회 (Agent Run 안 모델 호출 존재, Phase 0 모델 호출 재시도 금지 규칙) |
+| read timeout | 시작 시 SSM 1회 조회, 실패·부재·해석 불가 시 `aiops.target.downstream.agent-orchestrator.read-timeout`(25s). 요청 전체 상한(연결·헤더·본문). 재시도 0회 (Agent Run 안 모델 호출 존재, Phase 0 모델 호출 재시도 금지 규칙) |
 | 맥락 | 이번 사용자 메시지 이전의 사용자·`COMPLETED` 어시스턴트 메시지 + 이번 메시지, 최근 100건(계약 `maxItems`). 8000자 초과 어시스턴트 내용은 앞부분 8000자 |
 | 저장 방식 | ADR-0004와 같은 `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트. 근거 동일(실행 SQL 노출, 버전 기록) |
 
@@ -89,8 +89,8 @@ supersedes:
 
 ## 남은 한계
 
-- 호출 중 chat-api 종료 시 어시스턴트 메시지 `IN_PROGRESS` 잔류, 같은 키 재요청은 계속 `409`. 정리 작업(sweeper)·대사 미구현
-- `UPSTREAM_TIMEOUT`으로 `FAILED` 기록한 메시지의 Agent Run이 실제로는 완료(`OUTCOME_UNKNOWN` 이후 확정)일 가능성. 메시지 상태에 결과 불명 상태 부재, Run 대사 결과의 메시지 반영 미구현
+- 호출 중 chat-api 종료 시 어시스턴트 메시지 `IN_PROGRESS` 잔류, 같은 키 재요청은 계속 `409`. 정리 작업(sweeper)·대사(reconciliation) 미구현
+- `UPSTREAM_TIMEOUT`으로 `FAILED` 기록한 메시지의 Agent Run이 실제로는 완료(`OUTCOME_UNKNOWN` 이후 확정)일 가능성. 메시지 상태에 결과 미확인 상태 부재, Run 대사 결과의 메시지 반영 미구현
 - SSM 값 변경의 재시작 없는 반영 미지원
 - `traceparent` 전파와 span은 OTel 도입(P0-11) 전까지 미구현, 이력·Problem `trace_id` 빈 값
 - 대화 생성의 워크스페이스·에이전트 존재 미검증 (chat-api에 레지스트리 부재). 부재는 첫 메시지 전송 시 하위 `404` 전달로 확인
@@ -99,7 +99,7 @@ supersedes:
 
 ```sh
 make check              # DB 비의존 테스트
-make up                 # Compose PostgreSQL(chat DB), Floci(SSM /aip/chat-api/agent-orchestrator-read-timeout)
+make up                 # Compose PostgreSQL(chat DB), Floci(SSM /aiops/target/chat-api/agent-orchestrator-read-timeout)
 make test-integration   # Gradle integrationTest: localhost:5432/chat (사용자 chat)
 ```
 

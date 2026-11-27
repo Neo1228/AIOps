@@ -1,6 +1,6 @@
-# contracts: AIP 서비스 계약
+# contracts: target 서비스 계약
 
-AIP 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 우선 (계약 우선). 근거: `docs/guides/design-conventions.md` §5, `docs/architecture/target-system.md` §2.
+target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 우선 (계약 우선). 근거: `docs/guides/design-conventions.md` §5, `docs/architecture/target-system.md` §2.
 
 ## 파일
 
@@ -22,7 +22,7 @@ AIP 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 우�
 |---|---|
 | 경로 | `/v1/<복수 명사, kebab-case>`. 상태 전이는 하위 리소스 `POST` (`/capture`, `/release`, `/cancel`) |
 | 생성 | `POST` → `201 Created` + `Location`. `Idempotency-Key` 필수, 같은 키·같은 본문 → 같은 결과, 같은 키·다른 본문 → 422 `IDEMPOTENCY_KEY_REUSED`, 첫 요청 처리 중 → 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS` |
-| 모델 필드 | 요청 `model` = 모델 별칭(`aip-chat-small`), 응답 `model` = 업스트림 모델 이름. 이벤트는 `request_model`·`response_model` |
+| 모델 필드 | 요청 `model` = 모델 별칭(`aiops-chat-small`), 응답 `model` = 업스트림 모델 이름. 이벤트는 `request_model`·`response_model` |
 | 필드 | JSON `snake_case`, 시각 ISO-8601 UTC, 식별자 UUID 문자열 |
 | 토큰 필드 | `input_tokens`, `output_tokens` (OTel GenAI 용어. 제공자 형식 토큰 필드는 llm-gateway에서 변환) |
 | 상태 | `status` 필드 1개 + enum. 상태 이름은 형용사·과거분사, 진행 중은 `IN_PROGRESS`, boolean 상태 플래그 금지. enum 정의는 `common.yaml` 한 곳 |
@@ -88,7 +88,7 @@ python3 -m json.tool contracts/events/model-usage-recorded.v1.schema.json >/dev/
 |---|---|
 | 1 | `events/<event-name>.v1.schema.json` 작성: JSON Schema 2020-12, 공통 필드 + `payload` |
 | 2 | `event_type`·`schema_version`·`producer`는 `const` 지정 |
-| 3 | 전달 큐 추가 시 `infra/aws/init/ready.d/01-aip-resources.sh` `QUEUES` 갱신 |
+| 3 | 전달 큐 추가 시 `infra/aws/init/ready.d/01-aiops-target-resources.sh` `QUEUES` 갱신 |
 | 4 | 이 문서 파일 표 갱신 → 발행·소비 구현 |
 
 ### 새 오류 코드

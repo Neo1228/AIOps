@@ -5,7 +5,7 @@
 | 용어 | 뜻 | 예 |
 | --- | --- | --- |
 | 시나리오 | 재현 대상 장애 유형 (S01~S14, PROJECT.md §4.3). 정의 위치 `evaluation/scenarios/` | S03 |
-| 주입 메커니즘 | 장애 발생 실제 수단. 시나리오 하나에 메커니즘 여러 개 가능 | `llm-provider latency_ms=3000`, `db.connection-hold=on` |
+| 주입 메커니즘 | 장애 발생 실제 구현 방식. 시나리오 하나에 메커니즘 여러 개 가능 | `llm-provider latency_ms=3000`, `db.connection-hold=on` |
 | 실행(run) | 시나리오 1회 실행. `run_id`는 시나리오가 드러나지 않는 무작위 ID | `r-20261127-7f3a` |
 
 ## 데이터 위치와 접근 규칙

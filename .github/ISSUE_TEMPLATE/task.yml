@@ -21,7 +21,7 @@ body:
     attributes:
       label: 영역
       options:
-        - target-system (AIP 서비스)
+        - target-system (target 서비스)
         - contracts (API·이벤트 계약)
         - infra (Compose·Floci·DB)
         - experiment (장애 재현·측정)

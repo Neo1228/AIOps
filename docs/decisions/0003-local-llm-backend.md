@@ -10,7 +10,7 @@ supersedes:
 
 ## 문제
 
-- AIP 에이전트 실행에 실제 LLM 응답(툴 호출 포함) 필요
+- target 에이전트 실행에 실제 LLM 응답(툴 호출 포함) 필요
 - 장애 실험의 같은 조건 반복 가능성 필요
 - 외부 제공자 장애(지연·오류·응답 유실) 주입 지점 필요
 
@@ -34,7 +34,7 @@ supersedes:
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | LLM L0: 로컬 Ollama (기술 단계표 LLM) |
-| 하위·대체 기술과 가정 시나리오 | 결정적 내장 응답 서버: 장애 주입 단위 테스트에는 충분하지만, 실제 지연 분포·툴 호출 판단이 없어 에이전트 루프 장애(무한 루프, `max_steps` 초과 → `INCOMPLETE`) 재현 불가로 기각. 컨테이너 Ollama·llama.cpp: CI 재현에는 유리하지만 macOS Docker GPU 미사용으로 반복 실험 시간 증가(가정) |
+| 하위·대체 기술과 검토한 대안 | 결정적 내장 응답 서버: 장애 주입 단위 테스트에는 충분하지만, 실제 지연 분포·툴 호출 판단이 없어 에이전트 루프 장애(무한 루프, `max_steps` 초과 → `INCOMPLETE`) 재현 불가로 기각. 컨테이너 Ollama·llama.cpp: CI 재현에는 유리하지만 macOS Docker GPU 미사용으로 반복 실험 시간 증가(가정) |
 | 상향 조건 | 호스팅 API(L1): 소형 모델의 툴 호출 성공률·출력 일치율이 실험 유효 기준 미달, 또는 Incident Intelligence 분석 품질 비교 필요. 다중 제공자 라우팅(L2): 제공자 장애 대응·비용 분산 요구 |
 
 ## 기술 후보
@@ -51,13 +51,13 @@ supersedes:
 | 결정 | 근거 |
 | --- | --- |
 | 호스트 Ollama | 비용 0으로 실제 모델 동작 사용. macOS 실행 속도의 실험 반복 충분성 (가정, P0-03 측정) |
-| `llm-provider` 프록시 | AIP 서비스의 외부 제공자 API 호출 구조 유지. 프록시 담당: 모델 매핑(`model_aliases`), 결정성 기본값(temperature 0, seed) 주입, 장애 주입 |
-| 초기 모델 별칭 | `aip-chat-small` → `qwen2.5:1.5b`, `aip-chat-large` → `qwen2.5:3b` (툴 호출 지원 소형 모델. 초기값, 측정 후 조정) |
+| `llm-provider` 프록시 | target 서비스의 외부 제공자 API 호출 구조 유지. 프록시 담당: 모델 매핑(`model_aliases`), 결정성 기본값(temperature 0, seed) 주입, 장애 주입 |
+| 초기 모델 별칭 | `aiops-chat-small` → `qwen2.5:1.5b`, `aiops-chat-large` → `qwen2.5:3b` (툴 호출 지원 소형 모델. 초기값, 측정 후 조정) |
 | Python LLM SDK 미사용 | `httpx` 호출. `llm-sdk`는 게이트 기술 유지 |
 
 ## 도입 결과
 
-- EXP-0001(`docs/experiments/0001-llm-provider-baseline.md`, run_id `r-20261127-fec3`): p95 `aip-chat-small` 333~473 ms, `aip-chat-large` 526~763 ms, 10회 반복 출력 일치율 1.0
+- EXP-0001(`docs/experiments/0001-llm-provider-baseline.md`, run_id `r-20261127-fec3`): p95 `aiops-chat-small` 333~473 ms, `aiops-chat-large` 526~763 ms, 10회 반복 출력 일치율 1.0
 - 호스트 메모리 사용량, 동시 요청 지연, Compose 경로 지연은 미측정
 
 ## 트레이드오프
