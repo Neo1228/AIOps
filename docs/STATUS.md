@@ -24,7 +24,9 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-11-27 — P0-06 완료(ADR-0006: JDK `HttpClient`, 시작 시 SSM 1회 조회, SQS 직접 발행, 프로세스 메모리 멱등 기록). `POST /v1/model-invocations`, timeout `504 UPSTREAM_TIMEOUT`, 연결 실패 `503`·오류 응답 `502 UPSTREAM_UNAVAILABLE`, 제공자 404 `MODEL_NOT_FOUND`, `ModelUsageRecorded` SQS 발행(`traceparent` 속성, 실패 시 로그·`messaging.client.sent.messages{error.type}`). `make check` 통과, 18182 포트 실행 확인(SSM `PT10S` 적용, SQS 수신, 50ms timeout 504). 후속: SSM 값 변경의 재시작 없는 반영, GenAI 지표·span(P0-11), llm-provider 응답 `model` 별칭 복원과 이벤트 `response_model` 설명 차이 확인, Outbox(Phase 5)
 - 2026-11-27 — P0-07 완료(ADR-0007 proposed, 이슈 #3, 브랜치 `feat/p0-07-tool-runtime`). `GET /v1/tools`, `POST /v1/tool-executions`, 툴 `calculator`·`knowledge_search`(번들 문서 6종 BM25)·`current_time`, 미등록 툴 `404`, 입력 `422`, 툴별 timeout(기본 1s, `knowledge_search` 2s) 초과 `504`, 프로세스 메모리 멱등 기록. `make check` 통과, 18084 실제 기동 curl 확인. 후속: `execute_tool` span·`gen_ai.execute_tool.duration`(P0-11), timeout 설정 SSM 연동, ADR-0007 승인
+||||||| parent of fc052e8 (docs(llm-gateway): ADR-0006 제공자 호출·설정 조회·사용량 이벤트 발행 (#2) [P0-06])
 - 2026-11-27 — Ollama 상시 실행 대신 `make llm-up`/`make llm-down` 수동 기동·종료. LLM 호출 실험 전 `make llm-up` 필수
 - 2026-11-27 — P0-05 완료(ADR-0004: `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트). 예약 API 4종, 조건부 UPDATE 전이와 이력, 쿼터 행 원자 갱신, `429 QUOTA_EXCEEDED`, HikariCP 지표(`pool="usage-db"`). `make check`·`make test-integration`(19건) 통과. 후속: 만료 sweeper 스케줄(도메인 `expire`·`listExpiredReservationIds`만 존재), 쿼터 기간 갱신(V2 시드 기간 2027-01-01까지), `db-max-pool-size` SSM 연동(P0-15), 사건 로그 JSON 출력·`trace_id`(P0-11)
 - 2026-11-27 — P0-04 완료. `make up` 컨테이너 8개 healthy, Floci SQS·SSM 확인, 컨테이너 → 호스트 Ollama 연결 확인, `make down` 정리 확인. 측정값은 ADR-0002 도입 결과
