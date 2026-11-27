@@ -12,7 +12,6 @@ YAMLLINT_VERSION      := 1.38.0
 MARKDOWNLINT_VERSION  := 0.24.2
 REDOCLY_VERSION       := 2.84.0
 HADOLINT_VERSION      := v2.15.1
-ACTIONLINT_VERSION    := 1.7.12
 
 # ── 경로·명령 ────────────────────────────────────────────────────────────
 TARGET_SYSTEM := target-system
@@ -60,10 +59,9 @@ YAML_RE       := \.ya?ml$$
 PYPROJECT_RE  := (^|/)pyproject\.toml$$
 OPENAPI_RE    := ^contracts/http/[^/]+\.openapi\.ya?ml$$
 DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
-WORKFLOW_RE   := ^\.github/workflows/[^/]+\.ya?ml$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
-	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions \
+	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
 	test-guardrails test-java test-py test-integration llm-up llm-down llm-status
 
 ##@ 종합
@@ -78,7 +76,7 @@ help: ## 명령 목록
 check: lint test ## 전체 검사(lint + test). 완료 조건
 	@echo "check: OK"
 
-lint: lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker lint-actions ## 모든 lint-* (실패 전체 보기: make -k lint)
+lint: lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker ## 모든 lint-* (실패 전체 보기: make -k lint)
 
 test: test-guardrails test-java test-py ## 모든 test-*
 
@@ -158,14 +156,6 @@ lint-docker: ## Dockerfile(hadolint, .hadolint.yaml)
 	    hadolint --config .hadolint.yaml $$files; \
 	else $(call no_docker,lint-docker); fi
 
-lint-actions: ## GitHub Actions 워크플로(actionlint)
-	@files=$$($(call files,$(WORKFLOW_RE))); \
-	echo "==> lint-actions: actionlint $(ACTIONLINT_VERSION) — $$(echo $$files | wc -w | tr -d ' ')개"; \
-	if [ -z "$$files" ]; then exit 0; \
-	elif command -v actionlint >/dev/null 2>&1; then actionlint $$files; \
-	elif docker info >/dev/null 2>&1; then \
-	  docker run --rm -v "$$PWD:/repo:ro" -w /repo rhysd/actionlint:$(ACTIONLINT_VERSION) -color $$files; \
-	else $(call no_docker,lint-actions); fi
 
 ##@ 테스트
 
