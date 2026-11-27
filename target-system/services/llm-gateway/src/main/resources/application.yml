@@ -4,6 +4,9 @@ spring:
   threads:
     virtual:
       enabled: false # 스레드 풀 고갈 재현용 플랫폼 스레드. 변경 시 ADR 필요
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true # 계약 요청 스키마 additionalProperties: false
 
 server:
   port: 8082
@@ -22,12 +25,25 @@ management:
       application: ${spring.application.name}
 
 aip:
-  # 하위 호출 설정. 값 출처: SSM Parameter Store /aip/llm-gateway/<kebab-key> (클라이언트 연결은 이후 작업)
+  # 하위 호출 설정. timeout 값 출처: SSM Parameter Store /aip/llm-gateway/<kebab-key> (시작 시 1회 조회, ADR-0006)
   downstream:
     llm-provider:
       base-url: ${LLM_PROVIDER_BASE_URL:http://localhost:8090}
       connect-timeout: 1s
-      read-timeout: 10s # /aip/llm-gateway/llm-provider-read-timeout
+      read-timeout: 10s # 요청 전체 상한(연결 포함). 대체값, SSM /aip/llm-gateway/llm-provider-read-timeout 우선
   # ModelUsageRecorded 발행 대상 SQS 큐
   usage-events:
     queue-name: model-usage-events
+    # 발행 1회 상한(SDK 재시도 포함). 제공자 read timeout 10s + 0.5s(+ 큐 URL 재해석 0.5s) < 호출 측 timeout 12s
+    send-timeout: 500ms
+  # AWS SDK(SQS, SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    endpoint-url: ${AWS_ENDPOINT_URL:}
+    connect-timeout: 250ms
+  parameter-store:
+    enabled: true
+    call-timeout: 2s
+  # Idempotency-Key 기록 보존 기간 (프로세스 메모리)
+  idempotency:
+    retention: 10m
