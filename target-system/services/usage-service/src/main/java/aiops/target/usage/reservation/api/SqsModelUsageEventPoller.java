@@ -1,7 +1,10 @@
 package aiops.target.usage.reservation.api;
 
+import aiops.target.shared.telemetry.MessageTraceContext;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Tracer;
 import java.time.Duration;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -19,7 +22,8 @@ import software.amazon.awssdk.services.sqs.model.ReceiveMessageResponse;
  * <p>정지: 새 수신 중단, 진행 중 수신(최대 wait time)과 수신 완료 메시지 처리 완료 후 종료. 확인(ack) = {@code DeleteMessage}.
  * 수신·큐 URL 조회 실패: 경고 로그 후 {@code retryBackoff} 대기, 재시도 (시작 시 큐 부재여도 애플리케이션 기동 유지).
  *
- * <p>지표 {@code messaging.client.consumed.messages}: 수신 메시지 수 (재전달 포함).
+ * <p>지표 {@code messaging.client.consumed.messages}: 수신 메시지 수 (재전달 포함). span: 메시지별 {@code process {queue}}, 부모 = 메시지 속성
+ * {@code traceparent} ({@link SqsConsumerTracing}).
  */
 public final class SqsModelUsageEventPoller implements SmartLifecycle {
 
@@ -58,6 +62,7 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
     private final ModelUsageEventListener listener;
     private final Settings settings;
     private final Counter consumed;
+    private final SqsConsumerTracing tracing;
     private final Object monitor = new Object();
     private volatile boolean running;
     /** 현재 작업 스레드. 정지·재시작 시 교체 → 이전 스레드는 자기 참조 불일치로 루프 종료 (작업 스레드 중복 방지). */
@@ -65,12 +70,30 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
 
     private String queueUrl;
 
+    /** 관측 미적용 생성 (span 미기록). */
     public SqsModelUsageEventPoller(
             SqsClient sqs,
             String queueName,
             ModelUsageEventListener listener,
             Settings settings,
             MeterRegistry meterRegistry) {
+        this(
+                sqs,
+                queueName,
+                listener,
+                settings,
+                meterRegistry,
+                OpenTelemetry.noop().getTracer("noop"));
+    }
+
+    /** @param tracer 메시지별 {@code process {queue}} span 생성 (ADR-0011) */
+    public SqsModelUsageEventPoller(
+            SqsClient sqs,
+            String queueName,
+            ModelUsageEventListener listener,
+            Settings settings,
+            MeterRegistry meterRegistry,
+            Tracer tracer) {
         this.sqs = Objects.requireNonNull(sqs, "sqs must not be null");
         this.queueName = Objects.requireNonNull(queueName, "queueName must not be null");
         this.listener = Objects.requireNonNull(listener, "listener must not be null");
@@ -81,6 +104,7 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
                 .tag("messaging.operation.name", "receive")
                 .tag("messaging.destination.name", queueName)
                 .register(meterRegistry);
+        this.tracing = new SqsConsumerTracing(tracer, queueName);
     }
 
     @Override
@@ -166,14 +190,21 @@ public final class SqsModelUsageEventPoller implements SmartLifecycle {
         ReceiveMessageResponse response = sqs.receiveMessage(r -> r.queueUrl(url)
                 .maxNumberOfMessages(settings.maxMessages())
                 .waitTimeSeconds((int) settings.waitTime().toSeconds())
-                .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT));
+                .messageSystemAttributeNames(MessageSystemAttributeName.APPROXIMATE_RECEIVE_COUNT)
+                .messageAttributeNames(MessageTraceContext.TRACEPARENT));
         for (Message received : response.messages()) {
             consumed.increment();
-            if (listener.onMessage(received.messageId(), received.body(), receiveCount(received))
-                    == MessageDisposition.ACKNOWLEDGE) {
-                acknowledge(url, received);
-            }
+            tracing.process(received, () -> handle(url, received));
         }
+    }
+
+    private MessageDisposition handle(String url, Message received) {
+        MessageDisposition disposition =
+                listener.onMessage(received.messageId(), received.body(), receiveCount(received));
+        if (disposition == MessageDisposition.ACKNOWLEDGE) {
+            acknowledge(url, received);
+        }
+        return disposition;
     }
 
     private void acknowledge(String url, Message received) {

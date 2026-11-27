@@ -10,6 +10,7 @@ import aiops.target.usage.reservation.application.QuotaReservationService;
 import aiops.target.usage.reservation.domain.ProcessedEventRepository;
 import aiops.target.usage.reservation.domain.QuotaReservationRepository;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -93,7 +94,8 @@ public class UsageServiceConfiguration {
             SqsClient sqsClient,
             ModelUsageEventListener listener,
             UsageEventsProperties usageEvents,
-            MeterRegistry meterRegistry) {
+            MeterRegistry meterRegistry,
+            Tracer tracer) {
         UsageEventsProperties.Consumer consumer = usageEvents.consumer();
         return new SqsModelUsageEventPoller(
                 sqsClient,
@@ -101,7 +103,8 @@ public class UsageServiceConfiguration {
                 listener,
                 new SqsModelUsageEventPoller.Settings(
                         consumer.waitTime(), consumer.maxMessages(), consumer.retryBackoff(), consumer.enabled()),
-                meterRegistry);
+                meterRegistry,
+                tracer);
     }
 
     @Bean

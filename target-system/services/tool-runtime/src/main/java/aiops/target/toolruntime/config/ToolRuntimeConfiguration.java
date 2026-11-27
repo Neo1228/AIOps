@@ -6,10 +6,13 @@ import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStor
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
+import aiops.target.toolruntime.observation.TracedTool;
 import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.Tool;
 import aiops.target.toolruntime.tool.domain.ToolName;
 import aiops.target.toolruntime.tool.domain.ToolRegistry;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -50,10 +53,14 @@ public class ToolRuntimeConfiguration {
         return new CurrentTimeTool(clock);
     }
 
-    /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). */
+    /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). 실행 span·지표는 장식으로 부착 (ADR-0011). */
     @Bean
-    ToolRegistry toolRegistry(List<Tool> tools, ToolRuntimeProperties properties) {
-        return new ToolRegistry(tools, properties.defaultToolTimeout(), toolTimeouts(properties.toolTimeouts()));
+    ToolRegistry toolRegistry(
+            List<Tool> tools, ToolRuntimeProperties properties, Tracer tracer, MeterRegistry meterRegistry) {
+        return new ToolRegistry(
+                TracedTool.traced(tools, tracer, meterRegistry),
+                properties.defaultToolTimeout(),
+                toolTimeouts(properties.toolTimeouts()));
     }
 
     /**

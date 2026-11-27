@@ -5,10 +5,13 @@ import aiops.target.llmgateway.invocation.application.InMemoryIdempotencyStore;
 import aiops.target.llmgateway.invocation.application.ModelInvocationService;
 import aiops.target.llmgateway.invocation.infrastructure.HttpModelProvider;
 import aiops.target.llmgateway.invocation.infrastructure.SqsModelUsageEventPublisher;
+import aiops.target.llmgateway.observation.ResponseModelRecordingProvider;
+import aiops.target.llmgateway.observation.TracedModelUsageEventPublisher;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import aiops.target.shared.ssm.SsmTimeouts;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.opentelemetry.api.trace.Tracer;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
@@ -93,8 +96,16 @@ public class LlmGatewayConfiguration {
             HttpModelProvider modelProvider,
             SqsModelUsageEventPublisher publisher,
             IdempotencyStore idempotencyStore,
-            Clock clock) {
-        return new ModelInvocationService(modelProvider, publisher, idempotencyStore, clock);
+            Clock clock,
+            LlmGatewayProperties properties,
+            Tracer tracer) {
+        // 응답 모델 속성·SQS 발행 span: 장식(decorator)으로 부착, 호출·발행 동작 동일 (ADR-0011)
+        return new ModelInvocationService(
+                new ResponseModelRecordingProvider(modelProvider),
+                new TracedModelUsageEventPublisher(
+                        publisher, properties.usageEvents().queueName(), tracer),
+                idempotencyStore,
+                clock);
     }
 
     private static Optional<URI> endpoint(LlmGatewayProperties.Aws aws) {
