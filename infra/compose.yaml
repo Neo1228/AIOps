@@ -65,7 +65,7 @@ services:
         - CMD-SHELL
         - >-
           aws sqs get-queue-url --queue-name model-usage-events >/dev/null &&
-          aws ssm get-parameter --name /aip/usage-service/db-max-pool-size >/dev/null
+          aws ssm get-parameter --name /aiops/target/usage-service/db-max-pool-size >/dev/null
       interval: 5s
       timeout: 10s
       retries: 30
@@ -80,7 +80,7 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       LLM_PROVIDER_UPSTREAM_BASE_URL: ${LLM_PROVIDER_UPSTREAM_BASE_URL:-http://host.docker.internal:11434/v1}
-      LLM_PROVIDER_MODEL_MAP: ${LLM_PROVIDER_MODEL_MAP:-aip-chat-small=qwen2.5:1.5b,aip-chat-large=qwen2.5:3b}
+      LLM_PROVIDER_MODEL_MAP: ${LLM_PROVIDER_MODEL_MAP:-aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b}
       LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS: ${LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS:-60}
       LLM_PROVIDER_DEFAULT_SEED: ${LLM_PROVIDER_DEFAULT_SEED:-42}
     ports:

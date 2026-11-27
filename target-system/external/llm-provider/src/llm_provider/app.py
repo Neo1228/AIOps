@@ -121,7 +121,8 @@ def create_app(
         return {
             "object": "list",
             "data": [
-                {"id": alias, "object": "model", "owned_by": "aip"} for alias in sorted(settings.model_map)
+                {"id": alias, "object": "model", "owned_by": "aiops-target"}
+                for alias in sorted(settings.model_map)
             ],
         }
 

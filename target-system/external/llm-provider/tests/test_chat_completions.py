@@ -9,7 +9,7 @@ from llm_provider.settings import Settings, parse_model_map
 
 
 def test_alias_is_mapped_to_upstream_model(client: TestClient, upstream: RecordingUpstream) -> None:
-    response = chat(client, model="aip-chat-large")
+    response = chat(client, model="aiops-chat-large")
     assert response.status_code == 200
     request = upstream.requests[-1]
     assert str(request.url) == f"{UPSTREAM_BASE_URL}/chat/completions"
@@ -18,7 +18,7 @@ def test_alias_is_mapped_to_upstream_model(client: TestClient, upstream: Recordi
 
 def test_response_model_is_restored_to_alias(client: TestClient) -> None:
     body = chat(client).json()
-    assert body["model"] == "aip-chat-small"
+    assert body["model"] == "aiops-chat-small"
     assert body["choices"][0]["message"]["content"] == "hello"
     assert body["usage"] == {"prompt_tokens": 7, "completion_tokens": 2, "total_tokens": 9}
 
@@ -74,7 +74,7 @@ def test_tools_and_tool_calls_pass_through(client: TestClient, upstream: Recordi
     ]
     response = client.post(
         "/v1/chat/completions",
-        json={"model": "aip-chat-small", "messages": messages, "tools": tools, "max_tokens": 64},
+        json={"model": "aiops-chat-small", "messages": messages, "tools": tools, "max_tokens": 64},
     )
     sent = upstream.last_json()
     assert sent["tools"] == tools
@@ -132,8 +132,8 @@ def test_upstream_invalid_json_returns_502(client: TestClient, upstream: Recordi
     "body",
     [
         {"messages": [{"role": "user", "content": "hi"}]},  # model 누락
-        {"model": "aip-chat-small", "messages": []},
-        {"model": "aip-chat-small"},
+        {"model": "aiops-chat-small", "messages": []},
+        {"model": "aiops-chat-small"},
     ],
 )
 def test_invalid_request_returns_400(client: TestClient, upstream: RecordingUpstream, body: dict) -> None:
@@ -149,7 +149,7 @@ def test_stream_is_rejected(client: TestClient) -> None:
 
 def test_models_lists_aliases(client: TestClient) -> None:
     ids = [m["id"] for m in client.get("/v1/models").json()["data"]]
-    assert ids == ["aip-chat-large", "aip-chat-small"]
+    assert ids == ["aiops-chat-large", "aiops-chat-small"]
 
 
 def test_health_is_up_without_upstream(client: TestClient, upstream: RecordingUpstream) -> None:
@@ -197,7 +197,7 @@ def test_settings_from_environment() -> None:
 
 def test_settings_defaults() -> None:
     settings = Settings.from_env({})
-    assert settings.model_map == {"aip-chat-small": "qwen2.5:1.5b", "aip-chat-large": "qwen2.5:3b"}
+    assert settings.model_map == {"aiops-chat-small": "qwen2.5:1.5b", "aiops-chat-large": "qwen2.5:3b"}
     assert settings.upstream_timeout_seconds == 60.0
 
 

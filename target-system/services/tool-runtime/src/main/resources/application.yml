@@ -24,15 +24,16 @@ management:
     tags:
       application: ${spring.application.name}
 
-aip:
-  # 키 이름: SSM 파라미터 /aip/tool-runtime/<key>와 동일. SSM 연동 전까지 이 값 사용
-  tool-runtime:
-    # 툴 실행 timeout (가정값). agent-orchestrator → tool-runtime read timeout 5s 미만 유지
-    default-tool-timeout: 1s
-    tool-timeouts:
-      "[knowledge_search]": 2s
-    # 툴 실행 스레드 수 (플랫폼 스레드, 가정값)
-    execution-threads: 8
-    # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
-    idempotency-ttl: 10m
-    idempotency-max-entries: 10000
+aiops:
+  target:
+    # 키 이름: SSM 파라미터 /aiops/target/tool-runtime/<key>와 동일. SSM 연동 전까지 이 값 사용
+    tool-runtime:
+      # 툴 실행 timeout (가정값). agent-orchestrator → tool-runtime read timeout 5s 미만 유지
+      default-tool-timeout: 1s
+      tool-timeouts:
+        "[knowledge_search]": 2s
+      # 툴 실행 스레드 수 (플랫폼 스레드, 가정값)
+      execution-threads: 8
+      # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
+      idempotency-ttl: 10m
+      idempotency-max-entries: 10000

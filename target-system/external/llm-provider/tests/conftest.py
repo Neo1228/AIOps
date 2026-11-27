@@ -77,7 +77,7 @@ def upstream() -> RecordingUpstream:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        model_map=parse_model_map("aip-chat-small=qwen2.5:1.5b,aip-chat-large=qwen2.5:3b"),
+        model_map=parse_model_map("aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b"),
         upstream_base_url=UPSTREAM_BASE_URL,
         default_seed=42,
         drop_hold_seconds=5,
@@ -96,7 +96,7 @@ def client(
         yield test_client
 
 
-def chat(client: TestClient, model: str = "aip-chat-small", **extra):
+def chat(client: TestClient, model: str = "aiops-chat-small", **extra):
     return client.post(
         "/v1/chat/completions",
         json={"model": model, "messages": [{"role": "user", "content": "hi"}], **extra},

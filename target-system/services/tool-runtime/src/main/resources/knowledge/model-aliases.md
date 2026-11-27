@@ -6,8 +6,8 @@ Agents never reference provider model names directly. They use a model alias, an
 
 | Alias | Upstream model | Typical use |
 | --- | --- | --- |
-| aip-chat-small | qwen2.5:1.5b | default chat and tool calling |
-| aip-chat-large | qwen2.5:3b | longer answers and harder reasoning |
+| aiops-chat-small | qwen2.5:1.5b | default chat and tool calling |
+| aiops-chat-large | qwen2.5:3b | longer answers and harder reasoning |
 
 ## Unknown aliases
 

@@ -88,7 +88,7 @@ project(":services").subprojects {
     }
 
     dependencies {
-        "implementation"(project(":libs:service-kit"))
+        "implementation"(project(":libs:shared-web"))
         "implementation"("org.springframework.boot:spring-boot-starter-webmvc")
         "implementation"("org.springframework.boot:spring-boot-starter-actuator")
         "implementation"("org.springframework.boot:spring-boot-starter-validation")
@@ -96,8 +96,8 @@ project(":services").subprojects {
 
         "testImplementation"("org.springframework.boot:spring-boot-starter-webmvc-test")
         "testImplementation"("org.springframework.boot:spring-boot-starter-actuator-test")
-        "testImplementation"(project(":libs:architecture-rules"))
-        "testImplementation"(project(":libs:contract-testing"))
+        "testImplementation"(project(":libs:arch-rules"))
+        "testImplementation"(project(":libs:contract-test"))
         "testImplementation"(rootProject.libs.archunit.junit5)
     }
 }
