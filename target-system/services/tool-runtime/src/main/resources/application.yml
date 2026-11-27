@@ -4,6 +4,9 @@ spring:
   threads:
     virtual:
       enabled: false # 스레드 풀 고갈 재현용 플랫폼 스레드. 변경 시 ADR 필요
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true # 계약 요청 스키마 additionalProperties: false
 
 server:
   port: 8084
@@ -20,3 +23,16 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+aip:
+  # 키 이름: SSM 파라미터 /aip/tool-runtime/<key>와 동일. SSM 연동 전까지 이 값 사용
+  tool-runtime:
+    # 툴 실행 timeout (가정값). agent-orchestrator → tool-runtime read timeout 5s 미만 유지
+    default-tool-timeout: 1s
+    tool-timeouts:
+      "[knowledge_search]": 2s
+    # 툴 실행 스레드 수 (플랫폼 스레드, 가정값)
+    execution-threads: 8
+    # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
+    idempotency-ttl: 10m
+    idempotency-max-entries: 10000
