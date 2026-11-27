@@ -1,0 +1,47 @@
+name: 결정
+description: 기술·구조 결정 논의와 기록 (ADR 연결)
+title: "[결정] "
+labels: ["decision"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - 결론은 `docs/decisions/`의 ADR로 확정. 이슈는 논의와 추적 용도
+        - 측정 없는 수치 기재 금지. 미측정은 "가정" 표기 (R3)
+  - type: textarea
+    id: problem
+    attributes:
+      label: 문제
+      description: 발생 조건과 영향
+    validations:
+      required: true
+  - type: textarea
+    id: ladder
+    attributes:
+      label: 단계 검토
+      description: 현재 단계, 하위·대체 기술과 가정 시나리오, 상향 조건 (`docs/guides/tech-adoption.md` 기술 단계표)
+      placeholder: |
+        | 단계 | 기술 | 가정 시나리오 | 한계·상향 조건 |
+        | --- | --- | --- | --- |
+    validations:
+      required: true
+  - type: textarea
+    id: candidates
+    attributes:
+      label: 후보 비교
+      description: '"도입하지 않음"과 "기존 구조 개선" 포함'
+      placeholder: |
+        | 후보 | 장점 | 단점 | 측정 결과 |
+        | --- | --- | --- | --- |
+    validations:
+      required: true
+  - type: textarea
+    id: measurement
+    attributes:
+      label: 측정 계획·근거
+      description: 실험 조건, 지표, 원시 데이터 경로
+  - type: input
+    id: adr
+    attributes:
+      label: ADR
+      placeholder: docs/decisions/0005-....md
