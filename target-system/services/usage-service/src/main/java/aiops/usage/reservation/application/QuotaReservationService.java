@@ -105,7 +105,9 @@ public class QuotaReservationService {
         throw new IdempotencyRequestInProgressException(command.idempotencyKey(), MAX_ATTEMPTS);
     }
 
-    /** 예약 확정: 실제 사용량 기록, 남은 예약 토큰 반환. CAPTURED 재요청은 변경 없이 성공. */
+    /**
+     * 예약 확정: 쿼터 반영 사용량 = max(확정 보고값, 이벤트 기록 합계), 남은 예약 토큰 반환. CAPTURED 재요청은 변경 없이 성공.
+     */
     public void captureReservation(ReservationId id, TokenCount actualTokens) {
         Objects.requireNonNull(actualTokens, "actualTokens must not be null");
         transition(
@@ -115,7 +117,7 @@ public class QuotaReservationService {
                 (reservation, now) -> reservation.capture(actualTokens, now));
     }
 
-    /** 예약 해제(보상): 예약 토큰 전량 반환. RELEASED 재요청은 변경 없이 성공. */
+    /** 예약 해제(보상): 예약 토큰 전량 반환, 이벤트 기록 사용량은 쿼터 사용량에 반영. RELEASED 재요청은 변경 없이 성공. */
     public void releaseReservation(ReservationId id) {
         transition(id, QuotaReservationStatus.RELEASED, RELEASE_RESERVATION, QuotaReservation::release);
     }
@@ -207,6 +209,10 @@ public class QuotaReservationService {
                     reservation.workspaceId(), reservation.reservedTokens(), reservation.usedTokens(), now);
         } else {
             tokenQuotas.releaseTokens(reservation.workspaceId(), reservation.reservedTokens(), now);
+            if (reservation.usedTokens().value() > 0) {
+                // 해제·만료 전 도착한 이벤트 사용량: 이미 소비된 토큰 → 쿼터 사용량 반영 (ADR-0010)
+                tokenQuotas.addUsedTokens(reservation.workspaceId(), reservation.usedTokens(), now);
+            }
         }
         return new TransitionOutcome(true, Optional.of(reservation));
     }

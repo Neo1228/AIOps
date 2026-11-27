@@ -44,6 +44,11 @@ public final class InMemoryTokenQuotaRepository implements TokenQuotaRepository,
         quotas.put(workspaceId, require(workspaceId).release(reserved));
     }
 
+    @Override
+    public void addUsedTokens(WorkspaceId workspaceId, TokenCount used, Instant now) {
+        quotas.put(workspaceId, require(workspaceId).addUsage(used));
+    }
+
     private TokenQuota require(WorkspaceId workspaceId) {
         TokenQuota quota = quotas.get(workspaceId);
         if (quota == null) {

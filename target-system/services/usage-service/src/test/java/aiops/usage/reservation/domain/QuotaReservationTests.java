@@ -153,10 +153,83 @@ class QuotaReservationTests {
                         QuotaReservationStatus.CAPTURED,
                         TokenCount.of(10),
                         TokenCount.of(5),
+                        TokenCount.ZERO,
                         NOW.plus(TTL),
                         NOW,
                         null,
                         1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void recordUsageWhileReservedAddsToReservationOnlyWithoutQuotaCharge() {
+        QuotaReservation reservation = newReservation();
+
+        TokenCount charge = reservation.recordUsage(TokenCount.of(30));
+        reservation.recordUsage(TokenCount.of(150));
+
+        assertThat(charge).isEqualTo(TokenCount.ZERO);
+        assertThat(reservation.recordedTokens()).isEqualTo(TokenCount.of(180));
+        assertThat(reservation.usedTokens()).isEqualTo(TokenCount.of(180));
+        assertThat(reservation.status()).isEqualTo(QuotaReservationStatus.RESERVED);
+    }
+
+    @Test
+    void captureUsesLargerOfReportedAndRecordedUsage() {
+        QuotaReservation lower = newReservation();
+        lower.recordUsage(TokenCount.of(60));
+        lower.capture(TokenCount.of(40), NOW);
+
+        QuotaReservation higher = newReservation();
+        higher.recordUsage(TokenCount.of(60));
+        higher.capture(TokenCount.of(75), NOW);
+
+        assertThat(lower.usedTokens()).isEqualTo(TokenCount.of(60));
+        assertThat(higher.usedTokens()).isEqualTo(TokenCount.of(75));
+    }
+
+    @Test
+    void recordUsageAfterCaptureChargesOnlyExcessOverReportedUsage() {
+        QuotaReservation reservation = newReservation();
+        reservation.capture(TokenCount.of(50), NOW);
+
+        TokenCount withinReported = reservation.recordUsage(TokenCount.of(30));
+        TokenCount beyondReported = reservation.recordUsage(TokenCount.of(30));
+
+        assertThat(withinReported).isEqualTo(TokenCount.ZERO);
+        assertThat(beyondReported).isEqualTo(TokenCount.of(10));
+        assertThat(reservation.recordedTokens()).isEqualTo(TokenCount.of(60));
+        assertThat(reservation.usedTokens()).isEqualTo(TokenCount.of(60));
+    }
+
+    @Test
+    void recordUsageAfterReleaseOrExpiryChargesFullTokens() {
+        QuotaReservation released = newReservation();
+        released.release(NOW);
+        QuotaReservation expired = newReservation();
+        expired.expire(NOW.plus(TTL));
+
+        assertThat(released.recordUsage(TokenCount.of(25))).isEqualTo(TokenCount.of(25));
+        assertThat(expired.recordUsage(TokenCount.of(7))).isEqualTo(TokenCount.of(7));
+        assertThat(released.usedTokens()).isEqualTo(TokenCount.of(25));
+        assertThat(released.status()).isEqualTo(QuotaReservationStatus.RELEASED);
+    }
+
+    @Test
+    void restoreRejectsUsedTokensBelowRecordedTokens() {
+        assertThatThrownBy(() -> QuotaReservation.restore(
+                        ReservationId.newId(),
+                        WORKSPACE,
+                        RUN,
+                        new IdempotencyKey("key-1"),
+                        QuotaReservationStatus.RESERVED,
+                        TokenCount.of(10),
+                        TokenCount.of(4),
+                        TokenCount.of(5),
+                        NOW.plus(TTL),
+                        NOW,
+                        null,
+                        0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

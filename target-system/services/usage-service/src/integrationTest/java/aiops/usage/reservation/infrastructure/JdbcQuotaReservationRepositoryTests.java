@@ -215,4 +215,27 @@ class JdbcQuotaReservationRepositoryTests {
                 })
                 .list();
     }
+
+    @Test
+    void updateUsageStoresUsageWithoutHistoryAndRejectsStaleVersion() {
+        QuotaReservation reservation = newReservation(uniqueKey(), NOW);
+        repository.add(reservation, "reserveQuota");
+        QuotaReservation loaded = repository.findById(reservation.id()).orElseThrow();
+        loaded.recordUsage(TokenCount.of(40));
+
+        assertThat(repository.updateUsage(loaded)).isTrue();
+        assertThat(repository.updateUsage(loaded)).isFalse(); // 같은 버전 재저장: 충돌
+
+        QuotaReservation found = repository.findById(reservation.id()).orElseThrow();
+        assertThat(found.recordedTokens()).isEqualTo(TokenCount.of(40));
+        assertThat(found.usedTokens()).isEqualTo(TokenCount.of(40));
+        assertThat(found.status()).isEqualTo(QuotaReservationStatus.RESERVED);
+        assertThat(found.version()).isEqualTo(1);
+        assertThat(jdbcClient
+                        .sql("SELECT count(*) FROM quota_reservation_status_history WHERE reservation_id = :id")
+                        .param("id", reservation.id().value())
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1L);
+    }
 }

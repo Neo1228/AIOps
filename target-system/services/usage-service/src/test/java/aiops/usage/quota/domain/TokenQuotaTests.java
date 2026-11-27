@@ -76,4 +76,13 @@ class TokenQuotaTests {
                         new TokenQuota(WORKSPACE, START, START, TokenCount.of(1), TokenCount.ZERO, TokenCount.ZERO))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void addUsageIncreasesUsedTokensBeyondLimitWithoutTouchingReserved() {
+        TokenQuota updated = quota(100, 90, 10).addUsage(TokenCount.of(25));
+
+        assertThat(updated.usedTokens()).isEqualTo(TokenCount.of(115));
+        assertThat(updated.reservedTokens()).isEqualTo(TokenCount.of(10));
+        assertThat(updated.remainingTokens()).isEqualTo(TokenCount.ZERO);
+    }
 }

@@ -31,6 +31,14 @@ public interface QuotaReservationRepository {
      */
     boolean update(QuotaReservation reservation, QuotaReservationStatus expectedStatus, String reason);
 
+    /**
+     * 조건부 사용량 저장 ({@code used_tokens}, {@code recorded_tokens}): {@code status = reservation.status() AND version =
+     * reservation.version()}일 때만 갱신, 버전 증가. 상태 전이가 아니므로 이력 미기록.
+     *
+     * @return 갱신 여부. 갱신 행 0이면 false (동시성 충돌)
+     */
+    boolean updateUsage(QuotaReservation reservation);
+
     /** 만료 시각이 지난 RESERVED 예약 식별자 (만료 시각 오름차순, 최대 limit건). 정리 작업(sweeper) 입력. */
     List<ReservationId> listExpiredReservationIds(Instant now, int limit);
 }

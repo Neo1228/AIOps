@@ -13,6 +13,9 @@ import java.util.Optional;
  *
  * <p>전이 표: {@link QuotaReservationStatus}. 만료 판정은 조회 시점 계산 대신 정리 작업의 {@link #expire} 호출 (design-conventions
  * §4 규칙 10).
+ *
+ * <p>사용량 두 값 (ADR-0010): {@code recordedTokens} = {@code ModelUsageRecorded} 이벤트 합계, {@code usedTokens} = 쿼터 반영 사용량
+ * = max(확정 보고값, recordedTokens). 확정 보고값은 확정(capture) 요청 값, 해제·만료는 0.
  */
 public final class QuotaReservation {
 
@@ -28,6 +31,7 @@ public final class QuotaReservation {
     private final long version;
     private QuotaReservationStatus status;
     private TokenCount usedTokens;
+    private TokenCount recordedTokens;
     private Instant closedAt;
 
     private QuotaReservation(
@@ -38,6 +42,7 @@ public final class QuotaReservation {
             QuotaReservationStatus status,
             TokenCount reservedTokens,
             TokenCount usedTokens,
+            TokenCount recordedTokens,
             Instant expiresAt,
             Instant createdAt,
             Instant closedAt,
@@ -49,6 +54,7 @@ public final class QuotaReservation {
         this.status = Objects.requireNonNull(status, "status must not be null");
         this.reservedTokens = Objects.requireNonNull(reservedTokens, "reservedTokens must not be null");
         this.usedTokens = Objects.requireNonNull(usedTokens, "usedTokens must not be null");
+        this.recordedTokens = Objects.requireNonNull(recordedTokens, "recordedTokens must not be null");
         this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt must not be null");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
         this.closedAt = closedAt;
@@ -58,6 +64,9 @@ public final class QuotaReservation {
         }
         if (!expiresAt.isAfter(createdAt)) {
             throw new IllegalArgumentException("expiresAt must be after createdAt");
+        }
+        if (usedTokens.compareTo(recordedTokens) < 0) {
+            throw new IllegalArgumentException("usedTokens must not be less than recordedTokens");
         }
         if (status.isTerminal() != (closedAt != null)) {
             throw new IllegalArgumentException("closedAt must be set exactly for terminal status: " + status);
@@ -85,6 +94,7 @@ public final class QuotaReservation {
                 QuotaReservationStatus.RESERVED,
                 requestedTokens,
                 TokenCount.ZERO,
+                TokenCount.ZERO,
                 now.plus(ttl),
                 now,
                 null,
@@ -100,6 +110,7 @@ public final class QuotaReservation {
             QuotaReservationStatus status,
             TokenCount reservedTokens,
             TokenCount usedTokens,
+            TokenCount recordedTokens,
             Instant expiresAt,
             Instant createdAt,
             Instant closedAt,
@@ -112,17 +123,34 @@ public final class QuotaReservation {
                 status,
                 reservedTokens,
                 usedTokens,
+                recordedTokens,
                 expiresAt,
                 createdAt,
                 closedAt,
                 version);
     }
 
-    /** 확정: 실제 사용량 기록, 남은 예약 토큰 반환. RESERVED에서만 허용. */
+    /** 확정: 쿼터 반영 사용량 = max(확정 보고값, 이벤트 기록 합계), 남은 예약 토큰 반환. RESERVED에서만 허용. */
     public void capture(TokenCount actualTokens, Instant now) {
         Objects.requireNonNull(actualTokens, "actualTokens must not be null");
         close(QuotaReservationStatus.CAPTURED, now);
-        this.usedTokens = actualTokens;
+        this.usedTokens = max(actualTokens, recordedTokens);
+    }
+
+    /**
+     * 모델 호출 1건의 이벤트 사용량 기록. 모든 상태에서 허용 (이벤트 지연 도착, 순서 보장 없음).
+     *
+     * <p>{@code recordedTokens} 가산 후 {@code usedTokens = max(usedTokens, recordedTokens)}. RESERVED는 예약량이 쿼터를 이미
+     * 점유하므로 추가 반영 0, 종료 상태는 {@code usedTokens} 증가분을 쿼터 사용량에 직접 반영 (ADR-0010).
+     *
+     * @return 쿼터 사용량에 추가 반영할 토큰 수
+     */
+    public TokenCount recordUsage(TokenCount tokens) {
+        Objects.requireNonNull(tokens, "tokens must not be null");
+        TokenCount previousUsed = usedTokens;
+        this.recordedTokens = recordedTokens.plus(tokens);
+        this.usedTokens = max(usedTokens, recordedTokens);
+        return status == QuotaReservationStatus.RESERVED ? TokenCount.ZERO : usedTokens.minus(previousUsed);
     }
 
     /** 해제(보상): 예약 토큰 전량 반환. RESERVED에서만 허용. */
@@ -155,6 +183,10 @@ public final class QuotaReservation {
         this.closedAt = now;
     }
 
+    private static TokenCount max(TokenCount a, TokenCount b) {
+        return a.compareTo(b) >= 0 ? a : b;
+    }
+
     public ReservationId id() {
         return id;
     }
@@ -179,9 +211,14 @@ public final class QuotaReservation {
         return reservedTokens;
     }
 
-    /** 확정 실제 사용량 (입력 + 출력). 확정 전 0. */
+    /** 쿼터 반영 사용량 (입력 + 출력) = max(확정 보고값, 이벤트 기록 합계). RESERVED이면 이벤트 기록 합계. */
     public TokenCount usedTokens() {
         return usedTokens;
+    }
+
+    /** {@code ModelUsageRecorded} 이벤트 기록 사용량 합계 (입력 + 출력). */
+    public TokenCount recordedTokens() {
+        return recordedTokens;
     }
 
     public Instant expiresAt() {

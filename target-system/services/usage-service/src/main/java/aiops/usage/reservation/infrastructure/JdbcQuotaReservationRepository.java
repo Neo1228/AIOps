@@ -30,7 +30,7 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
 
     private static final String SELECT_COLUMNS = """
             SELECT reservation_id, workspace_id, run_id, idempotency_key, status, reserved_tokens, used_tokens,
-                   expires_at, created_at, closed_at, version
+                   recorded_tokens, expires_at, created_at, closed_at, version
             FROM quota_reservation
             """;
 
@@ -131,6 +131,27 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
     }
 
     @Override
+    public boolean updateUsage(QuotaReservation reservation) {
+        return jdbcClient
+                        .sql("""
+                        UPDATE quota_reservation
+                        SET used_tokens = :usedTokens,
+                            recorded_tokens = :recordedTokens,
+                            version = version + 1
+                        WHERE reservation_id = :id
+                          AND status = :status
+                          AND version = :version
+                        """)
+                        .param("usedTokens", reservation.usedTokens().value())
+                        .param("recordedTokens", reservation.recordedTokens().value())
+                        .param("id", reservation.id().value())
+                        .param("status", reservation.status().name())
+                        .param("version", reservation.version())
+                        .update()
+                == 1;
+    }
+
+    @Override
     public List<ReservationId> listExpiredReservationIds(Instant now, int limit) {
         return jdbcClient
                 .sql("""
@@ -180,6 +201,7 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
             String status,
             long reservedTokens,
             long usedTokens,
+            long recordedTokens,
             OffsetDateTime expiresAt,
             OffsetDateTime createdAt,
             OffsetDateTime closedAt,
@@ -194,6 +216,7 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
                     rs.getString("status"),
                     rs.getLong("reserved_tokens"),
                     rs.getLong("used_tokens"),
+                    rs.getLong("recorded_tokens"),
                     rs.getObject("expires_at", OffsetDateTime.class),
                     rs.getObject("created_at", OffsetDateTime.class),
                     rs.getObject("closed_at", OffsetDateTime.class),
@@ -209,6 +232,7 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
                     QuotaReservationStatus.valueOf(status),
                     TokenCount.of(reservedTokens),
                     TokenCount.of(usedTokens),
+                    TokenCount.of(recordedTokens),
                     expiresAt.toInstant(),
                     createdAt.toInstant(),
                     closedAt == null ? null : closedAt.toInstant(),
