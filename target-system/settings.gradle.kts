@@ -2,6 +2,7 @@ rootProject.name = "aip"
 
 include(":libs:service-kit")
 include(":libs:architecture-rules")
+include(":libs:contract-testing")
 
 // 서비스 자동 등록: build.gradle.kts가 있는 services/<name> 디렉터리 전부.
 // 서비스 하나만 복사하는 Docker 빌드에서도 같은 설정 파일 사용 가능.

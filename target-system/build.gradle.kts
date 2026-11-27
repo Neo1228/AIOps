@@ -97,6 +97,7 @@ project(":services").subprojects {
         "testImplementation"("org.springframework.boot:spring-boot-starter-webmvc-test")
         "testImplementation"("org.springframework.boot:spring-boot-starter-actuator-test")
         "testImplementation"(project(":libs:architecture-rules"))
+        "testImplementation"(project(":libs:contract-testing"))
         "testImplementation"(rootProject.libs.archunit.junit5)
     }
 }
