@@ -1,0 +1,34 @@
+[project]
+name = "aiops-experiments"
+version = "0.1.0"
+description = "장애 실험 도구: 고정 RPS 부하 생성기, 단계별 실험 실행기"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<0.20"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "aiops_experiments"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["runs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+# 줄 길이는 ruff format 담당 (루트 ruff.toml과 동일)
+ignore = ["E501"]

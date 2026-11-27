@@ -62,7 +62,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load
 
 ##@ 종합
 
@@ -197,6 +197,13 @@ llm-down: ## 호스트 Ollama 종료
 
 llm-status: ## 호스트 Ollama 상태와 필요 모델 확인
 	@tools/ollama.sh status
+
+##@ 실험 (선행: make up, LLM 호출 시 make llm-up. make check 제외)
+
+EXP := uv run --project experiments --locked python -m aiops_experiments
+
+exp-load: ## 고정 RPS 부하 단독 실행(주입 없음). RPS=1 DURATION=60 SEED=42
+	$(EXP).loadgen --rps $(or $(RPS),1) --duration $(or $(DURATION),60) --seed $(or $(SEED),42)
 
 ##@ 저장소 설정
 
