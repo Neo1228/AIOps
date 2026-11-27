@@ -14,6 +14,7 @@ public record ErrorDetail(String code, String message) {
     public static final String UPSTREAM_TIMEOUT = "UPSTREAM_TIMEOUT";
     public static final String UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    public static final String OUTCOME_UNRESOLVED = "OUTCOME_UNRESOLVED";
 
     private static final Pattern CODE_FORMAT = Pattern.compile("[A-Z][A-Z0-9_]+[A-Z0-9]");
     private static final int CODE_MAX_LENGTH = 63;

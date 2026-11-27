@@ -11,13 +11,40 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param downstream 하위 서비스 호출 설정
  * @param aws AWS SDK 클라이언트 공통 설정 (Floci 엔드포인트)
  * @param parameterStore SSM Parameter Store 조회 설정
+ * @param agentOrchestrator 서비스 고유 작업 설정 ({@code aiops.target.agent-orchestrator.*})
  */
 @ConfigurationProperties("aiops.target")
 public record AgentOrchestratorProperties(
-        Run agentRun, DownstreamServices downstream, Aws aws, ParameterStore parameterStore) {
+        Run agentRun,
+        DownstreamServices downstream,
+        Aws aws,
+        ParameterStore parameterStore,
+        Orchestrator agentOrchestrator) {
 
     /** @param timeout Run 전체 제한 시간 대체값 ({@code agent-run-timeout}) */
     public record Run(Duration timeout) {}
+
+    /** @param reconcile 결과 미확인 Run 대사(reconciliation) 설정 */
+    public record Orchestrator(Reconcile reconcile) {}
+
+    /**
+     * @param after OUTCOME_UNKNOWN 진입 후 FAILED(OUTCOME_UNRESOLVED) 확정까지 대기 시간
+     * @param interval 대사 실행 간격 (첫 실행도 기동 후 이 간격 경과 시점)
+     */
+    public record Reconcile(Duration after, Duration interval) {
+
+        public Reconcile {
+            requirePositive("after", after);
+            requirePositive("interval", interval);
+        }
+
+        private static void requirePositive(String name, Duration value) {
+            if (value == null || value.isZero() || value.isNegative()) {
+                throw new IllegalArgumentException(
+                        "aiops.target.agent-orchestrator.reconcile." + name + " must be positive: " + value);
+            }
+        }
+    }
 
     /**
      * @param usageService usage-service 호출

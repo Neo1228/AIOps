@@ -155,6 +155,35 @@ class AgentRunTests {
     }
 
     @Test
+    void failUnresolvedOutcomeFailsOutcomeUnknownRunWithOutcomeUnresolved() {
+        AgentRun run = inProgress();
+        run.markOutcomeUnknown(new ErrorDetail("UPSTREAM_TIMEOUT", "upstream request timed out"), T1);
+        long version = run.version();
+
+        run.failUnresolvedOutcome(T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error().map(ErrorDetail::code)).contains(ErrorDetail.OUTCOME_UNRESOLVED);
+        assertThat(run.completedAt()).contains(T2);
+        assertThat(run.updatedAt()).isEqualTo(T2);
+        assertThat(run.version()).isEqualTo(version + 1);
+        assertThat(run.reservationId()).isPresent();
+    }
+
+    @Test
+    void failUnresolvedOutcomeIsOnlyAllowedFromOutcomeUnknown() {
+        AgentRun running = inProgress();
+
+        assertThatThrownBy(() -> running.failUnresolvedOutcome(T1))
+                .isInstanceOf(IllegalStatusTransitionException.class);
+        assertThat(running.status()).isEqualTo(AgentRunStatus.IN_PROGRESS);
+        assertThat(running.error()).isEmpty();
+
+        AgentRun queued = queued();
+        assertThatThrownBy(() -> queued.failUnresolvedOutcome(T1)).isInstanceOf(IllegalStatusTransitionException.class);
+    }
+
+    @Test
     void cancelIsAllowedUntilTerminalStatus() {
         AgentRun run = inProgress();
 

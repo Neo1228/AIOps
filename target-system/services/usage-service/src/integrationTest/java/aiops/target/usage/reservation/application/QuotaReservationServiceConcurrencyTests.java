@@ -11,7 +11,14 @@ import aiops.target.usage.quota.domain.TokenQuota;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.quota.domain.WorkspaceId;
 import aiops.target.usage.reservation.domain.AgentRunId;
+import aiops.target.usage.reservation.domain.QuotaReservation;
+import aiops.target.usage.reservation.domain.QuotaReservationRepository;
+import aiops.target.usage.reservation.domain.QuotaReservationStatus;
 import aiops.target.usage.reservation.domain.ReservationId;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -29,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionOperations;
 
 /** 같은 워크스페이스 동시 예약의 원자성: 실제 PostgreSQL 트랜잭션·행 잠금 대상. */
 @UsageDatabaseTest
@@ -45,6 +53,12 @@ class QuotaReservationServiceConcurrencyTests {
 
     @Autowired
     JdbcClient jdbcClient;
+
+    @Autowired
+    QuotaReservationRepository reservations;
+
+    @Autowired
+    TransactionOperations transactionOperations;
 
     TestWorkspaces workspaces;
     ExecutorService executor;
@@ -116,6 +130,55 @@ class QuotaReservationServiceConcurrencyTests {
         assertThat(reservationCount(workspace)).isEqualTo(1);
         assertThat(tokenQuotas.findByWorkspaceId(workspace).orElseThrow().reservedTokens())
                 .isEqualTo(TokenCount.of(10));
+    }
+
+    @Test
+    void concurrentExpirySweepsExpireEachReservationOnceAndRestoreQuota() throws Exception {
+        WorkspaceId workspace = workspaces.create(1_000);
+        List<ReservationId> ids = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            ids.add(service.reserveQuota(new ReserveQuotaCommand(
+                    workspace,
+                    new AgentRunId(UUID.randomUUID()),
+                    TokenCount.of(50),
+                    new IdempotencyKey("it-" + UUID.randomUUID()))));
+        }
+        QuotaReservation used = reservations.findById(ids.get(0)).orElseThrow();
+        used.recordUsage(TokenCount.of(30));
+        assertThat(reservations.updateUsage(used)).isTrue();
+        QuotaReservationService sweeperService = new QuotaReservationService(
+                reservations,
+                tokenQuotas,
+                transactionOperations,
+                Clock.fixed(Instant.now().plus(Duration.ofHours(1)), ZoneOffset.UTC),
+                Duration.ofMinutes(5));
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<List<QuotaReservation>>> sweeps = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            sweeps.add(executor.submit(() -> {
+                start.await();
+                return sweeperService.expireReservations(2);
+            }));
+        }
+        start.countDown();
+        List<ReservationId> expired = new ArrayList<>();
+        for (Future<List<QuotaReservation>> sweep : sweeps) {
+            sweep.get(30, TimeUnit.SECONDS).forEach(r -> expired.add(r.id()));
+        }
+        // 남은 만료 대상 정리 (다른 워크스페이스 잔여 행 포함 가능)
+        List<QuotaReservation> batch;
+        do {
+            batch = sweeperService.expireReservations(100);
+            batch.forEach(r -> expired.add(r.id()));
+        } while (!batch.isEmpty());
+
+        assertThat(expired).doesNotHaveDuplicates().containsAll(ids);
+        for (ReservationId id : ids) {
+            assertThat(reservations.findById(id).orElseThrow().status()).isEqualTo(QuotaReservationStatus.EXPIRED);
+        }
+        TokenQuota quota = tokenQuotas.findByWorkspaceId(workspace).orElseThrow();
+        assertThat(quota.reservedTokens()).isEqualTo(TokenCount.ZERO);
+        assertThat(quota.usedTokens()).isEqualTo(TokenCount.of(30));
     }
 
     private List<Future<ReservationId>> runTogether(List<Callable<ReservationId>> tasks) throws InterruptedException {

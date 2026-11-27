@@ -202,6 +202,18 @@ public final class AgentRun {
         this.error = error;
     }
 
+    /**
+     * OUTCOME_UNKNOWN → FAILED({@link ErrorDetail#OUTCOME_UNRESOLVED}). 대사 기준 시간 경과로 실패 확정, 보상(쿼터 해제)은 저장 후
+     * 실행. 대사는 OUTCOME_UNKNOWN Run만 대상: 다른 상태면 FAILED 전이 허용 여부와 무관하게 거부.
+     */
+    public void failUnresolvedOutcome(Instant now) {
+        if (status != AgentRunStatus.OUTCOME_UNKNOWN) {
+            throw new IllegalStatusTransitionException(ENTITY, id.toString(), status, AgentRunStatus.FAILED);
+        }
+        transitionTo(AgentRunStatus.FAILED, now);
+        this.error = new ErrorDetail(ErrorDetail.OUTCOME_UNRESOLVED, "agent run outcome unresolved");
+    }
+
     /** QUEUED·QUOTA_RESERVED·IN_PROGRESS → CANCELLED. 보상(쿼터 해제)은 저장 후 실행. */
     public void cancel(Instant now) {
         transitionTo(AgentRunStatus.CANCELLED, now);

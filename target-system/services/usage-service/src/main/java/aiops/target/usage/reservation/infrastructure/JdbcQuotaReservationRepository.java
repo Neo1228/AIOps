@@ -161,6 +161,7 @@ public class JdbcQuotaReservationRepository implements QuotaReservationRepositor
                           AND expires_at <= :now
                         ORDER BY expires_at
                         LIMIT :limit
+                        FOR UPDATE SKIP LOCKED
                         """)
                 .param("now", utc(now))
                 .param("limit", limit)

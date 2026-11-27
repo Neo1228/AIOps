@@ -15,6 +15,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -36,6 +38,7 @@ public class QuotaReservationService {
     static final String RESERVE_QUOTA = "reserveQuota";
     static final String CAPTURE_RESERVATION = "captureReservation";
     static final String RELEASE_RESERVATION = "releaseReservation";
+    static final String EXPIRE_RESERVATIONS = "expireReservations";
 
     /** 동시성 충돌(같은 멱등 키 동시 생성, 같은 예약 동시 전이) 시 재판정 최대 횟수. */
     private static final int MAX_ATTEMPTS = 3;
@@ -121,6 +124,39 @@ public class QuotaReservationService {
     /** 예약 해제(보상): 예약 토큰 전량 반환, 이벤트 기록 사용량은 쿼터 사용량에 반영. RELEASED 재요청은 변경 없이 성공. */
     public void releaseReservation(ReservationId id) {
         transition(id, QuotaReservationStatus.RELEASED, RELEASE_RESERVATION, QuotaReservation::release);
+    }
+
+    /**
+     * 만료 정리: 만료 시각이 지난 RESERVED 예약을 EXPIRED로 전이 (최대 limit건, 한 트랜잭션). 쿼터 처리는 해제와 동일: 예약 토큰 전량 반환, 이벤트
+     * 기록 사용량은 쿼터 사용량에 반영 (ADR-0010).
+     *
+     * <p>대상 조회는 {@code FOR UPDATE SKIP LOCKED}: 다른 인스턴스가 처리 중인 예약은 제외. 조회 후 상태가 바뀐 예약·동시 전이 충돌은 건너뜀.
+     *
+     * @return 이번 호출에서 EXPIRED로 전이된 예약
+     */
+    public List<QuotaReservation> expireReservations(int limit) {
+        if (limit < 1) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+        List<QuotaReservation> expired = transactions.execute(status -> tryExpire(limit));
+        List<QuotaReservation> result = expired == null ? List.of() : List.copyOf(expired);
+        for (QuotaReservation reservation : result) {
+            logEvent(
+                    "quota_reservation_expired",
+                    "reservation_id",
+                    reservation.id(),
+                    "workspace_id",
+                    reservation.workspaceId(),
+                    "run_id",
+                    reservation.runId(),
+                    "reserved_tokens",
+                    reservation.reservedTokens().value(),
+                    "used_tokens",
+                    reservation.usedTokens().value(),
+                    "expires_at",
+                    reservation.expiresAt());
+        }
+        return result;
     }
 
     /** 예약 조회. 부재 시 {@link QuotaReservationNotFoundException}. */
@@ -209,13 +245,37 @@ public class QuotaReservationService {
             tokenQuotas.captureTokens(
                     reservation.workspaceId(), reservation.reservedTokens(), reservation.usedTokens(), now);
         } else {
-            tokenQuotas.releaseTokens(reservation.workspaceId(), reservation.reservedTokens(), now);
-            if (reservation.usedTokens().value() > 0) {
-                // 해제·만료 전 도착한 이벤트 사용량: 이미 소비된 토큰 → 쿼터 사용량 반영 (ADR-0010)
-                tokenQuotas.addUsedTokens(reservation.workspaceId(), reservation.usedTokens(), now);
-            }
+            returnReservedTokens(reservation, now);
         }
         return new TransitionOutcome(true, Optional.of(reservation));
+    }
+
+    private List<QuotaReservation> tryExpire(int limit) {
+        Instant now = now();
+        List<QuotaReservation> expired = new ArrayList<>();
+        for (ReservationId id : reservations.listExpiredReservationIds(now, limit)) {
+            Optional<QuotaReservation> found = reservations.findById(id);
+            if (found.isEmpty() || found.get().status() != QuotaReservationStatus.RESERVED) {
+                continue; // 조회 후 다른 경로로 종료: 건너뜀
+            }
+            QuotaReservation reservation = found.get();
+            reservation.expire(now);
+            if (!reservations.update(reservation, QuotaReservationStatus.RESERVED, EXPIRE_RESERVATIONS)) {
+                continue; // 동시 전이 충돌: 다른 경로의 전이 우선, 다음 정리 주기에 재판정
+            }
+            returnReservedTokens(reservation, now);
+            expired.add(reservation);
+        }
+        return expired;
+    }
+
+    /** 해제·만료 공통 쿼터 처리: 예약 토큰 전량 반환, 이벤트 기록 사용량은 쿼터 사용량 반영. */
+    private void returnReservedTokens(QuotaReservation reservation, Instant now) {
+        tokenQuotas.releaseTokens(reservation.workspaceId(), reservation.reservedTokens(), now);
+        if (reservation.usedTokens().value() > 0) {
+            // 해제·만료 전 도착한 이벤트 사용량: 이미 소비된 토큰 → 쿼터 사용량 반영 (ADR-0010)
+            tokenQuotas.addUsedTokens(reservation.workspaceId(), reservation.usedTokens(), now);
+        }
     }
 
     private Instant now() {

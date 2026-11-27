@@ -71,6 +71,24 @@ public class JdbcAgentRunRepository implements AgentRunRepository {
     }
 
     @Override
+    public List<AgentRunId> listOutcomeUnknownRunIds(Instant updatedBefore, int limit) {
+        return jdbcClient
+                .sql("""
+                        SELECT run_id
+                        FROM agent_run
+                        WHERE status = :status
+                          AND updated_at <= :updatedBefore
+                        ORDER BY updated_at, run_id
+                        LIMIT :limit
+                        """)
+                .param("status", AgentRunStatus.OUTCOME_UNKNOWN.name())
+                .param("updatedBefore", utc(updatedBefore))
+                .param("limit", limit)
+                .query((rs, rowNum) -> new AgentRunId(rs.getObject("run_id", UUID.class)))
+                .list();
+    }
+
+    @Override
     public boolean add(AgentRun run, String reason) {
         int inserted = jdbcClient
                 .sql("""

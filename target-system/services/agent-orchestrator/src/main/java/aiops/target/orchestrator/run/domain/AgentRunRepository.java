@@ -1,6 +1,8 @@
 package aiops.target.orchestrator.run.domain;
 
 import aiops.target.shared.kernel.IdempotencyKey;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -14,6 +16,9 @@ public interface AgentRunRepository {
     Optional<AgentRun> findById(AgentRunId id);
 
     Optional<AgentRun> findByIdempotencyKey(IdempotencyKey idempotencyKey);
+
+    /** 대사 대상: {@code updated_at <= updatedBefore}인 OUTCOME_UNKNOWN Run ID, 오래된 순 최대 {@code limit}건. */
+    List<AgentRunId> listOutcomeUnknownRunIds(Instant updatedBefore, int limit);
 
     /**
      * QUEUED Run 저장과 생성 이력 기록.

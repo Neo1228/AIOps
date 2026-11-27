@@ -42,6 +42,12 @@ aiops:
       db-max-pool-size: 10
       # 예약 만료 시각 = 생성 시각 + reservation-ttl (가정값. Agent Run 제한 20s 대비 여유)
       reservation-ttl: 5m
+      # 만료 정리 작업: RESERVED 상태로 만료 시각이 지난 예약을 EXPIRED로 전이, 예약 토큰 반환
+      expiry-sweep:
+        # 정리 주기 (이전 실행 종료 기준 고정 지연, 첫 실행도 이 값 이후)
+        interval: 30s
+        # 트랜잭션 1회 최대 처리 건수
+        batch-size: 100
     # ModelUsageRecorded 소비 대상 SQS 큐 (DLQ: model-usage-events-dlq, maxReceiveCount 5). 처리 규칙: ADR-0010
     usage-events:
       queue-name: model-usage-events

@@ -48,7 +48,7 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
         HttpStatus status = switch (error.code()) {
             case "QUOTA_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
             case "WORKSPACE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
-            case ErrorDetail.UPSTREAM_TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case ErrorDetail.UPSTREAM_TIMEOUT, ErrorDetail.OUTCOME_UNRESOLVED -> HttpStatus.GATEWAY_TIMEOUT;
             case ErrorDetail.UPSTREAM_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;
         };

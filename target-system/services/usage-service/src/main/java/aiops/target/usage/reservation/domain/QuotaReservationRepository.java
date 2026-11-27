@@ -40,6 +40,11 @@ public interface QuotaReservationRepository {
      */
     boolean updateUsage(QuotaReservation reservation);
 
-    /** 만료 시각이 지난 RESERVED 예약 식별자 (만료 시각 오름차순, 최대 limit건). 정리 작업(sweeper) 입력. */
+    /**
+     * 만료 시각이 지난({@code expires_at <= now}) RESERVED 예약 식별자 (만료 시각 오름차순, 최대 limit건). 정리 작업(sweeper) 입력.
+     *
+     * <p>조회 행 잠금({@code FOR UPDATE SKIP LOCKED}): 다른 트랜잭션이 잠근 행은 제외 → 다중 인스턴스 정리 작업 간 대상 분리. 잠금은 호출자
+     * 트랜잭션 종료까지 유지되므로 반드시 호출자 트랜잭션 안에서 호출.
+     */
     List<ReservationId> listExpiredReservationIds(Instant now, int limit);
 }
