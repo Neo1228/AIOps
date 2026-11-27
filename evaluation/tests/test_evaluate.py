@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from conftest import BASE, judgement, truth_document
 
-from aiops_evaluation.adapters.ground_truth_json import read_ground_truth_dir
+from aiops_evaluation.adapters.ground_truth_json import read_ground_truth_dir, read_invalidated_runs
 from aiops_evaluation.adapters.judgements_jsonl import read_judgements
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
 from aiops_evaluation.domain.judgement import JudgementError
@@ -155,3 +155,18 @@ def test_build_incidents_picks_earliest_label_when_counts_tie(tmp_path) -> None:
 
     assert incidents["i1"].cause == "NOISE"
     assert incidents["i1"].is_mixed
+
+
+def test_read_ground_truth_dir_excludes_runs_when_invalidated(tmp_path: Path) -> None:
+    truth_dir = tmp_path / "gt"
+    truth_dir.mkdir()
+    for run_id in ("r-1", "r-2"):
+        (truth_dir / f"{run_id}.json").write_text(json.dumps(truth_document(run_id, "S03", 10, BASE)))
+    listing = tmp_path / "invalidated-runs.toml"
+    listing.write_text('[[runs]]\nrun_id = "r-2"\nreason = "baseline contaminated"\n')
+
+    truths, unusable = read_ground_truth_dir(truth_dir, read_invalidated_runs(listing))
+
+    assert set(truths) == {"r-1"}
+    assert unusable == {"r-2": "invalidated: baseline contaminated"}
+    assert read_invalidated_runs(tmp_path / "absent.toml") == {}

@@ -123,7 +123,7 @@ stateDiagram-v2
 | 반복 실행 | `experiments/tools/run_batch.sh -n <반복> -l <기록> <시나리오>...`: 반복 회차 바깥·파일 목록 안쪽 순서, 기본 `PHASE_SECONDS=20 RPS=1` |
 | 실행 기록 | 기록 파일 첫 줄 시작 시각, 실행마다 run_id·종료 코드·주입 해제 독립 확인(`/admin/faults`, `/admin/faults/db-connection-hold`의 `active: false`), 끝 줄 종료 시각 |
 | 중단 조건 | 종료 코드 2·3·130, 실행 후 주입 잔존. 종료 코드 1(실행 실패, 정리 경로 수행)은 기록 후 계속 |
-| 무효 실행 | 삭제 금지. 정답 파일 `status`·`cleanup_verified` 기준 평가기 자동 제외, 실행 목록에 사유 표시 |
+| 무효 실행 | 삭제 금지. 정답 파일 `status`·`cleanup_verified` 기준 평가기 자동 제외, 실행 목록에 사유 표시. 정상 완료였으나 조건 오염이 사후 확인된 실행은 `evaluation/invalidated-runs.toml`(git 추적)에 사유와 함께 등록 → 평가기 기본 제외 (`--invalidated-runs`로 경로 변경) |
 
 ```mermaid
 sequenceDiagram

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -40,17 +41,39 @@ def parse_run_truth(document: dict[str, Any]) -> RunTruth:
     )
 
 
-def read_ground_truth_dir(directory: Path) -> tuple[dict[str, RunTruth], dict[str, str]]:
-    """디렉터리의 정답 파일 전부 → (정답, 채점 불가 실행과 사유). 시작 시각 없는 파일 = 설정 단계 실패 실행."""
+INVALIDATED_RUNS_FILE = "invalidated-runs.toml"
+
+
+def read_invalidated_runs(path: Path) -> dict[str, str]:
+    """사후 무효 판정 실행 목록(git 추적). 정답 파일이 정상이어도 실험 조건 오염 실행 제외. 파일 부재 = 0건."""
+    if not path.exists():
+        return {}
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+        return {str(item["run_id"]): f"invalidated: {item['reason']}" for item in document.get("runs", [])}
+    except (KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
+        raise GroundTruthError(f"{path}: {exc!r}") from exc
+
+
+def read_ground_truth_dir(
+    directory: Path, invalidated: dict[str, str] | None = None
+) -> tuple[dict[str, RunTruth], dict[str, str]]:
+    """디렉터리의 정답 파일 전부 → (정답, 채점 불가 실행과 사유). 시작 시각 없는 파일 = 설정 단계 실패 실행.
+
+    invalidated: 사후 무효 실행(run_id → 사유). 정답에서 빼고 채점 불가 사유로 기록.
+    """
     truths: dict[str, RunTruth] = {}
-    unusable: dict[str, str] = {}
+    unusable: dict[str, str] = dict(invalidated or {})
     for path in sorted(directory.glob("*.json")):
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
-            if "started_at" not in document:
-                unusable[str(document["run_id"])] = f"status={document.get('status')} (not started)"
+            run_id = str(document["run_id"])
+            if run_id in unusable:
                 continue
-            truths[str(document["run_id"])] = parse_run_truth(document)
+            if "started_at" not in document:
+                unusable[run_id] = f"status={document.get('status')} (not started)"
+                continue
+            truths[run_id] = parse_run_truth(document)
         except (KeyError, TypeError, ValueError) as exc:
             raise GroundTruthError(f"{path}: {exc!r}") from exc
     return truths, unusable

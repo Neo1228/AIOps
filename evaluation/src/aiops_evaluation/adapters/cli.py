@@ -12,7 +12,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from aiops_evaluation.adapters.ground_truth_json import read_ground_truth_dir
+from aiops_evaluation.adapters.ground_truth_json import (
+    INVALIDATED_RUNS_FILE,
+    read_ground_truth_dir,
+    read_invalidated_runs,
+)
 from aiops_evaluation.adapters.judgements_jsonl import read_judgements
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
 from aiops_evaluation.domain.ground_truth import DEFAULT_LABEL_GRACE_SECONDS, GroundTruthError
@@ -36,6 +40,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="정답 구간 유예: remove 단계 시작 이후 원인 라벨 유지 시간(초)",
     )
     parser.add_argument("--out", type=Path, help="보고 JSON 저장 경로")
+    parser.add_argument(
+        "--invalidated-runs",
+        type=Path,
+        help=f"사후 무효 실행 목록 TOML (기본: 정답 디렉터리 상위의 {INVALIDATED_RUNS_FILE})",
+    )
     return parser.parse_args(argv)
 
 
@@ -49,7 +58,10 @@ def main(argv: list[str] | None = None) -> int:
         print("--grace-seconds must be >= 0", file=sys.stderr)
         return EXIT_INPUT_ERROR
     try:
-        truths, unusable = read_ground_truth_dir(args.ground_truth_dir)
+        invalidated_path = args.invalidated_runs or args.ground_truth_dir.parent / INVALIDATED_RUNS_FILE
+        truths, unusable = read_ground_truth_dir(
+            args.ground_truth_dir, read_invalidated_runs(invalidated_path)
+        )
         report = evaluate(
             read_judgements(args.judgements),
             truths,
