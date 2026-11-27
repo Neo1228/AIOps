@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 작업 규칙
+    url: https://github.com/Neo1228/AIOps/blob/main/AGENTS.md
+    about: 이슈 작성 전 Phase 범위와 절대 규칙 확인

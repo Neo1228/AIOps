@@ -1,0 +1,60 @@
+name: 작업
+description: ROADMAP 작업 하나 (작업 ID 단위)
+title: "[P0-NN] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - 작업 하나 = 이슈 하나. 작업 ID와 완료 조건은 `docs/ROADMAP.md` 원문 그대로 기재
+        - 현재 Phase 밖 작업 금지 (AGENTS.md R1)
+  - type: input
+    id: task-id
+    attributes:
+      label: 작업 ID
+      placeholder: P0-05
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 영역
+      options:
+        - target-system (AIP 서비스)
+        - contracts (API·이벤트 계약)
+        - infra (Compose·Floci·DB)
+        - experiment (장애 재현·측정)
+        - intelligence (장애 분석, Phase 1부터)
+        - harness (규칙·가드레일·품질 게이트)
+    validations:
+      required: true
+  - type: textarea
+    id: done-criteria
+    attributes:
+      label: 완료 조건
+      description: ROADMAP 원문. 확인 가능한 결과로 기재
+      placeholder: |
+        - 쿼터 부족 시 `429 QUOTA_EXCEEDED`
+        - `make test-integration` 통과
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: 결정 필요 사항
+      description: 열린 질문과 기본안. 게이트 기술이 필요하면 ADR(`proposed`) 선행
+      placeholder: |
+        | 질문 | 후보 | 기본안 |
+        | --- | --- | --- |
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 완료 증거
+      description: 작업 종료 시 작성. 명령, run_id, 산출물 경로 (R3)
+  - type: checkboxes
+    id: gates
+    attributes:
+      label: 확인
+      options:
+        - label: 게이트 기술 사용 시 accepted ADR 존재 (R2)
+        - label: 고도화 기술은 하위·대체 기술 검토 후 단계적 도입 (R13)

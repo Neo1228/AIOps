@@ -1,0 +1,44 @@
+name: 결함
+description: 저장소 코드·인프라·도구의 결함 (장애 실험으로 의도한 장애 제외)
+title: "[결함] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        - 장애 주입 실험의 의도된 장애는 결함 아님. 실험 결과는 `docs/experiments/` 보고서로 기록
+        - 원인 미확인 시 "미확인"으로 기재, 추측을 원인으로 기재 금지
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 증상
+      description: 관측한 오류 메시지·로그 원문
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 재현 절차
+      placeholder: |
+        1. make up
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 커밋
+      placeholder: git rev-parse --short HEAD
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: 원인
+      description: 확인된 사실만. 미확인 시 "미확인"
+  - type: textarea
+    id: fix
+    attributes:
+      label: 조치와 확인
+      description: 수정 커밋, 재현 절차 재실행 결과
