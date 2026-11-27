@@ -174,11 +174,25 @@ public final class AgentRun {
         this.output = output;
     }
 
-    /** IN_PROGRESS → INCOMPLETE. 한도 도달 종료, 보상은 실제 사용량 확정. */
+    /** IN_PROGRESS → INCOMPLETE. 한도 도달 종료, 보상은 실제 사용량 확정. 출력 없음 (MAX_STEPS_EXCEEDED). */
     public void markIncomplete(AgentRunIncompleteReason reason, Instant now) {
+        if (reason == AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED) {
+            throw new IllegalArgumentException("OUTPUT_LIMIT_REACHED requires the truncated output");
+        }
+        markIncomplete(reason, null, now);
+    }
+
+    /** IN_PROGRESS → INCOMPLETE(OUTPUT_LIMIT_REACHED). 출력 토큰 한도 도달로 잘린 최종 응답 기록, 보상은 실제 사용량 확정. */
+    public void reachOutputLimit(String truncatedOutput, Instant now) {
+        Objects.requireNonNull(truncatedOutput, "truncatedOutput must not be null");
+        markIncomplete(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED, truncatedOutput, now);
+    }
+
+    private void markIncomplete(AgentRunIncompleteReason reason, String output, Instant now) {
         Objects.requireNonNull(reason, "reason must not be null");
         transitionTo(AgentRunStatus.INCOMPLETE, now);
         this.incompleteReason = reason;
+        this.output = output;
     }
 
     /** → FAILED. 시스템 장애, 보상(쿼터 해제)은 저장 후 사가가 실행. */

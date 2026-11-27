@@ -95,7 +95,7 @@ class ModelInvocationControllerTests {
                 .andExpect(header().exists("X-Request-Id"))
                 .andExpect(jsonPath("$.invocation_id").value(matchesPattern(UUID_PATTERN)))
                 .andExpect(jsonPath("$.run_id").value(runId.toString()))
-                .andExpect(jsonPath("$.model").value("qwen2.5:1.5b"))
+                .andExpect(jsonPath("$.model").value("aiops-chat-small"))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.finish_reason").value("STOP"))
                 .andExpect(jsonPath("$.output.content").value("4"))

@@ -39,11 +39,15 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>timeout: connect timeout은 클라이언트, read timeout은 요청 전체(연결·응답 헤더·본문 수신) 상한
  *   <li>재시도 없음 (Phase 0 모델 호출 재시도 금지, 중복 과금 방지)
  *   <li>요청 모델 별칭 그대로 전달: 별칭 → 업스트림 모델 매핑은 llm-provider 한 곳 관리
+ *   <li>실제 업스트림 모델 이름: 응답 헤더 {@code X-Upstream-Model}, 부재 시 요청 모델 별칭 (응답 본문 {@code model}은 별칭)
  * </ul>
  */
 public final class HttpModelProvider implements ModelProvider {
 
     static final String CHAT_COMPLETIONS_PATH = "/v1/chat/completions";
+
+    /** llm-provider 응답 헤더: 실제 업스트림 모델 이름. */
+    static final String UPSTREAM_MODEL_HEADER = "X-Upstream-Model";
 
     /** 이벤트 스키마 {@code response_model} 최대 길이. */
     static final int MAX_MODEL_LENGTH = 128;
@@ -82,7 +86,7 @@ public final class HttpModelProvider implements ModelProvider {
         HttpResponse<byte[]> response = send(request.build());
         int status = response.statusCode();
         if (status >= 200 && status < 300) {
-            return toCompletion(response.body());
+            return toCompletion(response.body(), upstreamModel(prompt, response));
         }
         throw errorResponse(prompt, status, response.body());
     }
@@ -97,6 +101,21 @@ public final class HttpModelProvider implements ModelProvider {
         } catch (OutboundFailure e) {
             throw failureOf(e);
         }
+    }
+
+    /** 헤더 {@code X-Upstream-Model} 값. 부재·공백이면 요청 모델 별칭. 이벤트 스키마 상한 초과는 해석 불가 응답. */
+    private static String upstreamModel(ModelPrompt prompt, HttpResponse<?> response) {
+        String header = response.headers()
+                .firstValue(UPSTREAM_MODEL_HEADER)
+                .map(String::strip)
+                .orElse("");
+        if (header.isEmpty()) {
+            return prompt.model().value();
+        }
+        if (header.length() > MAX_MODEL_LENGTH) {
+            throw invalidResponse("upstream model header exceeds " + MAX_MODEL_LENGTH + " chars", null);
+        }
+        return header;
     }
 
     private static ModelProviderFailedException failureOf(OutboundFailure e) {
@@ -160,7 +179,7 @@ public final class HttpModelProvider implements ModelProvider {
                 new ChatCompletionRequest.FunctionDefinition(tool.toolName(), tool.description(), tool.inputSchema()));
     }
 
-    private ModelCompletion toCompletion(byte[] body) {
+    private ModelCompletion toCompletion(byte[] body, String upstreamModel) {
         ChatCompletionResponse response;
         try {
             response = jsonMapper.readValue(body, ChatCompletionResponse.class);
@@ -178,9 +197,6 @@ public final class HttpModelProvider implements ModelProvider {
                 || response.usage().completionTokens() == null) {
             throw invalidResponse("upstream response misses model, choices or usage", null);
         }
-        if (response.model().length() > MAX_MODEL_LENGTH) {
-            throw invalidResponse("upstream response model name exceeds " + MAX_MODEL_LENGTH + " chars", null);
-        }
         ChatCompletionResponse.Choice choice = response.choices().getFirst();
         List<ToolCall> toolCalls = toToolCalls(choice.message().toolCalls());
         FinishReason finishReason =
@@ -196,7 +212,7 @@ public final class HttpModelProvider implements ModelProvider {
         } catch (IllegalArgumentException e) {
             throw invalidResponse("upstream response has negative token usage", e);
         }
-        return new ModelCompletion(response.model(), finishReason, content, toolCalls, usage);
+        return new ModelCompletion(upstreamModel, finishReason, content, toolCalls, usage);
     }
 
     private List<ToolCall> toToolCalls(List<ToolCallBody> bodies) {

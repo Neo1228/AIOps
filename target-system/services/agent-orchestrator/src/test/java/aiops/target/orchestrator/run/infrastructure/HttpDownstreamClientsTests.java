@@ -9,6 +9,7 @@ import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
 import aiops.target.orchestrator.run.domain.ModelCompletion;
+import aiops.target.orchestrator.run.domain.ModelFinishReason;
 import aiops.target.orchestrator.run.domain.ModelMessage;
 import aiops.target.orchestrator.run.domain.ModelPrompt;
 import aiops.target.orchestrator.run.domain.ModelTool;
@@ -237,7 +238,7 @@ class HttpDownstreamClientsTests {
     void modelInvocationSendsMessagesAndToolsAndParsesToolCalls() {
         UUID invocationId = UUID.randomUUID();
         responder = json(201, """
-                {"invocation_id": "%s", "run_id": "%s", "model": "qwen2.5:1.5b", "status": "COMPLETED",
+                {"invocation_id": "%s", "run_id": "%s", "model": "aiops-chat-small", "status": "COMPLETED",
                  "finish_reason": "TOOL_CALLS",
                  "output": {"content": null, "tool_calls": [
                    {"tool_call_id": "call_1", "tool_name": "calculator", "arguments": {"expression": "12*7"}}]},
@@ -260,7 +261,7 @@ class HttpDownstreamClientsTests {
                 new HttpModelClient(baseUrl(), CONNECT, READ).invokeModel(prompt, "step-1", CONTEXT, LONG);
 
         assertThat(completion.invocationId()).isEqualTo(invocationId);
-        assertThat(completion.model()).isEqualTo("qwen2.5:1.5b");
+        assertThat(completion.model()).isEqualTo("aiops-chat-small");
         assertThat(completion.isFinalAnswer()).isFalse();
         assertThat(completion.toolCalls())
                 .containsExactly(new ToolCall("call_1", "calculator", Map.of("expression", "12*7")));
@@ -304,6 +305,52 @@ class HttpDownstreamClientsTests {
         assertFailure(
                 () -> new HttpModelClient(baseUrl(), CONNECT, READ).invokeModel(prompt, "k", CONTEXT, LONG),
                 DownstreamFailure.ERROR_RESPONSE);
+    }
+
+    @Test
+    void modelResponseWithLengthFinishReasonIsOutputLimitReached() {
+        responder = json(201, """
+                {"invocation_id": "%s", "model": "aiops-chat-small", "finish_reason": "LENGTH",
+                 "output": {"content": "partial", "tool_calls": []},
+                 "usage": {"input_tokens": 10, "output_tokens": 256}}
+                """.formatted(UUID.randomUUID()));
+
+        ModelCompletion completion =
+                new HttpModelClient(baseUrl(), CONNECT, READ).invokeModel(minimalPrompt(), "k", CONTEXT, LONG);
+
+        assertThat(completion.finishReason()).isEqualTo(ModelFinishReason.LENGTH);
+        assertThat(completion.isFinalAnswer()).isTrue();
+        assertThat(completion.isOutputLimitReached()).isTrue();
+        assertThat(completion.content()).isEqualTo("partial");
+    }
+
+    @Test
+    void modelResponseWithMissingUnknownOrInconsistentFinishReasonIsErrorResponse() {
+        for (String finishReason :
+                List.of("", "\"finish_reason\": \"CONTENT_FILTER\",", "\"finish_reason\": \"TOOL_CALLS\",")) {
+            responder = json(
+                    201,
+                    ("{\"invocation_id\": \"%s\", \"model\": \"m\", " + finishReason
+                                    + " \"output\": {\"content\": \"x\", \"tool_calls\": []},"
+                                    + " \"usage\": {\"input_tokens\": 1, \"output_tokens\": 1}}")
+                            .formatted(UUID.randomUUID()));
+
+            assertFailure(
+                    () -> new HttpModelClient(baseUrl(), CONNECT, READ)
+                            .invokeModel(minimalPrompt(), "k", CONTEXT, LONG),
+                    DownstreamFailure.ERROR_RESPONSE);
+        }
+    }
+
+    private static ModelPrompt minimalPrompt() {
+        return new ModelPrompt(
+                WORKSPACE,
+                RUN,
+                new ReservationId(UUID.randomUUID()),
+                "m",
+                List.of(ModelMessage.system("s")),
+                List.of(),
+                1);
     }
 
     @Test

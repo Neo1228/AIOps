@@ -139,6 +139,26 @@ class JdbcAgentRunRepositoryTests {
     }
 
     @Test
+    void outputLimitReachedRunStoresReasonAndTruncatedOutput() {
+        AgentRun run = testRuns.queued();
+        runs.add(run, "createAgentRun");
+        run.reserveQuota(new ReservationId(UUID.randomUUID()), now());
+        assertThat(runs.update(run, AgentRunStatus.QUEUED, "reserveQuota")).isTrue();
+        run.start(now());
+        assertThat(runs.update(run, AgentRunStatus.QUOTA_RESERVED, "invokeModel"))
+                .isTrue();
+        run.reachOutputLimit("partial", now());
+        assertThat(runs.update(run, AgentRunStatus.IN_PROGRESS, "OUTPUT_LIMIT_REACHED"))
+                .isTrue();
+
+        AgentRun found = runs.findById(run.id()).orElseThrow();
+
+        assertThat(found.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(found.incompleteReason()).contains(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED);
+        assertThat(found.output()).contains("partial");
+    }
+
+    @Test
     void staleTransitionIsRejectedWithoutWrite() {
         AgentRun run = testRuns.queued();
         runs.add(run, "createAgentRun");

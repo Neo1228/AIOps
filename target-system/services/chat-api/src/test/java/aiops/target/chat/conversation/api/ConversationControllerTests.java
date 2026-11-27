@@ -174,6 +174,30 @@ class ConversationControllerTests {
     }
 
     @Test
+    void replayOfUnavailableFailureAnswersOriginalServiceUnavailable() throws Exception {
+        server.respond(problem(503, "UPSTREAM_UNAVAILABLE"));
+        expectProblem(send("m-1", messageBody("hello")), 503, "UPSTREAM_UNAVAILABLE", "SYSTEM_FAILURE");
+
+        expectProblem(send("m-1", messageBody("hello")), 503, "UPSTREAM_UNAVAILABLE", "SYSTEM_FAILURE");
+    }
+
+    @Test
+    void timeoutAnswersGatewayTimeoutAndListsOutcomeUnknownAssistant() throws Exception {
+        server.respond(problem(504, "UPSTREAM_TIMEOUT"));
+        expectProblem(send("m-1", messageBody("hello")), 504, "UPSTREAM_TIMEOUT", "SYSTEM_FAILURE");
+        expectProblem(send("m-1", messageBody("hello")), 504, "UPSTREAM_TIMEOUT", "SYSTEM_FAILURE");
+
+        mockMvc.perform(get("/v1/conversations/{id}/messages", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[1].role").value("ASSISTANT"))
+                .andExpect(jsonPath("$.items[1].status").value("OUTCOME_UNKNOWN"))
+                .andExpect(jsonPath("$.items[1].content").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[1].error.code").value("UPSTREAM_TIMEOUT"))
+                .andExpect(jsonPath("$.items[1].completed_at").exists());
+    }
+
+    @Test
     void listMessagesShowsFailedAssistantWithErrorInCreationOrder() throws Exception {
         send("m-1", messageBody("q1")).andExpect(status().isCreated());
         server.respond(problem(429, "QUOTA_EXCEEDED"));

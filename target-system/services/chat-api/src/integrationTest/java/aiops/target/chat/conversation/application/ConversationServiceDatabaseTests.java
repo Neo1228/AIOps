@@ -137,7 +137,7 @@ class ConversationServiceDatabaseTests {
     }
 
     @Test
-    void timedOutExchangeIsStoredAsFailed() {
+    void timedOutExchangeIsStoredAsOutcomeUnknown() {
         hold = new CountDownLatch(1); // 응답하지 않음: read timeout 경로만 시험
 
         assertThatThrownBy(() -> send("m-1")).isInstanceOf(AgentOrchestratorFailedException.class);
@@ -145,7 +145,7 @@ class ConversationServiceDatabaseTests {
         MessageExchange stored = messageRepository
                 .findExchange(conversation.id(), new IdempotencyKey("m-1"))
                 .orElseThrow();
-        assertThat(stored.assistantMessage().status()).isEqualTo(MessageStatus.FAILED);
+        assertThat(stored.assistantMessage().status()).isEqualTo(MessageStatus.OUTCOME_UNKNOWN);
         assertThat(stored.assistantMessage().error().orElseThrow().code()).isEqualTo(MessageErrorCode.UPSTREAM_TIMEOUT);
     }
 

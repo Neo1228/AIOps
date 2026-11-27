@@ -2,6 +2,7 @@ package aiops.target.orchestrator.run.application;
 
 import static aiops.target.orchestrator.run.infrastructure.RecordingModelClient.finalAnswer;
 import static aiops.target.orchestrator.run.infrastructure.RecordingModelClient.toolCalls;
+import static aiops.target.orchestrator.run.infrastructure.RecordingModelClient.truncatedAnswer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -153,7 +154,7 @@ class AgentRunSagaTests {
         AgentStep step = stored(run).steps().getFirst();
         assertThat(step.kind()).isEqualTo(AgentStepKind.MODEL_CALL);
         assertThat(step.status()).isEqualTo(AgentStepStatus.COMPLETED);
-        assertThat(step.model()).contains("qwen2.5:1.5b");
+        assertThat(step.model()).contains("aiops-chat-small");
         assertThat(models.invocations.getFirst().idempotencyKey())
                 .isEqualTo(step.id().toString());
     }
@@ -207,6 +208,26 @@ class AgentRunSagaTests {
         assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(200, 20));
         assertThat(quota.released).isEmpty();
         assertThat(runs.runHistory(run.id()).getLast().reason()).isEqualTo("MAX_STEPS_EXCEEDED");
+    }
+
+    @Test
+    void marksRunIncompleteWithTruncatedOutputAndCapturesUsageWhenOutputLimitIsReached() {
+        models.respond(truncatedAnswer("partial ans", new TokenUsage(100, 256)));
+
+        AgentRun run = create(request(plainAgent, "hi"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED);
+        assertThat(run.output()).contains("partial ans");
+        assertThat(run.error()).isEmpty();
+        assertThat(stored(run).status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(stored(run).steps())
+                .singleElement()
+                .satisfies(step -> assertThat(step.status()).isEqualTo(AgentStepStatus.COMPLETED));
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(100, 256));
+        assertThat(quota.released).isEmpty();
+        assertThat(statusHistory(run)).containsExactly("QUEUED", "QUOTA_RESERVED", "IN_PROGRESS", "INCOMPLETE");
+        assertThat(runs.runHistory(run.id()).getLast().reason()).isEqualTo("OUTPUT_LIMIT_REACHED");
     }
 
     @Test

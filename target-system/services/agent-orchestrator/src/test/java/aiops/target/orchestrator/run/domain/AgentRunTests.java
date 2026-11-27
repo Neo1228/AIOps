@@ -118,6 +118,27 @@ class AgentRunTests {
     }
 
     @Test
+    void reachOutputLimitRecordsTruncatedOutputAsIncomplete() {
+        AgentRun run = inProgress();
+
+        run.reachOutputLimit("partial", T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED);
+        assertThat(run.output()).contains("partial");
+        assertThat(run.error()).isEmpty();
+        assertThat(run.completedAt()).contains(T2);
+    }
+
+    @Test
+    void outputLimitReasonRequiresTruncatedOutputAndRunningRun() {
+        assertThatThrownBy(() -> inProgress().markIncomplete(AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED, T2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> queued().reachOutputLimit("partial", T1))
+                .isInstanceOf(IllegalStatusTransitionException.class);
+    }
+
+    @Test
     void failRecordsErrorFromAnyRunningStatus() {
         ErrorDetail error = new ErrorDetail("UPSTREAM_UNAVAILABLE", "upstream responded with status 502");
         for (AgentRun run : List.of(queued(), inProgress())) {

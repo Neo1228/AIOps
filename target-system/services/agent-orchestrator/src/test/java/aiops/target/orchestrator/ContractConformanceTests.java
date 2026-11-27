@@ -9,6 +9,7 @@ import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.AgentStepKind;
 import aiops.target.orchestrator.run.domain.AgentStepStatus;
 import aiops.target.orchestrator.run.domain.MessageRole;
+import aiops.target.orchestrator.run.domain.ModelFinishReason;
 import aiops.target.orchestrator.run.domain.ModelMessageRole;
 import aiops.target.orchestrator.web.ErrorCode;
 import aiops.target.shared.contracttest.ContractSchemas;
@@ -47,6 +48,12 @@ class ContractConformanceTests {
     @Test
     void modelMessageRoleMatchesLlmGatewayContract() {
         assertPropertyEnumMatchesContract(ModelMessageRole.class, "llm-gateway.openapi.yaml", "ModelMessage", "role");
+    }
+
+    @Test
+    void modelFinishReasonMatchesLlmGatewayContract() {
+        assertPropertyEnumMatchesContract(
+                ModelFinishReason.class, "llm-gateway.openapi.yaml", "ModelInvocation", "finish_reason");
     }
 
     @Test

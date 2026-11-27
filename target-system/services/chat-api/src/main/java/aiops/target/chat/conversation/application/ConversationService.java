@@ -10,6 +10,7 @@ import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.DownstreamFailure;
 import aiops.target.chat.conversation.domain.InputMessage;
 import aiops.target.chat.conversation.domain.Message;
 import aiops.target.chat.conversation.domain.MessageContent;
@@ -124,12 +125,13 @@ public class ConversationService {
     /**
      * 메시지 전송: 사용자 메시지 저장, Agent Run 실행, 어시스턴트 메시지 종료 기록.
      *
-     * <p>멱등 재요청: 같은 본문이면 COMPLETED 결과 반환, FAILED 결과는 {@link MessageExchangeFailedException}, 처리 중이면
-     * {@link IdempotencyRequestInProgressException}. 다른 본문이면 {@link IdempotencyKeyReusedException}.
+     * <p>멱등 재요청: 같은 본문이면 COMPLETED 결과 반환, FAILED·OUTCOME_UNKNOWN 결과는 최초 응답 상태를 담은
+     * {@link MessageExchangeFailedException}, 처리 중이면 {@link IdempotencyRequestInProgressException}. 다른 본문이면
+     * {@link IdempotencyKeyReusedException}.
      *
      * @throws ConversationNotFoundException 대화 부재
      * @throws AgentRunRejectedException 하위 정책 거절 (어시스턴트 메시지 FAILED 저장 후)
-     * @throws AgentOrchestratorFailedException 하위 시스템 장애 (어시스턴트 메시지 FAILED 저장 후)
+     * @throws AgentOrchestratorFailedException 하위 시스템 장애 (어시스턴트 메시지 저장 후: 시간 초과는 OUTCOME_UNKNOWN, 그 밖은 FAILED)
      */
     public MessageExchange sendMessage(SendMessageCommand command) {
         Objects.requireNonNull(command, "command must not be null");
@@ -176,7 +178,7 @@ public class ConversationService {
         Message assistant = existing.assistantMessage();
         return switch (assistant.status()) {
             case COMPLETED -> existing;
-            case FAILED ->
+            case FAILED, OUTCOME_UNKNOWN ->
                 throw new MessageExchangeFailedException(assistant.error().orElseThrow());
             case ACCEPTED, IN_PROGRESS -> throw new IdempotencyRequestInProgressException(command.idempotencyKey());
         };
@@ -195,15 +197,17 @@ public class ConversationService {
         try {
             reply = orchestrator.createAgentRun(request);
         } catch (AgentRunRejectedException e) {
-            failResponse(
-                    exchange, new MessageError(e.rejection().errorCode(), e.getMessage()), e.runId(), e, startedAt);
+            MessageError error = MessageError.of(e.rejection().errorCode(), e.getMessage());
+            failResponse(exchange, error, e.runId(), e, startedAt, MessageStatus.FAILED);
             throw e;
         } catch (AgentOrchestratorFailedException e) {
-            failResponse(exchange, new MessageError(e.failure().errorCode(), e.getMessage()), e.runId(), e, startedAt);
+            DownstreamFailure failure = e.failure();
+            MessageError error = new MessageError(failure.errorCode(), e.getMessage(), failure.httpStatus());
+            failResponse(exchange, error, e.runId(), e, startedAt, failure.messageStatus());
             throw e;
         } catch (RuntimeException e) {
-            MessageError error = new MessageError(MessageErrorCode.INTERNAL_ERROR, "internal error");
-            failResponse(exchange, error, Optional.empty(), e, startedAt);
+            MessageError error = MessageError.of(MessageErrorCode.INTERNAL_ERROR, "internal error");
+            failResponse(exchange, error, Optional.empty(), e, startedAt, MessageStatus.FAILED);
             throw e;
         }
         Message assistant = exchange.assistantMessage();
@@ -224,16 +228,24 @@ public class ConversationService {
         return exchange;
     }
 
-    /** 어시스턴트 메시지 FAILED 저장. 저장 실패는 원래 예외에 suppressed로 첨부 (응답은 원래 오류 기준). */
+    /**
+     * 어시스턴트 메시지 종료 저장: outcome이 OUTCOME_UNKNOWN이면(하위 시간 초과, Run이 계속 진행됐을 수 있음), 아니면 FAILED. 저장
+     * 실패는 원래 예외에 suppressed로 첨부 (응답은 원래 오류 기준).
+     */
     private void failResponse(
             MessageExchange exchange,
             MessageError error,
             Optional<AgentRunId> runId,
             RuntimeException failure,
-            long startedAt) {
+            long startedAt,
+            MessageStatus outcome) {
         Message assistant = exchange.assistantMessage();
         try {
-            assistant.fail(error, runId, now());
+            if (outcome == MessageStatus.OUTCOME_UNKNOWN) {
+                assistant.markOutcomeUnknown(error, runId, now());
+            } else {
+                assistant.fail(error, runId, now());
+            }
             saveResponse(assistant);
         } catch (RuntimeException saveFailure) {
             failure.addSuppressed(saveFailure);
@@ -244,7 +256,9 @@ public class ConversationService {
                     .log("assistant_message_failure_not_saved message_id=" + assistant.id());
         }
         logEvent(
-                "assistant_message_failed",
+                outcome == MessageStatus.OUTCOME_UNKNOWN
+                        ? "assistant_message_outcome_unknown"
+                        : "assistant_message_failed",
                 "conversation_id",
                 assistant.conversationId(),
                 "message_id",

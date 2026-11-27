@@ -137,7 +137,7 @@ class JdbcMessageRepositoryTests {
         MessageExchange exchange = exchange("k1", "hello", NOW);
         repository.addExchange(exchange, "sendMessage");
         Message assistant = exchange.assistantMessage();
-        MessageError error = new MessageError(MessageErrorCode.QUOTA_EXCEEDED, "workspace quota exceeded");
+        MessageError error = new MessageError(MessageErrorCode.QUOTA_EXCEEDED, "workspace quota exceeded", 429);
         assistant.fail(error, Optional.empty(), NOW.plusSeconds(1));
 
         repository.update(assistant, MessageStatus.IN_PROGRESS, "sendMessage");
@@ -149,6 +149,94 @@ class JdbcMessageRepositoryTests {
         assertThat(stored.status()).isEqualTo(MessageStatus.FAILED);
         assertThat(stored.error()).contains(error);
         assertThat(stored.runId()).isEmpty();
+    }
+
+    @Test
+    void outcomeUnknownMessageKeepsErrorHttpStatusAndRecordsHistory() {
+        MessageExchange exchange = exchange("k1", "hello", NOW);
+        repository.addExchange(exchange, "sendMessage");
+        Message assistant = exchange.assistantMessage();
+        AgentRunId run = AgentRunId.newId();
+        MessageError error = new MessageError(MessageErrorCode.UPSTREAM_TIMEOUT, "upstream request timed out", 504);
+        assistant.markOutcomeUnknown(error, Optional.of(run), NOW.plusSeconds(1));
+
+        assertThat(repository.update(assistant, MessageStatus.IN_PROGRESS, "sendMessage"))
+                .isTrue();
+
+        Message stored = repository
+                .findExchange(conversation.id(), new IdempotencyKey("k1"))
+                .orElseThrow()
+                .assistantMessage();
+        assertThat(stored.status()).isEqualTo(MessageStatus.OUTCOME_UNKNOWN);
+        assertThat(stored.error()).contains(error);
+        assertThat(stored.runId()).contains(run);
+        assertThat(stored.completedAt()).contains(NOW.plusSeconds(1));
+        assertThat(history(assistant.id()))
+                .containsExactly("null>IN_PROGRESS:sendMessage", "IN_PROGRESS>OUTCOME_UNKNOWN:sendMessage");
+    }
+
+    @Test
+    void failedMessageStoresOriginalHttpStatus() {
+        MessageExchange exchange = exchange("k1", "hello", NOW);
+        repository.addExchange(exchange, "sendMessage");
+        Message assistant = exchange.assistantMessage();
+        assistant.fail(
+                new MessageError(MessageErrorCode.UPSTREAM_UNAVAILABLE, "upstream service unavailable", 503),
+                Optional.empty(),
+                NOW.plusSeconds(1));
+
+        repository.update(assistant, MessageStatus.IN_PROGRESS, "sendMessage");
+
+        assertThat(jdbcClient
+                        .sql("SELECT error_http_status FROM message WHERE message_id = :id")
+                        .param("id", assistant.id().value())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(503);
+    }
+
+    @Test
+    void legacyFailureWithoutHttpStatusFallsBackToRepresentativeStatus() {
+        MessageExchange exchange = exchange("k1", "hello", NOW);
+        repository.addExchange(exchange, "sendMessage");
+        Message assistant = exchange.assistantMessage();
+        assistant.fail(
+                new MessageError(MessageErrorCode.UPSTREAM_UNAVAILABLE, "upstream service unavailable", 503),
+                Optional.empty(),
+                NOW.plusSeconds(1));
+        repository.update(assistant, MessageStatus.IN_PROGRESS, "sendMessage");
+        jdbcClient
+                .sql("UPDATE message SET error_http_status = NULL WHERE message_id = :id")
+                .param("id", assistant.id().value())
+                .update();
+
+        Message stored = repository
+                .findExchange(conversation.id(), new IdempotencyKey("k1"))
+                .orElseThrow()
+                .assistantMessage();
+        assertThat(stored.error().orElseThrow().httpStatus()).isEqualTo(502);
+    }
+
+    @Test
+    void errorHttpStatusColumnRejectsOutOfRangeOrOrphanStatus() {
+        MessageExchange exchange = exchange("k1", "hello", NOW);
+        repository.addExchange(exchange, "sendMessage");
+
+        assertThatThrownBy(() -> jdbcClient
+                        .sql("UPDATE message SET error_http_status = 503 WHERE message_id = :id")
+                        .param("id", exchange.assistantMessage().id().value())
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcClient
+                        .sql("""
+                                UPDATE message
+                                SET status = 'FAILED', completed_at = now(), error_code = 'INTERNAL_ERROR',
+                                    error_message = 'internal error', error_http_status = 200
+                                WHERE message_id = :id
+                                """)
+                        .param("id", exchange.assistantMessage().id().value())
+                        .update())
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

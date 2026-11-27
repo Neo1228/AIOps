@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** 계약 {@code ModelInvocation}. {@code model}은 제공자가 반환한 응답 모델. */
+/** 계약 {@code ModelInvocation}. {@code model}은 요청 모델 별칭 (실제 업스트림 모델 이름은 이벤트 {@code response_model}). */
 public record ModelInvocationResponse(
         @JsonProperty("invocation_id") UUID invocationId,
         @JsonProperty("run_id") UUID runId,
@@ -51,7 +51,7 @@ public record ModelInvocationResponse(
         return new ModelInvocationResponse(
                 invocation.id().value(),
                 invocation.runId().value(),
-                completion.responseModel(),
+                invocation.requestModel().value(),
                 invocation.status(),
                 completion.finishReason(),
                 new Output(

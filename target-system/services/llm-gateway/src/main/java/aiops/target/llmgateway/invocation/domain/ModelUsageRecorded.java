@@ -14,7 +14,7 @@ import java.util.UUID;
  * @param reservationId 쿼터 예약 식별자
  * @param workspaceId 워크스페이스 식별자
  * @param requestModel 요청 모델 별칭
- * @param responseModel 제공자가 반환한 응답 모델 이름
+ * @param responseModel 실제 업스트림 모델 이름 (제공자 응답 헤더 {@code X-Upstream-Model}, 부재 시 요청 모델 별칭)
  * @param usage 토큰 사용량
  */
 public record ModelUsageRecorded(

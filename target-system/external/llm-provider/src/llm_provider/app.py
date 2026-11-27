@@ -3,7 +3,8 @@
 - 모델 API: OpenAI Chat Completions 호환 형태 (`POST /v1/chat/completions`)
   - 모델 별칭 → 실제 로컬 모델 매핑 후 업스트림(Ollama OpenAI 호환 API) 전달
   - 재현성: temperature·seed 기본값 주입, 요청값 우선
-  - 응답 `model`: 별칭으로 복원. tools·tool_calls·usage: 그대로 전달
+  - 응답 `model`: 별칭으로 복원(OpenAI 호환 형태 유지). 실제 업스트림 모델 이름: 응답 헤더 `X-Upstream-Model`
+  - tools·tool_calls·usage: 그대로 전달
 - Admin API: 장애 주입 (`GET/PUT/DELETE /admin/faults`). 로컬 실험 환경 전용
 - 헬스: `/health` 프로세스 생존, `/health/upstream` 업스트림 확인
 """
@@ -27,6 +28,7 @@ from llm_provider.faults import MAX_LATENCY_MS, MAX_TTL_SECONDS, FaultState
 from llm_provider.settings import Settings
 
 DROP_POLL_SECONDS = 1.0
+UPSTREAM_MODEL_HEADER = "X-Upstream-Model"
 
 
 class ChatCompletionRequest(BaseModel):
@@ -174,7 +176,13 @@ def create_app(
                 502, "upstream returned invalid response", "server_error", "upstream_invalid_response"
             )
 
+        headers: dict[str, str] = {}
         if upstream.is_success and isinstance(content, dict):
+            reported = content.get("model")
+            # 업스트림 응답의 모델 이름 우선, 부재·비문자열이면 매핑 대상 모델 이름
+            headers[UPSTREAM_MODEL_HEADER] = (
+                reported if isinstance(reported, str) and reported else upstream_model
+            )
             content["model"] = alias
 
         # 응답 유실: 업스트림 호출(토큰 소비)은 실제 수행, 응답은 미반환.
@@ -184,7 +192,7 @@ def create_app(
             await _hold_until_disconnected(request, settings.drop_hold_seconds, sleep)
             return openai_error(504, "response dropped", "server_error", "response_dropped")
 
-        return JSONResponse(status_code=upstream.status_code, content=content)
+        return JSONResponse(status_code=upstream.status_code, content=content, headers=headers)
 
     @app.get("/admin/faults", response_model=FaultResponse)
     async def get_fault() -> FaultResponse:

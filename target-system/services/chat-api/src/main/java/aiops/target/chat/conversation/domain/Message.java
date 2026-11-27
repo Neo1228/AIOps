@@ -9,7 +9,8 @@ import java.util.Optional;
  * 대화 안의 발화 하나. 상태 전이는 도메인 메서드로만 수행 (전이 표: {@link MessageStatus}).
  *
  * <p>불변식: 사용자 메시지는 {@code ACCEPTED} + 내용 보유. 어시스턴트 메시지는 {@code IN_PROGRESS}(내용·오류 없음),
- * {@code COMPLETED}(내용 보유), {@code FAILED}(오류 보유). 종료 시각은 어시스턴트 종료 상태에서만 존재.
+ * {@code COMPLETED}(내용 보유), {@code FAILED}(오류 보유), {@code OUTCOME_UNKNOWN}(오류 보유, Run 결과 미확인). 종료 시각은 어시스턴트
+ * {@code COMPLETED}·{@code FAILED}·{@code OUTCOME_UNKNOWN}에서만 존재 (chat-api가 교환 처리를 마친 시각).
  */
 public final class Message {
 
@@ -87,25 +88,41 @@ public final class Message {
         return new Message(id, conversationId, role, status, content, runId, error, createdAt, completedAt, version);
     }
 
-    /** 응답 완료: Agent Run 출력 기록. IN_PROGRESS에서만 허용. */
+    /** 응답 완료: Agent Run 출력 기록. IN_PROGRESS·OUTCOME_UNKNOWN에서만 허용. 결과 미확인 오류는 제거. */
     public void complete(AgentRunId runId, String content, Instant now) {
         Objects.requireNonNull(runId, "runId must not be null");
         Objects.requireNonNull(content, "content must not be null");
-        close(MessageStatus.COMPLETED, now);
+        transition(MessageStatus.COMPLETED, now);
         this.runId = runId;
         this.content = content;
+        this.error = null;
+        requireConsistent();
     }
 
-    /** 응답 실패: 최종 오류 기록. Run 생성 이후 실패면 runId 기록. IN_PROGRESS에서만 허용. */
+    /** 응답 실패: 최종 오류 기록. Run 생성 이후 실패면 runId 기록. IN_PROGRESS·OUTCOME_UNKNOWN에서만 허용. */
     public void fail(MessageError error, Optional<AgentRunId> runId, Instant now) {
         Objects.requireNonNull(error, "error must not be null");
         Objects.requireNonNull(runId, "runId must not be null");
-        close(MessageStatus.FAILED, now);
+        transition(MessageStatus.FAILED, now);
         this.error = error;
-        this.runId = runId.orElse(null);
+        runId.ifPresent(id -> this.runId = id);
+        requireConsistent();
     }
 
-    private void close(MessageStatus next, Instant now) {
+    /**
+     * 결과 미확인: 하위 응답 시간 초과로 Run 종료 여부를 알 수 없음. 오류 기록, Run 생성이 확인됐으면 runId 기록. IN_PROGRESS에서만
+     * 허용. 이후 대사(reconciliation)로 COMPLETED 또는 FAILED 확정.
+     */
+    public void markOutcomeUnknown(MessageError error, Optional<AgentRunId> runId, Instant now) {
+        Objects.requireNonNull(error, "error must not be null");
+        Objects.requireNonNull(runId, "runId must not be null");
+        transition(MessageStatus.OUTCOME_UNKNOWN, now);
+        this.error = error;
+        this.runId = runId.orElse(null);
+        requireConsistent();
+    }
+
+    private void transition(MessageStatus next, Instant now) {
         Objects.requireNonNull(now, "now must not be null");
         if (!status.canTransitionTo(next)) {
             throw new IllegalStatusTransitionException(ENTITY, id.toString(), status, next);
@@ -125,7 +142,8 @@ public final class Message {
                         && runId != null
                         && error == null
                         && completedAt != null;
-            case FAILED -> role == MessageRole.ASSISTANT && content == null && error != null && completedAt != null;
+            case FAILED, OUTCOME_UNKNOWN ->
+                role == MessageRole.ASSISTANT && content == null && error != null && completedAt != null;
         };
         if (!consistent) {
             throw new IllegalArgumentException("inconsistent message state: role=" + role + ", status=" + status);
@@ -148,7 +166,7 @@ public final class Message {
         return status;
     }
 
-    /** 내용. 어시스턴트 IN_PROGRESS·FAILED이면 빈 값. */
+    /** 내용. 어시스턴트 IN_PROGRESS·FAILED·OUTCOME_UNKNOWN이면 빈 값. */
     public Optional<String> content() {
         return Optional.ofNullable(content);
     }
@@ -158,7 +176,7 @@ public final class Message {
         return Optional.ofNullable(runId);
     }
 
-    /** status=FAILED 전용 최종 오류. */
+    /** status=FAILED·OUTCOME_UNKNOWN 전용 최종 오류. */
     public Optional<MessageError> error() {
         return Optional.ofNullable(error);
     }

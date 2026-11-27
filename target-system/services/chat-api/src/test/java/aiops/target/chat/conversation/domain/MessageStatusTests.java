@@ -10,7 +10,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class MessageStatusTests {
 
-    private static final Set<String> ALLOWED = Set.of("IN_PROGRESS>COMPLETED", "IN_PROGRESS>FAILED");
+    private static final Set<String> ALLOWED = Set.of(
+            "IN_PROGRESS>OUTCOME_UNKNOWN",
+            "IN_PROGRESS>COMPLETED",
+            "IN_PROGRESS>FAILED",
+            "OUTCOME_UNKNOWN>COMPLETED",
+            "OUTCOME_UNKNOWN>FAILED");
 
     static Stream<Arguments> allTransitions() {
         return Stream.of(MessageStatus.values())
@@ -25,8 +30,9 @@ class MessageStatusTests {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("statuses")
-    void onlyInProgressIsNonTerminal(MessageStatus status) {
-        assertThat(status.isTerminal()).isEqualTo(status != MessageStatus.IN_PROGRESS);
+    void onlyInProgressAndOutcomeUnknownAreNonTerminal(MessageStatus status) {
+        assertThat(status.isTerminal())
+                .isEqualTo(status != MessageStatus.IN_PROGRESS && status != MessageStatus.OUTCOME_UNKNOWN);
     }
 
     static Stream<MessageStatus> statuses() {

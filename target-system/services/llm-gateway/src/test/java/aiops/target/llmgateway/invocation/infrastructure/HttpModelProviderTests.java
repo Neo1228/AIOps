@@ -104,9 +104,14 @@ class HttpModelProviderTests {
     }
 
     private static Responder json(int status, String body) {
+        return json(status, body, Map.of());
+    }
+
+    private static Responder json(int status, String body, Map<String, String> headers) {
         return exchange -> {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
+            headers.forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
         };
@@ -161,6 +166,23 @@ class HttpModelProviderTests {
                 .isEqualTo(new ModelCompletion(
                         "aiops-chat-small", FinishReason.STOP, "4", List.of(), new TokenUsage(21, 2)));
         assertThat(requests.getFirst().traceparent()).isNull();
+    }
+
+    @Test
+    void takesUpstreamModelFromProviderHeader() {
+        responder = json(200, STOP_RESPONSE, Map.of(HttpModelProvider.UPSTREAM_MODEL_HEADER, "qwen2.5:1.5b"));
+
+        ModelCompletion completion = provider().complete(PROMPT, Optional.empty());
+
+        assertThat(completion.responseModel()).isEqualTo("qwen2.5:1.5b");
+    }
+
+    @Test
+    void fallsBackToRequestAliasWhenUpstreamModelHeaderIsBlank() {
+        responder = json(200, STOP_RESPONSE, Map.of(HttpModelProvider.UPSTREAM_MODEL_HEADER, " "));
+
+        assertThat(provider().complete(PROMPT, Optional.empty()).responseModel())
+                .isEqualTo("aiops-chat-small");
     }
 
     @Test
@@ -283,7 +305,7 @@ class HttpModelProviderTests {
                         ModelProviderFailedException.class,
                         e -> assertThat(e.failure()).isEqualTo(ProviderFailure.ERROR_RESPONSE));
 
-        responder = json(200, STOP_RESPONSE.replace("\"aiops-chat-small\"", "\"" + "m".repeat(129) + "\""));
+        responder = json(200, STOP_RESPONSE, Map.of(HttpModelProvider.UPSTREAM_MODEL_HEADER, "m".repeat(129)));
         assertThatThrownBy(() -> provider().complete(PROMPT, Optional.empty()))
                 .isInstanceOfSatisfying(
                         ModelProviderFailedException.class,

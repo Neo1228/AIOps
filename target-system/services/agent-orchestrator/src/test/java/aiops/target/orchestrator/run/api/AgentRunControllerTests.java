@@ -128,7 +128,7 @@ class AgentRunControllerTests {
                 .andExpect(jsonPath("$.steps.length()").value(3))
                 .andExpect(jsonPath("$.steps[0].sequence").value(1))
                 .andExpect(jsonPath("$.steps[0].kind").value("MODEL_CALL"))
-                .andExpect(jsonPath("$.steps[0].model").value("qwen2.5:1.5b"))
+                .andExpect(jsonPath("$.steps[0].model").value("aiops-chat-small"))
                 .andExpect(jsonPath("$.steps[1].kind").value("TOOL_CALL"))
                 .andExpect(jsonPath("$.steps[1].tool_name").value("calculator"))
                 .andExpect(jsonPath("$.steps[1].status").value("COMPLETED"))
