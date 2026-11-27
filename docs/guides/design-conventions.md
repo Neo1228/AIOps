@@ -258,6 +258,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | llm-gateway → LLM 제공자 | 10s | `/aiops/target/llm-gateway/llm-provider-read-timeout` |
 | llm-provider → Ollama (모의 제공자 업스트림) | 9s | 환경 변수 `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` (SSM 미사용, 호출 측 10s 아래로 유지해 게이트웨이 포기 뒤 업스트림 호출 지속 방지) |
 | llm-provider 응답 유실 주입 무응답 유지 | 120s | 환경 변수 `LLM_PROVIDER_DROP_HOLD_SECONDS` (장애 주입 전용, 호출 측 timeout 발생 보장 목적으로 의도적 초과) |
+| usage-service DB 커넥션 획득 대기 (HikariCP `connectionTimeout`) | 30s | 애플리케이션 속성 `spring.datasource.hikari.connection-timeout` (SSM 미사용). HikariCP 기본값 명시 (실험용 조정 대상 외). 하위 timeout < 상위 원칙의 예외: 라이브러리 기본값 유지. 영향: 풀 고갈 시 호출 측 usage-service read timeout(2s)이 먼저 발생, 대기 요청은 최대 30s Tomcat 스레드 점유 (ADR-0012) |
 
 ## 7. 관측 이름
 

@@ -88,6 +88,24 @@ curl -s localhost:8090/admin/faults
 curl -s -X DELETE localhost:8090/admin/faults
 ```
 
+### usage-service 커넥션 점유 (`/admin/faults/db-connection-hold`, TTL 필수)
+
+메커니즘 `db.connection-hold` (ADR-0012). Compose `usage-service`만 활성(`AIOPS_TARGET_USAGESERVICE_FAULTINJECTION_ENABLED=true`), 기본값은 비활성(404).
+
+| 필드 | 범위 | 효과 |
+|---|---|---|
+| `connections` | 1~풀 최대 크기(`db-max-pool-size`, 기본 10) | Hikari 풀 `usage-db`에서 커넥션 N개를 트랜잭션 없이 보유. 나머지 요청은 커넥션 대기(`hikaricp_connections_pending`), 30s 후 획득 timeout(`hikaricp_connections_timeout_total`, 500 `INTERNAL_ERROR`) |
+| `ttl_seconds` | 1~1800 | 만료 시 자동 반환. `DELETE`·프로세스 종료 시에도 반환 |
+
+```sh
+curl -s -X PUT localhost:8083/admin/faults/db-connection-hold -H 'Content-Type: application/json' \
+  -d '{"connections": 10, "ttl_seconds": 120}'
+curl -s localhost:8083/admin/faults/db-connection-hold
+curl -s -X DELETE localhost:8083/admin/faults/db-connection-hold
+```
+
+- 반영: usage-service 이미지 재빌드 필요 (`docker compose -f infra/compose.yaml up -d --build usage-service`)
+
 ## AWS 리소스 (Floci)
 
 허용 서비스: SQS, SSM Parameter Store만 (ADR-0002).
@@ -115,7 +133,7 @@ curl -s -X DELETE localhost:8090/admin/faults
 
 - 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
 - 초기화 실패 시 Floci 종료 (fail-fast)
-- `/aiops/target/usage-service/db-max-pool-size`: usage-service 미연동 (P0-15 착수 시 연동). 현재 값 출처는 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`로 변경)
+- `/aiops/target/usage-service/db-max-pool-size`: usage-service 미연동 (후속 과제, ADR-0012 남은 한계). 현재 값 출처는 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`로 변경)
 
 ## usage-service DB 스키마와 워크스페이스 시드
 
