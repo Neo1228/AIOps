@@ -57,7 +57,8 @@ supersedes:
 
 ## 도입 결과
 
-미측정. P0-03 완료 시 모델별 응답 지연(p50·p95), 같은 입력 반복 시 출력 일치율, 호스트 메모리 사용량 기록 예정.
+- EXP-0001(`docs/experiments/0001-llm-provider-baseline.md`, run_id `r-20261127-fec3`): p95 `aip-chat-small` 333~473 ms, `aip-chat-large` 526~763 ms, 10회 반복 출력 일치율 1.0
+- 호스트 메모리 사용량, 동시 요청 지연, Compose 경로 지연은 미측정
 
 ## 트레이드오프
 

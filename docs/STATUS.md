@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 0 — 최소 장애 실험 환경 구축 |
 | 진행 중 작업 | 미지정 (P0-01 완료) |
-| 다음 작업 | P0-03 llm-provider 측정 (호스트 Ollama 필요) |
+| 다음 작업 | P0-04 로컬 실행 환경 (`make up`) |
 
 ## 열린 질문
 
@@ -27,6 +27,7 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-11-27 — P0-03 완료. 호스트 Ollama 0.40.18 설치, qwen2.5 1.5b·3b 준비. EXP-0001: p95 1초 미만, 출력 일치율 1.0, 지연 주입·TTL 해제 확인
 - 2026-11-27 — P0-02 완료. 계약 lint 통과, `libs/contract-testing`으로 Java enum과 `common.yaml` 일치 검사(AgentRun·AgentStep·QuotaReservation·ErrorCategory). Java 패키지 접두사 `aiops`, Gradle 데몬 비활성화
 - 2026-11-27 — P0-01 완료. `make check` 전체 통과(guardrails 9개 검사, Java·Python 테스트, lint 11종). P0-03 llm-provider 구현 완료, 지연·출력 일치율 측정은 호스트 Ollama 설치 후 진행. `make up` 미실행
 - 2026-11-27 — 업계 표준 명명 정렬(`naming-reference.md` §10 19건: `llm-gateway`, 확정 `capture`, `QUEUED`·`IN_PROGRESS`·`INCOMPLETE`, `ToolExecution`, RFC 9457 오류 형식, OTel GenAI 관측 이름). 기술 단계표와 R13(단계적 기술 도입), ADR `## 단계 검토` 필수 절 추가. 프로젝트 이름 AIOps 고정
