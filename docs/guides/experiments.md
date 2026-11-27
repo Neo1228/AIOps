@@ -75,6 +75,7 @@ stateDiagram-v2
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 (주입 대상 URL 기본값: llm-provider `127.0.0.1:8090`, usage-service `127.0.0.1:8083`) |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
+| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인 기록. 형식: `docs/guides/evaluation.md` §5 |
 | `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계. `TRACES` 지정 시 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계 (평가 도구, 정답 파일 사용) |
 
 회복 시간 기준: 해제(remove) 시작부터 연속 5건이 성공이고 지연 ≤ baseline p95 × 1.5가 되는 첫 요청까지의 시간. 끝까지 미충족이면 미회복.

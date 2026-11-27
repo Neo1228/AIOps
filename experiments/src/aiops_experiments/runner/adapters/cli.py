@@ -18,6 +18,7 @@ from aiops_experiments.loadgen.adapters.chat_api import (
     DEFAULT_AGENT_ID,
     DEFAULT_TIMEOUT_SECONDS,
     DEFAULT_WORKSPACE_ID,
+    LOW_QUOTA_WORKSPACE_ID,
     ChatApiMessageSender,
 )
 from aiops_experiments.loadgen.adapters.jsonl import LOAD_FILE_NAME, JsonlRecordSink
@@ -29,6 +30,7 @@ from aiops_experiments.runner.adapters.injectors import (
     MechanismUnavailableError,
     build_injectors,
     check_mechanisms,
+    uses_low_quota_workspace,
 )
 from aiops_experiments.runner.adapters.observation import (
     ComposeLogCollector,
@@ -127,7 +129,10 @@ async def _run_experiment(
         httpx.AsyncClient(base_url=args.usage_service_url, timeout=USAGE_ADMIN_TIMEOUT) as usage,
         httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as metrics,
     ):
-        sender = await ChatApiMessageSender.prepare(chat, args.workspace_id, args.agent_id)
+        low_quota = LOW_QUOTA_WORKSPACE_ID if uses_low_quota_workspace(scenario.injections) else None
+        sender = await ChatApiMessageSender.prepare(
+            chat, args.workspace_id, args.agent_id, low_quota_workspace_id=low_quota
+        )
         mix = MessageMix(scenario.load.seed, scenario.load.invalid_ratio)
         with JsonlRecordSink(run_dir / LOAD_FILE_NAME) as sink:
             generator = LoadGenerator(scenario.load_schedule(), mix, sender, sink)

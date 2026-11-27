@@ -1,0 +1,6 @@
+# 사후 무효 실행 목록 (git 추적). 정답 파일이 정상 완료여도 실험 조건이 오염된 실행.
+# 평가기 기본 입력: evaluation/invalidated-runs.toml. 삭제 대신 사유 기록 (R3·R9).
+
+[[runs]]
+run_id = "r-20261127-805d"
+reason = "실행 중 다른 작업의 Ollama 종료로 baseline 오염 (EXP-0003)"

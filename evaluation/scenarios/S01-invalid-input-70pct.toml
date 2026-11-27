@@ -1,0 +1,26 @@
+# S01 정상 입력 오류 변형: 무효 입력 비율 0.7 (기본 0.5, S01-invalid-input.toml)
+# 학습·평가 분리: docs/guides/evaluation.md (변형·조건 단위)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S01-invalid-input-70pct.toml
+id = "S01"
+title = "정상 입력 오류 (무효 비율 0.7 변형)"
+
+[expected_root_cause]
+service = "chat-api"
+description = "클라이언트 입력 오류(빈 내용, 공백 내용, 길이 초과, 없는 에이전트). 400 INVALID_MESSAGE·404 AGENT_NOT_FOUND 정책 거절, 시스템 장애 아님"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[injections]]
+mechanism = "request.invalid-payload"
+params = { ratio = 0.7 }

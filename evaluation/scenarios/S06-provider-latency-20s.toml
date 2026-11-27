@@ -1,0 +1,26 @@
+# S06 LLM 제공자 응답 지연 변형: 20초 (기본 15초, S06-provider-latency.toml). read timeout 10초의 2배
+# 학습·평가 분리: docs/guides/evaluation.md (변형·조건 단위)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency-20s.toml
+id = "S06"
+title = "LLM 제공자 응답 지연 (20초 변형)"
+
+[expected_root_cause]
+service = "llm-provider"
+description = "제공자 응답 지연이 llm-gateway 제공자 호출 read timeout(10초)을 초과, 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[injections]]
+mechanism = "provider.latency"
+params = { latency_ms = 20000 }

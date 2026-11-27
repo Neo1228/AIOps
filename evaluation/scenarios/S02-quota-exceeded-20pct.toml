@@ -1,0 +1,26 @@
+# S02 정상 비즈니스 정책 거절 변형: 소량 한도 워크스페이스 송신 비율 0.2 (기본 0.5, S02-quota-exceeded.toml)
+# 학습·평가 분리: docs/guides/evaluation.md (변형·조건 단위)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S02-quota-exceeded-20pct.toml
+id = "S02"
+title = "정상 비즈니스 정책 거절 (쿼터 소진, 비율 0.2 변형)"
+
+[expected_root_cause]
+service = "usage-service"
+description = "쿼터 한도(1,000 토큰)가 예약 토큰(2,000)보다 작은 워크스페이스의 쿼터 예약 거절. 429 QUOTA_EXCEEDED 정책 거절, 시스템 장애 아님"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[injections]]
+mechanism = "request.low-quota-workspace"
+params = { ratio = 0.2 }

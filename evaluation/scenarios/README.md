@@ -5,8 +5,22 @@
 | 파일 | 시나리오 | 메커니즘 | 실행 가능 |
 | --- | --- | --- | --- |
 | `S01-invalid-input.toml` | S01 정상 입력 오류 | `request.invalid-payload` | 가능 |
+| `S02-quota-exceeded.toml` | S02 정상 비즈니스 정책 거절(쿼터 소진) | `request.low-quota-workspace` | 가능 |
 | `S03-db-connection-pool-exhaustion.toml` | S03 usage-service DB 커넥션 풀 고갈 | `db.connection-hold` | 가능 |
 | `S06-provider-latency.toml` | S06 LLM 제공자 응답 지연 | `provider.latency` | 가능 |
+
+## 파라미터 변형 (P1-07)
+
+파일 이름: `<시나리오 ID>-<기본 설명>-<변형 표시>.toml`. 메커니즘·기대 원인은 기본 파일과 동일, 파라미터만 차이. 학습·평가 분리: 기본 파일 = 학습, 변형 파일 = 평가 ([`docs/guides/evaluation.md`](../../docs/guides/evaluation.md) §4).
+
+| 파일 | 기본 대비 변경 |
+| --- | --- |
+| `S01-invalid-input-30pct.toml`, `S01-invalid-input-70pct.toml` | 무효 입력 비율 0.5 → 0.3, 0.7 |
+| `S02-quota-exceeded-20pct.toml` | 소량 한도 워크스페이스 송신 비율 0.5 → 0.2 |
+| `S03-db-connection-pool-exhaustion-8conn.toml` | 점유 커넥션 10 → 8 (풀 최대 10) |
+| `S06-provider-latency-12s.toml`, `S06-provider-latency-20s.toml` | 지연 15초 → 12초, 20초 (read timeout 10초 초과 유지) |
+
+반복 실행: `experiments/tools/run_batch.sh -n <반복> -l <기록 파일> <시나리오 파일>...` (기본 `PHASE_SECONDS=20 RPS=1`)
 
 시나리오 목록과 target 대응: [`docs/architecture/target-system.md`](../../docs/architecture/target-system.md) §6.
 
@@ -33,6 +47,7 @@
 | `provider.error-rate` | `error_rate` | 같은 API. 다른 provider 메커니즘과 PUT 1회로 병합 |
 | `provider.response-drop` | `drop_response_rate` | 같은 API |
 | `request.invalid-payload` | `ratio` | 부하 생성기 무효 입력 비율 변경 (대상 시스템 상태 변경 없음) |
+| `request.low-quota-workspace` | `ratio` | 부하 생성기의 소량 한도 워크스페이스(`...0002`, 1,000 토큰) 송신 비율 변경. 예약 거절은 사용량 미변경(대상 시스템 상태 변경 없음). `invalid_ratio` + `ratio` ≤ 1 |
 | `db.connection-hold` | `connections` (정수, 1~usage-service 풀 최대 크기) | usage-service `PUT /admin/faults/db-connection-hold`: 커넥션 N개 점유 (ADR-0012). 시나리오당 1개 |
 
 - 주입 TTL: `inject` + `hold` 길이 + `ttl_margin_seconds`. 관리 API 상한(llm-provider·usage-service 공통) 1800초 초과 시 실행 거부
