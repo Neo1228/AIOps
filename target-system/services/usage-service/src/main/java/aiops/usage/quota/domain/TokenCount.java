@@ -1,4 +1,4 @@
-package aiops.usage.reservation.domain;
+package aiops.usage.quota.domain;
 
 import java.util.Objects;
 
