@@ -15,6 +15,7 @@ import aiops.usage.reservation.domain.IdempotencyKey;
 import aiops.usage.reservation.domain.IdempotencyKeyReusedException;
 import aiops.usage.reservation.domain.QuotaReservation;
 import aiops.usage.reservation.domain.QuotaReservationNotFoundException;
+import aiops.usage.reservation.domain.QuotaReservationRepository;
 import aiops.usage.reservation.domain.QuotaReservationStatus;
 import aiops.usage.reservation.domain.ReservationId;
 import aiops.usage.reservation.infrastructure.InMemoryQuotaReservationRepository;
@@ -24,6 +25,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -189,6 +192,42 @@ class QuotaReservationServiceTests {
 
         assertThatThrownBy(() -> service.releaseReservation(id)).isInstanceOf(IllegalStatusTransitionException.class);
         assertThat(quota().usedTokens()).isEqualTo(TokenCount.of(10));
+    }
+
+    @Test
+    void unsettledIdempotencyKeyContentionIsReportedAsInProgress() {
+        QuotaReservationRepository contended = new QuotaReservationRepository() {
+            @Override
+            public Optional<QuotaReservation> findById(ReservationId id) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<QuotaReservation> findByIdempotencyKey(IdempotencyKey idempotencyKey) {
+                return Optional.empty(); // 다른 요청의 예약이 아직 커밋 전
+            }
+
+            @Override
+            public boolean add(QuotaReservation reservation, String reason) {
+                return false; // unique 인덱스 대기 후 충돌
+            }
+
+            @Override
+            public boolean update(QuotaReservation reservation, QuotaReservationStatus expectedStatus, String reason) {
+                return false;
+            }
+
+            @Override
+            public List<ReservationId> listExpiredReservationIds(Instant now, int limit) {
+                return List.of();
+            }
+        };
+        QuotaReservationService contendedService = new QuotaReservationService(
+                contended, tokenQuotas, new InMemoryTransactions(tokenQuotas), Clock.fixed(NOW, ZoneOffset.UTC), TTL);
+
+        assertThatThrownBy(() -> contendedService.reserveQuota(command("k1", 1)))
+                .isInstanceOf(IdempotencyRequestInProgressException.class);
+        assertThat(quota().reservedTokens()).isEqualTo(TokenCount.ZERO);
     }
 
     @Test

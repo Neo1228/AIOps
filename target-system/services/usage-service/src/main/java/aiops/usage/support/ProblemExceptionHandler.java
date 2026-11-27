@@ -6,6 +6,7 @@ import aiops.servicekit.MediaTypes;
 import aiops.servicekit.Problem;
 import aiops.usage.quota.domain.QuotaExceededException;
 import aiops.usage.quota.domain.WorkspaceNotFoundException;
+import aiops.usage.reservation.application.IdempotencyRequestInProgressException;
 import aiops.usage.reservation.domain.IdempotencyKeyReusedException;
 import aiops.usage.reservation.domain.QuotaReservationNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,6 +60,16 @@ public class ProblemExceptionHandler {
                 HttpStatus.UNPROCESSABLE_CONTENT,
                 ErrorCode.IDEMPOTENCY_KEY_REUSED,
                 "idempotency key already used with a different request",
+                request);
+    }
+
+    @ExceptionHandler(IdempotencyRequestInProgressException.class)
+    ResponseEntity<Problem> idempotencyRequestInProgress(
+            IdempotencyRequestInProgressException e, HttpServletRequest request) {
+        return problem(
+                HttpStatus.CONFLICT,
+                ErrorCode.IDEMPOTENCY_REQUEST_IN_PROGRESS,
+                "request with the same idempotency key is in progress",
                 request);
     }
 

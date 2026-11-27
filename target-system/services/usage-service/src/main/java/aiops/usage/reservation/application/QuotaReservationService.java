@@ -14,9 +14,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.transaction.support.TransactionOperations;
 
 /**
@@ -25,6 +29,8 @@ import org.springframework.transaction.support.TransactionOperations;
  * <p>트랜잭션 안 원격 호출 없음. 저장 시각은 DB 정밀도(마이크로초)로 절삭.
  */
 public class QuotaReservationService {
+
+    private static final Logger log = LoggerFactory.getLogger(QuotaReservationService.class);
 
     static final String RESERVE_QUOTA = "reserveQuota";
     static final String CAPTURE_RESERVATION = "captureReservation";
@@ -61,17 +67,42 @@ public class QuotaReservationService {
      * @throws WorkspaceNotFoundException 쿼터 미등록 워크스페이스
      * @throws QuotaExceededException 잔여 토큰 부족
      * @throws IdempotencyKeyReusedException 같은 멱등 키, 다른 본문
+     * @throws IdempotencyRequestInProgressException 같은 멱등 키 동시 요청의 결과가 재판정 횟수 안에 미확정
      */
     public ReservationId reserveQuota(ReserveQuotaCommand command) {
         Objects.requireNonNull(command, "command must not be null");
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            Optional<ReservationId> reserved = transactions.execute(status -> tryReserve(command));
-            if (reserved != null && reserved.isPresent()) {
-                return reserved.get();
+            Optional<ReserveOutcome> outcome;
+            try {
+                outcome = transactions.execute(status -> tryReserve(command));
+            } catch (QuotaExceededException e) {
+                logEvent(
+                        "quota_reservation_rejected",
+                        "workspace_id",
+                        command.workspaceId(),
+                        "requested_tokens",
+                        command.requestedTokens().value(),
+                        "error_code",
+                        "QUOTA_EXCEEDED");
+                throw e;
+            }
+            if (outcome != null && outcome.isPresent()) {
+                if (outcome.get().created()) {
+                    logEvent(
+                            "quota_reservation_created",
+                            "reservation_id",
+                            outcome.get().id(),
+                            "workspace_id",
+                            command.workspaceId(),
+                            "run_id",
+                            command.runId(),
+                            "reserved_tokens",
+                            command.requestedTokens().value());
+                }
+                return outcome.get().id();
             }
         }
-        throw new IllegalStateException(
-                "reservation for idempotency key not settled after " + MAX_ATTEMPTS + " attempts");
+        throw new IdempotencyRequestInProgressException(command.idempotencyKey(), MAX_ATTEMPTS);
     }
 
     /** 예약 확정: 실제 사용량 기록, 남은 예약 토큰 반환. CAPTURED 재요청은 변경 없이 성공. */
@@ -94,10 +125,10 @@ public class QuotaReservationService {
         return reservations.findById(id).orElseThrow(() -> new QuotaReservationNotFoundException(id));
     }
 
-    private Optional<ReservationId> tryReserve(ReserveQuotaCommand command) {
+    private Optional<ReserveOutcome> tryReserve(ReserveQuotaCommand command) {
         Optional<QuotaReservation> existing = reservations.findByIdempotencyKey(command.idempotencyKey());
         if (existing.isPresent()) {
-            return Optional.of(replay(existing.get(), command));
+            return Optional.of(new ReserveOutcome(replay(existing.get(), command), false));
         }
         if (tokenQuotas.findByWorkspaceId(command.workspaceId()).isEmpty()) {
             throw new WorkspaceNotFoundException(command.workspaceId());
@@ -118,7 +149,7 @@ public class QuotaReservationService {
         if (!tokenQuotas.reserveTokens(command.workspaceId(), command.requestedTokens(), now)) {
             throw new QuotaExceededException(command.workspaceId(), command.requestedTokens());
         }
-        return Optional.of(reservation.id());
+        return Optional.of(new ReserveOutcome(reservation.id(), true));
     }
 
     private static ReservationId replay(QuotaReservation existing, ReserveQuotaCommand command) {
@@ -135,8 +166,20 @@ public class QuotaReservationService {
             BiConsumer<QuotaReservation, Instant> domainTransition) {
         Objects.requireNonNull(id, "id must not be null");
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-            Boolean applied = transactions.execute(status -> tryTransition(id, target, reason, domainTransition));
-            if (Boolean.TRUE.equals(applied)) {
+            TransitionOutcome outcome =
+                    transactions.execute(status -> tryTransition(id, target, reason, domainTransition));
+            if (outcome != null && outcome.settled()) {
+                outcome.applied()
+                        .ifPresent(reservation -> logEvent(
+                                "quota_reservation_" + target.name().toLowerCase(Locale.ROOT),
+                                "reservation_id",
+                                reservation.id(),
+                                "workspace_id",
+                                reservation.workspaceId(),
+                                "reserved_tokens",
+                                reservation.reservedTokens().value(),
+                                "used_tokens",
+                                reservation.usedTokens().value()));
                 return;
             }
         }
@@ -144,20 +187,20 @@ public class QuotaReservationService {
                 "reservation " + id + " transition not settled after " + MAX_ATTEMPTS + " attempts");
     }
 
-    private boolean tryTransition(
+    private TransitionOutcome tryTransition(
             ReservationId id,
             QuotaReservationStatus target,
             String reason,
             BiConsumer<QuotaReservation, Instant> domainTransition) {
         QuotaReservation reservation = getReservation(id);
         if (reservation.status() == target) {
-            return true; // 같은 종료 상태 재요청: 멱등 성공 (계약 usage-service.openapi.yaml)
+            return TransitionOutcome.ALREADY_IN_TARGET; // 같은 종료 상태 재요청: 멱등 성공 (계약 usage-service.openapi.yaml)
         }
         QuotaReservationStatus from = reservation.status();
         Instant now = now();
         domainTransition.accept(reservation, now); // 다른 종료 상태면 IllegalStatusTransitionException
         if (!reservations.update(reservation, from, reason)) {
-            return false; // 동시 전이 충돌: 쓰기 없음, 재조회로 판정
+            return TransitionOutcome.CONFLICT; // 동시 전이 충돌: 쓰기 없음, 재조회로 판정
         }
         if (target == QuotaReservationStatus.CAPTURED) {
             tokenQuotas.captureTokens(
@@ -165,10 +208,36 @@ public class QuotaReservationService {
         } else {
             tokenQuotas.releaseTokens(reservation.workspaceId(), reservation.reservedTokens(), now);
         }
-        return true;
+        return new TransitionOutcome(true, Optional.of(reservation));
     }
 
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /**
+     * 사건 로그 (design-conventions §7.4 {@code event} 키). 키-값은 SLF4J key-value와 메시지 양쪽에 기록: JSON 구조화 출력 전환(P0-11)
+     * 전까지 평문 로그에서도 조회 가능.
+     */
+    private static void logEvent(String event, Object... keyValues) {
+        LoggingEventBuilder builder = log.atInfo().addKeyValue("event", event);
+        StringBuilder message = new StringBuilder(event);
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            String key = (String) keyValues[i];
+            Object value = keyValues[i + 1];
+            builder = builder.addKeyValue(key, value);
+            message.append(' ').append(key).append('=').append(value);
+        }
+        builder.log(message.toString());
+    }
+
+    /** 예약 트랜잭션 결과: 새 예약 여부 포함. */
+    private record ReserveOutcome(ReservationId id, boolean created) {}
+
+    /** 전이 트랜잭션 결과. settled = false이면 동시 충돌로 재판정 필요, applied = 이번 호출의 전이 저장 결과. */
+    private record TransitionOutcome(boolean settled, Optional<QuotaReservation> applied) {
+
+        static final TransitionOutcome ALREADY_IN_TARGET = new TransitionOutcome(true, Optional.empty());
+        static final TransitionOutcome CONFLICT = new TransitionOutcome(false, Optional.empty());
     }
 }
