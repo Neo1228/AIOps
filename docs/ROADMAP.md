@@ -29,7 +29,7 @@
 ### 서비스 구현
 
 - [ ] **P0-05 usage-service: 쿼터 예약·확정·해제**
-  - 결정 필요: DB 접근(JdbcClient / JPA), 스키마 관리(Flyway / `schema.sql`), DB 테스트 방식(Testcontainers는 게이트 기술)
+  - 결정 (ADR-0004): DB 접근 `JdbcClient`, 스키마 관리 Flyway, DB 테스트는 Compose PostgreSQL 통합 테스트(`make test-integration`, Testcontainers 미도입)
   - 완료 조건: 예약 상태 머신의 DB 원자 전이(조건부 UPDATE), 쿼터 부족 시 `429 QUOTA_EXCEEDED`, HikariCP 지표 노출
 - [ ] **P0-06 llm-gateway: 제공자 호출과 사용량 이벤트**
   - 완료 조건: SSM의 timeout 설정 적용, timeout 시 `504 UPSTREAM_TIMEOUT`, 호출마다 `ModelUsageRecorded` SQS 발행
@@ -45,7 +45,7 @@
 ### 관측과 실험
 
 - [ ] **P0-11 관측 환경**: OpenTelemetry(trace, log), Prometheus, Grafana
-  - 결정 필요 (ADR-0004): trace 저장·조회 방식. 후보: OTel Collector file exporter / Jaeger / Tempo (후보 모두 게이트 목록과 대조)
+  - 결정 필요 (ADR-0005): trace 저장·조회 방식. 후보: OTel Collector file exporter / Jaeger / Tempo (후보 모두 게이트 목록과 대조)
   - 완료 조건: 메시지 1건의 trace에서 chat-api → orchestrator → usage·llm-gateway·tool-runtime → 제공자 span 연결 확인, SQS 메시지 경유 trace 연결 확인
 - [ ] **P0-12 부하 생성기** (`experiments/loadgen/`)
   - 완료 조건: 고정 RPS·시드·시간, 요청별 결과(시각, 상태 코드, 지연, 오류 코드)를 `experiments/runs/<run_id>/load.jsonl`에 기록
@@ -106,8 +106,9 @@
 | Java 21, Spring Boot, Python, FastAPI, PostgreSQL, OpenTelemetry, Prometheus, Grafana, Docker Compose, JUnit, Pytest | 초기 채택 (PROJECT.md §12.1) | ADR-0001 | — |
 | AWS 에뮬레이터(Floci), AWS SDK — SQS·SSM 한정 | 채택 | ADR-0002 | 다른 AWS 서비스 필요 시 |
 | 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | P0-03 측정에서 툴 호출 성공률·출력 일치율 기준 미달 시 |
-| Trace 저장소 (Collector file / Jaeger / Tempo) | 미결정 | ADR-0004 예정 | P0-11 |
-| Testcontainers | 게이트 | — | P0-05 DB 테스트 방식 결정 시 |
+| usage-service 저장: Spring `JdbcClient`, Flyway | 채택 | ADR-0004 | 쿼터 행 잠금 대기 p95 측정 시 (S04) |
+| Trace 저장소 (Collector file / Jaeger / Tempo) | 미결정 | ADR-0005 예정 | P0-11 |
+| Testcontainers | 게이트 (ADR-0004 미도입) | — | CI의 Compose 기동 불가 또는 테스트 간 DB 상태 간섭 확인 시 |
 | Kafka, Redis | 게이트 | — | Phase 5 (E2 DB 큐 한계 측정 후) |
 | Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 (PostgreSQL 검색 기준선 측정 후) |
 | Neo4j | 게이트 | — | Phase 2 (Recursive CTE·BFS 기준선 측정 후) |

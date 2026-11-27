@@ -8,8 +8,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | Phase | 0 — 최소 장애 실험 환경 구축 |
-| 진행 중 작업 | 미지정 (P0-01 완료) |
-| 다음 작업 | P0-05 usage-service 쿼터 예약·확정·해제 |
+| 진행 중 작업 | P0-05 usage-service 쿼터 예약·확정·해제 (ADR-0004) |
+| 다음 작업 | P0-05 구현과 검증 |
 
 ## 열린 질문
 
@@ -17,13 +17,10 @@
 
 | # | 작업 | 질문 | 기본안 |
 | --- | --- | --- | --- |
-| 1 | P0-05 | DB 접근: `JdbcClient` vs JPA | `JdbcClient` (SQL 노출로 S05 느린 쿼리 실험에 유리) |
-| 2 | P0-05 | 스키마 관리: Flyway vs `schema.sql` | Flyway (Migration 버전이 변경 추적 데이터, PROJECT.md §7.2) |
-| 3 | P0-05 | DB 테스트: Testcontainers(게이트) vs Compose DB 통합 테스트 | 결정 전까지 DB 없는 단위 테스트 |
-| 4 | P0-05 | 확정(capture) 이후 도착한 `ModelUsageRecorded` 처리 | 쿼터 사용량 직접 가산 (target-system.md §5) |
-| 5 | P0-11 | Trace 저장소: Collector file exporter / Jaeger / Tempo | ADR-0004에서 비교 (ADR-0003은 LLM 백엔드) |
-| 6 | P0-08 | `max_steps` 초과 `INCOMPLETE`의 확정(capture) 토큰 수: 실제 사용량 합계 vs 예약량 | 실제 사용량 합계 (`ModelUsageRecorded` 기준) |
-| 7 | P0-15 | `db.connection-hold` 메커니즘: 커넥션 점유 스위치 / pool 축소 / `pg_sleep` | P0-15 착수 시 비교 |
+| 1 | P0-10 | 확정(capture) 이후 도착한 `ModelUsageRecorded` 처리 | 쿼터 사용량 직접 가산 (target-system.md §5) |
+| 2 | P0-11 | Trace 저장소: Collector file exporter / Jaeger / Tempo | ADR-0005에서 비교 (ADR-0004는 usage-service 저장 방식) |
+| 3 | P0-08 | `max_steps` 초과 `INCOMPLETE`의 확정(capture) 토큰 수: 실제 사용량 합계 vs 예약량 | 실제 사용량 합계 (`ModelUsageRecorded` 기준) |
+| 4 | P0-15 | `db.connection-hold` 메커니즘: 커넥션 점유 스위치 / pool 축소 / `pg_sleep` | P0-15 착수 시 비교 |
 
 ## 인계 메모 (최신순)
 
