@@ -6,9 +6,13 @@
 
 | 경로 | 내용 |
 |---|---|
-| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL, Floci, llm-provider, Spring Boot 서비스 5개 |
+| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL, Floci, llm-provider, Spring Boot 서비스 5개, 관측(OTel Collector, Prometheus, Grafana) |
 | `postgres/init/01-databases.sql` | 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행 |
 | `aws/init/ready.d/01-aiops-target-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
+| `otel/collector.yaml` | OTel Collector: OTLP 수신 → `otel/output/traces.jsonl`(file exporter) + `debug` exporter, 자체 지표 :8888 (ADR-0005) |
+| `otel/output/` | trace 출력 디렉터리 (gitignore, `.gitkeep`만 추적) |
+| `prometheus/prometheus.yml` | 서비스 5개 `/actuator/prometheus`와 Collector 자체 지표 scrape, 주기 15s |
+| `grafana/provisioning/`, `grafana/dashboards/target-system.json` | Prometheus 데이터소스(uid `prometheus`)와 대시보드 1개 프로비저닝 |
 
 ## 구성 요소
 
@@ -22,10 +26,14 @@
 | `llm-gateway` | 127.0.0.1:8082 | `GET /actuator/health` | floci, llm-provider |
 | `usage-service` | 127.0.0.1:8083 | `GET /actuator/health` | postgres, floci |
 | `tool-runtime` | 127.0.0.1:8084 | `GET /actuator/health` | floci |
+| `otel-collector` | 127.0.0.1:4317(gRPC), 127.0.0.1:4318(HTTP) | — (distroless, 셸 부재) | — |
+| `prometheus` | 127.0.0.1:19090 | — | 서비스 5개 (scrape 실패는 `up == 0`으로 표시) |
+| `grafana` | 127.0.0.1:13000 (익명 Viewer) | — | prometheus |
 
 - 서비스 이미지 빌드 컨텍스트: `../target-system`, Dockerfile: `services/<service>/Dockerfile`
 - 서비스 헬스체크: bash `/dev/tcp` 기반 HTTP 요청. JRE 이미지의 curl·wget 유무와 무관
-- `depends_on`: 전부 `condition: service_healthy`
+- `depends_on`: 서비스 간 전부 `condition: service_healthy`. 관측 컨테이너는 서비스 기동 조건 밖 (Collector 부재 시 서비스는 span 내보내기 실패 경고만 기록)
+- Prometheus·Grafana 호스트 포트 19090·13000: 기본값 9090·3000을 쓰는 다른 로컬 스택과 충돌 회피
 
 ## 서비스 환경 변수
 
@@ -181,6 +189,21 @@ curl -s -X POST localhost:8081/v1/agent-runs -H 'Content-Type: application/json'
 
 - 소량 한도 워크스페이스(`...0002`, 1,000 토큰)는 두 에이전트 모두 예약 토큰 초과 → `429 QUOTA_EXCEEDED`(Run `REJECTED`)
 - DB 통합 테스트: `make test-integration`. 테스트는 무작위 워크스페이스의 Run만 생성 후 삭제, 시드 행 미변경
+
+## 관측 (OTel Collector, Prometheus, Grafana)
+
+근거: ADR-0005(trace 저장 L0), ADR-0011(계측 방식). 이름 규칙: `docs/guides/design-conventions.md` §7. 사용 절차: `docs/guides/observability.md`.
+
+| 대상 | 위치·조회 |
+|---|---|
+| trace | `infra/otel/output/traces.jsonl` (OTLP JSON, 한 줄 = 내보내기 1회). 트리 출력: `python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --list` |
+| trace 콘솔 | `docker compose -f infra/compose.yaml logs otel-collector` (`debug` exporter, 요약 수준) |
+| 지표 | <http://127.0.0.1:19090> (Prometheus), 대상 상태 `GET /api/v1/targets` |
+| 대시보드 | <http://127.0.0.1:13000> → AIOps / "AIOps target 서비스 개요" (익명 Viewer, 편집 불가: 변경은 JSON 파일 수정) |
+
+- Collector 제외 span: `/actuator/*` HTTP 요청(헬스체크·scrape), `/admin/*`(장애 주입 Admin API)와 빈 SQL(커넥션 검증) span. 제외 건수는 Collector 자체 지표로 확인
+- 출력 디렉터리 쓰기 권한: Collector 컨테이너 사용자 uid 10001. Linux 호스트(바인드 마운트 소유자 유지)에서는 최초 1회 `chmod a+w infra/otel/output`. macOS(colima virtiofs, Docker Desktop)는 불필요
+- 실행별 보관: `infra/otel/output/traces.jsonl`은 누적 파일. 실험 run은 해당 구간 trace를 `experiments/runs/<run_id>/`로 복사
 
 ## 확인 명령
 

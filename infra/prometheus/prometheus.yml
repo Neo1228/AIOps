@@ -1,0 +1,31 @@
+# Prometheus: 서비스 /actuator/prometheus와 Collector 자체 지표 scrape. 근거: ADR-0011, design-conventions §7.3
+# - 주기 15s. 서비스 라벨: job = service.name (지표 태그 대신 scrape 대상 라벨, design-conventions §7.2)
+# - 지표 태그 금지 목록(workspace_id 등)은 서비스 계측 단계에서 차단
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: chat-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["chat-api:8080"]
+  - job_name: agent-orchestrator
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["agent-orchestrator:8081"]
+  - job_name: llm-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["llm-gateway:8082"]
+  - job_name: usage-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["usage-service:8083"]
+  - job_name: tool-runtime
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["tool-runtime:8084"]
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8888"]

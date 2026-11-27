@@ -1,0 +1,10 @@
+# 대시보드 파일 프로비저닝: /var/lib/grafana/dashboards/*.json (infra/grafana/dashboards/)
+apiVersion: 1
+providers:
+  - name: target-system
+    folder: AIOps
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
