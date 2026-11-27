@@ -1,0 +1,209 @@
+package aiops.chat.conversation.api;
+
+import static aiops.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completed;
+import static aiops.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.completedAfter;
+import static aiops.chat.conversation.infrastructure.RecordingAgentOrchestratorServer.problem;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import aiops.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
+import aiops.chat.support.InMemoryApplicationConfiguration;
+import com.jayway.jsonpath.JsonPath;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@WebMvcTest(ConversationController.class)
+@Import(InMemoryApplicationConfiguration.class)
+class ConversationControllerTests {
+
+    private static final String UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    RecordingAgentOrchestratorServer server;
+
+    String conversationId;
+
+    /** 테스트 간 메모리 저장소 공유 → 대화·멱등 키를 테스트마다 새로 생성. */
+    @BeforeEach
+    void setUp() throws Exception {
+        server.respond(completed("hello back"));
+        String body = mockMvc.perform(post("/v1/conversations")
+                        .header("Idempotency-Key", "c-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"workspace_id": "%s", "agent_id": "%s", "title": "t"}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        conversationId = JsonPath.read(body, "$.conversation_id");
+    }
+
+    private ResultActions send(String key, String body) throws Exception {
+        return mockMvc.perform(post("/v1/conversations/{id}/messages", conversationId)
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private static String messageBody(String text) {
+        return "{\"content\": \"" + text + "\"}";
+    }
+
+    private void expectProblem(ResultActions result, int status, String code, String category) throws Exception {
+        result.andExpect(status().is(status))
+                .andExpect(content().contentType("application/problem+json"))
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.status").value(status))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.category").value(category))
+                .andExpect(jsonPath("$.request_id").exists())
+                .andExpect(jsonPath("$.detail").value(not(containsString("orchestrator"))));
+    }
+
+    @Test
+    void createConversationReturnsCreatedWithLocation() throws Exception {
+        mockMvc.perform(post("/v1/conversations")
+                        .header("Idempotency-Key", "c-" + UUID.randomUUID())
+                        .header("X-Request-Id", "req-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"workspace_id": "%s", "agent_id": "%s"}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", matchesPattern("/v1/conversations/" + UUID_PATTERN)))
+                .andExpect(header().string("X-Request-Id", "req-1"))
+                .andExpect(jsonPath("$.title").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.created_at").value("2026-11-27T10:00:00Z"));
+    }
+
+    @Test
+    void sendMessageReturnsUserAndCompletedAssistantMessages() throws Exception {
+        send("m-1", messageBody("hello"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(
+                                "Location",
+                                matchesPattern("/v1/conversations/" + conversationId + "/messages/" + UUID_PATTERN)))
+                .andExpect(jsonPath("$.user_message.role").value("USER"))
+                .andExpect(jsonPath("$.user_message.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.user_message.content").value("hello"))
+                .andExpect(jsonPath("$.assistant_message.role").value("ASSISTANT"))
+                .andExpect(jsonPath("$.assistant_message.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.assistant_message.content").value("hello back"))
+                .andExpect(jsonPath("$.assistant_message.run_id").value(matchesPattern(UUID_PATTERN)))
+                .andExpect(jsonPath("$.assistant_message.error").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void invalidMessagesAreRejectedAsInvalidMessage() throws Exception {
+        expectProblem(send("m-1", messageBody("   ")), 400, "INVALID_MESSAGE", "POLICY_REJECTION");
+        expectProblem(send("m-2", "{}"), 400, "INVALID_MESSAGE", "POLICY_REJECTION");
+        expectProblem(send("m-3", messageBody("a".repeat(8001))), 400, "INVALID_MESSAGE", "POLICY_REJECTION");
+        send("m-4", messageBody("a".repeat(8000))).andExpect(status().isCreated());
+    }
+
+    @Test
+    void malformedRequestsAreInvalidRequest() throws Exception {
+        expectProblem(
+                mockMvc.perform(post("/v1/conversations/{id}/messages", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(messageBody("hello"))),
+                400,
+                "INVALID_REQUEST",
+                "POLICY_REJECTION");
+        expectProblem(send("m-1", "{\"content\": \"hi\", \"extra\": 1}"), 400, "INVALID_REQUEST", "POLICY_REJECTION");
+        expectProblem(send("k".repeat(129), messageBody("hi")), 400, "INVALID_REQUEST", "POLICY_REJECTION");
+    }
+
+    @Test
+    void unknownConversationIsNotFound() throws Exception {
+        conversationId = UUID.randomUUID().toString();
+        expectProblem(send("m-1", messageBody("hello")), 404, "CONVERSATION_NOT_FOUND", "POLICY_REJECTION");
+    }
+
+    @Test
+    void downstreamPolicyRejectionsArePassedThrough() throws Exception {
+        server.respond(problem(429, "QUOTA_EXCEEDED"));
+        expectProblem(send("m-1", messageBody("hello")), 429, "QUOTA_EXCEEDED", "POLICY_REJECTION");
+
+        server.respond(problem(404, "AGENT_NOT_FOUND"));
+        expectProblem(send("m-2", messageBody("hello")), 404, "AGENT_NOT_FOUND", "POLICY_REJECTION");
+    }
+
+    @Test
+    void downstreamSystemFailuresAreTranslated() throws Exception {
+        server.respond(completedAfter(InMemoryApplicationConfiguration.READ_TIMEOUT.multipliedBy(3)));
+        expectProblem(send("m-1", messageBody("hello")), 504, "UPSTREAM_TIMEOUT", "SYSTEM_FAILURE");
+
+        server.respond(problem(500, "INTERNAL_ERROR"));
+        expectProblem(send("m-2", messageBody("hello")), 502, "UPSTREAM_UNAVAILABLE", "SYSTEM_FAILURE");
+
+        server.respond(problem(503, "UPSTREAM_UNAVAILABLE"));
+        expectProblem(send("m-3", messageBody("hello")), 503, "UPSTREAM_UNAVAILABLE", "SYSTEM_FAILURE");
+    }
+
+    @Test
+    void idempotentReplaysReturnSameResultOrConflict() throws Exception {
+        send("m-1", messageBody("hello")).andExpect(status().isCreated());
+        send("m-1", messageBody("hello")).andExpect(status().isCreated());
+        expectProblem(send("m-1", messageBody("other")), 422, "IDEMPOTENCY_KEY_REUSED", "POLICY_REJECTION");
+
+        server.respond(problem(429, "QUOTA_EXCEEDED"));
+        send("m-2", messageBody("hello")).andExpect(status().isTooManyRequests());
+        expectProblem(send("m-2", messageBody("hello")), 429, "QUOTA_EXCEEDED", "POLICY_REJECTION");
+    }
+
+    @Test
+    void listMessagesShowsFailedAssistantWithErrorInCreationOrder() throws Exception {
+        send("m-1", messageBody("q1")).andExpect(status().isCreated());
+        server.respond(problem(429, "QUOTA_EXCEEDED"));
+        send("m-2", messageBody("q2"));
+
+        mockMvc.perform(get("/v1/conversations/{id}/messages", conversationId).param("page_size", "3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].content").value("q1"))
+                .andExpect(jsonPath("$.items[1].status").value("COMPLETED"))
+                .andExpect(jsonPath("$.items[2].content").value("q2"))
+                .andExpect(jsonPath("$.next_page_token").value("3"));
+        mockMvc.perform(get("/v1/conversations/{id}/messages", conversationId).param("page_token", "3"))
+                .andExpect(jsonPath("$.items[0].status").value("FAILED"))
+                .andExpect(jsonPath("$.items[0].content").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.items[0].error.code").value("QUOTA_EXCEEDED"))
+                .andExpect(jsonPath("$.next_page_token").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void invalidPagingIsInvalidRequest() throws Exception {
+        expectProblem(
+                mockMvc.perform(
+                        get("/v1/conversations/{id}/messages", conversationId).param("page_size", "101")),
+                400,
+                "INVALID_REQUEST",
+                "POLICY_REJECTION");
+        expectProblem(
+                mockMvc.perform(
+                        get("/v1/conversations/{id}/messages", conversationId).param("page_token", "x")),
+                400,
+                "INVALID_REQUEST",
+                "POLICY_REJECTION");
+    }
+}

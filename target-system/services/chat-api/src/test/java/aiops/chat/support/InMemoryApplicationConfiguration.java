@@ -1,0 +1,50 @@
+package aiops.chat.support;
+
+import aiops.chat.conversation.application.ConversationService;
+import aiops.chat.conversation.infrastructure.HttpAgentOrchestrator;
+import aiops.chat.conversation.infrastructure.InMemoryConversationRepository;
+import aiops.chat.conversation.infrastructure.InMemoryMessageRepository;
+import aiops.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** API slice 테스트용 유스케이스 조립: 메모리 저장소, 프로세스 내 agent-orchestrator 서버, 고정 시계. */
+@TestConfiguration(proxyBeanMethods = false)
+public class InMemoryApplicationConfiguration {
+
+    public static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
+    public static final Duration READ_TIMEOUT = Duration.ofMillis(300);
+
+    @Bean
+    InMemoryConversationRepository inMemoryConversationRepository() {
+        return new InMemoryConversationRepository();
+    }
+
+    @Bean
+    InMemoryMessageRepository inMemoryMessageRepository() {
+        return new InMemoryMessageRepository();
+    }
+
+    @Bean(destroyMethod = "close")
+    RecordingAgentOrchestratorServer recordingAgentOrchestratorServer() {
+        return new RecordingAgentOrchestratorServer();
+    }
+
+    @Bean
+    ConversationService conversationService(
+            InMemoryConversationRepository conversations,
+            InMemoryMessageRepository messages,
+            RecordingAgentOrchestratorServer server) {
+        return new ConversationService(
+                conversations,
+                messages,
+                new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
+                TransactionOperations.withoutTransaction(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+}
