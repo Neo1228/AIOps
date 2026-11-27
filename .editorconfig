@@ -1,0 +1,36 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Spotless palantir-java-format 기준
+[*.{java,kt,kts}]
+indent_size = 4
+
+[*.py]
+indent_size = 4
+
+[*.{yaml,yml,json,md}]
+indent_size = 2
+
+# 줄 끝 공백 2칸 = Markdown 강제 줄바꿈
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{sh,bash}]
+indent_size = 2
+
+[.githooks/*]
+indent_size = 2
+
+[{Makefile,*.mk}]
+indent_style = tab
+indent_size = 4
+
+[*.{bat,cmd}]
+end_of_line = crlf

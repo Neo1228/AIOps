@@ -1,0 +1,30 @@
+# 실험 산출물 (용량이 크고 재생성 가능하다)
+experiments/runs/*
+!experiments/runs/.gitkeep
+evaluation/ground-truth/*
+!evaluation/ground-truth/.gitkeep
+
+# 비밀값
+.env
+*.local.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# JVM / Gradle
+.gradle/
+build/
+out/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# 에이전트 로컬 설정
+.claude/settings.local.json
