@@ -8,8 +8,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | Phase | 0 — 최소 장애 실험 환경 구축 |
-| 진행 중 작업 | P0-11 관측 환경(`feat/p0-11-observability`), P0-15 S03 커넥션 점유 주입(`feat/p0-15-db-connection-hold`) |
-| 다음 작업 | P0-16 S06 재현(trace 근거) → P0-17 반복성·회복 → P0-18 Phase 0 보고서 |
+| 진행 중 작업 | P0-16·P0-17 반복 실행(S06·S03 각 5회) |
+| 다음 작업 | P0-16·P0-17 보고서(EXP-0004·0005) → P0-18 Phase 0 보고서 |
 
 ## 열린 질문
 
@@ -27,12 +27,13 @@
 | 2026-11-27 | ADR-0007~0010 accepted (구현·병합 완료 결정) | 각 ADR 결정 승인 절 |
 | 2026-11-27 | 명명 정리: `aiops.target.*` 패키지, `aiops.target.` 설정 접두사, SSM `/aiops/target/`, 모델 별칭 `aiops-chat-*`, `CANCELLED` 유지 | `docs/guides/naming-reference.md` 결정 적용 기록 |
 | 2026-11-27 | `response_model`은 llm-provider `X-Upstream-Model` 헤더로 실제 모델 기록, 메시지 `OUTCOME_UNKNOWN` 추가, `finish_reason=length`는 `INCOMPLETE` | PR #75, ADR-0006·0008·0009 개정 |
-| 2026-11-27 | S03 주입 메커니즘: usage-service 내부 커넥션 점유 스위치 `db.connection-hold` (TTL 필수) | ADR-0012 (P0-15) |
+| 2026-11-27 | S03 주입 메커니즘: usage-service 내부 커넥션 점유 스위치 `db.connection-hold` (TTL 필수), 획득 timeout은 HikariCP 기본 30s 유지 | ADR-0012 (PR #78) |
+| 2026-11-27 | Java 계측: OTel Java agent + GenAI·SQS 수동 span, 지표는 Micrometer 유지 | ADR-0011 (PR #79) |
 
 ## 인계 메모 (최신순)
 
+- 2026-11-27 — P0-11 병합(PR #79): Java agent + 수동 GenAI·SQS span, 실제 스택 trace 92 span·부모 누락 0, Prometheus 6개 up, Grafana 대시보드. P0-15 병합(PR #78): `db.connection-hold`, EXP-0003 S03 504 재현·pending 35·회복 12s. 분석 도구 `make exp-summary … TRACES=…`(PR #77, #80)
 - 2026-11-27 — 갭 수정 묶음 2 병합(PR #75): 예약 만료 정리, 결과 미확인 대사(2분), 메시지 `OUTCOME_UNKNOWN`, 재응답 상태 유지, `X-Upstream-Model`, 출력 한도 `INCOMPLETE`, 툴 대기열 상한. 통합 테스트 59개 통과, E2E `1261`·예약 `CAPTURED` 확인. EXP-0001 2차: 툴 호출 성공률 0.67(모델 인자 오류, PR #74)
 - 2026-11-27 — P0-12·P0-13 병합(PR #72), P0-14 완료(EXP-0002, run `r-20261127-4e92`): 무효 입력 20건 전부 4xx, 5xx·Hikari timeout 변화 0. 공용 코드 통합·#24 해결(PR #71)
 - 2026-11-27 — 명명 정리 병합(PR #66 구조·식별자, #67 타입·문서, #68 시드 별칭 V3). 볼륨 삭제 없이 재기동, Floci 재생성으로 `/aiops/target/` SSM 7개 생성. `make test-integration` 통과, E2E 계산 질문 `1261` 확인. 옛 `/aip/` SSM 파라미터는 Floci 상태에 잔존(서비스 미사용)
 - 2026-11-27 — 문서·ADR 정비 병합(PR #69): ADR-0005 accepted, ADR-0007~0010 accepted, 상태도·흐름도 보강, Mermaid 11개 파싱 통과, guardrails 단계 검토 행 수 검사
-- 2026-11-27 — Ollama 상태 파일 공용 위치(`~/.local/state/aiops`) 이동(PR #65). 워크트리 간 `make llm-up`/`make llm-down` 교차 동작 확인
