@@ -11,6 +11,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param defaultToolTimeout 툴별 설정이 없는 툴의 실행 timeout
  * @param toolTimeouts 툴 이름별 실행 timeout. 밑줄 포함 이름은 대괄호 키 ({@code "[knowledge_search]"})
  * @param executionThreads 툴 실행 스레드 풀 크기 (플랫폼 스레드)
+ * @param executionQueueCapacity 실행 대기열 상한. 스레드·대기열 모두 사용 중이면 제출 거절 ({@code 503 UPSTREAM_UNAVAILABLE})
  * @param idempotencyTtl 멱등 기록 보관 시간
  * @param idempotencyMaxEntries 멱등 기록 최대 항목 수
  */
@@ -19,10 +20,14 @@ public record ToolRuntimeProperties(
         Duration defaultToolTimeout,
         Map<String, Duration> toolTimeouts,
         int executionThreads,
+        int executionQueueCapacity,
         Duration idempotencyTtl,
         int idempotencyMaxEntries) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
+        if (executionQueueCapacity < 1) {
+            throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
+        }
     }
 }

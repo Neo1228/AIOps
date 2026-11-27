@@ -10,6 +10,7 @@ import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
+import aiops.target.toolruntime.execution.domain.ToolExecutionQueueFullException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.execution.domain.ToolExecutionStatus;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
@@ -26,9 +27,13 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -198,5 +203,42 @@ class ToolExecutionServiceTests {
         assertThatThrownBy(() -> service.executeTool(key, request))
                 .isInstanceOf(IdempotencyRequestInProgressException.class);
         assertThatThrownBy(first::join).hasCauseInstanceOf(ToolExecutionTimeoutException.class);
+    }
+
+    @Test
+    void rejectsWithoutExecutingWhenQueueIsFullAndReleasesKey() throws InterruptedException {
+        CountDownLatch release = new CountDownLatch(1);
+        ThreadPoolExecutor saturated = new ThreadPoolExecutor(
+                1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), new ThreadPoolExecutor.AbortPolicy());
+        try {
+            saturated.execute(() -> awaitQuietly(release)); // 실행 스레드 점유
+            saturated.execute(() -> awaitQuietly(release)); // 대기열 1칸 점유
+            ToolExecutionService saturatedService = new ToolExecutionService(
+                    new ToolRegistry(List.of(echo), TIMEOUT, Map.of()),
+                    new InMemoryIdempotencyStore(100, Duration.ofMinutes(10)),
+                    saturated,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
+            IdempotencyKey key = newKey();
+            ToolExecutionRequest request = request("echo", Map.of());
+
+            assertThatThrownBy(() -> saturatedService.executeTool(key, request))
+                    .isInstanceOf(ToolExecutionQueueFullException.class);
+            // 키 해제: 같은 키 재요청도 처리 중(409) 대신 포화 거절
+            assertThatThrownBy(() -> saturatedService.executeTool(key, request))
+                    .isInstanceOf(ToolExecutionQueueFullException.class);
+            assertThat(echo.calls()).isZero();
+        } finally {
+            release.countDown();
+            saturated.shutdown();
+            assertThat(saturated.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }

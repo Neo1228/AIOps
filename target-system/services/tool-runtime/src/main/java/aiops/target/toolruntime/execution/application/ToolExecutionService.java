@@ -7,6 +7,7 @@ import aiops.target.toolruntime.execution.domain.IdempotencyRecord;
 import aiops.target.toolruntime.execution.domain.IdempotencyStore;
 import aiops.target.toolruntime.execution.domain.ToolExecution;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
+import aiops.target.toolruntime.execution.domain.ToolExecutionQueueFullException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionRequest;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
 import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
@@ -36,6 +37,8 @@ import org.slf4j.spi.LoggingEventBuilder;
  * 대기 → 결과 기록. 정책 거절은 키 선점 전 판정 (멱등 기록 미생성).
  *
  * <p>timeout: 제출 시점부터 대기 시간 측정(풀 대기 포함). 초과 시 실행 스레드 인터럽트, 상태 TIMED_OUT, 키 해제.
+ *
+ * <p>대기열 포화: 실행 스레드·유한 대기열 모두 사용 중이면 제출 거절, 실행 미시작({@code 503 UPSTREAM_UNAVAILABLE}), 키 해제.
  */
 public final class ToolExecutionService {
 
@@ -63,6 +66,7 @@ public final class ToolExecutionService {
      * @throws IdempotencyKeyReusedException 같은 키, 다른 요청
      * @throws IdempotencyRequestInProgressException 같은 키 첫 요청 처리 중
      * @throws ToolExecutionTimeoutException 툴별 timeout 초과
+     * @throws ToolExecutionQueueFullException 실행 대기열 포화로 실행 미시작
      * @throws ToolExecutionFailedException 툴 내부 오류
      */
     public ToolExecution executeTool(IdempotencyKey key, ToolExecutionRequest request) {
@@ -97,7 +101,8 @@ public final class ToolExecutionService {
         try {
             future = executor.submit(() -> tool.tool().execute(arguments));
         } catch (RejectedExecutionException e) {
-            throw failed(started, e, startNanos);
+            logEvent(Level.WARN, "tool_execution_queue_full", started, startNanos, "UPSTREAM_UNAVAILABLE", e);
+            throw new ToolExecutionQueueFullException(started, e);
         }
         try {
             Map<String, Object> output = future.get(tool.definition().timeout().toMillis(), TimeUnit.MILLISECONDS);

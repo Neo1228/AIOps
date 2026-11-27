@@ -34,6 +34,8 @@ aiops:
         "[knowledge_search]": 2s
       # 툴 실행 스레드 수 (플랫폼 스레드, 가정값)
       execution-threads: 8
+      # 실행 대기열 상한 (가정값). 스레드·대기열 모두 사용 중이면 503 UPSTREAM_UNAVAILABLE, 무제한 대기열의 작업 누적 방지
+      execution-queue-capacity: 64
       # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
       idempotency-ttl: 10m
       idempotency-max-entries: 10000
