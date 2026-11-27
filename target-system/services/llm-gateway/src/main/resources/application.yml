@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: llm-gateway
+  threads:
+    virtual:
+      enabled: false # 스레드 풀 고갈 재현용 플랫폼 스레드. 변경 시 ADR 필요
+
+server:
+  port: 8082
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+aip:
+  # 하위 호출 설정. 값 출처: SSM Parameter Store /aip/llm-gateway/<kebab-key> (클라이언트 연결은 이후 작업)
+  downstream:
+    llm-provider:
+      base-url: ${LLM_PROVIDER_BASE_URL:http://localhost:8090}
+      connect-timeout: 1s
+      read-timeout: 10s # /aip/llm-gateway/llm-provider-read-timeout
+  # ModelUsageRecorded 발행 대상 SQS 큐
+  usage-events:
+    queue-name: model-usage-events
