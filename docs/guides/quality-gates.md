@@ -1,26 +1,25 @@
 # 품질 게이트
 
-커밋 전·CI에서 실행하는 검사 목록과 확장·예외 절차. 실행 정의는 루트 `Makefile` 한곳, 도구 버전은 `Makefile` 상단 변수에만 고정.
+커밋 전·PR 병합 전 로컬에서 실행하는 검사 목록과 확장·예외 절차. 실행 정의는 루트 `Makefile` 한곳, 도구 버전은 `Makefile` 상단 변수에만 고정.
 
 ## 1. 게이트 목록
 
 | 검사 | Make 대상 | 도구·버전 | 대상 | 설정 | 실행 시점 |
 | --- | --- | --- | --- | --- | --- |
-| 저장소 규칙(R2 R4 R7) | `lint-guardrails` | `tools/guardrails/guardrails.py` | 의존성 파일, compose, Dockerfile, 코드, `docs/PROJECT.md` 체크섬 | `GATED_TECH` 등 검사기 내부 목록 | pre-commit, make check, CI |
+| 저장소 규칙(R2 R4 R7) | `lint-guardrails` | `tools/guardrails/guardrails.py` | 의존성 파일, compose, Dockerfile, 코드, `docs/PROJECT.md` 체크섬 | `GATED_TECH` 등 검사기 내부 목록 | pre-commit, make check |
 | 커밋 작성자 | `pre-commit` 첫 단계 | `tools/git-identity.sh check` | 현재 git 작성자 설정 | `tools/git-identity.sh` | pre-commit(스크립트가 있을 때만) |
-| 한국어 문체 | `lint-docs` | korean-noun-style 검사기(내장 사본) | `AGENTS.md`, `README.md`, `docs/`·`.omp/`·`contracts/`·`infra/`·`experiments/`·`evaluation/`·`intelligence/`·`target-system/`·`tools/` 아래 `*.md`. `docs/PROJECT.md` 제외 | `tools/korean-noun-style/allow.txt` | pre-commit(스테이징 파일), make check, CI |
-| 셸 스크립트 | `lint-shell` | shellcheck(로컬 설치본, 없으면 shellcheck-py 0.11.0.1) | `*.sh`, `.githooks/*` | 기본 규칙 | pre-commit(스테이징 파일), make check, CI |
-| Markdown 구조 | `lint-md` | markdownlint-cli2 0.24.2 | 저장소 전체 `*.md` | `.markdownlint-cli2.yaml` | make check, CI |
-| YAML | `lint-yaml` | yamllint 1.38.0 | 저장소 전체 `*.yaml`, `*.yml` | `.yamllint.yaml` | make check, CI |
-| HTTP 계약 | `lint-openapi` | @redocly/cli 2.84.0 | `contracts/http/*.openapi.yaml` | `redocly.yaml` | make check, CI |
-| Java 형식 | `lint-java` | Spotless(palantir-java-format), Gradle 설정 | `target-system/` Gradle 프로젝트 | `target-system/build.gradle.kts` | make check, CI |
-| Python 린트·형식 | `lint-py` | ruff: 프로젝트는 각 `uv.lock`, 프로젝트 밖 파일은 0.17.6 | `pyproject.toml` 프로젝트 전체(자동 탐색) + 프로젝트 밖 `*.py` | 각 `pyproject.toml`의 `[tool.ruff]`, 루트 `ruff.toml` | make check, CI |
-| Dockerfile | `lint-docker` | hadolint v2.15.1(로컬 설치본, 없으면 Docker 이미지) | 저장소 전체 `Dockerfile` | `.hadolint.yaml` | make check, CI |
-| GitHub Actions | `lint-actions` | actionlint 1.7.12(로컬 설치본, 없으면 Docker 이미지) | `.github/workflows/*.yml` | 기본 규칙 | make check, CI |
-| 규칙 검사기 테스트 | `test-guardrails` | Python unittest | `tools/guardrails/` | — | make check, CI |
-| Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/architecture-rules` | make check, CI |
+| 한국어 문체 | `lint-docs` | korean-noun-style 검사기(내장 사본) | `AGENTS.md`, `README.md`, `docs/`·`.omp/`·`contracts/`·`infra/`·`experiments/`·`evaluation/`·`intelligence/`·`target-system/`·`tools/` 아래 `*.md`. `docs/PROJECT.md` 제외 | `tools/korean-noun-style/allow.txt` | pre-commit(스테이징 파일), make check |
+| 셸 스크립트 | `lint-shell` | shellcheck(로컬 설치본, 없으면 shellcheck-py 0.11.0.1) | `*.sh`, `.githooks/*` | 기본 규칙 | pre-commit(스테이징 파일), make check |
+| Markdown 구조 | `lint-md` | markdownlint-cli2 0.24.2 | 저장소 전체 `*.md` | `.markdownlint-cli2.yaml` | make check |
+| YAML | `lint-yaml` | yamllint 1.38.0 | 저장소 전체 `*.yaml`, `*.yml` | `.yamllint.yaml` | make check |
+| HTTP 계약 | `lint-openapi` | @redocly/cli 2.84.0 | `contracts/http/*.openapi.yaml` | `redocly.yaml` | make check |
+| Java 형식 | `lint-java` | Spotless(palantir-java-format), Gradle 설정 | `target-system/` Gradle 프로젝트 | `target-system/build.gradle.kts` | make check |
+| Python 린트·형식 | `lint-py` | ruff: 프로젝트는 각 `uv.lock`, 프로젝트 밖 파일은 0.17.6 | `pyproject.toml` 프로젝트 전체(자동 탐색) + 프로젝트 밖 `*.py` | 각 `pyproject.toml`의 `[tool.ruff]`, 루트 `ruff.toml` | make check |
+| Dockerfile | `lint-docker` | hadolint v2.15.1(로컬 설치본, 없으면 Docker 이미지) | 저장소 전체 `Dockerfile` | `.hadolint.yaml` | make check |
+| 규칙 검사기 테스트 | `test-guardrails` | Python unittest | `tools/guardrails/` | — | make check |
+| Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/architecture-rules` | make check |
 | DB 통합 테스트 | `test-integration` | Gradle `integrationTest`(별도 소스 세트) | `target-system/services/usage-service/src/integrationTest/` | Compose PostgreSQL `usage` DB(localhost:5432). DB 미기동 시 건너뛰기 대신 실패(ADR-0004) | DB 저장소·스키마 변경 시 수동. `make check`·CI 제외 |
-| Python 테스트 | `test-py` | pytest(각 `uv.lock`) | `tests/`가 있는 `pyproject.toml` 프로젝트(자동 탐색) | 각 `pyproject.toml` | make check, CI |
+| Python 테스트 | `test-py` | pytest(각 `uv.lock`) | `tests/`가 있는 `pyproject.toml` 프로젝트(자동 탐색) | 각 `pyproject.toml` | make check |
 | 편집기 공통 형식 | — | EditorConfig | 저장소 전체 | `.editorconfig` | 편집 시점 |
 
 ## 2. 실행 방법
@@ -28,7 +27,7 @@
 | 명령 | 범위 | 용도 |
 | --- | --- | --- |
 | `make pre-commit` | 작성자 확인, 규칙 검사, 스테이징된 `*.md` 문체, 스테이징된 셸 스크립트 | `.githooks/pre-commit`에서 호출. 수 초 이내 |
-| `make check` | `lint` + `test` 전체 | 작업 완료 조건, CI(`.github/workflows/check.yml`) |
+| `make check` | `lint` + `test` 전체 | 작업 완료 조건, PR 병합 전 필수 (결과를 PR에 기록) |
 | `make test-integration` | usage-service DB 통합 테스트 | 선행 `make up`. 저장소 SQL·마이그레이션·동시 예약 검증 |
 | `make -k lint` | 모든 정적 검사, 실패해도 계속 | 실패 목록 한 번에 확인 |
 | `make lint-docs FILES="a.md b.md"` | 지정 파일만 | 문서 수정 중 확인. `lint-shell`, `lint-md`도 같은 변수 지원 |
@@ -37,7 +36,6 @@
 
 - 파일 목록: git 작업 트리면 추적 파일 + `.gitignore` 밖 미추적 파일, 아니면 빌드·캐시 디렉터리를 뺀 `find` 결과
 - 대상 0개인 게이트: 개수 0 출력 후 통과(예: 계약 작성 전 `lint-openapi`)
-- Docker 필요 게이트(`lint-docker`, `lint-actions`): 로컬 도구도 Docker도 없으면 로컬은 `SKIP` 경고, CI(`CI` 환경 변수 존재)는 실패
 - pre-commit 검사 대상은 작업 트리 내용. 스테이징 뒤 다시 고친 파일은 작업 트리 기준 판정
 
 ## 3. 확장 절차
@@ -58,8 +56,7 @@
 2. 설정 파일은 저장소 루트에 두고, 기본 규칙에서 바꾼 항목마다 사유 주석
 3. `lint-<이름>` 대상 추가: `## 설명` 주석, 첫 줄에 `==> lint-<이름>: <도구> <버전> — <대상>` 출력, 대상 선택은 `$(call files,…)` 또는 `$(call pick,…)` 재사용
 4. `lint` 선행 대상 목록에 추가. 빠르고 오프라인 실행 가능한 검사만 `pre-commit`에 추가
-5. CI에 새 도구 설치가 필요하면 `.github/workflows/check.yml`에 설정 단계 추가(액션은 메이저 태그 고정)
-6. 이 문서 1절 표 갱신, `make check` 통과 확인
+5. 이 문서 1절 표 갱신, `make check` 통과 확인
 
 ## 4. 오탐 처리
 
@@ -91,9 +88,14 @@
 | `lint-md` | MD041(첫 줄 H1) 비활성화 | 에이전트 명령·규칙 파일(front matter + 본문), `CLAUDE.md`(`@AGENTS.md` 포함 지시) |
 | `lint-md` | MD024는 형제 제목끼리만 | ADR·보고서 템플릿의 반복 절 |
 | `lint-yaml` | 줄 길이 160자, 초과는 경고 | 긴 URL·명령·설명 문자열 |
-| `lint-yaml` | `document-start` 비활성화, `truthy` 키 검사 제외 | compose·OpenAPI 관례(`---` 생략), GitHub Actions `on:` 키 |
+| `lint-yaml` | `document-start` 비활성화, `truthy` 키 검사 제외 | compose·OpenAPI 관례(`---` 생략) |
 | `lint-openapi` | `security-defined`, `info-license` 비활성화 | 로컬 격리 실험 환경 전용 내부 API, 인증·라이선스 미도입 |
 | `lint-openapi` | `no-server-example.com` 비활성화 | 모든 포트 127.0.0.1 바인딩, 서버 주소 localhost |
 | `lint-openapi` | `paths-kebab-case` 오류, JSON 필드 snake_case 규칙 추가 | design-conventions §5.2 기계 검사 |
 | `lint-py` | 루트 `ruff.toml`의 E501(줄 길이) 비활성화 | 줄 길이는 ruff format 담당. 줄바꿈 불가한 긴 정규식·메시지 문자열 |
 | `lint-py` | `tools/korean-noun-style/check.py` 제외 | 원본 스킬 사본, 동기화 대상 |
+
+## CI
+
+- GitHub Actions 미사용 (저장소에서 워크플로 제거). PR마다 로컬 `make check` 결과를 PR 본문 검증 표에 기록
+- 재도입 시 `make check`를 그대로 호출하는 워크플로 하나로 구성

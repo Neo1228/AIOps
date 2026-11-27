@@ -73,7 +73,7 @@ AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근�
 | 기록 | ROADMAP 체크박스, STATUS, 필요 시 ADR(`docs/decisions/`)과 실험 보고서(`docs/experiments/`) 갱신 |
 | 커밋 | `type(scope): 명사구 [작업 ID]` 형식. 예: `feat(llm-provider): 지연 장애 TTL 적용 [P0-03]` |
 | 크기 | 커밋 하나에 논리 변경 하나. 커밋 400줄·PR 800줄 안팎 상한(생성 파일·잠금 파일 제외). 초과 시 계약 → 도메인 → 어댑터 → 문서 순서로 분할 |
-| 브랜치·PR | `main` 직접 커밋 금지. `<type>/<작업 ID 소문자>-<요약>` 브랜치(예: `feat/p0-05-usage-service`) → PR 템플릿 작성 → CI(`make check`) 통과 후 병합. PR 본문에 `Closes #이슈` |
+| 브랜치·PR | `main` 직접 커밋 금지. `<type>/<작업 ID 소문자>-<요약>` 브랜치(예: `feat/p0-05-usage-service`) → PR 템플릿 작성 → 로컬 `make check` 통과·결과 기록 후 병합. PR 본문에 `Closes #이슈` |
 
 완료 기준: 완료 조건 충족 + `make check` 통과 + 기록 갱신. 하나라도 빠지면 미완료.
 

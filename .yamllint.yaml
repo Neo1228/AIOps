@@ -1,4 +1,4 @@
-# yamllint 설정. 대상: compose, GitHub Actions, OpenAPI 계약, Spring 설정, .omp 등 저장소 전체 YAML
+# yamllint 설정. 대상: compose, OpenAPI 계약, Spring 설정, .omp 등 저장소 전체 YAML
 extends: default
 
 ignore: |
@@ -14,7 +14,7 @@ rules:
     max: 160
     level: warning
     allow-non-breakable-inline-mappings: true
-  # compose·OpenAPI·Actions 관례: 문서 시작 표시(---) 생략
+  # compose·OpenAPI 관례: 문서 시작 표시(---) 생략
   document-start: disable
   # GitHub Actions의 `on:` 키 허용. 값은 true/false만
   truthy:
