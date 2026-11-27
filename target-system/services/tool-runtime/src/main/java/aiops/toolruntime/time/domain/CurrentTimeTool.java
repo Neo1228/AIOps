@@ -11,6 +11,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -56,7 +57,7 @@ public final class CurrentTimeTool implements Tool {
         ZonedDateTime local = now.atZone(zone);
         Map<String, Object> output = new LinkedHashMap<>();
         output.put("timezone", zone.getId());
-        output.put("local_time", local.toOffsetDateTime().toString());
+        output.put("local_time", DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(local));
         output.put("utc_offset", local.getOffset().getId());
         output.put("utc_time", now.toString());
         return output;
