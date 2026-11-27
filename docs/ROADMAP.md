@@ -106,7 +106,7 @@
 | --- | --- | --- | --- |
 | Java 21, Spring Boot, Python, FastAPI, PostgreSQL, OpenTelemetry, Prometheus, Grafana, Docker Compose, JUnit, Pytest | 초기 채택 (PROJECT.md §12.1) | ADR-0001 | — |
 | AWS 에뮬레이터(Floci), AWS SDK — SQS·SSM 한정 | 채택 | ADR-0002 | 다른 AWS 서비스 필요 시 |
-| 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | P0-03 측정에서 툴 호출 성공률·출력 일치율 기준 미달 시 |
+| 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | 에이전트 정답 품질 실험 착수 시: 툴 호출 성공률 0.9 미만(EXP-0001 2차: 0.67) 또는 출력 일치율 1.0 미만 |
 | usage-service 저장: Spring `JdbcClient`, Flyway | 채택 | ADR-0004 | 쿼터 행 잠금 대기 p95 측정 시 (S04) |
 | llm-gateway 제공자 호출(JDK `HttpClient`), 시작 시 SSM 1회 조회, SQS 직접 발행, 이벤트 스키마 검증(networknt, 테스트 한정) | 채택 | ADR-0006 | SSM 값 변경 실험 등재 시(주기 갱신), 발행 실패가 실험 해석을 바꾸는 경우(Outbox, Phase 5) |
 | Trace 저장소 (Collector file / Jaeger / Tempo) | Collector file exporter (L0) | ADR-0005 accepted | P0-11 |
