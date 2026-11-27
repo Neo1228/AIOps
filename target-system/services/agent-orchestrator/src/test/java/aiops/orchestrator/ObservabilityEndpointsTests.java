@@ -14,8 +14,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** 실험에 필요한 관측 엔드포인트 노출 확인 (compose healthcheck, Prometheus 수집의 전제). 실제 HTTP 포트 대상 호출. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+/**
+ * 실험에 필요한 관측 엔드포인트 노출 확인 (compose healthcheck, Prometheus 수집의 전제). 실제 HTTP 포트 대상 호출.
+ *
+ * <p>DB·SSM 비의존 실행: Flyway·DB 헬스·SSM 조회 비활성화, 커넥션 풀은 첫 사용 전까지 미연결.
+ */
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = {
+            "spring.flyway.enabled=false",
+            "management.health.db.enabled=false",
+            "aip.parameter-store.enabled=false",
+            "aip.aws.endpoint-url=http://127.0.0.1:9"
+        })
 @AutoConfigureMetrics
 class ObservabilityEndpointsTests {
 
