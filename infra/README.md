@@ -143,6 +143,27 @@ docker compose -f infra/compose.yaml exec postgres psql -U usage -d usage \
 
 - DB 통합 테스트: `make test-integration` (선행 `make up`). 테스트는 무작위 워크스페이스 생성 후 삭제, 시드 행 미변경
 
+## agent-orchestrator DB 스키마와 에이전트 시드
+
+- 스키마: agent-orchestrator 기동 시 Flyway 적용 (`target-system/services/agent-orchestrator/src/main/resources/db/migration/`, ADR-0008). Run·Step·상태 이력 테이블
+- 시드(`V2__seed_agent_definitions.sql`): 실험용 에이전트 정의. 모델·한도 값은 가정
+
+| agent_id | 이름 | 허용 툴 | `max_steps` | 예약 토큰 |
+|---|---|---|---|---|
+| `00000000-0000-4000-8000-000000000101` | `assistant-basic` | `calculator`, `knowledge_search`, `current_time` | 6 | 4,000 |
+| `00000000-0000-4000-8000-000000000102` | `assistant-plain` | 미해당 | 1 | 2,000 |
+
+```sh
+curl -s -X POST localhost:8081/v1/agent-runs -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"workspace_id":"00000000-0000-4000-8000-000000000001","agent_id":"00000000-0000-4000-8000-000000000101",
+       "conversation_id":"'"$(uuidgen)"'","message_id":"'"$(uuidgen)"'",
+       "input_messages":[{"role":"USER","content":"What is 1234 * 5678?"}]}'
+```
+
+- 소량 한도 워크스페이스(`...0002`, 1,000 토큰)는 두 에이전트 모두 예약 토큰 초과 → `429 QUOTA_EXCEEDED`(Run `REJECTED`)
+- DB 통합 테스트: `make test-integration`. 테스트는 무작위 워크스페이스의 Run만 생성 후 삭제, 시드 행 미변경
+
 ## 확인 명령
 
 호스트 AWS CLI 기준. 자격 증명 `test`/`test`, 리전 `us-east-1`.
