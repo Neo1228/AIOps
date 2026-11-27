@@ -71,6 +71,22 @@ supersedes:
 | 지표 | `messaging.client.consumed.messages`(수신 메시지 수, 재전달 포함), `messaging.process.duration{error.type}`(처리 시간, 실패 건수 = `error.type` 값 있는 count), `aiops.usage.event.duplicates`(중복 전달 건수, 표준 부재 도메인 지표). 공통 태그 `messaging.system.name=aws.sqs`, `messaging.destination.name` |
 | 본문 직접 검사 | 최상위 필드 집합(`additionalProperties: false`), 필수 필드, `const`, UUID·date-time 형식, 토큰 수 0 이상 정수, 모델 이름 1~128자. payload 추가 필드 허용(하위 호환). 판정 일치는 테스트에서 계약 스키마(networknt `json-schema-validator`, 테스트 전용)와 대조 |
 
+### 결정 흐름
+
+```mermaid
+flowchart TD
+    A["SQS 수신"] --> B{"계약 검증 통과"}
+    B -->|아니오| N["삭제 없음 재전달"]
+    B -->|예| C{"processed_event 존재"}
+    C -->|예 중복| D["사용량 변화 0 후 메시지 삭제"]
+    C -->|아니오| E["트랜잭션 processed_event INSERT와 사용량 반영"]
+    E -->|예약 미등록 롤백| N
+    E -->|커밋| F["메시지 삭제 ack"]
+    N --> G{"수신 횟수 5회 초과"}
+    G -->|예| H["DLQ 이동"]
+    G -->|아니오| A
+```
+
 ## 도입 결과
 
 같은 조건 전후 비교 대상 부재(첫 구현). 확인 결과 (2026-11-27, macOS arm64, Compose PostgreSQL·Floci 사용):

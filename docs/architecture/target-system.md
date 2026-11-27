@@ -76,6 +76,50 @@ flowchart LR
 
 ## 3. 핵심 흐름: 메시지 1건 = Agent Run 1건
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as chat-api
+    participant O as agent-orchestrator
+    participant U as usage-service
+    participant G as llm-gateway
+    participant P as llm-provider
+    participant T as tool-runtime
+    C->>C: 메시지 검증 후 저장 (사용자 ACCEPTED, 어시스턴트 IN_PROGRESS)
+    C->>O: POST /v1/agent-runs (Run QUEUED)
+    O->>U: POST /v1/quota-reservations
+    alt 쿼터 부족
+        U-->>O: 429 QUOTA_EXCEEDED
+        O->>O: Run REJECTED
+        O-->>C: 429 QUOTA_EXCEEDED
+    else 예약 성공
+        U-->>O: 예약 ID (Run QUOTA_RESERVED, IN_PROGRESS)
+        loop 스텝 반복 (max_steps 이내)
+            O->>G: POST /v1/model-invocations (MODEL_CALL)
+            G->>P: POST /v1/chat/completions
+            alt 응답 수신
+                P-->>G: 응답 (툴 호출 요청 포함 가능)
+                G-->>O: 응답
+            else timeout 또는 응답 유실
+                O->>O: Run OUTCOME_UNKNOWN (예약 유지, 재시도 없음)
+            end
+            opt 툴 호출 요청
+                O->>T: POST /v1/tool-executions (TOOL_CALL)
+                T-->>O: 툴 결과
+            end
+        end
+        alt 최종 응답
+            O->>O: Run COMPLETED 저장 후 확정 capture
+        else max_steps 초과
+            O->>O: Run INCOMPLETE 저장 후 확정 capture
+        else 하위 오류
+            O->>O: Run FAILED 저장 후 해제 release
+        end
+        O-->>C: Run 결과
+    end
+    C->>C: 어시스턴트 메시지 COMPLETED 또는 FAILED 저장
+```
+
 동기 경로 (사용자 대기)
 
 | 순서 | 동작 | 결과·오류 |
@@ -161,11 +205,33 @@ stateDiagram-v2
 
 ### AgentStep (agent-orchestrator)
 
-`IN_PROGRESS → COMPLETED | FAILED | TIMED_OUT`. 재시도 시 기존 스텝 상태 불변, 새 스텝 생성.
+```mermaid
+stateDiagram-v2
+    [*] --> IN_PROGRESS
+    IN_PROGRESS --> COMPLETED
+    IN_PROGRESS --> FAILED
+    IN_PROGRESS --> TIMED_OUT
+    COMPLETED --> [*]
+    FAILED --> [*]
+    TIMED_OUT --> [*]
+```
+
+재시도 시 기존 스텝 상태 불변, 새 스텝 생성.
 
 ### Message (chat-api)
 
-사용자 메시지: `ACCEPTED`. 어시스턴트 메시지: `IN_PROGRESS → COMPLETED | FAILED`.
+```mermaid
+stateDiagram-v2
+    [*] --> ACCEPTED: 사용자 메시지
+    ACCEPTED --> [*]
+    [*] --> IN_PROGRESS: 어시스턴트 메시지
+    IN_PROGRESS --> COMPLETED: Run 완료 저장
+    IN_PROGRESS --> FAILED: 하위 오류 또는 결과 미확인 기록
+    COMPLETED --> [*]
+    FAILED --> [*]
+```
+
+메시지 상태: 결과 미확인 상태 부재. Run이 `OUTCOME_UNKNOWN`이면 어시스턴트 메시지는 `FAILED`로 기록하고 `run_id`를 대사(reconciliation) 근거로 저장 (ADR-0009).
 
 ### QuotaReservation (usage-service)
 
@@ -194,7 +260,18 @@ stateDiagram-v2
 
 ### ModelInvocation (llm-gateway), ToolExecution (tool-runtime)
 
-`IN_PROGRESS → COMPLETED | FAILED | TIMED_OUT` (`InvocationStatus` 공용). Phase 0은 저장 없이 span·로그로만 기록.
+```mermaid
+stateDiagram-v2
+    [*] --> IN_PROGRESS
+    IN_PROGRESS --> COMPLETED
+    IN_PROGRESS --> FAILED
+    IN_PROGRESS --> TIMED_OUT
+    COMPLETED --> [*]
+    FAILED --> [*]
+    TIMED_OUT --> [*]
+```
+
+`InvocationStatus` 공용 (`ModelInvocation`, `ToolExecution`). Phase 0은 저장 없이 span·로그로만 기록.
 
 ## 6. 기획서 대응
 

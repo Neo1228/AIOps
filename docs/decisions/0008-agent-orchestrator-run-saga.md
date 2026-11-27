@@ -64,6 +64,33 @@ supersedes:
 | timeout 설정 | 시작 시 SSM `/aiops/target/agent-orchestrator/{agent-run-timeout, usage-service-read-timeout, llm-gateway-read-timeout, tool-runtime-read-timeout}` 1회 조회, 실패·부재·해석 불가 시 `application.yml` 대체값 (ADR-0006과 같은 방식). 확정·해제는 Run 마감과 무관하게 usage-service read timeout 적용 |
 | 에이전트 시드 | Flyway V2: `assistant-basic`(툴 3종, `max_steps` 6, 예약 4,000 토큰), `assistant-plain`(툴 없음, `max_steps` 1, 예약 2,000 토큰). 값은 가정 |
 
+### 결정 흐름
+
+```mermaid
+sequenceDiagram
+    participant O as agent-orchestrator
+    participant U as usage-service
+    participant M as llm-gateway와 tool-runtime
+    O->>O: Run QUEUED 저장
+    O->>U: 쿼터 예약
+    alt 쿼터 거절
+        U-->>O: 429 QUOTA_EXCEEDED
+        O->>O: Run REJECTED 저장 (예약 없음)
+    else 예약 성공
+        O->>O: Run QUOTA_RESERVED 저장
+        O->>M: 모델 호출과 툴 호출 반복 (스텝 저장)
+        alt timeout 또는 응답 유실
+            O->>O: Run OUTCOME_UNKNOWN 저장 (예약 유지)
+        else 최종 응답 또는 max_steps 초과
+            O->>O: Run COMPLETED 또는 INCOMPLETE 조건부 갱신
+            O->>U: 확정 capture
+        else 하위 시스템 오류
+            O->>O: Run FAILED 조건부 갱신
+            O->>U: 해제 release (보상)
+        end
+    end
+```
+
 ## 도입 결과
 
 같은 조건 전후 비교 대상 부재(첫 구현). 검증 결과 (2026-11-27, macOS arm64, JDK 21):

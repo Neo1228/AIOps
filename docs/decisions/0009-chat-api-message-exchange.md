@@ -67,6 +67,30 @@ supersedes:
 | 맥락 | 이번 사용자 메시지 이전의 사용자·`COMPLETED` 어시스턴트 메시지 + 이번 메시지, 최근 100건(계약 `maxItems`). 8000자 초과 어시스턴트 내용은 앞부분 8000자 |
 | 저장 방식 | ADR-0004와 같은 `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트. 근거 동일(실행 SQL 노출, 버전 기록) |
 
+### 결정 흐름
+
+```mermaid
+sequenceDiagram
+    participant C as 클라이언트
+    participant H as chat-api
+    participant D as chat DB
+    participant O as agent-orchestrator
+    C->>H: 메시지 전송 (Idempotency-Key)
+    H->>D: 트랜잭션 1 시작 키 조회 후 사용자 ACCEPTED와 어시스턴트 IN_PROGRESS INSERT
+    H->>O: Agent Run 호출 (트랜잭션 밖)
+    O-->>H: 201 COMPLETED 또는 하위 오류
+    H->>D: 트랜잭션 2 시작 UPDATE WHERE status IN_PROGRESS AND version
+    H-->>C: 201 또는 Problem 응답
+    Note over C,H: 처리 중 같은 키 재요청
+    C->>H: 메시지 전송 (같은 키, 같은 content)
+    H->>D: 키 조회 (어시스턴트 IN_PROGRESS)
+    H-->>C: 409 IDEMPOTENCY_REQUEST_IN_PROGRESS
+    Note over C,H: 완료 후 재요청
+    C->>H: 메시지 전송 (같은 키, 같은 content)
+    H->>D: 키 조회 (어시스턴트 COMPLETED)
+    H-->>C: 기존 201 본문 재응답
+```
+
 ## 도입 결과
 
 같은 조건 전후 비교 대상 부재(첫 구현). 검증 결과 (2026-11-27, macOS arm64, Compose PostgreSQL 17.12):
