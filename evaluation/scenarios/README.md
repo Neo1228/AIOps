@@ -5,7 +5,7 @@
 | 파일 | 시나리오 | 메커니즘 | 실행 가능 |
 | --- | --- | --- | --- |
 | `S01-invalid-input.toml` | S01 정상 입력 오류 | `request.invalid-payload` | 가능 |
-| `S03-db-connection-pool-exhaustion.toml` | S03 usage-service DB 커넥션 풀 고갈 | `db.connection-hold` | 불가: 메커니즘 미결정(P0-15), 실행기 거부(종료 코드 2) |
+| `S03-db-connection-pool-exhaustion.toml` | S03 usage-service DB 커넥션 풀 고갈 | `db.connection-hold` | 가능 |
 | `S06-provider-latency.toml` | S06 LLM 제공자 응답 지연 | `provider.latency` | 가능 |
 
 시나리오 목록과 target 대응: [`docs/architecture/target-system.md`](../../docs/architecture/target-system.md) §6.
@@ -33,9 +33,9 @@
 | `provider.error-rate` | `error_rate` | 같은 API. 다른 provider 메커니즘과 PUT 1회로 병합 |
 | `provider.response-drop` | `drop_response_rate` | 같은 API |
 | `request.invalid-payload` | `ratio` | 부하 생성기 무효 입력 비율 변경 (대상 시스템 상태 변경 없음) |
-| `db.connection-hold` | P0-15에서 결정 | 실행 거부 |
+| `db.connection-hold` | `connections` (정수, 1~usage-service 풀 최대 크기) | usage-service `PUT /admin/faults/db-connection-hold`: 커넥션 N개 점유 (ADR-0012). 시나리오당 1개 |
 
-- 주입 TTL: `inject` + `hold` 길이 + `ttl_margin_seconds`. llm-provider 상한 1800초 초과 시 실행 거부
+- 주입 TTL: `inject` + `hold` 길이 + `ttl_margin_seconds`. 관리 API 상한(llm-provider·usage-service 공통) 1800초 초과 시 실행 거부
 - 메커니즘 이름 기준: `docs/architecture/target-system.md` §7. 대상 시스템에 넘기는 값은 메커니즘 파라미터와 TTL 한정 (AGENTS.md R4)
 
 ## 예

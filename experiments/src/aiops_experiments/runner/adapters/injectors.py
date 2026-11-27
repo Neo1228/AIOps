@@ -2,9 +2,11 @@
 
 | 메커니즘 | 구현 |
 | `provider.latency`, `provider.error-rate`, `provider.response-drop` | llm-provider `PUT/GET/DELETE /admin/faults` |
+| `db.connection-hold` | usage-service `PUT/GET/DELETE /admin/faults/db-connection-hold` (ADR-0012) |
 | `request.invalid-payload` | 부하 생성기 무효 입력 비율 변경 (프로세스 내부, 실행 종료와 함께 소멸) |
 
 llm-provider 주입 상태는 1개 → 같은 시나리오의 provider.* 메커니즘은 PUT 1회로 병합.
+관리 API 주입은 공통 규칙: 모든 PUT에 TTL 지정, 해제 = DELETE 후 GET `active: false` 확인 (AGENTS.md R6).
 """
 
 from __future__ import annotations
@@ -19,18 +21,21 @@ from aiops_experiments.loadgen.domain.workload import MessageMix
 from aiops_experiments.runner.application.experiment import InjectionError, Injector
 from aiops_experiments.runner.domain.scenario import Injection
 
+PROVIDER_FAULT_PATH = "/admin/faults"
+CONNECTION_HOLD_PATH = "/admin/faults/db-connection-hold"
 PROVIDER_FIELDS = {
     "provider.latency": "latency_ms",
     "provider.error-rate": "error_rate",
     "provider.response-drop": "drop_response_rate",
 }
+CONNECTION_HOLD = "db.connection-hold"
 INVALID_PAYLOAD = "request.invalid-payload"
+MECHANISM_PARAMS = {**PROVIDER_FIELDS, CONNECTION_HOLD: "connections", INVALID_PAYLOAD: "ratio"}
 UNAVAILABLE_MECHANISMS = {
-    "db.connection-hold": "구현 방식 미결정 (ROADMAP P0-15)",
     "config.parameter": "실행기 미구현 (Phase 0 범위 밖)",
     "deploy.version": "실행기 미구현 (Phase 0 범위 밖)",
 }
-SUPPORTED_MECHANISMS = (*PROVIDER_FIELDS, INVALID_PAYLOAD)
+SUPPORTED_MECHANISMS = tuple(MECHANISM_PARAMS)
 
 
 class MechanismUnavailableError(ValueError):
@@ -49,13 +54,23 @@ def check_mechanisms(injections: Sequence[Injection]) -> None:
             raise MechanismUnavailableError(
                 f"unknown mechanism {mechanism}; supported: {SUPPORTED_MECHANISMS}"
             )
-        required = PROVIDER_FIELDS.get(mechanism, "ratio")
+        required = MECHANISM_PARAMS[mechanism]
         if set(injection.params) != {required}:
             raise MechanismUnavailableError(f"mechanism {mechanism} requires params {{{required}}} only")
+        if mechanism == CONNECTION_HOLD:
+            connections = injection.params[required]
+            if isinstance(connections, bool) or not isinstance(connections, int) or connections < 1:
+                raise MechanismUnavailableError(f"mechanism {mechanism} requires integer connections >= 1")
+    if sum(i.mechanism == CONNECTION_HOLD for i in injections) > 1:
+        raise MechanismUnavailableError(f"mechanism {CONNECTION_HOLD} allows one injection per scenario")
 
 
 def build_injectors(
-    injections: Sequence[Injection], provider_admin: httpx.AsyncClient, mix: MessageMix
+    injections: Sequence[Injection],
+    mix: MessageMix,
+    *,
+    provider_admin: httpx.AsyncClient,
+    usage_admin: httpx.AsyncClient,
 ) -> list[Injector]:
     check_mechanisms(injections)
     injectors: list[Injector] = []
@@ -66,19 +81,26 @@ def build_injectors(
     }
     if provider_fields:
         mechanisms = "+".join(i.mechanism for i in injections if i.mechanism in PROVIDER_FIELDS)
-        injectors.append(LlmProviderFaultInjector(provider_admin, provider_fields, mechanisms))
+        injectors.append(AdminFaultInjector(provider_admin, PROVIDER_FAULT_PATH, provider_fields, mechanisms))
     for injection in injections:
-        if injection.mechanism == INVALID_PAYLOAD:
+        if injection.mechanism == CONNECTION_HOLD:
+            fields = {"connections": int(injection.params["connections"])}
+            injectors.append(AdminFaultInjector(usage_admin, CONNECTION_HOLD_PATH, fields, CONNECTION_HOLD))
+        elif injection.mechanism == INVALID_PAYLOAD:
             injectors.append(InvalidPayloadInjector(mix, float(injection.params["ratio"])))
     return injectors
 
 
-class LlmProviderFaultInjector:
-    """llm-provider 장애 주입 Admin API. 모든 PUT에 TTL 지정 (AGENTS.md R6)."""
+class AdminFaultInjector:
+    """대상 시스템 장애 주입 관리 API (`PUT/GET/DELETE <path>`). 모든 PUT에 TTL 지정 (AGENTS.md R6).
+
+    응답 형식: `active`(bool) + 주입 필드. 주입 확인 = `active` 참·요청 필드 일치, 해제 확인 = `active` 거짓.
+    """
 
     def __init__(
         self,
         client: httpx.AsyncClient,
+        path: str,
         fields: Mapping[str, float | int],
         mechanism: str,
         verify_attempts: int = 3,
@@ -86,14 +108,15 @@ class LlmProviderFaultInjector:
     ) -> None:
         self.mechanism = mechanism
         self._client = client
+        self._path = path
         self._fields = dict(fields)
         self._verify_attempts = verify_attempts
         self._verify_retry_seconds = verify_retry_seconds
 
     async def apply(self, ttl_seconds: int) -> Mapping[str, Any]:
-        response = await self._client.put("/admin/faults", json={**self._fields, "ttl_seconds": ttl_seconds})
+        response = await self._client.put(self._path, json={**self._fields, "ttl_seconds": ttl_seconds})
         if response.status_code != 200:
-            raise InjectionError(f"PUT /admin/faults failed: {response.status_code} {response.text[:200]}")
+            raise InjectionError(f"PUT {self._path} failed: {response.status_code} {response.text[:200]}")
         return response.json()
 
     async def verify_active(self) -> Mapping[str, Any]:
@@ -103,9 +126,9 @@ class LlmProviderFaultInjector:
         return state
 
     async def remove(self) -> None:
-        response = await self._client.delete("/admin/faults")
+        response = await self._client.delete(self._path)
         if response.status_code != 204:
-            raise InjectionError(f"DELETE /admin/faults failed: {response.status_code}")
+            raise InjectionError(f"DELETE {self._path} failed: {response.status_code}")
 
     async def verify_removed(self) -> Mapping[str, Any]:
         state: Mapping[str, Any] = {}
@@ -118,9 +141,9 @@ class LlmProviderFaultInjector:
         raise InjectionError(f"injection still active after DELETE: {state}")
 
     async def _state(self) -> Mapping[str, Any]:
-        response = await self._client.get("/admin/faults")
+        response = await self._client.get(self._path)
         if response.status_code != 200:
-            raise InjectionError(f"GET /admin/faults failed: {response.status_code}")
+            raise InjectionError(f"GET {self._path} failed: {response.status_code}")
         return response.json()
 
 

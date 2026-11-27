@@ -5,7 +5,7 @@
 | 용어 | 뜻 | 예 |
 | --- | --- | --- |
 | 시나리오 | 재현 대상 장애 유형 (S01~S14, PROJECT.md §4.3). 정의 위치 `evaluation/scenarios/` | S03 |
-| 주입 메커니즘 | 장애 발생 실제 구현 방식. 시나리오 하나에 메커니즘 여러 개 가능 | `llm-provider latency_ms=3000`, `db.connection-hold=on` |
+| 주입 메커니즘 | 장애 발생 실제 구현 방식. 시나리오 하나에 메커니즘 여러 개 가능 | `llm-provider latency_ms=3000`, `db.connection-hold connections=10` |
 | 실행(run) | 시나리오 1회 실행. `run_id`는 시나리오가 드러나지 않는 무작위 ID | `r-20261127-7f3a` |
 
 ## 데이터 위치와 접근 규칙
@@ -72,7 +72,7 @@ stateDiagram-v2
 
 | 명령 | 용도 |
 | --- | --- |
-| `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 |
+| `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 (주입 대상 URL 기본값: llm-provider `127.0.0.1:8090`, usage-service `127.0.0.1:8083`) |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
 | `make exp-summary RUNS="r-… r-…"` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계 (평가 도구, 정답 파일 사용) |
@@ -100,7 +100,7 @@ stateDiagram-v2
 - 구간 id `w1`~`wN`: 순서 기반 중립 이름, 단계와 무관한 고정 주기 경계. 단계 시각과 구간별 겹치는 단계 목록은 정답 파일(`events`, `window_phases`) 한정
 - 중단 실행의 정답 파일 `load_payload_counts`(발사 수)와 `load_record_count`(기록 수) 차이: 취소된 진행 중 요청은 미기록
 - `error_code`: chat-api Problem 본문 `code`. 응답 미수신은 `CLIENT_TIMEOUT`(30초), `CLIENT_TRANSPORT_ERROR`
-- 관측 로그 제외 대상: 주입 제어 요청(`/admin/` 경로) 접근 로그 줄. 제외 건수는 정답 파일 `observation` 항목
+- 관측 로그 제외 대상: 주입 제어 요청(`/admin/` 경로) 접근 로그 줄. 제외 건수는 정답 파일 `observation` 항목. usage-service는 `/admin/**` 요청을 HTTP 지표·span에서도 제외 (ADR-0012)
 - 무효 입력 종류(빈 내용, 공백, 길이 초과, 없는 에이전트)는 `load.jsonl` 미기록, 정답 파일 `load_payload_counts` 한정
 
 ## 부하 생성기

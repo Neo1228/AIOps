@@ -180,6 +180,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usage
       SPRING_DATASOURCE_USERNAME: usage
       SPRING_DATASOURCE_PASSWORD: usage
+      # 장애 주입 관리 API(/admin/faults/db-connection-hold) 활성. 로컬 실험 환경 전용 (ADR-0012)
+      AIOPS_TARGET_USAGESERVICE_FAULTINJECTION_ENABLED: "true"
     depends_on:
       postgres:
         condition: service_healthy

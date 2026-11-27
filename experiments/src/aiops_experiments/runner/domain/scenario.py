@@ -15,7 +15,7 @@ from types import MappingProxyType
 
 from aiops_experiments.loadgen.domain.schedule import LoadSchedule
 
-MAX_INJECTION_TTL_SECONDS = 1800  # llm-provider MAX_TTL_SECONDS
+MAX_INJECTION_TTL_SECONDS = 1800  # llm-provider MAX_TTL_SECONDS, usage-service DbConnectionHold.MAX_TTL
 DEFAULT_TTL_MARGIN_SECONDS = 30
 DEFAULT_WINDOW_SECONDS = 10.0
 SCENARIO_ID_PATTERN = re.compile(r"^S\d{2}$")

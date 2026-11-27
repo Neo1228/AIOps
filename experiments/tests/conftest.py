@@ -9,12 +9,20 @@ from typing import Any
 
 import pytest
 
+PROVIDER_DEFAULTS = {"latency_ms": 0, "error_rate": 0.0, "drop_response_rate": 0.0}
+CONNECTION_HOLD_DEFAULTS = {"connections": 0, "max_connections": 10}
+
 
 class FaultAdminServer:
-    """llm-provider `/admin/faults` 테스트 대역(로컬 HTTP 서버). 요청 기록, TTL 만료 반영."""
+    """장애 주입 관리 API 테스트 대역(로컬 HTTP 서버). 요청·경로 기록, TTL 만료 반영.
 
-    def __init__(self) -> None:
+    기본값: llm-provider `/admin/faults` 형식. `defaults`로 usage-service `/admin/faults/db-connection-hold` 형식 지정.
+    """
+
+    def __init__(self, defaults: dict[str, Any] | None = None) -> None:
+        self.defaults = dict(PROVIDER_DEFAULTS if defaults is None else defaults)
         self.requests: list[tuple[str, dict[str, Any] | None]] = []
+        self.paths: list[str] = []
         self.fault: dict[str, Any] | None = None
         self.expires_at = 0.0
         self.ignore_delete = False
@@ -46,7 +54,7 @@ class FaultAdminServer:
 
     def _state(self) -> dict[str, Any]:
         if not self.active():
-            return {"active": False, "latency_ms": 0, "error_rate": 0.0, "drop_response_rate": 0.0}
+            return {"active": False, **self.defaults}
         return {"active": True, **self.fault, "remaining_seconds": self.expires_at - time.monotonic()}
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
@@ -65,16 +73,18 @@ class FaultAdminServer:
                 self.wfile.write(payload)
 
             def do_GET(self) -> None:
+                admin.paths.append(self.path)
                 admin.requests.append(("GET", None))
                 self._reply(200, admin._state())
 
             def do_PUT(self) -> None:
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                admin.paths.append(self.path)
                 admin.requests.append(("PUT", body))
                 if admin.fail_put:
                     self._reply(500, {"detail": "boom"})
                     return
-                fault = {"latency_ms": 0, "error_rate": 0.0, "drop_response_rate": 0.0}
+                fault = dict(admin.defaults)
                 fault.update({k: v for k, v in body.items() if k != "ttl_seconds"})
                 with admin._lock:
                     admin.fault = fault
@@ -82,6 +92,7 @@ class FaultAdminServer:
                 self._reply(200, admin._state())
 
             def do_DELETE(self) -> None:
+                admin.paths.append(self.path)
                 admin.requests.append(("DELETE", None))
                 if not admin.ignore_delete:
                     with admin._lock:
@@ -94,6 +105,14 @@ class FaultAdminServer:
 @pytest.fixture
 def fault_admin() -> Iterator[FaultAdminServer]:
     server = FaultAdminServer()
+    server.start()
+    yield server
+    server.stop()
+
+
+@pytest.fixture
+def connection_hold_admin() -> Iterator[FaultAdminServer]:
+    server = FaultAdminServer(CONNECTION_HOLD_DEFAULTS)
     server.start()
     yield server
     server.stop()

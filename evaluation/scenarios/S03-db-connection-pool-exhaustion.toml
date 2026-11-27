@@ -1,5 +1,6 @@
 # S03 usage-service DB 커넥션 풀 고갈 (PROJECT.md §4.3, docs/architecture/target-system.md §6)
-# 메커니즘 db.connection-hold 구현 방식 미결정 (ROADMAP P0-15). 결정 전 실행기 실행 거부
+# 메커니즘 db.connection-hold: usage-service 내부 커넥션 점유 스위치 (ADR-0012)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S03-db-connection-pool-exhaustion.toml
 id = "S03"
 title = "usage-service DB 커넥션 풀 고갈"
 
@@ -13,6 +14,7 @@ seed = 42
 invalid_ratio = 0.0
 window_seconds = 10
 
+# 단계 길이(초). 순서 고정: baseline → inject → hold → remove → recover. S06과 같은 길이
 [phases]
 baseline = 60
 inject = 30
@@ -20,7 +22,8 @@ hold = 60
 remove = 30
 recover = 60
 
-# 파라미터는 P0-15 결정 뒤 확정
+# 점유 10개 = usage-service 풀 최대 크기(db-max-pool-size 10) 전체. 쿼터 예약 요청이 커넥션 대기 →
+# orchestrator → usage-service read timeout(2s) 초과 (Hikari connection-timeout 30s, design-conventions §6)
 [[injections]]
 mechanism = "db.connection-hold"
-params = {}
+params = { connections = 10 }
