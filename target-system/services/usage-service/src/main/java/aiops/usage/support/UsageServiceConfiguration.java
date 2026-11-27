@@ -2,7 +2,9 @@ package aiops.usage.support;
 
 import aiops.usage.quota.application.TokenQuotaService;
 import aiops.usage.quota.domain.TokenQuotaRepository;
+import aiops.usage.reservation.application.ModelUsageService;
 import aiops.usage.reservation.application.QuotaReservationService;
+import aiops.usage.reservation.domain.ProcessedEventRepository;
 import aiops.usage.reservation.domain.QuotaReservationRepository;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,6 +31,16 @@ public class UsageServiceConfiguration {
             UsageServiceProperties properties) {
         return new QuotaReservationService(
                 reservations, tokenQuotas, transactionOperations, clock, properties.reservationTtl());
+    }
+
+    @Bean
+    ModelUsageService modelUsageService(
+            ProcessedEventRepository processedEvents,
+            QuotaReservationRepository reservations,
+            TokenQuotaRepository tokenQuotas,
+            TransactionOperations transactionOperations,
+            Clock clock) {
+        return new ModelUsageService(processedEvents, reservations, tokenQuotas, transactionOperations, clock);
     }
 
     @Bean
