@@ -25,12 +25,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 /**
  * 예외 → RFC 9457 Problem 응답 매핑 (design-conventions §5.4, contracts/http/common.yaml {@code ErrorCode}).
  *
- * <p>{@code detail}은 증상만 기재, 원인 추측 금지. DB 연결 획득 실패·일시 오류는 {@code 503 UPSTREAM_UNAVAILABLE}.
+ * <p>{@code detail}은 증상만 기재, 원인 추측 금지. 자기 DB 연결 획득 실패·일시 오류는 상위 장애가 아닌 자기 장애로
+ * 분류해 {@code 500 INTERNAL_ERROR} (계약 usage-service.openapi.yaml 500), 로그에 {@code event=db_access_failed} 기록 [G-15].
  */
 @RestControllerAdvice
 public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ProblemExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(UsageServiceProblemExceptionHandler.class);
 
     @ExceptionHandler(QuotaExceededException.class)
     ResponseEntity<ProblemDetail> quotaExceeded(QuotaExceededException e, HttpServletRequest request) {
@@ -72,11 +73,7 @@ public class UsageServiceProblemExceptionHandler extends ProblemExceptionHandler
         CannotCreateTransactionException.class
     })
     ResponseEntity<ProblemDetail> databaseUnavailable(RuntimeException e, HttpServletRequest request) {
-        log.warn("request failed on database access: {}", e.toString());
-        return problem(
-                HttpStatus.SERVICE_UNAVAILABLE,
-                ErrorCode.UPSTREAM_UNAVAILABLE,
-                "service temporarily unavailable",
-                request);
+        log.warn("event=db_access_failed db.system=postgresql exception={}", e.toString());
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR, "internal error", request);
     }
 }

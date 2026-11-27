@@ -38,7 +38,8 @@ aiops:
   target:
     # 시간 값 출처: SSM Parameter Store /aiops/target/agent-orchestrator/<kebab-key> (시작 시 1회 조회, 실패·부재 시 아래 대체값, ADR-0008)
     agent-run:
-      # Agent Run 전체 제한 시간. 하위 호출 timeout 합보다 크고 chat-api의 read timeout(25s)보다 작은 값
+      # Agent Run 전체 제한 시간. 예약·모델·툴 호출은 남은 deadline으로 제한, 정산(capture·release)은 deadline 밖 고정 2s.
+      # 최악 Run 시간 20s + 2s = 22s < chat-api read timeout(25s) (design-conventions §6)
       timeout: 20s # /aiops/target/agent-orchestrator/agent-run-timeout
     # 하위 서비스 호출 설정. 하위 서비스마다 HTTP 클라이언트 분리(격벽)
     downstream:

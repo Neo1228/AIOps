@@ -67,7 +67,8 @@ public class AgentRunSaga {
     static final String EXECUTE_TOOL = "executeTool";
 
     /** 그대로 전달하는 하위 정책 거절 코드 (Run REJECTED). 그 밖의 거절은 하위 계약 위반으로 보고 FAILED. */
-    private static final Set<String> PROPAGATED_REJECTIONS = Set.of("QUOTA_EXCEEDED", "WORKSPACE_NOT_FOUND");
+    private static final Set<String> PROPAGATED_REJECTIONS =
+            Set.of(ErrorDetail.QUOTA_EXCEEDED, ErrorDetail.WORKSPACE_NOT_FOUND);
 
     private static final Set<AgentRunStatus> RUNNING =
             Set.of(AgentRunStatus.QUEUED, AgentRunStatus.QUOTA_RESERVED, AgentRunStatus.IN_PROGRESS);
@@ -347,7 +348,7 @@ public class AgentRunSaga {
                 return Optional.of(reloaded());
             }
             if (!agent.allowsTool(toolCall.toolName())) {
-                ErrorDetail error = new ErrorDetail("TOOL_NOT_FOUND", "tool is not allowed for this agent");
+                ErrorDetail error = new ErrorDetail(ErrorDetail.TOOL_NOT_FOUND, "tool is not allowed for this agent");
                 step.fail(error, now());
                 saveStep(step, error.code());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));

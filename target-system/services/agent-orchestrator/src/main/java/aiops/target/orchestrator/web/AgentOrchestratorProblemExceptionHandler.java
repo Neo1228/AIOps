@@ -38,7 +38,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @RestControllerAdvice
 public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(ProblemExceptionHandler.class);
+    private static final Logger log = LoggerFactory.getLogger(AgentOrchestratorProblemExceptionHandler.class);
     private static final String RUNS_PATH = "/v1/agent-runs/";
     private static final Pattern RUN_PATH = Pattern.compile("^/v1/agent-runs/([0-9a-fA-F-]{36})(?:/cancel)?$");
 
@@ -46,8 +46,8 @@ public class AgentOrchestratorProblemExceptionHandler extends ProblemExceptionHa
     ResponseEntity<ProblemDetail> runNotSucceeded(AgentRunNotSucceededException e, HttpServletRequest request) {
         ErrorDetail error = e.error();
         HttpStatus status = switch (error.code()) {
-            case "QUOTA_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
-            case "WORKSPACE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case ErrorDetail.QUOTA_EXCEEDED -> HttpStatus.TOO_MANY_REQUESTS;
+            case ErrorDetail.WORKSPACE_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case ErrorDetail.UPSTREAM_TIMEOUT, ErrorDetail.OUTCOME_UNRESOLVED -> HttpStatus.GATEWAY_TIMEOUT;
             case ErrorDetail.UPSTREAM_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
             default -> HttpStatus.INTERNAL_SERVER_ERROR;

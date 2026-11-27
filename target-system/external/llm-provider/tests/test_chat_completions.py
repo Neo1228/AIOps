@@ -230,7 +230,7 @@ def test_settings_from_environment() -> None:
 def test_settings_defaults() -> None:
     settings = Settings.from_env({})
     assert settings.model_map == {"aiops-chat-small": "qwen2.5:1.5b", "aiops-chat-large": "qwen2.5:3b"}
-    assert settings.upstream_timeout_seconds == 60.0
+    assert settings.upstream_timeout_seconds == 9.0
 
 
 @pytest.mark.parametrize("raw", ["", "no-separator", "=model", "alias="])
