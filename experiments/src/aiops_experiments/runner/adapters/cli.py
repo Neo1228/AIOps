@@ -47,6 +47,8 @@ from aiops_experiments.runner.domain.scenario import Scenario, ScenarioError
 EXIT_CODES = {ExperimentStatus.COMPLETED: 0, ExperimentStatus.FAILED: 1, ExperimentStatus.CANCELLED: 130}
 EXIT_SCENARIO_REJECTED = 2
 EXIT_CLEANUP_UNVERIFIED = 3
+# usage-service 커넥션 점유 PUT은 사용 중 커넥션 반환 대기 포함 (상한: Hikari connection-timeout 30s, ADR-0012)
+USAGE_ADMIN_TIMEOUT = httpx.Timeout(5.0, read=35.0)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -56,6 +58,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--rps", type=float, help="시나리오 RPS 변경")
     parser.add_argument("--chat-api-url", default="http://127.0.0.1:8080")
     parser.add_argument("--llm-provider-url", default="http://127.0.0.1:8090")
+    parser.add_argument("--usage-service-url", default="http://127.0.0.1:8083")
     parser.add_argument("--workspace-id", default=DEFAULT_WORKSPACE_ID)
     parser.add_argument("--agent-id", default=DEFAULT_AGENT_ID)
     parser.add_argument("--runs-dir", type=Path, default=Path("experiments/runs"))
@@ -121,6 +124,7 @@ async def _run_experiment(
     async with (
         httpx.AsyncClient(base_url=args.chat_api_url, timeout=timeout, limits=CONNECTION_LIMITS) as chat,
         httpx.AsyncClient(base_url=args.llm_provider_url, timeout=httpx.Timeout(5.0)) as provider,
+        httpx.AsyncClient(base_url=args.usage_service_url, timeout=USAGE_ADMIN_TIMEOUT) as usage,
         httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as metrics,
     ):
         sender = await ChatApiMessageSender.prepare(chat, args.workspace_id, args.agent_id)
@@ -133,9 +137,8 @@ async def _run_experiment(
             collectors.append(
                 ManifestCollector(run_dir, run_id, generator, scenario.load.seed, args.chat_api_url)
             )
-            runner = ExperimentRunner(
-                scenario, generator, build_injectors(scenario.injections, provider, mix), collectors, truth
-            )
+            injectors = build_injectors(scenario.injections, mix, provider_admin=provider, usage_admin=usage)
+            runner = ExperimentRunner(scenario, generator, injectors, collectors, truth)
             return await runner.run()
 
 
@@ -159,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
     if outcome.error:
         print(f"error: {outcome.error}", file=sys.stderr)
     if not outcome.cleanup_verified:
-        print("injection removal NOT verified; check GET /admin/faults (TTL expiry pending)", file=sys.stderr)
+        print(
+            "injection removal NOT verified; check GET /admin/faults[/db-connection-hold] (TTL expiry pending)",
+            file=sys.stderr,
+        )
         return EXIT_CLEANUP_UNVERIFIED
     return EXIT_CODES[outcome.status]

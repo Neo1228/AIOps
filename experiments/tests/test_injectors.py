@@ -8,8 +8,10 @@ from conftest import FaultAdminServer
 
 from aiops_experiments.loadgen.domain.workload import MessageMix
 from aiops_experiments.runner.adapters.injectors import (
+    CONNECTION_HOLD_PATH,
+    PROVIDER_FAULT_PATH,
+    AdminFaultInjector,
     InvalidPayloadInjector,
-    LlmProviderFaultInjector,
     MechanismUnavailableError,
     build_injectors,
     check_mechanisms,
@@ -28,7 +30,7 @@ def _with_client(server: FaultAdminServer, action):
 
 def test_apply_puts_fields_with_ttl_and_remove_deletes(fault_admin: FaultAdminServer) -> None:
     async def action(client: httpx.AsyncClient) -> None:
-        injector = LlmProviderFaultInjector(client, {"latency_ms": 15000}, "provider.latency")
+        injector = AdminFaultInjector(client, PROVIDER_FAULT_PATH, {"latency_ms": 15000}, "provider.latency")
         await injector.apply(ttl_seconds=95)
         assert (await injector.verify_active())["latency_ms"] == 15000
         await injector.remove()
@@ -45,7 +47,9 @@ def test_verify_removed_raises_when_fault_stays_active(fault_admin: FaultAdminSe
     fault_admin.ignore_delete = True
 
     async def action(client: httpx.AsyncClient) -> None:
-        injector = LlmProviderFaultInjector(client, {"error_rate": 0.5}, "provider.error-rate", 2, 0.01)
+        injector = AdminFaultInjector(
+            client, PROVIDER_FAULT_PATH, {"error_rate": 0.5}, "provider.error-rate", 2, 0.01
+        )
         await injector.apply(ttl_seconds=60)
         await injector.remove()
         with pytest.raises(InjectionError):
@@ -59,7 +63,9 @@ def test_apply_raises_when_admin_api_rejects(fault_admin: FaultAdminServer) -> N
 
     async def action(client: httpx.AsyncClient) -> None:
         with pytest.raises(InjectionError):
-            await LlmProviderFaultInjector(client, {"latency_ms": 1}, "provider.latency").apply(10)
+            await AdminFaultInjector(
+                client, PROVIDER_FAULT_PATH, {"latency_ms": 1}, "provider.latency"
+            ).apply(10)
 
     _with_client(fault_admin, action)
 
@@ -71,7 +77,7 @@ def test_build_injectors_merges_provider_mechanisms_into_one_put(fault_admin: Fa
     ]
 
     async def action(client: httpx.AsyncClient) -> None:
-        injectors = build_injectors(injections, client, MessageMix(1))
+        injectors = build_injectors(injections, MessageMix(1), provider_admin=client, usage_admin=client)
         assert len(injectors) == 1
         await injectors[0].apply(40)
 
@@ -81,8 +87,87 @@ def test_build_injectors_merges_provider_mechanisms_into_one_put(fault_admin: Fa
 
 
 def test_check_mechanisms_refuses_unavailable_mechanism_with_reason() -> None:
-    with pytest.raises(MechanismUnavailableError, match="db.connection-hold not available.*P0-15"):
-        check_mechanisms([Injection("db.connection-hold")])
+    with pytest.raises(MechanismUnavailableError, match="config.parameter not available.*Phase 0"):
+        check_mechanisms([Injection("config.parameter", {"name": "x"})])
+
+
+def test_connection_hold_injector_puts_connections_with_ttl_and_deletes(
+    connection_hold_admin: FaultAdminServer,
+) -> None:
+    async def action(client: httpx.AsyncClient) -> None:
+        (injector,) = build_injectors(
+            [Injection("db.connection-hold", {"connections": 10})],
+            MessageMix(1),
+            provider_admin=client,
+            usage_admin=client,
+        )
+        assert injector.mechanism == "db.connection-hold"
+        await injector.apply(ttl_seconds=121)
+        assert (await injector.verify_active())["connections"] == 10
+        await injector.remove()
+        assert (await injector.verify_removed())["active"] is False
+
+    _with_client(connection_hold_admin, action)
+
+    assert connection_hold_admin.requests[0] == ("PUT", {"connections": 10, "ttl_seconds": 121})
+    assert connection_hold_admin.methods() == ["PUT", "GET", "DELETE", "GET"]
+    assert set(connection_hold_admin.paths) == {CONNECTION_HOLD_PATH}
+    assert not connection_hold_admin.active()
+
+
+def test_build_injectors_routes_connection_hold_to_usage_service(
+    fault_admin: FaultAdminServer, connection_hold_admin: FaultAdminServer
+) -> None:
+    injections = [
+        Injection("provider.latency", {"latency_ms": 3000}),
+        Injection("db.connection-hold", {"connections": 4}),
+    ]
+
+    async def action() -> None:
+        async with (
+            httpx.AsyncClient(base_url=fault_admin.url) as provider,
+            httpx.AsyncClient(base_url=connection_hold_admin.url) as usage,
+        ):
+            for injector in build_injectors(
+                injections, MessageMix(1), provider_admin=provider, usage_admin=usage
+            ):
+                await injector.apply(40)
+
+    asyncio.run(action())
+
+    assert fault_admin.requests == [("PUT", {"latency_ms": 3000, "ttl_seconds": 40})]
+    assert fault_admin.paths == [PROVIDER_FAULT_PATH]
+    assert connection_hold_admin.requests == [("PUT", {"connections": 4, "ttl_seconds": 40})]
+    assert connection_hold_admin.paths == [CONNECTION_HOLD_PATH]
+
+
+def test_connection_hold_verify_active_raises_when_connection_count_differs(
+    connection_hold_admin: FaultAdminServer,
+) -> None:
+    async def action(client: httpx.AsyncClient) -> None:
+        injector = AdminFaultInjector(client, CONNECTION_HOLD_PATH, {"connections": 10}, "db.connection-hold")
+        await client.put(CONNECTION_HOLD_PATH, json={"connections": 3, "ttl_seconds": 30})
+        with pytest.raises(InjectionError):
+            await injector.verify_active()
+
+    _with_client(connection_hold_admin, action)
+
+
+def test_connection_hold_verify_removed_raises_when_hold_stays_active(
+    connection_hold_admin: FaultAdminServer,
+) -> None:
+    connection_hold_admin.ignore_delete = True
+
+    async def action(client: httpx.AsyncClient) -> None:
+        injector = AdminFaultInjector(
+            client, CONNECTION_HOLD_PATH, {"connections": 2}, "db.connection-hold", 2, 0.01
+        )
+        await injector.apply(ttl_seconds=60)
+        await injector.remove()
+        with pytest.raises(InjectionError):
+            await injector.verify_removed()
+
+    _with_client(connection_hold_admin, action)
 
 
 @pytest.mark.parametrize(
@@ -91,11 +176,23 @@ def test_check_mechanisms_refuses_unavailable_mechanism_with_reason() -> None:
         Injection("provider.cpu-burn", {"x": 1}),
         Injection("provider.latency", {}),
         Injection("provider.latency", {"latency_ms": 1, "error_rate": 0.1}),
+        Injection("db.connection-hold", {}),
+        Injection("db.connection-hold", {"connections": 0}),
+        Injection("db.connection-hold", {"connections": 2.5}),
+        Injection("db.connection-hold", {"connections": True}),
+        Injection("db.connection-hold", {"connections": 1, "ttl_seconds": 10}),
     ],
 )
 def test_check_mechanisms_refuses_unknown_mechanism_or_params(injection: Injection) -> None:
     with pytest.raises(MechanismUnavailableError):
         check_mechanisms([injection])
+
+
+def test_check_mechanisms_refuses_two_connection_hold_injections() -> None:
+    hold = Injection("db.connection-hold", {"connections": 1})
+
+    with pytest.raises(MechanismUnavailableError, match="one injection"):
+        check_mechanisms([hold, hold])
 
 
 def test_invalid_payload_injector_restores_baseline_ratio_on_remove() -> None:

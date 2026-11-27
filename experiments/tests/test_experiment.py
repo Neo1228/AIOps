@@ -38,16 +38,18 @@ PHASE_SECONDS = 0.2
 WINDOW_SECONDS = 0.1
 HOLD_BOUNDARY = 5  # 0.5초: hold(0.4~0.6초) 도중
 GROUND_TRUTH_TERMS = re.compile(
-    r"S06|\b(baseline|inject|hold|remove|recover)\b|provider\.latency|admin/faults"
+    r"S0[36]|\b(baseline|inject|hold|remove|recover)\b|provider\.latency|db\.connection-hold|admin/faults"
 )
+PROVIDER_LATENCY = Injection("provider.latency", {"latency_ms": 15000})
+CONNECTION_HOLD = Injection("db.connection-hold", {"connections": 10})
 
 
-def _scenario() -> Scenario:
+def _scenario(injection: Injection = PROVIDER_LATENCY) -> Scenario:
     return Scenario(
         scenario_id="S06",
         title="provider slow",
         phases=tuple(Phase(name, PHASE_SECONDS) for name in PhaseName),
-        injections=(Injection("provider.latency", {"latency_ms": 15000}),),
+        injections=(injection,),
         load=LoadProfile(rps=20.0, seed=3, window_seconds=WINDOW_SECONDS),
         expected_root_cause=ExpectedRootCause("llm-provider", "slow upstream"),
     )
@@ -96,8 +98,10 @@ def _run(
     server: FaultAdminServer,
     on_boundary: Mapping[int, Any] | None = None,
     sender: Any = None,
+    injection: Injection = PROVIDER_LATENCY,
 ) -> tuple[ExperimentOutcome, Path, dict[str, Any], BoundaryFileCollector]:
-    scenario = _scenario()
+    """`server`가 provider·usage-service 관리 API를 함께 대신함 (경로는 `server.paths` 기록)."""
+    scenario = _scenario(injection)
     run_dir = tmp_path / "runs" / "r-20261127-0001"
     run_dir.mkdir(parents=True)
     truth = GroundTruthFile(tmp_path / "ground-truth" / "r-20261127-0001.json", {"scenario_id": "S06"})
@@ -111,7 +115,7 @@ def _run(
                 runner = ExperimentRunner(
                     scenario,
                     generator,
-                    build_injectors(scenario.injections, client, mix),
+                    build_injectors(scenario.injections, mix, provider_admin=client, usage_admin=client),
                     [collector, ManifestCollector(run_dir, "r-20261127-0001", generator, 3, "http://chat")],
                     truth,
                     lead_seconds=0.0,
@@ -220,3 +224,59 @@ def test_run_reports_unverified_cleanup_when_fault_stays_active(
 
     assert outcome.status is ExperimentStatus.FAILED and not outcome.cleanup_verified
     assert "cleanup_unverified" in _events(truth) and truth["cleanup_verified"] is False
+
+
+def test_run_holds_connections_for_injection_window_and_releases(
+    tmp_path: Path, connection_hold_admin: FaultAdminServer
+) -> None:
+    outcome, run_dir, truth, _ = _run(tmp_path, connection_hold_admin, injection=CONNECTION_HOLD)
+
+    assert outcome.status is ExperimentStatus.COMPLETED and outcome.cleanup_verified
+    assert connection_hold_admin.requests[0] == ("PUT", {"connections": 10, "ttl_seconds": 31})
+    assert set(connection_hold_admin.paths) == {"/admin/faults/db-connection-hold"}
+    assert connection_hold_admin.methods().count("DELETE") == 1 and not connection_hold_admin.active()
+    assert _events(truth).index("injection_applied") < _events(truth).index("injection_removed")
+    for path in (p for p in run_dir.rglob("*") if p.is_file()):
+        assert not GROUND_TRUTH_TERMS.search(path.read_text()), path
+
+
+def test_run_releases_connections_when_runner_fails_during_hold(
+    tmp_path: Path, connection_hold_admin: FaultAdminServer
+) -> None:
+    def fail() -> None:
+        raise RuntimeError("collector broke")
+
+    outcome, _, truth, _ = _run(
+        tmp_path, connection_hold_admin, {HOLD_BOUNDARY: fail}, injection=CONNECTION_HOLD
+    )
+
+    assert outcome.status is ExperimentStatus.FAILED and outcome.cleanup_verified
+    assert connection_hold_admin.methods()[-2:] == ["DELETE", "GET"] and not connection_hold_admin.active()
+    assert "cleanup_removed" in _events(truth)
+
+
+def test_run_releases_connections_when_terminated_by_signal(
+    tmp_path: Path, connection_hold_admin: FaultAdminServer
+) -> None:
+    outcome, _, truth, _ = _run(
+        tmp_path,
+        connection_hold_admin,
+        {HOLD_BOUNDARY: lambda: os.kill(os.getpid(), signal.SIGTERM)},
+        injection=CONNECTION_HOLD,
+    )
+
+    assert outcome.status is ExperimentStatus.CANCELLED and outcome.cleanup_verified
+    assert "DELETE" in connection_hold_admin.methods() and not connection_hold_admin.active()
+    assert truth["status"] == "cancelled"
+
+
+def test_run_releases_connections_when_hold_request_fails(
+    tmp_path: Path, connection_hold_admin: FaultAdminServer
+) -> None:
+    connection_hold_admin.fail_put = True
+
+    outcome, _, truth, _ = _run(tmp_path, connection_hold_admin, injection=CONNECTION_HOLD)
+
+    assert outcome.status is ExperimentStatus.FAILED and outcome.cleanup_verified
+    assert connection_hold_admin.methods()[:2] == ["PUT", "DELETE"]
+    assert "injection_applied" not in _events(truth)
