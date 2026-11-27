@@ -1,0 +1,165 @@
+# infra: AIP 로컬 실험 환경
+
+장애 대상 시스템(AIP)의 Docker Compose 구성, Floci(AWS 에뮬레이터) 초기화 스크립트, PostgreSQL 초기화 SQL. 근거: `docs/architecture/target-system.md`, ADR-0002.
+
+## 파일
+
+| 경로 | 내용 |
+|---|---|
+| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL, Floci, llm-provider, Spring Boot 서비스 5개 |
+| `postgres/init/01-databases.sql` | 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행 |
+| `aws/init/ready.d/01-aip-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
+
+## 구성 요소
+
+| 서비스 | 호스트 포트 | 헬스체크 | 의존 |
+|---|---|---|---|
+| `postgres` | 127.0.0.1:5432 | `pg_isready` (TCP) | — |
+| `floci` | 127.0.0.1:4566 | 초기화 결과 큐·파라미터 조회 | — |
+| `llm-provider` | 127.0.0.1:8090 | `GET /health` (프로세스 생존 기준, Ollama 상태 무관) | 호스트 Ollama (compose 외부) |
+| `chat-api` | 127.0.0.1:8080 | `GET /actuator/health` | postgres, floci, agent-orchestrator |
+| `agent-orchestrator` | 127.0.0.1:8081 | `GET /actuator/health` | postgres, floci, usage-service, llm-gateway, tool-runtime |
+| `llm-gateway` | 127.0.0.1:8082 | `GET /actuator/health` | floci, llm-provider |
+| `usage-service` | 127.0.0.1:8083 | `GET /actuator/health` | postgres, floci |
+| `tool-runtime` | 127.0.0.1:8084 | `GET /actuator/health` | floci |
+
+- 서비스 이미지 빌드 컨텍스트: `../target-system`, Dockerfile: `services/<service>/Dockerfile`
+- 서비스 헬스체크: bash `/dev/tcp` 기반 HTTP 요청. JRE 이미지의 curl·wget 유무와 무관
+- `depends_on`: 전부 `condition: service_healthy`
+
+## 서비스 환경 변수
+
+| 변수 | 대상 | 값 |
+|---|---|---|
+| `AGENT_ORCHESTRATOR_BASE_URL` | chat-api | `http://agent-orchestrator:8081` |
+| `USAGE_SERVICE_BASE_URL` | agent-orchestrator | `http://usage-service:8083` |
+| `LLM_GATEWAY_BASE_URL` | agent-orchestrator | `http://llm-gateway:8082` |
+| `TOOL_RUNTIME_BASE_URL` | agent-orchestrator | `http://tool-runtime:8084` |
+| `LLM_PROVIDER_BASE_URL` | llm-gateway | `http://llm-provider:8090` |
+| `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | chat-api, agent-orchestrator, usage-service | `jdbc:postgresql://postgres:5432/<db>`, 사용자·비밀번호는 DB 이름과 동일 |
+| `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 서비스 5개 | `http://floci:4566`, `us-east-1`, `test`, `test` |
+| `LLM_PROVIDER_UPSTREAM_BASE_URL` | llm-provider | 기본값 `http://host.docker.internal:11434/v1` |
+| `LLM_PROVIDER_MODEL_MAP` | llm-provider | 기본값 `aip-chat-small=qwen2.5:1.5b,aip-chat-large=qwen2.5:3b` |
+| `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` | llm-provider | 기본값 `60` |
+| `LLM_PROVIDER_DEFAULT_SEED` | llm-provider | 기본값 `42`. 요청에 seed 존재 시 요청값 우선, temperature 기본 0 |
+| `LLM_PROVIDER_DROP_HOLD_SECONDS` | llm-provider | 기본값 `120`. 응답 유실 주입 시 무응답 유지 시간 |
+| `LLM_PROVIDER_FAULT_SEED` | llm-provider | 장애 주입 비율 난수 seed. 미지정 시 무작위 |
+
+## 로컬 모델 (Ollama)
+
+`llm-provider`: 모델 별칭(`aip-chat-small`, `aip-chat-large`)을 호스트 Ollama 모델로 매핑하는 프록시. Ollama는 compose 밖 호스트에서 직접 실행 (Apple Silicon GPU 사용).
+
+### 준비 절차 (최초 1회)
+
+| 순서 | 명령 | 비고 |
+|---|---|---|
+| 1 | `brew install ollama` | macOS |
+| 2 | `ollama serve` | 별도 터미널 상주, 기본 포트 11434. 앱 설치본이면 앱 실행으로 대체 |
+| 3 | `ollama pull qwen2.5:1.5b` | `aip-chat-small` 대상 |
+| 4 | `ollama pull qwen2.5:3b` | `aip-chat-large` 대상 |
+| 5 | `curl -s http://localhost:11434/v1/models` | 두 모델 표시 확인 |
+| 6 | `curl -s http://localhost:8090/health/upstream` | compose 기동 후. `{"status":"UP","missing_models":[]}` 확인 |
+
+- Linux 호스트: Ollama 기본 바인딩 127.0.0.1 → 컨테이너 접근 불가. `OLLAMA_HOST=0.0.0.0 ollama serve` 필요
+- 모델 교체: `LLM_PROVIDER_MODEL_MAP` 변경 후 `llm-provider` 재기동
+
+### 업스트림 미가동 시 증상
+
+| 상황 | `llm-provider` 응답 | 엣지(chat-api) 응답 |
+|---|---|---|
+| Ollama 미실행 | `/v1/chat/completions` 502 `upstream_unavailable`, `/health/upstream` 503 `DOWN` | 502·503 `UPSTREAM_UNAVAILABLE` |
+| 모델 미설치 | Ollama 404 오류 본문 그대로 전달, `/health/upstream` 503 + `missing_models` | `UPSTREAM_UNAVAILABLE` (llm-gateway 변환 기준) |
+| Ollama 응답 지연 60초 초과 | 504 `upstream_timeout` | llm-gateway timeout(10초)이 먼저 발생, 504 `UPSTREAM_TIMEOUT` |
+
+- `/health`는 Ollama 상태와 무관하게 UP → compose 기동 자체는 성공
+
+### 장애 주입 (`/admin/faults`, TTL 필수)
+
+| 필드 | 적용 시점 | 효과 |
+|---|---|---|
+| `latency_ms` | 업스트림 호출 전 | 지정 시간 지연 |
+| `error_rate` | 업스트림 호출 전 | 비율만큼 503, 업스트림 호출 생략 |
+| `drop_response_rate` | 업스트림 호출 후 | 업스트림 호출(토큰 소비) 실제 수행, 응답 미반환 상태로 `LLM_PROVIDER_DROP_HOLD_SECONDS` 유지 → 호출자 read timeout |
+
+```sh
+curl -s -X PUT localhost:8090/admin/faults -H 'Content-Type: application/json' \
+  -d '{"latency_ms": 15000, "ttl_seconds": 120}'
+curl -s localhost:8090/admin/faults
+curl -s -X DELETE localhost:8090/admin/faults
+```
+
+## AWS 리소스 (Floci)
+
+허용 서비스: SQS, SSM Parameter Store만 (ADR-0002).
+
+### SQS
+
+| 큐 | 용도 | 속성 |
+|---|---|---|
+| `model-usage-events` | `ModelUsageRecorded` 이벤트 전달 (llm-gateway → usage-service) | VisibilityTimeout 30초, RedrivePolicy maxReceiveCount 5 |
+| `model-usage-events-dlq` | 5회 수신 후 미처리 메시지 격리 | VisibilityTimeout 30초 |
+
+### SSM Parameter Store
+
+경로 규칙: `/aip/<service>/<kebab-key>`, 타입 `String`. timeout 초기값 근거: `docs/guides/design-conventions.md` §6.
+
+| 파라미터 | 초기값 | 대상 호출 |
+|---|---|---|
+| `/aip/chat-api/agent-orchestrator-read-timeout` | `25s` | chat-api → agent-orchestrator |
+| `/aip/agent-orchestrator/agent-run-timeout` | `20s` | Agent Run 전체 |
+| `/aip/agent-orchestrator/usage-service-read-timeout` | `2s` | agent-orchestrator → usage-service |
+| `/aip/agent-orchestrator/llm-gateway-read-timeout` | `12s` | agent-orchestrator → llm-gateway |
+| `/aip/agent-orchestrator/tool-runtime-read-timeout` | `5s` | agent-orchestrator → tool-runtime |
+| `/aip/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
+| `/aip/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
+
+- 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
+- 초기화 실패 시 Floci 종료 (fail-fast)
+
+## 확인 명령
+
+호스트 AWS CLI 기준. 자격 증명 `test`/`test`, 리전 `us-east-1`.
+
+```sh
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+aws --endpoint-url http://localhost:4566 sqs list-queues
+aws --endpoint-url http://localhost:4566 sqs get-queue-attributes \
+  --queue-url http://localhost:4566/000000000000/model-usage-events --attribute-names All
+aws --endpoint-url http://localhost:4566 ssm get-parameters-by-path --path /aip --recursive
+docker compose -f infra/compose.yaml exec floci aws sqs list-queues   # 컨테이너 내부 CLI
+```
+
+구성 검증과 상태 조회:
+
+```sh
+docker compose -f infra/compose.yaml config -q
+docker compose -f infra/compose.yaml ps
+```
+
+## 확장 절차
+
+### 새 서비스
+
+| 순서 | 작업 |
+|---|---|
+| 1 | `contracts/http/<service>.openapi.yaml` 작성 (계약 우선) |
+| 2 | `compose.yaml`에 서비스 추가: `x-java-service` 병합, build, ports(`127.0.0.1:<port>:<port>`), `*aws-env` 병합 |
+| 3 | 헬스체크 test의 포트 수정 |
+| 4 | 호출하는 서비스 environment에 `<SERVICE>_BASE_URL`, depends_on에 `service_healthy` 조건 추가 |
+| 5 | DB 필요 시 `postgres/init/01-databases.sql`에 DB·사용자 추가, `SPRING_DATASOURCE_*` 지정, `docker compose -f infra/compose.yaml down -v` 후 재기동 |
+
+### 새 SQS 큐
+
+| 순서 | 작업 |
+|---|---|
+| 1 | 이벤트 계약 `contracts/events/<event-name>.v<N>.schema.json` 작성 |
+| 2 | `01-aip-resources.sh`의 `QUEUES`에 DLQ, 원본 큐 순서로 한 줄씩 추가 |
+| 3 | 이 문서 SQS 표 갱신 |
+
+### 새 SSM 파라미터
+
+| 순서 | 작업 |
+|---|---|
+| 1 | 이름 결정: `/aip/<service>/<kebab-key>` |
+| 2 | `01-aip-resources.sh`의 `PARAMETERS`에 `"<이름> <값>"` 한 줄 추가 |
+| 3 | 이 문서 SSM 표 갱신, timeout이면 timeout 예산(하위 합 < 상위) 재확인 |

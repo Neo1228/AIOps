@@ -1,0 +1,207 @@
+# AIP 로컬 실험 환경 (장애 대상 시스템). 근거: docs/architecture/target-system.md, ADR-0002
+# - 게이트 기술 추가 시 make guardrails 실패 (AGENTS.md R2)
+# - 모든 포트: 127.0.0.1 바인딩
+# - AWS: Floci 에뮬레이터, Phase 0 허용 범위는 SQS·SSM만
+# - 서비스 이미지 빌드 컨텍스트: ../target-system (Gradle 멀티 프로젝트 루트)
+# - 헬스체크: JRE 이미지의 curl·wget 유무와 무관하게 bash /dev/tcp로 /actuator/health 조회
+#
+# 새 서비스 추가 절차
+# | 순서 | 작업 |
+# |---|---|
+# | 1 | x-java-service 앵커 병합 + build(context ../target-system, dockerfile services/<svc>/Dockerfile), ports, environment 지정 |
+# | 2 | 헬스체크 test의 포트 수정 |
+# | 3 | 호출하는 서비스 environment에 <SERVICE>_BASE_URL 추가, depends_on 추가 |
+# | 4 | DB 필요 시 postgres/init/01-databases.sql에 DB·사용자 추가 |
+name: aip
+
+x-aws-env: &aws-env
+  AWS_ENDPOINT_URL: http://floci:4566
+  AWS_REGION: us-east-1
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+
+x-java-service: &java-service
+  restart: "no"
+
+x-actuator-healthcheck: &actuator-healthcheck
+  interval: 5s
+  timeout: 3s
+  retries: 30
+  start_period: 20s
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d postgres"]
+      # -h 127.0.0.1: init SQL 실행용 임시 서버(유닉스 소켓 전용) 구간을 준비 완료로 오판 방지
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  floci:
+    image: floci/floci:2.5.0-compat
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      <<: *aws-env
+      AWS_ENDPOINT_URL: http://localhost:4566
+    volumes:
+      - ./aws/init/ready.d:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      # ready 훅 완료 판정: 훅이 마지막으로 만드는 큐·파라미터 조회 성공
+      test:
+        - CMD-SHELL
+        - >-
+          aws sqs get-queue-url --queue-name model-usage-events >/dev/null &&
+          aws ssm get-parameter --name /aip/usage-service/db-max-pool-size >/dev/null
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  # 외부 LLM 제공자 API: 별칭 → 호스트 Ollama 로컬 모델 프록시 + 장애 주입 Admin API
+  # Ollama 미가동 시 /health는 UP, /v1/chat/completions는 502 (infra/README.md 참고)
+  llm-provider:
+    build:
+      context: ../target-system/external/llm-provider
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      LLM_PROVIDER_UPSTREAM_BASE_URL: ${LLM_PROVIDER_UPSTREAM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_PROVIDER_MODEL_MAP: ${LLM_PROVIDER_MODEL_MAP:-aip-chat-small=qwen2.5:1.5b,aip-chat-large=qwen2.5:3b}
+      LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS: ${LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS:-60}
+      LLM_PROVIDER_DEFAULT_SEED: ${LLM_PROVIDER_DEFAULT_SEED:-42}
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  chat-api:
+    <<: *java-service
+    build:
+      context: ../target-system
+      dockerfile: services/chat-api/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      <<: *aws-env
+      AGENT_ORCHESTRATOR_BASE_URL: http://agent-orchestrator:8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chat
+      SPRING_DATASOURCE_USERNAME: chat
+      SPRING_DATASOURCE_PASSWORD: chat
+    depends_on:
+      postgres:
+        condition: service_healthy
+      floci:
+        condition: service_healthy
+      agent-orchestrator:
+        condition: service_healthy
+    healthcheck:
+      <<: *actuator-healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+  agent-orchestrator:
+    <<: *java-service
+    build:
+      context: ../target-system
+      dockerfile: services/agent-orchestrator/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      <<: *aws-env
+      USAGE_SERVICE_BASE_URL: http://usage-service:8083
+      LLM_GATEWAY_BASE_URL: http://llm-gateway:8082
+      TOOL_RUNTIME_BASE_URL: http://tool-runtime:8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orchestrator
+      SPRING_DATASOURCE_USERNAME: orchestrator
+      SPRING_DATASOURCE_PASSWORD: orchestrator
+    depends_on:
+      postgres:
+        condition: service_healthy
+      floci:
+        condition: service_healthy
+      usage-service:
+        condition: service_healthy
+      llm-gateway:
+        condition: service_healthy
+      tool-runtime:
+        condition: service_healthy
+    healthcheck:
+      <<: *actuator-healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+  llm-gateway:
+    <<: *java-service
+    build:
+      context: ../target-system
+      dockerfile: services/llm-gateway/Dockerfile
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      <<: *aws-env
+      LLM_PROVIDER_BASE_URL: http://llm-provider:8090
+    depends_on:
+      floci:
+        condition: service_healthy
+      llm-provider:
+        condition: service_healthy
+    healthcheck:
+      <<: *actuator-healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8082 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+  usage-service:
+    <<: *java-service
+    build:
+      context: ../target-system
+      dockerfile: services/usage-service/Dockerfile
+    ports:
+      - "127.0.0.1:8083:8083"
+    environment:
+      <<: *aws-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usage
+      SPRING_DATASOURCE_USERNAME: usage
+      SPRING_DATASOURCE_PASSWORD: usage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      floci:
+        condition: service_healthy
+    healthcheck:
+      <<: *actuator-healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+  tool-runtime:
+    <<: *java-service
+    build:
+      context: ../target-system
+      dockerfile: services/tool-runtime/Dockerfile
+    ports:
+      - "127.0.0.1:8084:8084"
+    environment:
+      <<: *aws-env
+    depends_on:
+      floci:
+        condition: service_healthy
+    healthcheck:
+      <<: *actuator-healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+
+volumes:
+  postgres-data:
