@@ -1,0 +1,51 @@
+"""시나리오 TOML 읽기. 형식: evaluation/scenarios/README.md."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from aiops_experiments.runner.domain.scenario import (
+    DEFAULT_TTL_MARGIN_SECONDS,
+    ExpectedRootCause,
+    Injection,
+    LoadProfile,
+    Phase,
+    PhaseName,
+    Scenario,
+    ScenarioError,
+)
+
+
+def load_scenario(path: Path) -> Scenario:
+    with path.open("rb") as file:
+        document = tomllib.load(file)
+    try:
+        return parse_scenario(document)
+    except (KeyError, TypeError) as exc:
+        raise ScenarioError(f"{path}: missing or malformed field {exc}") from exc
+
+
+def parse_scenario(document: dict[str, Any]) -> Scenario:
+    phases = document["phases"]
+    unknown = set(phases) - {name.value for name in PhaseName}
+    if unknown:
+        raise ScenarioError(f"unknown phases: {sorted(unknown)}")
+    load = document["load"]
+    cause = document["expected_root_cause"]
+    return Scenario(
+        scenario_id=str(document["id"]),
+        title=str(document["title"]),
+        phases=tuple(Phase(name, float(phases[name.value])) for name in PhaseName),
+        injections=tuple(
+            Injection(str(item["mechanism"]), dict(item.get("params", {}))) for item in document["injections"]
+        ),
+        load=LoadProfile(
+            rps=float(load["rps"]),
+            seed=int(load["seed"]),
+            invalid_ratio=float(load.get("invalid_ratio", 0.0)),
+        ),
+        expected_root_cause=ExpectedRootCause(str(cause["service"]), str(cause["description"])),
+        ttl_margin_seconds=int(document.get("ttl_margin_seconds", DEFAULT_TTL_MARGIN_SECONDS)),
+    )
