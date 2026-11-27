@@ -34,6 +34,7 @@ public final class AgentRun {
     private ReservationId reservationId;
     private String output;
     private Instant completedAt;
+    private Instant updatedAt;
     private long version;
 
     private AgentRun(
@@ -52,6 +53,7 @@ public final class AgentRun {
             List<AgentStep> steps,
             Instant createdAt,
             Instant completedAt,
+            Instant updatedAt,
             long version) {
         this.id = Objects.requireNonNull(id, "id must not be null");
         this.workspaceId = Objects.requireNonNull(workspaceId, "workspaceId must not be null");
@@ -68,6 +70,7 @@ public final class AgentRun {
         this.steps = new ArrayList<>(Objects.requireNonNull(steps, "steps must not be null"));
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
         this.completedAt = completedAt;
+        this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt must not be null");
         this.version = version;
     }
 
@@ -90,6 +93,7 @@ public final class AgentRun {
                 List.of(),
                 now,
                 null,
+                now,
                 0);
     }
 
@@ -110,6 +114,7 @@ public final class AgentRun {
             List<AgentStep> steps,
             Instant createdAt,
             Instant completedAt,
+            Instant updatedAt,
             long version) {
         return new AgentRun(
                 id,
@@ -127,6 +132,7 @@ public final class AgentRun {
                 steps,
                 createdAt,
                 completedAt,
+                updatedAt,
                 version);
     }
 
@@ -225,6 +231,7 @@ public final class AgentRun {
             throw new IllegalStatusTransitionException(ENTITY, id.toString(), status, next);
         }
         status = next;
+        updatedAt = now;
         version++;
         if (next.isTerminal()) {
             completedAt = now;
@@ -293,6 +300,11 @@ public final class AgentRun {
     /** 종료 상태 도달 시각. */
     public Optional<Instant> completedAt() {
         return Optional.ofNullable(completedAt);
+    }
+
+    /** 마지막 전이 시각 (생성 시 생성 시각). */
+    public Instant updatedAt() {
+        return updatedAt;
     }
 
     /** 전이 횟수 기준 낙관적 잠금 버전. */
