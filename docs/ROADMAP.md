@@ -40,7 +40,7 @@
   - 완료 조건: 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정(capture) 흐름, 실패 시 보상(쿼터 해제), Run·Step 상태와 전이 이력 저장, `max_steps` 초과 시 `INCOMPLETE` + 실제 사용량 확정
 - [ ] **P0-09 chat-api: 대화·메시지 API**
   - 완료 조건: `Idempotency-Key` 멱등 처리, 입력 오류 `400 INVALID_MESSAGE`, 하위 시스템 장애의 `UPSTREAM_TIMEOUT`/`UPSTREAM_UNAVAILABLE` 변환, 하위 정책 거절의 그대로 전달
-- [ ] **P0-10 usage-service: 사용량 이벤트 소비**
+- [x] **P0-10 usage-service: 사용량 이벤트 소비**
   - 완료 조건: `event_id` 기준 멱등 처리, 중복 전달 테스트, 처리 실패 메시지의 DLQ 이동 확인
 
 ### 관측과 실험
