@@ -4,6 +4,18 @@ spring:
   threads:
     virtual:
       enabled: false # 스레드 풀 고갈 재현용 플랫폼 스레드. 변경 시 ADR 필요
+  # 기본값: 호스트 실행(Compose PostgreSQL 127.0.0.1:5432). Compose 컨테이너는 SPRING_DATASOURCE_* 환경 변수로 대체
+  datasource:
+    url: jdbc:postgresql://localhost:5432/chat
+    username: chat
+    password: chat
+    hikari:
+      pool-name: chat-db
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true # 계약 요청 스키마 additionalProperties: false
 
 server:
   port: 8080
@@ -22,9 +34,18 @@ management:
       application: ${spring.application.name}
 
 aip:
-  # 하위 서비스 호출 설정. 값 출처: SSM Parameter Store /aip/chat-api/<kebab-key> (클라이언트 연결은 이후 작업)
+  # 하위 호출 설정. timeout 값 출처: SSM Parameter Store /aip/chat-api/<kebab-key> (시작 시 1회 조회, ADR-0009)
   downstream:
     agent-orchestrator:
       base-url: ${AGENT_ORCHESTRATOR_BASE_URL:http://localhost:8081}
       connect-timeout: 1s
-      read-timeout: 25s # /aip/chat-api/agent-orchestrator-read-timeout
+      # 요청 전체 상한(연결 포함). 대체값, SSM /aip/chat-api/agent-orchestrator-read-timeout 우선. Agent Run 제한 20s 대비 여유
+      read-timeout: 25s
+  # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
+  aws:
+    region: ${AWS_REGION:us-east-1}
+    endpoint-url: ${AWS_ENDPOINT_URL:}
+    connect-timeout: 250ms
+  parameter-store:
+    enabled: true
+    call-timeout: 2s
