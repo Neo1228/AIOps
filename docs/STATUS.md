@@ -24,6 +24,7 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-11-27 — Ollama 상시 실행 대신 `make llm-up`/`make llm-down` 수동 기동·종료. LLM 호출 실험 전 `make llm-up` 필수
 - 2026-11-27 — P0-05 완료(ADR-0004: `JdbcClient`, Flyway, Compose PostgreSQL 통합 테스트). 예약 API 4종, 조건부 UPDATE 전이와 이력, 쿼터 행 원자 갱신, `429 QUOTA_EXCEEDED`, HikariCP 지표(`pool="usage-db"`). `make check`·`make test-integration`(19건) 통과. 후속: 만료 sweeper 스케줄(도메인 `expire`·`listExpiredReservationIds`만 존재), 쿼터 기간 갱신(V2 시드 기간 2027-01-01까지), `db-max-pool-size` SSM 연동(P0-15), 사건 로그 JSON 출력·`trace_id`(P0-11)
 - 2026-11-27 — P0-04 완료. `make up` 컨테이너 8개 healthy, Floci SQS·SSM 확인, 컨테이너 → 호스트 Ollama 연결 확인, `make down` 정리 확인. 측정값은 ADR-0002 도입 결과
 - 2026-11-27 — P0-03 완료. 호스트 Ollama 0.40.18 설치, qwen2.5 1.5b·3b 준비. EXP-0001: p95 1초 미만, 출력 일치율 1.0, 지연 주입·TTL 해제 확인

@@ -108,6 +108,7 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 | `make lint-docs` | 한국어 문서 문체 검사 |
 | `make fmt` | Java·Python 포맷 적용 |
 | `make up` / `make down` | 로컬 실험 환경 시작·종료 |
+| `make llm-up` / `make llm-down` | 호스트 Ollama 기동·종료 (LLM 호출이 필요한 실험 시에만) |
 | `make git-identity` | 저장소 git 신원(Neo1228)과 훅 설정. clone 후 1회 |
 | `make approve-spec` | **사용자 전용.** PROJECT.md 변경 승인 |
 
