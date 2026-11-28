@@ -8,7 +8,7 @@
 | 항목 | 내용 |
 | --- | --- |
 | Phase | 1 — 기존 반복 이슈 분석 방식 재구현 |
-| 진행 중 작업 | P1-09 증상 있는 S03 평가 조건 (#94) |
+| 진행 중 작업 | 구조 감사 2차 개편 (분석 도구 계약·철자 통일) |
 | 다음 작업 | P1-10 담당자 검토 시간 (사용자 검토 필요, #96) → Phase 1 완료 판정 |
 
 ## 열린 질문
@@ -33,8 +33,8 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-11-28 — 수치 근거 인프라 개편: 실행별 trace 추출·지표 gzip(9.36→0.44 MB/실행, ADR-0014), 게이지 기반 실행 간 대기, SSM 풀 크기 실행 중 반영·축소 실효, llm-provider JSON 로그, 스케줄러 격리. P1-09 완료(A2 eval Precision 0.629→0.769). worktree `make up` 차단
 - 2026-11-28 — P1-01~P1-08 완료: A2 Precision 0.794·Recall 0.777·묶음 False Merge 0.25, eval Precision 0.629 (EXP-0007). 실행 간 잔류 영향 발견(#93, 대기 160초). 남은 항목 P1-09(#94)·P1-10(#96)
 - 2026-11-27 — Phase 0 완료: P0-16(EXP-0004 S06 5회, trace 원인 300건 전부 llm-gateway·llm-provider), P0-17(EXP-0005 회복 S03 9~12s·S06 31~36s), P0-18(EXP-0006 A1 지문 618·A2 지문 1로 S03·S06 False Merge)
 - 2026-11-27 — P0-11 병합(PR #79): Java agent + 수동 GenAI·SQS span, 실제 스택 trace 92 span·부모 누락 0, Prometheus 6개 up, Grafana 대시보드. P0-15 병합(PR #78): `db.connection-hold`, EXP-0003 S03 504 재현·pending 35·회복 12s. 분석 도구 `make exp-summary … TRACES=…`(PR #77, #80)
 - 2026-11-27 — 갭 수정 묶음 2 병합(PR #75): 예약 만료 정리, 결과 미확인 대사(2분), 메시지 `OUTCOME_UNKNOWN`, 재응답 상태 유지, `X-Upstream-Model`, 출력 한도 `INCOMPLETE`, 툴 대기열 상한. 통합 테스트 59개 통과, E2E `1261`·예약 `CAPTURED` 확인. EXP-0001 2차: 툴 호출 성공률 0.67(모델 인자 오류, PR #74)
-- 2026-11-27 — P0-12·P0-13 병합(PR #72), P0-14 완료(EXP-0002, run `r-20261127-4e92`): 무효 입력 20건 전부 4xx, 5xx·Hikari timeout 변화 0. 공용 코드 통합·#24 해결(PR #71)
