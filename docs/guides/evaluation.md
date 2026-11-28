@@ -97,7 +97,8 @@ stateDiagram-v2
 
 | 항목 | 결정 |
 | --- | --- |
-| 분리 단위 | 조건 키 = 시나리오 ID + 주입 메커니즘·파라미터 (예: `S06 provider.latency:latency_ms=12000`) |
+| 분리 단위 | 조건 키 = 시나리오 ID + 주입 메커니즘·파라미터 + 사전 조건 (예: `S06 provider.latency:latency_ms=12000`) |
+| 사전 조건 표기 | 주입 뒤 `pre:<메커니즘>:<파라미터>` (예: `S03 db.connection-hold:connections=6 pre:ssm.parameter:name=/aiops/target/usage-service/db-max-pool-size,value=6`). 사전 조건 없는 실행의 키는 도입 전 형식과 동일. 같은 주입이라도 사전 조건이 다르면 다른 조건 |
 | 학습(train) | 시나리오별 기본 조건 파일 |
 | 평가(eval) | 기본 조건과 파라미터가 다른 변형 파일 |
 | 미배정 | 표에 없는 조건. train·eval 제외, `all`에만 포함 |
@@ -109,10 +110,11 @@ stateDiagram-v2
 | --- | --- | --- |
 | S01 정상 입력 오류 | `ratio=0.5` (`S01-invalid-input.toml`) | `ratio=0.3`, `ratio=0.7` (`-30pct`, `-70pct`) |
 | S02 정상 정책 거절 | `ratio=0.5` (`S02-quota-exceeded.toml`) | `ratio=0.2` (`-20pct`) |
-| S03 DB 커넥션 풀 고갈 | `connections=10` (`S03-db-connection-pool-exhaustion.toml`) | `connections=8` (`-8conn`) |
+| S03 DB 커넥션 풀 고갈 | `connections=10` (`S03-db-connection-pool-exhaustion.toml`) | `connections=8` (`-8conn`), 풀 6개 + `connections=6` (`-pool6`), 풀 16개 + `connections=16` (`-pool16`) |
 | S06 제공자 응답 지연 | `latency_ms=15000` (`S06-provider-latency.toml`) | `latency_ms=12000`, `20000` (`-12s`, `-20s`) |
 
 - Phase 1 분석 방식(A1·A2)은 학습 단계 없는 규칙 기반 → train = 규칙 조정 시 열람 허용 범위, eval = 규칙 조정 후 1회 채점 범위
+- S03 풀 크기 평가 조건(`-pool6`, `-pool16`): 사전 조건 `ssm.parameter`(`db-max-pool-size`)로 풀 크기를 바꾼 전체 고갈 조건. 학습 조건(풀 10개 전체 점유)과 같은 원인, 풀 크기만 차이 → 규칙의 풀 크기 의존 여부 확인 목적. 실행 결과 미측정(대상 시스템의 실행 중 풀 크기 반영 구현 #99 후 실행)
 - S03 평가 조건(`connections=8`): 풀 최대 10개 중 2개 잔여 조건. 1 RPS 실행 2회(`r-20261127-dd62`, `r-20261127-6e13`)의 엣지 오류 0건(`experiments/runs/<run_id>/load.jsonl`, 재현: `experiments/tools/run_batch.sh evaluation/scenarios/S03-db-connection-pool-exhaustion-8conn.toml`) → 증상 없는 경계 조건. 오류 Event 0건 실행은 `runs_without_events`로 표시, 반복 판정 분모 미포함
 
 ## 5. 평가 데이터 확대 (P1-07)
@@ -123,6 +125,7 @@ stateDiagram-v2
 | 반복 실행 | `experiments/tools/run_batch.sh -n <반복> -l <기록> <시나리오>...`: 반복 회차 바깥·파일 목록 안쪽 순서, 기본 `PHASE_SECONDS=20 RPS=1` |
 | 실행 기록 | 기록 파일 첫 줄 시작 시각, 실행마다 run_id·종료 코드·주입 해제 독립 확인(`/admin/faults`, `/admin/faults/db-connection-hold`의 `active: false`), 끝 줄 종료 시각 |
 | 중단 조건 | 종료 코드 2·3·130, 실행 후 주입 잔존. 종료 코드 1(실행 실패, 정리 경로 수행)은 기록 후 계속 |
+| 실행 간 대기 | 조건 기반: 최소 `COOLDOWN_SECONDS`(기본 10초) 뒤 agent-orchestrator 게이지 `aiops_agent_runs_outcome_unknown` = 0까지 5초 간격 조회, 상한 `COOLDOWN_MAX_SECONDS`(기본 300초). 게이지 조회 불가(지표 부재·응답 실패) 시 실행 종료부터 고정 160초(결과 미확인 Run 정리 2분 + 주기 30초 이상). 기록 열 `cooldown_seconds`(실제 대기 초), `cooldown_result`(`drained`·`timeout(outcome_unknown=N)`·`fallback`·`last`·`stopped`·`interrupted`). 근거: 결과 미확인 Run 정리 2분 + 30초 > 기존 고정 대기 10~20초의 다음 실행 잔류 (#93) |
 | 무효 실행 | 삭제 금지. 정답 파일 `status`·`cleanup_verified` 기준 평가기 자동 제외, 실행 목록에 사유 표시. 정상 완료였으나 조건 오염이 사후 확인된 실행은 `evaluation/invalidated-runs.toml`(git 추적)에 사유와 함께 등록 → 평가기 기본 제외 (`--invalidated-runs`로 경로 변경) |
 
 ```mermaid
@@ -136,7 +139,8 @@ sequenceDiagram
         R->>T: 부하 + 주입·해제 (TTL)
         R-->>B: run_id, 종료 코드
         B->>T: 주입 비활성 독립 확인
-        B->>B: 기록 1줄, 대기(COOLDOWN_SECONDS)
+        B->>T: 결과 미확인 Run 게이지 조회 (최소 대기 후, 0까지·상한)
+        B->>B: 기록 1줄(실제 대기 초 포함)
     end
 ```
 

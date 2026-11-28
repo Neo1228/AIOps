@@ -38,6 +38,10 @@ def parse_run_truth(document: dict[str, Any]) -> RunTruth:
         remove_started_at=_phase_started_at(document, "remove", started_at),
         status=str(document.get("status")),
         cleanup_verified=document.get("cleanup_verified") is True,
+        preconditions=tuple(
+            InjectionCondition(str(item["mechanism"]), dict(item.get("params", {})))
+            for item in document.get("preconditions", [])
+        ),
     )
 
 

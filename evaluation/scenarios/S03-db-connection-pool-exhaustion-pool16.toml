@@ -1,0 +1,31 @@
+# S03 DB 커넥션 풀 고갈 변형: 풀 최대 16개 + 점유 16개 (기본 풀 10개·점유 10개, S03-db-connection-pool-exhaustion.toml). 풀 크기만 다른 전체 고갈 조건
+# 사전 조건: baseline 전 SSM 파라미터 변경 → usage-service hikaricp_connections_max=16 확인, 실행 종료 후 원래 값 복원 (evaluation/scenarios/README.md)
+# 학습·평가 분리: docs/guides/evaluation.md §4 (변형·조건 단위, 평가 조건)
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S03-db-connection-pool-exhaustion-pool16.toml
+id = "S03"
+title = "usage-service DB 커넥션 풀 고갈 (풀 16개 변형)"
+
+[expected_root_cause]
+service = "usage-service"
+description = "DB 커넥션 점유로 Hikari 풀 고갈, 쿼터 예약 대기·timeout이 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+[[preconditions]]
+mechanism = "ssm.parameter"
+params = { name = "/aiops/target/usage-service/db-max-pool-size", value = "16" }
+
+[[injections]]
+mechanism = "db.connection-hold"
+params = { connections = 16 }

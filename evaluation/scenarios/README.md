@@ -11,13 +11,14 @@
 
 ## 파라미터 변형 (P1-07)
 
-파일 이름: `<시나리오 ID>-<기본 설명>-<변형 표시>.toml`. 메커니즘·기대 원인은 기본 파일과 동일, 파라미터만 차이. 학습·평가 분리: 기본 파일 = 학습, 변형 파일 = 평가 ([`docs/guides/evaluation.md`](../../docs/guides/evaluation.md) §4).
+파일 이름: `<시나리오 ID>-<기본 설명>-<변형 표시>.toml`. 메커니즘·기대 원인은 기본 파일과 동일, 파라미터·사전 조건만 차이. 학습·평가 분리: 기본 파일 = 학습, 변형 파일 = 평가 ([`docs/guides/evaluation.md`](../../docs/guides/evaluation.md) §4).
 
 | 파일 | 기본 대비 변경 |
 | --- | --- |
 | `S01-invalid-input-30pct.toml`, `S01-invalid-input-70pct.toml` | 무효 입력 비율 0.5 → 0.3, 0.7 |
 | `S02-quota-exceeded-20pct.toml` | 소량 한도 워크스페이스 송신 비율 0.5 → 0.2 |
 | `S03-db-connection-pool-exhaustion-8conn.toml` | 점유 커넥션 10 → 8 (풀 최대 10) |
+| `S03-db-connection-pool-exhaustion-pool6.toml`, `S03-db-connection-pool-exhaustion-pool16.toml` | 사전 조건으로 풀 최대 10 → 6, 16, 점유 커넥션 = 풀 크기(전체 고갈 유지) |
 | `S06-provider-latency-12s.toml`, `S06-provider-latency-20s.toml` | 지연 15초 → 12초, 20초 (read timeout 10초 초과 유지) |
 
 반복 실행: `experiments/tools/run_batch.sh -n <반복> -l <기록 파일> <시나리오 파일>...` (기본 `PHASE_SECONDS=20 RPS=1`)
@@ -38,6 +39,7 @@
 | `[load]` `rps`, `seed`, `invalid_ratio`, `window_seconds` | `rps`, `seed` 필수 | 고정 RPS, 메시지 선택 시드, 기본 무효 입력 비율(기본 0), 관측 구간 길이(기본 10초, 단계와 무관한 고정 주기) |
 | `[phases]` `baseline`, `inject`, `hold`, `remove`, `recover` | 필수 | 단계별 길이(초). 순서 고정, 5개 전부 필요 |
 | `[[injections]]` `mechanism`, `params` | 1개 이상 | 주입 메커니즘과 파라미터 |
+| `[[preconditions]]` `mechanism`, `params` | 선택 | 사전 조건: baseline 전 적용·반영 확인, 실행 종료 후 원래 값 복원. 평가 조건 키에 포함 |
 
 ## 메커니즘과 파라미터
 
@@ -52,6 +54,18 @@
 
 - 주입 TTL: `inject` + `hold` 길이 + `ttl_margin_seconds`. 관리 API 상한(llm-provider·usage-service 공통) 1800초 초과 시 실행 거부
 - 메커니즘 이름 기준: `docs/architecture/target-system.md` §7. 대상 시스템에 넘기는 값은 메커니즘 파라미터와 TTL 한정 (AGENTS.md R4)
+
+## 사전 조건과 파라미터
+
+| 메커니즘 | `params` | 실행기 동작 |
+| --- | --- | --- |
+| `ssm.parameter` | `name`(반영 확인 지표가 정의된 SSM 파라미터), `value`(문자열 정수) | SSM `PutParameter`(Overwrite), 원래 값 기록·복원. `/aiops/target/usage-service/db-max-pool-size`: 값 1~50, usage-service `hikaricp_connections_max` = 값 확인(최대 30초), `db.connection-hold` 점유 수 ≤ 값 |
+
+```toml
+[[preconditions]]
+mechanism = "ssm.parameter"
+params = { name = "/aiops/target/usage-service/db-max-pool-size", value = "6" }
+```
 
 ## 예
 

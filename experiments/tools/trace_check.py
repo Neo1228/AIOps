@@ -4,6 +4,7 @@
 
 사용 예:
     python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --list
+    python3 experiments/tools/trace_check.py experiments/runs/<run_id>/traces.jsonl.gz --list
     python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-id <32자 hex>
     python3 experiments/tools/trace_check.py traces.jsonl --attr gen_ai.conversation.id=<id> --follow-links
     python3 experiments/tools/trace_check.py traces.jsonl --latest-root "POST /v1/conversations/{conversation_id}/messages"
@@ -14,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 from collections import defaultdict
@@ -88,7 +90,8 @@ def _kind(raw: object) -> str:
 def read_spans(paths: Iterable[Path]) -> Iterator[Span]:
     """jsonl 파일들의 span 전부. 해석 불가 줄은 표준 오류로 알리고 건너뜀."""
     for path in paths:
-        with path.open(encoding="utf-8") as lines:
+        opener = gzip.open if path.suffix == ".gz" else open  # 실행별 traces.jsonl.gz (ADR-0014)
+        with opener(path, "rt", encoding="utf-8") as lines:
             for number, line in enumerate(lines, 1):
                 if not line.strip():
                     continue
@@ -244,7 +247,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("files", nargs="+", type=Path, help="traces.jsonl 경로 (회전 파일 여러 개 가능)")
+    parser.add_argument(
+        "files",
+        nargs="+",
+        type=Path,
+        help="traces.jsonl 또는 실행별 traces.jsonl.gz 경로 (회전 파일 여러 개 가능)",
+    )
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--list", action="store_true", help="trace별 요약 한 줄 (시작 시각 순)")
     target.add_argument("--trace-id", help="출력할 trace ID")

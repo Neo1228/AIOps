@@ -1,6 +1,7 @@
 """실행 구간 trace 근거 요약 (평가 영역 도구).
 
-OTel Collector file exporter 출력(`infra/otel/output/traces.jsonl`, OTLP JSON 한 줄 = 내보내기 1회)에서
+실행별 trace(`experiments/runs/<run_id>/traces.jsonl.gz`, ADR-0014) 우선, 없으면 OTel Collector file exporter
+전역 출력(`infra/otel/output/traces.jsonl`, 실행 구간 span만 스트리밍 선택)에서 (OTLP JSON 한 줄 = 내보내기 1회)
 실행의 특정 단계(정답 파일 기준 시간 구간)에 시작한 엣지 요청 trace를 골라,
 엣지 오류 응답 trace마다 가장 깊은 오류 span의 서비스·이름을 집계한다.
 정답 파일의 단계 시각을 사용하므로 평가 도구 전용 (AGENTS.md R4).
@@ -10,10 +11,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from aiops_experiments.artifact_files import open_text
+from aiops_experiments.run_traces import TRACE_FILE_NAME, TraceWindow, window_lines
 
 STATUS_CODE_ERROR = 2
 EDGE_SERVICE = "chat-api"
@@ -46,33 +51,37 @@ def _attribute_value(raw: dict[str, Any]) -> Any:
     return None
 
 
-def load_spans(path: Path) -> list[Span]:
+def _spans_of(export: dict[str, Any]) -> Iterator[Span]:
+    for resource_spans in export.get("resourceSpans", []):
+        resource = {a["key"]: _attribute_value(a) for a in resource_spans["resource"].get("attributes", [])}
+        service = str(resource.get("service.name", "unknown"))
+        for scope in resource_spans.get("scopeSpans", []):
+            for raw in scope.get("spans", []):
+                yield Span(
+                    trace_id=raw["traceId"],
+                    span_id=raw["spanId"],
+                    parent_id=raw.get("parentSpanId", ""),
+                    service=service,
+                    name=raw["name"],
+                    kind=int(raw.get("kind", 0)),
+                    start_ns=int(raw["startTimeUnixNano"]),
+                    end_ns=int(raw["endTimeUnixNano"]),
+                    error=raw.get("status", {}).get("code") == STATUS_CODE_ERROR,
+                    attributes={a["key"]: _attribute_value(a) for a in raw.get("attributes", [])},
+                )
+
+
+def load_spans(path: Path, window: TraceWindow | None = None) -> list[Span]:
+    """`.jsonl`·`.jsonl.gz` 모두 허용. `window` 지정 시 시작 시각이 구간 안인 span만(줄 단위 스트리밍)."""
     spans: list[Span] = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        export = json.loads(line)
-        for resource_spans in export.get("resourceSpans", []):
-            resource = {
-                a["key"]: _attribute_value(a) for a in resource_spans["resource"].get("attributes", [])
-            }
-            service = str(resource.get("service.name", "unknown"))
-            for scope in resource_spans.get("scopeSpans", []):
-                for raw in scope.get("spans", []):
-                    spans.append(
-                        Span(
-                            trace_id=raw["traceId"],
-                            span_id=raw["spanId"],
-                            parent_id=raw.get("parentSpanId", ""),
-                            service=service,
-                            name=raw["name"],
-                            kind=int(raw.get("kind", 0)),
-                            start_ns=int(raw["startTimeUnixNano"]),
-                            end_ns=int(raw["endTimeUnixNano"]),
-                            error=raw.get("status", {}).get("code") == STATUS_CODE_ERROR,
-                            attributes={a["key"]: _attribute_value(a) for a in raw.get("attributes", [])},
-                        )
-                    )
+    if window is not None:
+        for line, _ in window_lines([path], window):
+            spans.extend(_spans_of(json.loads(line)))
+        return spans
+    with open_text(path) as file:
+        for line in file:
+            if line.strip():
+                spans.extend(_spans_of(json.loads(line)))
     return spans
 
 
@@ -138,15 +147,31 @@ def summarize_phase_traces(spans: list[Span], phase: str, start_ns: int, end_ns:
     return PhaseTraceSummary(phase, edge_count, dict(status), dict(locations), examples)
 
 
-def summarize_run_traces(run_id: str, root: Path, traces_path: Path) -> list[PhaseTraceSummary]:
+@dataclass
+class RunTraceSummary:
+    source: str
+    phases: list[PhaseTraceSummary]
+
+
+def summarize_run_traces(run_id: str, root: Path, traces_path: Path | None = None) -> RunTraceSummary | None:
+    """실행별 `traces.jsonl.gz` 우선, 없으면 `traces_path`(전역 파일)의 실행 구간 span. 둘 다 없으면 None."""
     ground_truth = json.loads(
         (root / "evaluation/ground-truth" / f"{run_id}.json").read_text(encoding="utf-8")
     )
-    started_ns = int(datetime.fromisoformat(ground_truth["started_at"]).timestamp() * 1_000_000_000)
-    spans = load_spans(traces_path)
+    started_at = datetime.fromisoformat(ground_truth["started_at"])
+    run_traces = root / "experiments/runs" / run_id / TRACE_FILE_NAME
+    if run_traces.is_file():
+        source, spans = run_traces, load_spans(run_traces)
+    elif traces_path is not None:
+        ended_at = ground_truth.get("ended_at")
+        window = TraceWindow.for_run(started_at, datetime.fromisoformat(ended_at)) if ended_at else None
+        source, spans = traces_path, load_spans(traces_path, window)
+    else:
+        return None
+    started_ns = int(started_at.timestamp() * 1_000_000_000)
     summaries = []
     for phase in ground_truth["phases"]:
         start = started_ns + int(float(phase["start_offset_seconds"]) * 1_000_000_000)
         end = start + int(float(phase["duration_seconds"]) * 1_000_000_000)
         summaries.append(summarize_phase_traces(spans, phase["phase"], start, end))
-    return summaries
+    return RunTraceSummary(str(source), summaries)

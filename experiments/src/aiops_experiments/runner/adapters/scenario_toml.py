@@ -14,6 +14,7 @@ from aiops_experiments.runner.domain.scenario import (
     LoadProfile,
     Phase,
     PhaseName,
+    Precondition,
     Scenario,
     ScenarioError,
 )
@@ -55,4 +56,8 @@ def parse_scenario(document: dict[str, Any]) -> Scenario:
         ),
         expected_root_cause=ExpectedRootCause(str(cause["service"]), str(cause["description"])),
         ttl_margin_seconds=int(document.get("ttl_margin_seconds", DEFAULT_TTL_MARGIN_SECONDS)),
+        preconditions=tuple(
+            Precondition(str(item["mechanism"]), dict(item.get("params", {})))
+            for item in document.get("preconditions", [])
+        ),
     )

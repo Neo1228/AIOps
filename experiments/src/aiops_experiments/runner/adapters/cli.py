@@ -1,6 +1,6 @@
 """실험 1회 실행 (`make exp-run SCENARIO=...`).
 
-종료 코드: 0 완료, 1 실행 실패, 2 시나리오 거부, 3 주입 해제 미확인, 130 신호 중단.
+종료 코드: 0 완료, 1 실행 실패, 2 시나리오 거부·사전 조건 적용 실패, 3 주입 해제·사전 조건 복원 미확인, 130 신호 중단.
 """
 
 from __future__ import annotations
@@ -33,9 +33,17 @@ from aiops_experiments.runner.adapters.injectors import (
     uses_low_quota_workspace,
 )
 from aiops_experiments.runner.adapters.observation import (
+    PROMETHEUS_TARGETS,
     ComposeLogCollector,
     ManifestCollector,
     PrometheusSnapshotCollector,
+    RunTraceCollector,
+)
+from aiops_experiments.runner.adapters.preconditions import (
+    DEFAULT_SSM_ENDPOINT,
+    VERIFY_TIMEOUT_SECONDS,
+    build_preconditions,
+    check_preconditions,
 )
 from aiops_experiments.runner.adapters.scenario_toml import load_scenario
 from aiops_experiments.runner.application.experiment import (
@@ -67,6 +75,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--ground-truth-dir", type=Path, default=Path("evaluation/ground-truth"))
     parser.add_argument("--compose-file", type=Path, default=Path("infra/compose.yaml"))
     parser.add_argument("--no-container-logs", action="store_true", help="컨테이너 로그 수집 생략")
+    parser.add_argument(
+        "--traces-dir", type=Path, default=Path("infra/otel/output"), help="Collector trace 출력"
+    )
+    parser.add_argument("--no-traces", action="store_true", help="실행별 trace 추출 생략")
+    parser.add_argument("--ssm-endpoint-url", default=DEFAULT_SSM_ENDPOINT, help="사전 조건 SSM(Floci) 주소")
+    parser.add_argument(
+        "--precondition-timeout",
+        type=float,
+        default=VERIFY_TIMEOUT_SECONDS,
+        help="사전 조건 반영 확인 대기(초)",
+    )
     return parser.parse_args(argv)
 
 
@@ -87,6 +106,9 @@ def ground_truth_header(
                 "ttl_seconds": scenario.injection_ttl_seconds(),
             }
             for i in scenario.injections
+        ],
+        "preconditions": [
+            {"mechanism": p.mechanism, "params": dict(p.params)} for p in scenario.preconditions
         ],
         "load": vars(scenario.load),
         "phases": [
@@ -128,6 +150,7 @@ async def _run_experiment(
         httpx.AsyncClient(base_url=args.llm_provider_url, timeout=httpx.Timeout(5.0)) as provider,
         httpx.AsyncClient(base_url=args.usage_service_url, timeout=USAGE_ADMIN_TIMEOUT) as usage,
         httpx.AsyncClient(timeout=httpx.Timeout(5.0)) as metrics,
+        httpx.AsyncClient(base_url=args.ssm_endpoint_url, timeout=httpx.Timeout(5.0)) as ssm,
     ):
         low_quota = LOW_QUOTA_WORKSPACE_ID if uses_low_quota_workspace(scenario.injections) else None
         sender = await ChatApiMessageSender.prepare(
@@ -139,11 +162,26 @@ async def _run_experiment(
             collectors: list[ObservationCollector] = [PrometheusSnapshotCollector(metrics, run_dir)]
             if not args.no_container_logs:
                 collectors.append(ComposeLogCollector(args.compose_file, run_dir))
+            if not args.no_traces:
+                collectors.append(RunTraceCollector(args.traces_dir, run_dir))
             collectors.append(
                 ManifestCollector(run_dir, run_id, generator, scenario.load.seed, args.chat_api_url)
             )
             injectors = build_injectors(scenario.injections, mix, provider_admin=provider, usage_admin=usage)
-            runner = ExperimentRunner(scenario, generator, injectors, collectors, truth)
+            preconditions = build_preconditions(
+                scenario.preconditions,
+                scenario.injections,
+                ssm=ssm,
+                metrics=metrics,
+                metrics_urls={
+                    **PROMETHEUS_TARGETS,
+                    "usage-service": f"{args.usage_service_url}/actuator/prometheus",
+                },
+                verify_timeout_seconds=args.precondition_timeout,
+            )
+            runner = ExperimentRunner(
+                scenario, generator, injectors, collectors, truth, preconditions=preconditions
+            )
             return await runner.run()
 
 
@@ -152,6 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         scenario = load_scenario(args.scenario).with_overrides(args.phase_seconds, args.rps)
         check_mechanisms(scenario.injections)
+        check_preconditions(scenario.preconditions, scenario.injections)
     except (ScenarioError, MechanismUnavailableError, OSError) as exc:
         print(f"scenario rejected: {exc}", file=sys.stderr)
         return EXIT_SCENARIO_REJECTED
@@ -172,4 +211,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return EXIT_CLEANUP_UNVERIFIED
+    if not outcome.preconditions_restored:
+        print("precondition restore NOT verified; check SSM parameters and target metrics", file=sys.stderr)
+        return EXIT_CLEANUP_UNVERIFIED
+    if outcome.precondition_failed:
+        return EXIT_SCENARIO_REJECTED
     return EXIT_CODES[outcome.status]

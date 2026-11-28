@@ -21,6 +21,7 @@ POLICY_SCENARIO_IDS = frozenset({"S01", "S02"})
 # 부하 생성기 응답 대기 상한(30초, experiments 부하 생성기 DEFAULT_TIMEOUT_SECONDS): remove 직전 발사 요청의 오류 기록 상한
 DEFAULT_LABEL_GRACE_SECONDS = 30.0
 COMPLETED = "completed"
+PRECONDITION_KEY_PREFIX = "pre:"
 
 
 class GroundTruthError(ValueError):
@@ -29,8 +30,10 @@ class GroundTruthError(ValueError):
 
 @dataclass(frozen=True)
 class InjectionCondition:
+    """메커니즘·파라미터 조건. 주입과 사전 조건(실행 전 설정 변경) 공용."""
+
     mechanism: str
-    params: Mapping[str, float | int] = field(default_factory=dict)
+    params: Mapping[str, float | int | str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
@@ -40,7 +43,7 @@ class InjectionCondition:
         return f"{self.mechanism}:{params}"
 
 
-def _number(value: float | int) -> str:
+def _number(value: float | int | str) -> str:
     return f"{value:g}" if isinstance(value, float) else str(value)
 
 
@@ -57,6 +60,7 @@ class RunTruth:
     remove_started_at: datetime
     status: str
     cleanup_verified: bool
+    preconditions: tuple[InjectionCondition, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.inject_started_at <= self.remove_started_at:
@@ -72,8 +76,13 @@ class RunTruth:
         return POLICY if self.is_policy else self.scenario_id
 
     def condition_key(self) -> str:
-        """학습·평가 분리 단위: 시나리오 ID + 주입 메커니즘·파라미터 (단계 길이·RPS 무관)."""
-        return " ".join([self.scenario_id, *sorted(i.key() for i in self.injections)])
+        """학습·평가 분리 단위: 시나리오 ID + 주입 메커니즘·파라미터 + 사전 조건(`pre:` 접두) (단계 길이·RPS 무관).
+
+        사전 조건 없는 실행의 키는 사전 조건 도입 전 형식과 동일.
+        """
+        injections = sorted(i.key() for i in self.injections)
+        preconditions = sorted(f"{PRECONDITION_KEY_PREFIX}{p.key()}" for p in self.preconditions)
+        return " ".join([self.scenario_id, *injections, *preconditions])
 
     def invalid_reason(self) -> str | None:
         if self.status != COMPLETED:

@@ -203,7 +203,7 @@ curl -s -X POST localhost:8081/v1/agent-runs -H 'Content-Type: application/json'
 
 - Collector 제외 span: `/actuator/*` HTTP 요청(헬스체크·scrape), `/admin/*`(장애 주입 Admin API)와 빈 SQL(커넥션 검증) span. 제외 건수는 Collector 자체 지표로 확인
 - 출력 디렉터리 쓰기 권한: Collector 컨테이너 사용자 uid 10001. Linux 호스트(바인드 마운트 소유자 유지)에서는 최초 1회 `chmod a+w infra/otel/output`. macOS(colima virtiofs, Docker Desktop)는 불필요
-- 실행별 보관: `infra/otel/output/traces.jsonl`은 누적 파일. 실험 run은 해당 구간 trace를 `experiments/runs/<run_id>/`로 복사
+- 실행별 보관: `infra/otel/output/traces.jsonl`은 누적·회전 파일(256 MB × (1 + 백업 3)). 실험 실행기가 실행 종료 시 실행 구간 span만 `experiments/runs/<run_id>/traces.jsonl.gz`로 추출 (ADR-0014). 기존 실행 보충: `experiments/tools/extract_run_traces.py`
 
 ## 확인 명령
 
