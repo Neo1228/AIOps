@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary intel
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval intel
 
 ##@ 종합
 
@@ -221,6 +221,11 @@ exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<
 exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복 시간, 원인 span 집계: 실행별 traces.jsonl.gz 우선, 없으면 TRACES=infra/otel/output/traces.jsonl). RUNS="r-… r-…"
 	@test -n "$(RUNS)" || { echo "RUNS 필요: make exp-summary RUNS=\"r-YYYYMMDD-xxxx …\"" >&2; exit 2; }
 	$(EXP).analysis $(RUNS) $(if $(TRACES),--traces $(TRACES))
+
+eval: ## 평가기 실행(판정 JSONL vs 정답). JUDGMENTS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+	@test -n "$(JUDGMENTS)" || { echo "JUDGMENTS 필요: make eval JUDGMENTS=/tmp/judgments-a2.jsonl SPLIT=eval" >&2; exit 2; }
+	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
+	uv run --project evaluation --locked python -m aiops_evaluation --judgments $(JUDGMENTS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
 ##@ Incident Intelligence (선행: make up. make check 제외)
 

@@ -92,7 +92,7 @@ stateDiagram-v2
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
 | `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인·실행 간 실제 대기 기록. 형식: `docs/guides/evaluation.md` §5 |
-| `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계, 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계. trace 입력: 실행별 `traces.jsonl.gz` 우선, 없으면 `TRACES` 전역 파일의 실행 구간 span (평가 도구, 정답 파일 사용) |
+| `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계, 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계. trace 입력: 실행별 `traces.jsonl.gz` 우선, 없으면 `TRACES` 전역 파일의 실행 구간 span (평가 도구, 정답 파일 사용. `--ground-truth-dir`·`--invalidated-runs`로 경로 변경, 사후 무효 실행은 회복 통계 제외) |
 | `uv run --project experiments --locked python experiments/tools/extract_run_traces.py [run_id ...]` | 기존 실행의 `traces.jsonl.gz` 보충 추출(추가 전용, 이미 있으면 건너뜀). Collector 파일 범위 밖 실행은 `uncovered` |
 
 회복 시간 기준: 해제(remove) 시작부터 연속 5건이 성공이고 지연 ≤ baseline p95 × 1.5가 되는 첫 요청까지의 시간. 끝까지 미충족이면 미회복.
