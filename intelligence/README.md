@@ -52,7 +52,7 @@ make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·r
 | 조건 | 판정 | Incident |
 | --- | --- | --- |
 | 정책 거절 | IGNORED | 미생성 |
-| a7: 원인 후보 부재 (Event 근거 NONE·미수집) | DEFERRED (판단 보류) | 미생성 |
+| a7: 원인 후보 부재 (Event 근거 NONE·미수집) 또는 Incident 단위 근거 충돌(CONFLICT) | DEFERRED (판단 보류) | 미생성 |
 | a4: 같은 run의 a2 지문 묶음 첫 Event, 과거 Incident 문서 점수 1순위 ≥ 임계값 | REPEAT (연결 대상 = 1순위) | 새 Incident |
 | 같은 run의 진행 중 Incident와 같은 지문 | ATTACHED | 기존 Incident |
 | 종료된 과거 Incident와 같은 지문 | REPEAT | 새 Incident + `repeat_of` |
@@ -63,7 +63,7 @@ make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·r
 
 ## 원인 후보 근거 (Phase 2, a7)
 
-a7 지문 = a2 지문 + `root_cause=<서비스> <연산> <오류 유형>` (후보 없음: `root_cause=none` → DEFERRED). 원본: 실행 디렉터리의 `traces.jsonl.gz`(OTLP JSON), `metrics/snapshots.jsonl` + `metrics/*.prom(.gz)`. 서비스·시나리오 이름 하드코딩 없는 일반 규칙 (R4).
+a7 지문 = a2 지문 + `root_cause=<서비스> <연산> <오류 유형>` (후보 없음: `root_cause=none` → DEFERRED). 지문의 후보 = Event 근거 후보를 실행(Incident 경계) 전체 근거로 다시 고른 Incident 단위 후보(규칙 판 `a7-v2`, 아래 표 마지막 2행). 원본: 실행 디렉터리의 `traces.jsonl.gz`(OTLP JSON), `metrics/snapshots.jsonl` + `metrics/*.prom(.gz)`. 서비스·시나리오 이름 하드코딩 없는 일반 규칙 (R4).
 
 | 단계 | 규칙 | 상수 |
 | --- | --- | --- |
@@ -74,9 +74,13 @@ a7 지문 = a2 지문 + `root_cause=<서비스> <연산> <오류 유형>` (후�
 | 지표 신호 | 연속 스냅샷 구간별 POOL_SATURATION(Hikari timeout 증가·대기 > 0) > CLIENT_TIMEOUT(`error_type`에 timeout) > SERVER_ERROR(5xx, `/actuator` 제외) > LATENCY_SHIFT(p95 ≥ max(기준 × 2, 기준 + 0.5 s)) | 기준 = 첫 구간, 지연 비교 최소 요청 3건 |
 | 지표 연결 | Event 시각이 속한 구간 + 다음 구간 (완료 시 기록되는 timeout counter 지연) | — |
 | 근거 부재 사유 | `trace_file_absent`, `event_without_trace_id`, `edge_span_unmatched`, `edge_span_ambiguous`, `trace_not_found`, `no_metric_signal` | — |
+| Incident 단위 주 원인 (`a7-v2`) | 실행 안 후보를 서비스별 집계 → (근거 등급, 지지 내림차순, 시작 시각) 최소 서비스. 등급 0 trace 오류 > 1 지표 오류 신호 > 2 `latency`, 지지 = 고유 trace 수(지표는 Event 수), 시작 시각 = 해당 후보 첫 Event 시각 | — |
+| 2차 증상 처리 (`a7-v2`) | 주 원인 서비스 후보: 유지. 다른 서비스가 같은 등급·지지 비율 이상: CONFLICT(DEFERRED). 다른 서비스 후보가 주 원인 시작 이후 시작: SECONDARY_SYMPTOM(주 원인 후보로 대체). 더 이른 시작의 약한·적은 후보: INDEPENDENT(유지) | 충돌 지지 비율 0.5 (가정값) |
 
-- 저장: `event_evidence`(V0004, Event 1건당 1행: 후보, trace_id, 엣지 → 후보 span 경로, 지표 신호, 부재 사유, 수집 시간)
-- a7 처리 시간 = 판정 시간 + Event 근거 수집 시간(실행 원본 읽기 시간 균등 분배 포함)
+- 저장: `event_evidence`(V0004, Event 1건당 1행: 후보, trace_id, 엣지 → 후보 span 경로, 지표 신호, 부재 사유, 수집 시간). 판정 근거 요약 `judgment.evidence`에 Incident 단위 후보(`candidate`), Event 근거 후보(`event_candidate`), 처리 구분(`selection`), 규칙 판(`rule`, 기록 없음 = v1 Event 후보 그대로) 기록. 내보내기 `root_cause_candidate` = Incident 단위 후보(계약 스키마 변경 없음, 필드 설명만 갱신)
+- a7 처리 시간 = 판정 시간 + Event 근거 수집 시간(실행 원본 읽기 시간 균등 분배 포함) + 실행 단위 후보 선택 시간 균등 분배
+- 방식 이름 유지(`a7b` 미신설) 근거: 지문 구성(a2 + 원인 후보)과 근거 수집 동일, 후보 선택 규칙만 변경. 규칙 판을 판정마다 기록하고 v1 수치는 EXP-0008·커밋 `61945fd`로 재현 가능 → 방식 enum·DB 제약·계약 변경 없이 같은 데이터 전후 비교
+- Incident 단위 선택 근거와 학습 분리 전후 수치: EXP-0008 `## P2-06 설계` 절
 - 임계값 설계·사례 확인은 학습 분리(train) 실행만 사용, 평가 분리(eval)는 최종 측정에만 사용
 
 ## Incident 문서 전문 검색 (Phase 2, a4)

@@ -6,6 +6,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.incident_root_cause import CandidateSelection
 from incident_intelligence.evidence.domain.evidence import EventEvidence, EvidenceKind, RootCauseCandidate
 
 EVIDENCE_NOT_COLLECTED = "evidence_not_collected"
@@ -52,10 +53,17 @@ class EvidenceRef:
 
 @dataclass(frozen=True)
 class JudgmentEvidence:
-    """근거 사용 방식(a7)의 판정 근거 요약. candidate 없음 = 판단 보류 대상."""
+    """근거 사용 방식(a7)의 판정 근거 요약. candidate 없음 = 판단 보류 대상.
+
+    candidate = 판정(지문)에 쓴 Incident 단위 후보, event_candidate = Event 근거 자체의 후보,
+    selection = Incident 단위 처리 구분(`incident_root_cause`), rule = 원인 후보 규칙 판(없음 = v1, Event 후보 그대로).
+    """
 
     candidate: RootCauseCandidate | None
     ref: EvidenceRef
+    event_candidate: RootCauseCandidate | None = None
+    selection: CandidateSelection | None = None
+    rule: str | None = None
 
 
 @dataclass(frozen=True)

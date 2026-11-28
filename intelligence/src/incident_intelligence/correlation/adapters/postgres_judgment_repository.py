@@ -6,6 +6,7 @@ from psycopg.types.json import Jsonb
 
 from incident_intelligence.correlation.application.ports import JudgedEvent
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.incident_root_cause import CandidateSelection
 from incident_intelligence.correlation.domain.judgment import (
     Decision,
     EvidenceRef,
@@ -131,19 +132,23 @@ def judged_event_of_row(row: tuple[Any, ...]) -> JudgedEvent:
     )
 
 
+def _candidate_document(candidate: RootCauseCandidate | None) -> dict[str, str] | None:
+    if candidate is None:
+        return None
+    return {
+        "service": candidate.service,
+        "operation": candidate.operation,
+        "error_type": candidate.error_type,
+    }
+
+
 def evidence_document(evidence: JudgmentEvidence) -> dict[str, Any]:
-    candidate = evidence.candidate
     ref = evidence.ref
     return {
-        "candidate": (
-            {
-                "service": candidate.service,
-                "operation": candidate.operation,
-                "error_type": candidate.error_type,
-            }
-            if candidate
-            else None
-        ),
+        "candidate": _candidate_document(evidence.candidate),
+        "event_candidate": _candidate_document(evidence.event_candidate),
+        "selection": evidence.selection.value if evidence.selection else None,
+        "rule": evidence.rule,
         "ref": {
             "kind": ref.kind.value,
             "trace_id": ref.trace_id,
@@ -156,6 +161,8 @@ def evidence_document(evidence: JudgmentEvidence) -> dict[str, Any]:
 
 def evidence_of_document(document: dict[str, Any]) -> JudgmentEvidence:
     candidate = document.get("candidate")
+    event_candidate = document.get("event_candidate")
+    selection = document.get("selection")
     ref = document["ref"]
     return JudgmentEvidence(
         RootCauseCandidate(**candidate) if candidate else None,
@@ -166,4 +173,7 @@ def evidence_of_document(document: dict[str, Any]) -> JudgmentEvidence:
             metric_signals=tuple(ref.get("metric_signals") or ()),
             reason=ref.get("reason"),
         ),
+        event_candidate=RootCauseCandidate(**event_candidate) if event_candidate else None,
+        selection=CandidateSelection(selection) if selection else None,
+        rule=document.get("rule"),
     )

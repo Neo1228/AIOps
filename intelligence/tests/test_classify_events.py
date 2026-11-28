@@ -19,7 +19,8 @@ from incident_intelligence.correlation.application.classify_events import (
 )
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.incident import IncidentStatus
-from incident_intelligence.correlation.domain.judgment import Decision
+from incident_intelligence.correlation.domain.incident_root_cause import ROOT_CAUSE_RULE, CandidateSelection
+from incident_intelligence.correlation.domain.judgment import Decision, EvidenceRef, JudgmentEvidence
 from incident_intelligence.evidence.domain.evidence import (
     EventEvidence,
     EvidenceKind,
@@ -251,7 +252,12 @@ def test_fixture_runs_decisions_per_method():
     )
 
 
-def _evidence(event, candidate: RootCauseCandidate | None, processing_ms: float = 2.0) -> EventEvidence:
+def _evidence(
+    event,
+    candidate: RootCauseCandidate | None,
+    processing_ms: float = 2.0,
+    trace_id: str = "0971d5eace0748ccf10549bde9f74173",
+) -> EventEvidence:
     if candidate is None:
         return EventEvidence(
             event.event_id,
@@ -269,7 +275,7 @@ def _evidence(event, candidate: RootCauseCandidate | None, processing_ms: float 
         candidate,
         T0,
         processing_ms,
-        trace_id="0971d5eace0748ccf10549bde9f74173",
+        trace_id=trace_id,
         trace_link=TraceLink.EVENT_TRACE_ID,
         span_path=(SpanStep("aa00000000000001", "chat-api", "POST", 10.0, True),),
     )
@@ -279,26 +285,111 @@ PROVIDER = RootCauseCandidate("llm-provider", "POST /v1/chat/completions", "time
 POOL = RootCauseCandidate("usage-service", "POST /v1/quota-reservations", "http_500")
 
 
-def test_a7_separates_same_message_by_root_cause_and_repeats_only_same_cause():
+def _trace(n: int) -> str:
+    return f"{n:032x}"
+
+
+def test_a7_separates_same_message_by_root_cause_across_runs_and_repeats_only_same_cause():
     store = Store()
-    first_provider = make_event("r-1", "logs/a.log:1", "timeout")
-    first_pool = make_event("r-1", "logs/a.log:2", "timeout", observed_at=T0 + timedelta(seconds=1))
-    second_pool = make_event("r-2", "logs/a.log:1", "timeout")
-    store.add("r-1", 0, first_provider, first_pool)
-    store.add("r-2", 10, second_pool)
-    store.evidence.replace_run("r-1", [_evidence(first_provider, PROVIDER), _evidence(first_pool, POOL)])
-    store.evidence.replace_run("r-2", [_evidence(second_pool, POOL)])
+    provider = make_event("r-1", "logs/a.log:1", "timeout")
+    first_pool = make_event("r-2", "logs/a.log:1", "timeout")
+    second_pool = make_event("r-3", "logs/a.log:1", "timeout")
+    store.add("r-1", 0, provider)
+    store.add("r-2", 10, first_pool)
+    store.add("r-3", 20, second_pool)
+    store.evidence.replace_run("r-1", [_evidence(provider, PROVIDER)])
+    store.evidence.replace_run("r-2", [_evidence(first_pool, POOL)])
+    store.evidence.replace_run("r-3", [_evidence(second_pool, POOL)])
 
     store.classify().execute(FingerprintMethod.A2)
     report = store.classify().execute(FingerprintMethod.A7)
 
-    assert store.decisions(FingerprintMethod.A2) == [Decision.NEW, Decision.ATTACHED, Decision.REPEAT]
+    assert store.decisions(FingerprintMethod.A2) == [Decision.NEW, Decision.REPEAT, Decision.REPEAT]
     assert store.decisions(FingerprintMethod.A7) == [Decision.NEW, Decision.NEW, Decision.REPEAT]
     judged = store.judgments.list_judged_events(FingerprintMethod.A7)
     assert judged[0].fingerprint.endswith(" | root_cause=llm-provider POST /v1/chat/completions timeout")
     assert judged[2].repeat_of == judged[1].incident_id
     assert judged[2].evidence is not None and judged[2].evidence.candidate == POOL
     assert report.incidents == 3
+
+
+def test_a7_replaces_later_other_service_symptom_with_incident_root_cause():
+    store = Store()
+    past_provider = make_event("r-1", "logs/a.log:1", "timeout")
+    pools = [make_event("r-2", f"logs/a.log:{n}", "timeout", observed_at=at(0, n)) for n in range(1, 4)]
+    late_provider = make_event("r-2", "logs/a.log:9", "timeout", observed_at=at(0, 30))
+    store.add("r-1", 0, past_provider)
+    store.add("r-2", 10, *pools, late_provider)
+    store.evidence.replace_run("r-1", [_evidence(past_provider, PROVIDER)])
+    store.evidence.replace_run(
+        "r-2",
+        [_evidence(pool, POOL, trace_id=_trace(n)) for n, pool in enumerate(pools, start=1)]
+        + [_evidence(late_provider, PROVIDER, trace_id=_trace(9))],
+    )
+
+    store.classify().execute(FingerprintMethod.A7)
+
+    judged = _judged_by_event(store, FingerprintMethod.A7)
+    late = judged[late_provider.event_id]
+    assert (
+        late.decision is Decision.ATTACHED
+    )  # 과거 지연 Incident 연결(REPEAT) 대신 같은 실행 주 원인 Incident
+    assert late.incident_id == judged[pools[0].event_id].incident_id
+    assert late.fingerprint.endswith(" | root_cause=usage-service POST /v1/quota-reservations http_500")
+    assert late.evidence == JudgmentEvidence(
+        POOL,
+        EvidenceRef(EvidenceKind.TRACE, _trace(9), ("aa00000000000001",)),
+        event_candidate=PROVIDER,
+        selection=CandidateSelection.SECONDARY_SYMPTOM,
+        rule=ROOT_CAUSE_RULE,
+    )
+    assert judged[pools[0].event_id].evidence.selection is CandidateSelection.PRIMARY
+
+
+def test_a7_defers_other_service_candidate_with_comparable_support():
+    store = Store()
+    pools = [make_event("r-1", f"logs/a.log:{n}", "timeout", observed_at=at(0, n)) for n in (1, 2)]
+    providers = [make_event("r-1", f"logs/a.log:{n}", "timeout", observed_at=at(0, n)) for n in (3, 4)]
+    store.add("r-1", 0, *pools, *providers)
+    store.evidence.replace_run(
+        "r-1",
+        [_evidence(pool, POOL, trace_id=_trace(n)) for n, pool in enumerate(pools)]
+        + [_evidence(provider, PROVIDER, trace_id=_trace(n + 2)) for n, provider in enumerate(providers)],
+    )
+
+    report = store.classify().execute(FingerprintMethod.A7)
+
+    assert store.decisions(FingerprintMethod.A7) == [
+        Decision.NEW,
+        Decision.ATTACHED,
+        Decision.DEFERRED,
+        Decision.DEFERRED,
+    ]
+    deferred = _judged_by_event(store, FingerprintMethod.A7)[providers[0].event_id]
+    assert deferred.fingerprint.endswith(" | root_cause=none")
+    assert deferred.evidence.selection is CandidateSelection.CONFLICT
+    assert deferred.evidence.event_candidate == PROVIDER
+    assert report.incidents == 1
+
+
+def test_a7_keeps_earlier_weaker_candidate_of_other_service_as_independent():
+    store = Store()
+    job = RootCauseCandidate("agent-orchestrator", "CleanupJob.run", "latency")
+    residual = make_event("r-1", "logs/a.log:1", "outcome unresolved", observed_at=at(0, 0))
+    providers = [make_event("r-1", f"logs/a.log:{n}", "timeout", observed_at=at(0, n)) for n in (2, 3)]
+    store.add("r-1", 0, residual, *providers)
+    store.evidence.replace_run(
+        "r-1",
+        [_evidence(residual, job, trace_id=_trace(1))]
+        + [_evidence(provider, PROVIDER, trace_id=_trace(n)) for n, provider in enumerate(providers, 2)],
+    )
+
+    store.classify().execute(FingerprintMethod.A7)
+
+    judged = _judged_by_event(store, FingerprintMethod.A7)[residual.event_id]
+    assert judged.decision is Decision.NEW
+    assert judged.evidence.candidate == job
+    assert judged.evidence.selection is CandidateSelection.INDEPENDENT
 
 
 def test_a7_defers_event_without_root_cause_evidence_and_ignores_policy_rejection():
@@ -328,16 +419,19 @@ def test_a7_defers_event_without_root_cause_evidence_and_ignores_policy_rejectio
     assert report.incidents == 0
 
 
-def test_a7_processing_time_includes_evidence_collection_time():
+def test_a7_processing_time_includes_evidence_collection_and_incident_root_cause_selection_time():
     store = Store()
-    event = make_event("r-1", "logs/a.log:1", "timeout")
-    store.add("r-1", 0, event)
-    store.evidence.replace_run("r-1", [_evidence(event, PROVIDER, processing_ms=2.5)])
+    events = [make_event("r-1", f"logs/a.log:{n}", "timeout", observed_at=at(0, n)) for n in (1, 2)]
+    store.add("r-1", 0, *events)
+    store.evidence.replace_run("r-1", [_evidence(event, PROVIDER, processing_ms=2.5) for event in events])
 
     store.classify().execute(FingerprintMethod.A7)
 
-    (judged,) = store.judgments.list_judged_events(FingerprintMethod.A7)
-    assert judged.processing_ms == 1002.5
+    # 타이머 1틱 = 1 s: 판정 1틱 + Event 근거 2.5 ms + 실행 단위 후보 선택 1틱의 Event 2건 균등 분배
+    assert [judged.processing_ms for judged in store.judgments.list_judged_events(FingerprintMethod.A7)] == [
+        1502.5,
+        1502.5,
+    ]
 
 
 def test_a7_refuses_runs_without_collected_evidence():
