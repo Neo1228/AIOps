@@ -1,7 +1,8 @@
 """실행별 정답(evaluation/ground-truth/<run_id>.json)과 Event 정답 라벨.
 
 라벨 규칙 (docs/guides/evaluation.md §2):
-- 정답 구간 = inject 단계 시작 ~ remove 단계 시작 + 유예(진행 중 요청의 응답 지연 흡수)
+- 정답 구간 = inject 단계 시작 ~ remove 단계 시작 + 유예(진행 중 요청의 응답 지연 흡수).
+  유예 = 실행별 부하 생성기 응답 대기 상한(정답 파일 `load.client_timeout_seconds`)
 - 정답 구간 안 Event: 정책 거절 시나리오(S01·S02) → POLICY, 그 밖 → 원인 라벨(시나리오 ID)
 - 정답 구간 밖 Event: NOISE
 """
@@ -18,7 +19,8 @@ NOISE = "NOISE"
 NON_CAUSE_LABELS = frozenset({POLICY, NOISE})
 # PROJECT.md §4.3: S01 정상 입력 오류, S02 정상 비즈니스 정책 거절 → 장애 아님
 POLICY_SCENARIO_IDS = frozenset({"S01", "S02"})
-# 부하 생성기 응답 대기 상한(30초, experiments 부하 생성기 DEFAULT_TIMEOUT_SECONDS): remove 직전 발사 요청의 오류 기록 상한
+# 정답 파일에 부하 생성기 응답 대기 상한(`load.client_timeout_seconds`) 기록이 없는 실행(기록 도입 전)의 유예.
+# 기록 도입 전 실행의 응답 대기 상한: 전부 30초 (부하 생성기 최초 구현 이후 변경 없음)
 DEFAULT_LABEL_GRACE_SECONDS = 30.0
 COMPLETED = "completed"
 PRECONDITION_KEY_PREFIX = "pre:"
@@ -61,10 +63,14 @@ class RunTruth:
     status: str
     cleanup_verified: bool
     preconditions: tuple[InjectionCondition, ...] = ()
+    # remove 직전 발사 요청의 오류 기록 상한 = 그 실행의 부하 생성기 응답 대기 상한
+    label_grace_seconds: float = DEFAULT_LABEL_GRACE_SECONDS
 
     def __post_init__(self) -> None:
         if not self.inject_started_at <= self.remove_started_at:
             raise GroundTruthError(f"{self.run_id}: inject must start before remove")
+        if self.label_grace_seconds < 0:
+            raise GroundTruthError(f"{self.run_id}: label grace must be >= 0")
 
     @property
     def is_policy(self) -> bool:
@@ -91,8 +97,10 @@ class RunTruth:
             return "cleanup_verified=false"
         return None
 
-    def label_at(self, observed_at: datetime, grace_seconds: float = DEFAULT_LABEL_GRACE_SECONDS) -> str:
-        label_end = self.remove_started_at + timedelta(seconds=grace_seconds)
+    def label_at(self, observed_at: datetime, grace_seconds: float | None = None) -> str:
+        """grace_seconds: 실행별 유예(`label_grace_seconds`) 대신 쓸 값. None이면 실행별 유예."""
+        grace = self.label_grace_seconds if grace_seconds is None else grace_seconds
+        label_end = self.remove_started_at + timedelta(seconds=grace)
         if self.inject_started_at <= observed_at < label_end:
             return self.cause_label
         return NOISE

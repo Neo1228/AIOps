@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from aiops_experiments.loadgen.adapters.chat_api import DEFAULT_TIMEOUT_SECONDS
 from aiops_experiments.runner.adapters.cli import ground_truth_header
 from aiops_experiments.runner.adapters.injectors import check_mechanisms
 from aiops_experiments.runner.adapters.preconditions import DB_MAX_POOL_SIZE, check_preconditions
@@ -80,6 +81,7 @@ def test_ground_truth_header_serializes_scenario_plan(tmp_path: Path) -> None:
     json.dumps(header)
     assert [p["start_offset_seconds"] for p in header["phases"]] == [0, 20, 40, 60, 80]
     assert header["window_phases"]["w3"] == ["inject"] and len(header["window_phases"]) == 10
+    assert header["load"]["client_timeout_seconds"] == DEFAULT_TIMEOUT_SECONDS
 
 
 @pytest.mark.parametrize(("suffix", "pool_size"), [("pool6", 6), ("pool16", 16)])

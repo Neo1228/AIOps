@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/judgment-export.v1.schema.json",
+  "title": "JudgmentExport v1",
+  "description": "판정 내보내기 JSONL 1줄 = 오류 Event 1건의 판정 (Phase 1 공유 계약). 생산: intelligence(`export` 명령), 소비: evaluation(`--judgments`). 분석 시스템과 평가기의 유일한 연결점 (AGENTS.md R4, docs/guides/evaluation.md §1). 한 파일 = 방식(method) 1종. 필드 순서 = properties 순서",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "run_id",
+    "source",
+    "observed_at",
+    "service",
+    "error_code",
+    "category",
+    "method",
+    "fingerprint",
+    "incident_id",
+    "decision",
+    "repeat_of",
+    "processing_ms",
+    "llm_tokens"
+  ],
+  "properties": {
+    "event_id": {
+      "description": "오류 Event 식별자",
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {
+      "description": "실험 실행 ID (`experiments/runs/<run_id>/`, 정답 파일 이름)",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "원본 위치 `<실행 디렉터리 기준 파일>:<줄 번호>` (예: `load.jsonl:9`, `logs/chat-api.log:3`)",
+      "type": "string"
+    },
+    "observed_at": {
+      "description": "오류 관측 시각 (ISO-8601 UTC, 해석 규칙: contracts/fixtures/iso8601-timestamps.json)",
+      "type": "string",
+      "format": "date-time"
+    },
+    "service": {
+      "description": "오류 기록 서비스 이름",
+      "type": "string"
+    },
+    "error_code": {
+      "description": "오류 코드 (contracts/http/common.yaml). 미상 시 null",
+      "type": ["string", "null"]
+    },
+    "category": {
+      "description": "오류 분류 (contracts/http/common.yaml `ErrorCategory`). 미상 시 null. 평가기 채점 미사용",
+      "enum": ["POLICY_REJECTION", "SYSTEM_FAILURE", null]
+    },
+    "method": {
+      "description": "지문 방식 (docs/guides/evaluation.md, intelligence/README.md)",
+      "enum": ["a1", "a2", "a2-location"]
+    },
+    "fingerprint": {
+      "description": "정규화 지문",
+      "type": "string"
+    },
+    "incident_id": {
+      "description": "소속 Incident. IGNORED이면 null",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "decision": {
+      "description": "판정. 소비자는 모르는 값을 판단 보류로 집계 (Coverage 분모)",
+      "enum": ["NEW", "REPEAT", "ATTACHED", "IGNORED"]
+    },
+    "repeat_of": {
+      "description": "REPEAT 연결 대상 과거 Incident. 그 밖 판정은 null",
+      "type": ["string", "null"],
+      "format": "uuid"
+    },
+    "processing_ms": {
+      "description": "Event 1건 판정 처리 시간(밀리초)",
+      "type": "number",
+      "minimum": 0
+    },
+    "llm_tokens": {
+      "description": "판정에 쓴 LLM 토큰 수 (Phase 1 = 0)",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"decision": {"const": "REPEAT"}}},
+      "then": {"properties": {"repeat_of": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"decision": {"enum": ["NEW", "REPEAT", "ATTACHED"]}}},
+      "then": {"properties": {"incident_id": {"type": "string"}}}
+    }
+  ],
+  "examples": [
+    {
+      "event_id": "0b6c5f0e-3c1e-4a57-9d55-1f0c7d2a9e10",
+      "run_id": "r-20261127-ee5a",
+      "source": "logs/chat-api.log:412",
+      "observed_at": "2026-11-27T05:12:41.218000+00:00",
+      "service": "chat-api",
+      "error_code": "UPSTREAM_TIMEOUT",
+      "category": "SYSTEM_FAILURE",
+      "method": "a2",
+      "fingerprint": "UPSTREAM_TIMEOUT | http_response status=504",
+      "incident_id": "6f1d2c3b-8a9e-4b7c-9d0e-1a2b3c4d5e6f",
+      "decision": "REPEAT",
+      "repeat_of": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+      "processing_ms": 0.061,
+      "llm_tokens": 0
+    }
+  ]
+}

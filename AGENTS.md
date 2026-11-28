@@ -112,6 +112,7 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 | `make llm-up` / `make llm-down` / `make llm-status` | 호스트 Ollama 기동·종료·상태 확인 (LLM 호출이 필요한 실험 시에만) |
 | `make test-integration` | DB 통합 테스트 (선행 `make up`, `make check` 제외) |
 | `make exp-load` / `make exp-run` / `make exp-summary` | 부하 단독 실행 / 실험 1회 / 실행 결과 요약 (`docs/guides/experiments.md`) |
+| `make eval JUDGMENTS=… SPLIT=eval [OUT=…]` | 평가기 실행: 판정 JSONL과 정답 비교 (`docs/guides/evaluation.md`) |
 | `make intel ARGS="…"` | Incident Intelligence 분석 CLI 실행 |
 | `make hooks` | git 훅 경로(`.githooks`) 설정 |
 | `make git-identity` | 저장소 git 신원(Neo1228)과 훅 설정. clone 후 1회 |

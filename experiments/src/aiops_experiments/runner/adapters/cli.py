@@ -92,7 +92,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def ground_truth_header(
     scenario: Scenario, scenario_path: Path, run_id: str, run_dir: Path
 ) -> dict[str, Any]:
-    """정답 파일 초기 내용: 시나리오, 주입 조건, 단계 계획 시각, 구간별 겹치는 단계."""
+    """정답 파일 초기 내용: 시나리오, 주입 조건, 부하(응답 대기 상한 포함), 단계 계획 시각, 구간별 겹치는 단계.
+
+    `load.client_timeout_seconds`: 부하 생성기 응답 대기 상한. 평가기 정답 구간 유예의 근거 (docs/guides/evaluation.md §2)
+    """
     return {
         "run_id": run_id,
         "scenario_id": scenario.scenario_id,
@@ -110,7 +113,7 @@ def ground_truth_header(
         "preconditions": [
             {"mechanism": p.mechanism, "params": dict(p.params)} for p in scenario.preconditions
         ],
-        "load": vars(scenario.load),
+        "load": {**vars(scenario.load), "client_timeout_seconds": DEFAULT_TIMEOUT_SECONDS},
         "phases": [
             {
                 "phase": phase.name.value,

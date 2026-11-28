@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | `src/aiops_experiments/loadgen/` | 고정 RPS·시드·시간 부하 생성기 (열린 루프) | P0-12 |
 | `src/aiops_experiments/runner/` | baseline → inject → hold → remove → recover 실행기 | P0-13 |
-| `src/aiops_experiments/analysis/` | 실행 결과 요약: 단계별 성공률·오류·지연, 회복 시간, 원인 span 집계 (`make exp-summary`) | P0-16, P0-17 |
-| `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`), 기존 실행 trace 보충 추출(`extract_run_traces.py`, ADR-0014) | P0-11, P1-07 |
+| `src/aiops_experiments/analysis/` | 실행 결과 요약: 단계별 성공률·오류·지연, 회복 시간, 원인 span 집계 (`make exp-summary`). 정답 파일을 읽는 평가 도구 | P0-16, P0-17 |
+| `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`: `analysis/traces.py` 파서 위의 얇은 CLI), 기존 실행 trace 보충 추출(`extract_run_traces.py`, ADR-0014) | P0-11, P1-07 |
 | `tests/` | pytest (`make test-py`) | — |
 | `benchmarks/` | llm-provider 기준 측정 스크립트 (ADR-0003) | P0-03 |
 | `runs/<run_id>/` | 관측 데이터(부하 결과, 로그, 지표 스냅숏 `.prom.gz`, 실행별 trace `traces.jsonl.gz`). git 제외 (ADR-0014) | — |
@@ -16,6 +16,13 @@
 - 기능(`loadgen`, `runner`)마다 `domain/`, `application/`, `adapters/` 계층 (design-conventions §2.3)
 - `run_id`: 시나리오를 드러내지 않는 무작위 ID (예: `r-20261127-7f3a`)
 - 정답(시나리오, 주입 시각·조건, 원인, 실행기 로그)은 `evaluation/ground-truth/<run_id>.json`에만 기록
+
+## analysis 위치 결정 (R4 예외)
+
+- `analysis/`는 정답 파일(`evaluation/ground-truth/`, `evaluation/invalidated-runs.toml`)을 읽는 평가 도구. `experiments/`에 두는 예외로 유지: 실행기와 같은 산출물 형식(`load.jsonl`, `traces.jsonl.gz`, `run_traces`·`artifact_files`)을 공유하고, 실험 직후 확인용(`make exp-summary`)
+- 예외 범위: 정답 읽기는 `analysis/`와 `tools/`로 한정. `intelligence/`는 사용·참조 금지 (AGENTS.md R4, `make lint-guardrails`). 채점·판정 지표는 `evaluation/`이 담당
+- 입력 경로: `--ground-truth-dir`(기본 `evaluation/ground-truth`), `--invalidated-runs`(기본 정답 디렉터리 상위의 `invalidated-runs.toml`). 무효 실행은 출력에 `INVALIDATED(사유)`로 표시하고 회복 통계(`recovery`)에서 제외, `excluded_invalidated`에 목록
+- 정의: 백분위수 = nearest-rank(평가기와 동일), p50 = 중앙값. 시각 해석 = `timestamps.py`(공통 규칙, 시간대 없는 값 = UTC)
 
 ## 명령
 

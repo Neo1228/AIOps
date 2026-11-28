@@ -18,7 +18,8 @@ UNKNOWN_AGENT_ID = "00000000-0000-4000-8000-0000000001ff"
 # 소량 한도 워크스페이스(쿼터 1,000 토큰 < assistant-plain 예약 2,000 토큰) → 메시지 송신 시 429 QUOTA_EXCEEDED.
 # 예약 거절은 사용량 미변경 → 실행 간 상태 누적 없음 (infra/README.md 워크스페이스 시드)
 LOW_QUOTA_WORKSPACE_ID = "00000000-0000-4000-8000-000000000002"
-# chat-api → agent-orchestrator read timeout(25초, infra/README.md SSM 표)보다 긴 값
+# chat-api → agent-orchestrator read timeout(25초, infra/README.md SSM 표)보다 긴 값.
+# 실행기가 정답 파일 `load.client_timeout_seconds`에 기록 → 평가기 정답 구간 유예 (docs/guides/evaluation.md §2)
 DEFAULT_TIMEOUT_SECONDS = 30.0
 DEFAULT_CONVERSATION_COUNT = 8
 # 연결 수 상한 없음: 연결 풀 대기가 열린 루프 발사를 막는 상황(coordinated omission) 방지

@@ -13,12 +13,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from aiops_evaluation.domain.ground_truth import (
-    DEFAULT_LABEL_GRACE_SECONDS,
-    NON_CAUSE_LABELS,
-    RunTruth,
-)
-from aiops_evaluation.domain.judgement import Judgement, JudgementError
+from aiops_evaluation.domain.ground_truth import NON_CAUSE_LABELS, RunTruth
+from aiops_evaluation.domain.judgment import Judgment, JudgmentError
 from aiops_evaluation.domain.metrics import (
     CoverageScore,
     FalseMergeScore,
@@ -53,7 +49,8 @@ class RunSummary:
 class EvaluationReport:
     method: str | None
     split: SplitSelection
-    label_grace_seconds: float
+    # 적용 유예(초): --grace-seconds 지정값, 생략 시 정답 실행의 실행별 유예(전부 같을 때 그 값, 상이·정답 0건이면 None)
+    label_grace_seconds: float | None
     scored_runs: tuple[RunSummary, ...]
     excluded_runs: Mapping[str, str]
     runs_without_events: tuple[str, ...]
@@ -71,32 +68,32 @@ class EvaluationReport:
 
 
 def evaluate(
-    judgements: Iterable[Judgement],
+    judgments: Iterable[Judgment],
     truths: Mapping[str, RunTruth],
     selection: SplitSelection = SplitSelection.ALL,
-    grace_seconds: float = DEFAULT_LABEL_GRACE_SECONDS,
+    grace_seconds: float | None = None,
     unusable_runs: Mapping[str, str] | None = None,
 ) -> EvaluationReport:
-    items = list(judgements)
-    methods = {judgement.method for judgement in items}
+    items = list(judgments)
+    methods = {judgment.method for judgment in items}
     if len(methods) > 1:
-        raise JudgementError(f"judgements mix methods {sorted(methods)}; evaluate one method at a time")
+        raise JudgmentError(f"judgments mix methods {sorted(methods)}; evaluate one method at a time")
 
     excluded: dict[str, str] = {}
     labelled: list[LabelledEvent] = []
-    for judgement in items:
-        truth = truths.get(judgement.run_id)
+    for judgment in items:
+        truth = truths.get(judgment.run_id)
         if truth is None:
-            excluded[judgement.run_id] = (unusable_runs or {}).get(judgement.run_id, NO_GROUND_TRUTH)
+            excluded[judgment.run_id] = (unusable_runs or {}).get(judgment.run_id, NO_GROUND_TRUTH)
             continue
         reason = truth.invalid_reason()
         if reason is not None:
-            excluded[judgement.run_id] = reason
+            excluded[judgment.run_id] = reason
             continue
         labelled.append(
             LabelledEvent(
-                judgement=judgement,
-                label=truth.label_at(judgement.observed_at, grace_seconds),
+                judgment=judgment,
+                label=truth.label_at(judgment.observed_at, grace_seconds),
                 split=split_of(truth.condition_key()),
                 run_started_at=truth.started_at,
             )
@@ -122,7 +119,7 @@ def evaluate(
         if event.label not in NON_CAUSE_LABELS:
             cause_run_starts[event.label].add(event.run_started_at)
 
-    events_per_run = Counter(event.judgement.run_id for event in scored_events)
+    events_per_run = Counter(event.judgment.run_id for event in scored_events)
     scored_runs = tuple(
         RunSummary(
             run_id=run_id,
@@ -133,7 +130,7 @@ def evaluate(
         )
         for run_id in sorted(events_per_run, key=lambda run_id: truths[run_id].started_at)
     )
-    present = {event.judgement.run_id for event in labelled}
+    present = {event.judgment.run_id for event in labelled}
     runs_without_events = tuple(
         sorted(
             run_id
@@ -152,7 +149,7 @@ def evaluate(
     return EvaluationReport(
         method=next(iter(methods), None),
         split=selection,
-        label_grace_seconds=grace_seconds,
+        label_grace_seconds=_applied_grace(truths, grace_seconds),
         scored_runs=scored_runs,
         excluded_runs=dict(sorted(excluded.items())),
         runs_without_events=runs_without_events,
@@ -170,3 +167,10 @@ def evaluate(
         llm_tokens=total_llm_tokens(scored_events),
         conditions={key: dict(counts) for key, counts in sorted(conditions.items())},
     )
+
+
+def _applied_grace(truths: Mapping[str, RunTruth], grace_seconds: float | None) -> float | None:
+    if grace_seconds is not None:
+        return grace_seconds
+    values = {truth.label_grace_seconds for truth in truths.values()}
+    return values.pop() if len(values) == 1 else None

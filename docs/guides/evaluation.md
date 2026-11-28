@@ -6,11 +6,12 @@ Incident Intelligence 판정 결과의 채점 기준 (ROADMAP P1-06, P1-07). 지
 
 | 구성 요소 | 위치 | 입력 | 출력 |
 | --- | --- | --- | --- |
-| 분석 시스템 | `intelligence/` | `experiments/runs/<run_id>/` 관측 데이터 | 판정 내보내기 JSONL (Phase 1 공유 계약) |
+| 분석 시스템 | `intelligence/` | `experiments/runs/<run_id>/` 관측 데이터 | 판정 내보내기 JSONL (Phase 1 공유 계약: `contracts/events/judgment-export.v1.schema.json`) |
 | 평가기 | `evaluation/` (uv 프로젝트 `aiops-evaluation`, 패키지 `aiops_evaluation`) | 판정 JSONL, `evaluation/ground-truth/<run_id>.json` | 평가 보고 JSON |
 
 - 의존 방향: 평가기 → 판정 JSONL 읽기 한정. 분석 시스템의 평가기·정답 참조 금지 (AGENTS.md R4, `make lint-guardrails`)
 - 평가기 외부 의존: 표준 라이브러리 한정. LLM 미사용 (AGENTS.md R5)
+- 계약 검사: 생산자(`intelligence/tests/test_judgment_export_contract.py`)와 소비자(`evaluation/tests/test_judgment_contract.py`)가 각각 스키마 파일 기준으로 시험. 시각 해석 규칙은 `contracts/fixtures/iso8601-timestamps.json` 공통 벡터
 
 ```mermaid
 flowchart LR
@@ -23,9 +24,13 @@ flowchart LR
 
 ```bash
 uv run --project evaluation python -m aiops_evaluation \
-  --judgements <판정.jsonl> --ground-truth-dir evaluation/ground-truth [--split train|eval|all] \
-  [--grace-seconds 30] [--out <보고.json>]
+  --judgments <판정.jsonl> --ground-truth-dir evaluation/ground-truth [--split train|eval|all] \
+  [--grace-seconds <초>] [--out <보고.json>]
+# 또는
+make eval JUDGMENTS=<판정.jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
 ```
+
+`--judgements`는 `--judgments`의 이전 철자 별칭 (사용 중단 예정, 사용 시 표준 오류에 안내).
 
 | 종료 코드 | 뜻 |
 | --- | --- |
@@ -43,7 +48,7 @@ uv run --project evaluation python -m aiops_evaluation \
 
 - 정답 구간: `inject` 단계 시작 ≤ `observed_at` < `remove` 단계 시작 + 유예
 - 단계 시각: 정답 파일 `events`의 `phase_started` 기록. 기록 부재 시 `started_at` + 계획 오프셋
-- 유예 기본값 30초: 부하 생성기 응답 대기 상한(30초). `remove` 직전 발사 요청의 오류 기록 시각 흡수. `--grace-seconds`로 변경
+- 유예 기본값 = 실행별 부하 생성기 응답 대기 상한: 정답 파일 `load.client_timeout_seconds`(실행기가 기록, 현재 30초). `remove` 직전 발사 요청의 오류 기록 시각 흡수. 기록 도입 전 실행은 30초(당시 상한과 같음). `--grace-seconds`로 전체 실행에 같은 값 강제
 - 원인 라벨 = 시나리오 ID: 같은 시나리오의 파라미터 변형(S06 12초·15초·20초)은 같은 근본 원인
 - 정책 거절 판정 근거: 시나리오 정의(PROJECT.md §4.3 S01 정상 입력 오류, S02 정상 비즈니스 정책 거절). 판정 JSONL의 `category` 미사용 (채점 대상 출력과 정답의 분리)
 
@@ -74,7 +79,7 @@ stateDiagram-v2
 | `false_merge.rate` | False Merge Rate (Incident 내) | 정답 라벨 2종 이상 Incident 수 / Incident 수 | null |
 | `issue_false_merge.rate` | False Merge Rate (반복 연결 묶음) | 원인 2종 이상 묶음 수 / Incident 2개 이상 묶음 수 | null |
 | `coverage.rate` | Coverage | 결정(NEW·REPEAT·ATTACHED·IGNORED) Event 수 / Event 수 | null |
-| `processing_time.p95_ms` | P95 처리 시간 | `processing_ms` 95번째 백분위수(nearest-rank: 오름차순 ceil(0.95 × n)번째) | null |
+| `processing_time.p95_ms` | P95 처리 시간 | `processing_ms` 95번째 백분위수(nearest-rank: 오름차순 ceil(0.95 × n)번째. `make exp-summary` 단계별 p95·회복 기준과 같은 정의) | null |
 | `llm_tokens` | 비용 | `llm_tokens` 합계 (Phase 1 기대값 0) | 0 |
 | `policy.policy_ignored_rate` | 정책 거절 구분 | `POLICY` Event 중 IGNORED 비율. 보조: POLICY 아닌 IGNORED 수, 원인 POLICY Incident 수 | null |
 

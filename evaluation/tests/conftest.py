@@ -59,7 +59,7 @@ def truth_document(
     }
 
 
-def judgement(
+def judgment(
     event_id: str,
     run_id: str,
     observed_at: datetime,
@@ -116,20 +116,20 @@ def dataset(tmp_path: Path) -> tuple[Path, Path]:
     for document in truths:
         (truth_dir / f"{document['run_id']}.json").write_text(json.dumps(document))
     records = [
-        judgement("a1", "r-a", in_window(a), "NEW", "iA", processing_ms=1),
-        judgement("a2", "r-a", in_window(a, 35), "ATTACHED", "iA", processing_ms=2),
-        judgement("a3", "r-a", in_window(a, 5), "ATTACHED", "iA", processing_ms=3),
-        judgement("b1", "r-b", in_window(b), "REPEAT", "iB", repeat_of="iA", processing_ms=4),
-        judgement("c1", "r-c", in_window(c), "REPEAT", "iC", repeat_of="iA", processing_ms=5),
-        judgement("c2", "r-c", in_window(c, 40), "UNDECIDED", None, processing_ms=6),
-        judgement("d1", "r-d", in_window(d), "REPEAT", "iD", repeat_of="iB", processing_ms=7),
-        judgement("e1", "r-e", in_window(e), "IGNORED", None, category="POLICY_REJECTION", processing_ms=8),
-        judgement(
+        judgment("a1", "r-a", in_window(a), "NEW", "iA", processing_ms=1),
+        judgment("a2", "r-a", in_window(a, 35), "ATTACHED", "iA", processing_ms=2),
+        judgment("a3", "r-a", in_window(a, 5), "ATTACHED", "iA", processing_ms=3),
+        judgment("b1", "r-b", in_window(b), "REPEAT", "iB", repeat_of="iA", processing_ms=4),
+        judgment("c1", "r-c", in_window(c), "REPEAT", "iC", repeat_of="iA", processing_ms=5),
+        judgment("c2", "r-c", in_window(c, 40), "UNDECIDED", None, processing_ms=6),
+        judgment("d1", "r-d", in_window(d), "REPEAT", "iD", repeat_of="iB", processing_ms=7),
+        judgment("e1", "r-e", in_window(e), "IGNORED", None, category="POLICY_REJECTION", processing_ms=8),
+        judgment(
             "e2", "r-e", in_window(e, 31), "IGNORED", None, category="POLICY_REJECTION", processing_ms=9
         ),
-        judgement("e3", "r-e", in_window(e, 32), "NEW", "iE", category="POLICY_REJECTION", processing_ms=10),
-        judgement("f1", "r-f", in_window(f), "NEW", "iF", processing_ms=100),
+        judgment("e3", "r-e", in_window(e, 32), "NEW", "iE", category="POLICY_REJECTION", processing_ms=10),
+        judgment("f1", "r-f", in_window(f), "NEW", "iF", processing_ms=100),
     ]
-    judgements = tmp_path / "judgements.jsonl"
-    judgements.write_text("".join(json.dumps(record) + "\n" for record in records))
-    return judgements, truth_dir
+    judgments = tmp_path / "judgments.jsonl"
+    judgments.write_text("".join(json.dumps(record) + "\n" for record in records))
+    return judgments, truth_dir

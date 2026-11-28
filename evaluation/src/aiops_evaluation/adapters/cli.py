@@ -1,6 +1,7 @@
-"""평가기 실행: `python -m aiops_evaluation --judgements <jsonl> --ground-truth-dir evaluation/ground-truth`.
+"""평가기 실행: `python -m aiops_evaluation --judgments <jsonl> --ground-truth-dir evaluation/ground-truth`.
 
 출력: 평가 보고 JSON (표준 출력, `--out` 지정 시 파일). 종료 코드: 0 완료, 2 입력 오류.
+`--judgements`: `--judgments`의 이전 철자 별칭 (사용 중단 예정, 표준 오류에 안내).
 """
 
 from __future__ import annotations
@@ -17,18 +18,26 @@ from aiops_evaluation.adapters.ground_truth_json import (
     read_ground_truth_dir,
     read_invalidated_runs,
 )
-from aiops_evaluation.adapters.judgements_jsonl import read_judgements
+from aiops_evaluation.adapters.judgments_jsonl import read_judgments
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
-from aiops_evaluation.domain.ground_truth import DEFAULT_LABEL_GRACE_SECONDS, GroundTruthError
-from aiops_evaluation.domain.judgement import JudgementError
+from aiops_evaluation.domain.ground_truth import GroundTruthError
+from aiops_evaluation.domain.judgment import JudgmentError
 from aiops_evaluation.domain.split import SplitSelection
 
 EXIT_INPUT_ERROR = 2
+DEPRECATED_JUDGMENTS_FLAG = "--judgements"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="aiops_evaluation", description="분석 결과와 정답 비교 지표")
-    parser.add_argument("--judgements", type=Path, required=True, help="분석 시스템 내보내기 JSONL")
+    parser.add_argument(
+        "--judgments",
+        DEPRECATED_JUDGMENTS_FLAG,
+        dest="judgments",
+        type=Path,
+        required=True,
+        help=f"분석 시스템 내보내기 JSONL ({DEPRECATED_JUDGMENTS_FLAG}: 이전 철자 별칭, 사용 중단 예정)",
+    )
     parser.add_argument("--ground-truth-dir", type=Path, default=Path("evaluation/ground-truth"))
     parser.add_argument(
         "--split", choices=[s.value for s in SplitSelection], default=SplitSelection.ALL.value
@@ -36,8 +45,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--grace-seconds",
         type=float,
-        default=DEFAULT_LABEL_GRACE_SECONDS,
-        help="정답 구간 유예: remove 단계 시작 이후 원인 라벨 유지 시간(초)",
+        default=None,
+        help="정답 구간 유예: remove 단계 시작 이후 원인 라벨 유지 시간(초). "
+        "생략 시 실행별 정답 파일의 부하 생성기 응답 대기 상한(load.client_timeout_seconds), 기록 없으면 30",
     )
     parser.add_argument("--out", type=Path, help="보고 JSON 저장 경로")
     parser.add_argument(
@@ -54,7 +64,13 @@ def report_to_dict(report: EvaluationReport) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if args.grace_seconds < 0:
+    raw_args = sys.argv[1:] if argv is None else argv
+    if any(
+        arg == DEPRECATED_JUDGMENTS_FLAG or arg.startswith(f"{DEPRECATED_JUDGMENTS_FLAG}=")
+        for arg in raw_args
+    ):
+        print(f"{DEPRECATED_JUDGMENTS_FLAG} is deprecated; use --judgments", file=sys.stderr)
+    if args.grace_seconds is not None and args.grace_seconds < 0:
         print("--grace-seconds must be >= 0", file=sys.stderr)
         return EXIT_INPUT_ERROR
     try:
@@ -63,13 +79,13 @@ def main(argv: list[str] | None = None) -> int:
             args.ground_truth_dir, read_invalidated_runs(invalidated_path)
         )
         report = evaluate(
-            read_judgements(args.judgements),
+            read_judgments(args.judgments),
             truths,
             SplitSelection(args.split),
             args.grace_seconds,
             unusable,
         )
-    except (OSError, JudgementError, GroundTruthError) as exc:
+    except (OSError, JudgmentError, GroundTruthError) as exc:
         print(f"input error: {exc}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     text = json.dumps(report_to_dict(report), ensure_ascii=False, indent=2)

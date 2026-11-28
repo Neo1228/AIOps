@@ -8,11 +8,13 @@
 | `ground-truth/<run_id>.json` | 실행별 정답: 시나리오, 주입 시각, 파라미터, 근본 원인, 실행기 로그 | 제외 |
 | `src/aiops_evaluation/`, `tests/` | 평가기(uv 프로젝트 `aiops-evaluation`): 판정 JSONL과 정답 비교 지표, 학습·평가 분리 | 포함 |
 
+`make eval JUDGMENTS=<판정.jsonl> SPLIT=all|train|eval [OUT=<보고.json>]`로도 실행. `--judgements`는 `--judgments`의 이전 철자 별칭(사용 중단 예정). 입력 계약: [`contracts/events/judgment-export.v1.schema.json`](../contracts/events/judgment-export.v1.schema.json).
+
 평가기 실행과 지표 정의: [`docs/guides/evaluation.md`](../docs/guides/evaluation.md).
 
 ```bash
 uv run --project evaluation python -m aiops_evaluation \
-  --judgements <판정.jsonl> --ground-truth-dir evaluation/ground-truth --split eval
+  --judgments <판정.jsonl> --ground-truth-dir evaluation/ground-truth --split eval
 ```
 
 ## 접근 규칙

@@ -28,6 +28,7 @@ from aiops_experiments.run_traces import (
     extract_run_traces,
     latest_end_ns,
 )
+from aiops_experiments.timestamps import parse_timestamp
 
 
 def run_times(run_dir: Path, ground_truth_dir: Path) -> tuple[datetime, datetime] | None:
@@ -36,9 +37,7 @@ def run_times(run_dir: Path, ground_truth_dir: Path) -> tuple[datetime, datetime
             continue
         document = json.loads(path.read_text(encoding="utf-8"))
         if document.get("started_at") and document.get("ended_at"):
-            return datetime.fromisoformat(document["started_at"]), datetime.fromisoformat(
-                document["ended_at"]
-            )
+            return parse_timestamp(document["started_at"]), parse_timestamp(document["ended_at"])
     return None
 
 
