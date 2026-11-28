@@ -341,4 +341,27 @@ stateDiagram-v2
 | 하위 HTTP 호출 | 서비스 구분 가능한 HTTP client span(`POST /v1/quota-reservations` 등)과 `http.client.request.duration`, 속성 `server.service.name` (원인 위치 추적 근거). 쿼터 예약 전용 도메인 span 미생성 |
 | SQS | span `send model-usage-events`, `process model-usage-events`. 지표 `messaging.client.sent.messages`, `messaging.process.duration` |
 | GenAI 지표 | `gen_ai.invoke_agent.duration`, `gen_ai.client.inference.duration`, `gen_ai.client.inference.operation.input_tokens`·`output_tokens`, `gen_ai.execute_tool.duration` |
-| usage-service DB 풀 | 문서·알림 이름 `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`. HikariCP 계측 이름(`hikaricp.connections.*`)은 대응표로 연결 |
+| usage-service DB 풀 | 문서·알림 이름 `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`. HikariCP 계측 이름(`hikaricp.connections.*`)은 대응표로 연결. 실행 중 풀 최대 크기: `hikaricp_connections_max{pool="usage-db"}` (SSM 변경 반영 확인 기준, §9) |
+| 결과 미확인 Run | agent-orchestrator 게이지 `aiops.agent.runs.outcome_unknown` (Prometheus `aiops_agent_runs_outcome_unknown`): 현재 `OUTCOME_UNKNOWN` 상태 Run 수, DB 기준. 수집 시 조회, 캐시 최대 5s. 조회 실패 시 NaN. 태그: 공통 `application`만. 대사로 실패 확정된 누적 수는 카운터 `aiops.agent.runs.unresolved` |
+| 로그 형식 | 전 서비스 JSON 한 줄. Java: Spring Boot `logstash` 형식(`@timestamp`, `@version`, `message`, `logger_name`, `thread_name`, `level`, `level_value`, `trace_id`, `trace_flags`, `span_id`, 사건 키, 예외 `stack_trace`). llm-provider: 같은 필드 이름(`structured_logging.py`, `python -m llm_provider`로 기동), uvicorn 시작·오류 로그 포함 |
+| llm-provider 접근 로그 | 요청 1건당 1줄, 로거 `llm_provider.access`, `event=http_request_completed`, `http.request.method`, `url.path`, `http.response.status_code`, `duration_ms`, 서버 span의 `trace_id`·`span_id`. 수준: 5xx 외 INFO, 502·503 WARN `UPSTREAM_UNAVAILABLE`, 504 WARN `UPSTREAM_TIMEOUT`, 그 밖 5xx ERROR `INTERNAL_ERROR`. 오류 코드 기준은 HTTP 상태(응답 본문 `error.code` 미사용, 주입 흔적 방지). 응답 시작 전 취소는 상태 499(INFO). 제외: `/health`, `/health/upstream`, `/admin/*` (trace 계측 제외 대상과 동일) |
+
+## 9. 실행 설정 (SSM Parameter Store)
+
+경로 규칙 `/aiops/target/<service>/<kebab-key>`, 초기값·생성: `infra/README.md`. 조회 실패·부재·해석 불가 시 애플리케이션 속성 값 사용(기동 시) 또는 현재 값 유지(실행 중).
+
+| 파라미터 | 사용 서비스 | 반영 시점 | 검증 |
+| --- | --- | --- | --- |
+| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | chat-api | 기동 시 1회 (변경 반영에 재기동 필요, ADR-0006·0008) | 단위 있는 양수 시간 |
+| `/aiops/target/agent-orchestrator/agent-run-timeout`, `usage-service-read-timeout`, `llm-gateway-read-timeout`, `tool-runtime-read-timeout` | agent-orchestrator | 기동 시 1회 | 단위 있는 양수 시간 |
+| `/aiops/target/llm-gateway/llm-provider-read-timeout` | llm-gateway | 기동 시 1회 | 단위 있는 양수 시간 |
+| `/aiops/target/usage-service/db-max-pool-size` | usage-service | 실행 중: 5s 주기 조회(`aiops.target.parameter-store.refresh-interval`), 값이 바뀌면 Hikari 풀(`usage-db`)에 즉시 반영 | 정수 1~50 |
+
+usage-service DB 풀 크기 반영 규칙:
+
+- 반영 경로: `HikariConfigMXBean.setMaximumPoolSize`·`setMinimumIdle`. `minimumIdle`: 기동 설정이 고정 크기 풀(미설정, HikariCP 기본)이면 새 최대 크기와 동일, 별도 값이면 `min(기동 값, 새 최대)`
+- 확대: 새 커넥션은 요청 시 새 상한까지 생성. 축소: 이미 열린 커넥션 즉시 종료 없음, 새 커넥션 생성만 새 상한 기준
+- 반영 로그: INFO `event=db_max_pool_size_applied` (`previous_db_max_pool_size`, `db_max_pool_size`, `db_min_idle`). 무효 값: WARN `event=ssm_parameter_value_ignored`, `error_code=INVALID_PARAMETER_VALUE`, 현재 값 유지 (같은 무효 값 반복 시 경고 1회)
+- 반영 확인 지표: `hikaricp_connections_max{pool="usage-db"}` (HikariCP 풀 통계 갱신 주기 1s). 변경 후 반영까지 대체로 조회 주기 5s + SSM 호출 상한 2s + 지표 갱신 1s 이내 (스케줄러 스레드 1개를 만료 정리 작업과 공유, 지연 가능)
+- 기동 직후 첫 조회 전(최대 5s)은 애플리케이션 속성 값(기본 10) 적용
+- 장애 주입 `db.connection-hold`의 점유 상한(`max_connections`)은 요청 시점의 현재 풀 최대 크기 기준
