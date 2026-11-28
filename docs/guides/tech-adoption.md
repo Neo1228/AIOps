@@ -84,11 +84,17 @@
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
-| L0 | Collector file exporter | 실행별 trace 파일 보관, 분석 Agent 입력 | trace 1건 조회 시간, 화면 조회 요구 |
+| L0 | Collector file exporter + 실행별 구간 추출(`experiments/runs/<run_id>/traces.jsonl.gz`, gzip) | 실행별 trace 파일 보관, 분석 Agent 입력 | trace 1건 조회 시간, 화면 조회 요구, 실행별 파일 적재 시간·메모리 (ADR-0014 재검토 수치) |
 | L1 | Jaeger | 실행 중 span 연결 확인 화면 | 지표·로그 연계 조회 요구, 보존량 |
 | L2 | Tempo | Grafana 기반 trace·지표·로그 연계 | — |
 
-현재: L0 (ADR-0005 accepted). L1 상향은 ADR-0005 상향 조건 측정 뒤 새 ADR.
+현재: L0 (ADR-0005 accepted, 실행별 추출 ADR-0014 accepted). L1 상향은 ADR-0005·ADR-0014 상향 조건 측정 뒤 새 ADR.
+
+| 재검토 조건 (ADR-0014) | 기준값 | 현재 측정값 |
+| --- | --- | --- |
+| Jaeger(L1) | 실행별 `traces.jsonl.gz` 1개 적재 10 s 초과 또는 최대 RSS 1 GB 초과, 여러 실행 trace 검색 스크립트 조회 60 s 초과, trace 1건 재구성 10분 이상 | 실행별 파일 최대 644,425 B, 적재 0.06 s |
+| zstd 압축 | `experiments/runs` 전체 5 GB 초과 또는 `requires-python` 3.14 이상(표준 라이브러리 `compression.zstd`) | 318 MB, `requires-python` 3.12 |
+| 추출 대기·Collector 회전 | 실행 1회 trace가 회전 상한 256 MB 근접 또는 `flush_observed: false` 비율 10% 초과 | 약 5.9 MB/실행, 실행 종료 시 추출 실측 미실시 |
 
 ### 로그
 

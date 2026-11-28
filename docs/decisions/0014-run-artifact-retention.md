@@ -24,18 +24,21 @@ supersedes:
 
 공유 계약(2026-11-28) 측정값과 이 ADR 작성 시 재측정값. 원시 데이터: 주 작업 사본 `experiments/runs/`, `infra/otel/output/traces.jsonl` (git 제외).
 
-| 항목 | 값 | 출처·재현 |
-| --- | --- | --- |
-| 실행 1회 지표 스냅숏 56파일 | 9,359,360 B. gzip -6 440,276 B(21.3배), zstd -3 111,080 B(84배) | 공유 계약 측정 |
-| 같은 항목 재측정 (`r-20261127-db00`, 56파일) | 9,309,896 B. 연결 gzip -6 434,474 B(21.4배), 파일별 gzip -6 합 450,628 B(20.7배, 이 ADR 저장 방식), 연결 zstd -3 106,988 B(87배) | `cd experiments/runs/r-20261127-db00/metrics && cat * \| wc -c && cat * \| gzip -6 \| wc -c && cat * \| zstd -3 -c \| wc -c && for f in *; do gzip -6 -c "$f" \| wc -c; done` |
-| 스냅숏 시계열 구성 (usage-service 1파일) | 845개 중 `http_server_request_duration_seconds_bucket` 690개(82%) | 공유 계약 측정 |
-| `experiments/runs` 전체 | 304 MB(실행 38개), 대부분 지표 스냅숏 | 공유 계약 측정, `du -sh experiments/runs` |
-| Prometheus TSDB (같은 기간, 7일 보관) | 13.7 MB | 공유 계약 측정 |
-| `infra/otel/output/traces.jsonl` | 178 MB, span 187,800개(재측정 187,912개), 실행 30회 ≈ 5.9 MB/실행 | 공유 계약 측정 |
-| 전역 trace 전체 적재 (`load_spans`) | 2.2 s, 최대 RSS 643 MB | 공유 계약 측정 |
-| 같은 항목 재측정 (venv Python 직접 실행) | 1.58 s, 최대 RSS 355,450,880 B | `/usr/bin/time -l experiments/.venv/bin/python -c "from pathlib import Path; from aiops_experiments.analysis.traces import load_spans; print(len(load_spans(Path('infra/otel/output/traces.jsonl'))))"` |
+| 항목 | 값 | 측정 방법 | 출처·재현 |
+| --- | --- | --- | --- |
+| 실행 1회 지표 스냅숏 56파일 | 9,359,360 B. gzip -6 440,276 B(21.3배), zstd -3 111,080 B(84배) | 부모 측정, 압축 명령 행 | 공유 계약 측정 |
+| 같은 항목 재측정 (`r-20261127-db00`, 56파일) | 9,309,896 B. 연결 gzip -6 434,474 B(21.4배), 파일별 gzip -6 합 450,628 B(20.7배, 이 ADR 저장 방식), 연결 zstd -3 106,988 B(87배) | 압축 명령 행, 바이트 계수 | `cd experiments/runs/r-20261127-db00/metrics && cat * \| wc -c && cat * \| gzip -6 \| wc -c && cat * \| zstd -3 -c \| wc -c && for f in *; do gzip -6 -c "$f" \| wc -c; done` |
+| 스냅숏 시계열 구성 (usage-service 1파일) | 845개 중 `http_server_request_duration_seconds_bucket` 690개(82%) | 부모 측정, 시계열 이름 계수 | 공유 계약 측정 |
+| `experiments/runs` 전체 | 304 MB(실행 38개), 대부분 지표 스냅숏 | 부모 측정, `du` | 공유 계약 측정, `du -sh experiments/runs` |
+| Prometheus TSDB (같은 기간, 7일 보관) | 13.7 MB | 부모 측정, `du` | 공유 계약 측정 |
+| `infra/otel/output/traces.jsonl` | 178 MB, span 187,800개(재측정 187,912개), 실행 30회 ≈ 5.9 MB/실행 | 부모 측정, 파일 크기·span 계수 | 공유 계약 측정 |
+| 전역 trace 전체 적재 (`load_spans`, 이 ADR 이전 구현) | 2.2 s, 최대 RSS 643 MB | 부모 측정: `/usr/bin/time -l uv run --project experiments python -c "…load_spans(…)"`. uv 기동·import 포함, 전체 프로세스 RSS. 이전 구현 = 파일 전체 `read_text()` + `splitlines()` | 공유 계약 측정 |
+| 같은 항목 재측정 (이전 구현, uv 경유) | 1.85 s, 최대 RSS 470,188,032 B (span 187,992개) | 부모와 같은 방식: `/usr/bin/time -l uv run --project experiments --locked python -c` + 커밋 `064ec2b`의 `analysis/traces.py` | `git show 064ec2b:experiments/src/aiops_experiments/analysis/traces.py > /tmp/old_traces.py` 후 같은 명령으로 적재 |
+| 전체 적재 (이 ADR 구현 = 줄 단위 읽기, uv 경유) | 1.75 s, 최대 RSS 385,712,128 B (span 187,992개) | `/usr/bin/time -l uv run --project experiments --locked python -c "…load_spans(Path('infra/otel/output/traces.jsonl'))…"`. uv 기동·import 포함 | 같은 명령 |
+| 전체 적재 (이 ADR 구현, venv Python 직접) | 1.58 s, 최대 RSS 355,450,880 B (span 187,912개) | `/usr/bin/time -l experiments/.venv/bin/python -c`. uv 기동 제외, Python 프로세스 RSS | `/usr/bin/time -l experiments/.venv/bin/python -c "from pathlib import Path; from aiops_experiments.analysis.traces import load_spans; print(len(load_spans(Path('infra/otel/output/traces.jsonl'))))"` |
 
-- 측정 조건 차이: 전체 적재 RSS 643 MB(공유 계약)와 355 MB(재측정)의 차이 원인 미확인. 두 값 모두 파일 크기의 2배 이상
+- 측정값 차이 분해 (같은 날 같은 기계 재측정 기준): uv 경유 vs venv 직접 약 +0.17 s·+30 MB(uv 기동·import), 이전 구현 vs 줄 단위 읽기 약 +0.10 s·+84 MB(파일 전체 문자열·줄 목록 동시 보유). 부모 측정 2.2 s·643 MB와 재측정 이전 구현 1.85 s·470 MB의 나머지 차이(약 0.35 s·173 MB) 원인 미확인(측정 시점의 기계 부하·파일 상태 차이 가정)
+- 모든 방식에서 전체 적재 RSS는 파일 크기의 2배 이상 → 실행별 파일·구간 스트리밍 선택의 근거
 
 ## 요구사항
 
