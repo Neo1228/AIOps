@@ -26,7 +26,10 @@ public class FaultInjectionConfiguration {
     /** 주입 제어 요청 경로 접두사. HTTP 관측(지표·span) 제외 대상. */
     static final String ADMIN_PATH_PREFIX = "/admin/";
 
-    /** 종료 시 대기 중 만료 작업 미실행·즉시 정지 (TTL 최대 30분 대기 방지). */
+    /**
+     * 주입 만료 전용 실행기. 앱 스케줄 작업은 {@code taskScheduler}(config 패키지)가 담당, 이 실행기 미공유 (DB 커넥션 대기 작업이 만료 반환을 지연하지
+     * 않도록). 종료 시 대기 중 만료 작업 미실행·즉시 정지 (TTL 최대 30분 대기 방지).
+     */
     @Bean(destroyMethod = "shutdownNow")
     ScheduledThreadPoolExecutor faultExpiryExecutor() {
         ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
