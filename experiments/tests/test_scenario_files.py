@@ -8,6 +8,7 @@ import pytest
 
 from aiops_experiments.runner.adapters.cli import ground_truth_header
 from aiops_experiments.runner.adapters.injectors import check_mechanisms
+from aiops_experiments.runner.adapters.preconditions import DB_MAX_POOL_SIZE, check_preconditions
 from aiops_experiments.runner.adapters.scenario_toml import load_scenario
 
 SCENARIO_DIR = Path(__file__).resolve().parents[2] / "evaluation" / "scenarios"
@@ -41,7 +42,10 @@ def test_scenario_file_parses_with_id_matching_file_name(path: Path) -> None:
 
 @pytest.mark.parametrize("path", SCENARIO_FILES, ids=lambda path: path.name)
 def test_runnable_scenarios_pass_mechanism_check(path: Path) -> None:
-    check_mechanisms(load_scenario(path).injections)
+    scenario = load_scenario(path)
+
+    check_mechanisms(scenario.injections)
+    check_preconditions(scenario.preconditions, scenario.injections)
 
 
 def test_variant_files_share_mechanism_with_base_and_differ_in_params() -> None:
@@ -76,3 +80,18 @@ def test_ground_truth_header_serializes_scenario_plan(tmp_path: Path) -> None:
     json.dumps(header)
     assert [p["start_offset_seconds"] for p in header["phases"]] == [0, 20, 40, 60, 80]
     assert header["window_phases"]["w3"] == ["inject"] and len(header["window_phases"]) == 10
+
+
+@pytest.mark.parametrize(("suffix", "pool_size"), [("pool6", 6), ("pool16", 16)])
+def test_pool_size_variants_set_pool_and_hold_whole_pool(suffix: str, pool_size: int) -> None:
+    scenario = load_scenario(SCENARIO_DIR / f"S03-db-connection-pool-exhaustion-{suffix}.toml")
+
+    (precondition,) = scenario.preconditions
+    (injection,) = scenario.injections
+    assert precondition.mechanism == "ssm.parameter"
+    assert precondition.params == {"name": DB_MAX_POOL_SIZE, "value": str(pool_size)}
+    assert injection.params == {"connections": pool_size}
+
+
+def test_base_files_have_no_preconditions() -> None:
+    assert all(not load_scenario(SCENARIO_DIR / name).preconditions for name in BASE_FILES.values())

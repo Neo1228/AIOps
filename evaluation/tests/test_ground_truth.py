@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from datetime import timedelta
 from pathlib import Path
 
@@ -8,8 +9,11 @@ import pytest
 from conftest import BASE, truth_document
 
 from aiops_evaluation.adapters.ground_truth_json import parse_run_truth, read_ground_truth_dir
-from aiops_evaluation.domain.ground_truth import NOISE, POLICY
-from aiops_evaluation.domain.split import Split, SplitSelection, split_of
+from aiops_evaluation.domain.ground_truth import NOISE, POLICY, InjectionCondition, RunTruth
+from aiops_evaluation.domain.split import CONDITION_SPLITS, Split, SplitSelection, split_of
+
+SCENARIO_DIR = Path(__file__).resolve().parents[1] / "scenarios"
+POOL_SIZE = "/aiops/target/usage-service/db-max-pool-size"
 
 
 def test_label_at_returns_cause_when_inside_window_or_grace() -> None:
@@ -77,3 +81,52 @@ def test_read_ground_truth_dir_marks_run_unusable_when_not_started(tmp_path: Pat
 
     assert list(truths) == ["r-1"]
     assert unusable == {"r-2": "status=failed (not started)"}
+
+
+def _with_pool_size(document: dict, value: str) -> dict:
+    return {
+        **document,
+        "preconditions": [{"mechanism": "ssm.parameter", "params": {"name": POOL_SIZE, "value": value}}],
+    }
+
+
+def test_condition_key_includes_preconditions_and_separates_pool_size_variants() -> None:
+    pool6 = parse_run_truth(_with_pool_size(truth_document("r-1", "S03", 6, BASE), "6"))
+    pool16 = parse_run_truth(_with_pool_size(truth_document("r-2", "S03", 16, BASE), "16"))
+    hold6_default_pool = parse_run_truth(truth_document("r-3", "S03", 6, BASE))
+
+    assert (
+        pool6.condition_key()
+        == f"S03 db.connection-hold:connections=6 pre:ssm.parameter:name={POOL_SIZE},value=6"
+    )
+    assert split_of(pool6.condition_key()) is Split.EVAL
+    assert split_of(pool16.condition_key()) is Split.EVAL
+    assert split_of(hold6_default_pool.condition_key()) is Split.UNASSIGNED
+    assert hold6_default_pool.condition_key() == "S03 db.connection-hold:connections=6"
+
+
+def _scenario_condition_key(path: Path) -> str:
+    document = tomllib.loads(path.read_text(encoding="utf-8"))
+    truth = RunTruth(
+        run_id="r-0",
+        scenario_id=document["id"],
+        root_cause_service=document["expected_root_cause"]["service"],
+        injections=tuple(
+            InjectionCondition(i["mechanism"], i.get("params", {})) for i in document["injections"]
+        ),
+        started_at=BASE,
+        inject_started_at=BASE,
+        remove_started_at=BASE,
+        status="completed",
+        cleanup_verified=True,
+        preconditions=tuple(
+            InjectionCondition(p["mechanism"], p.get("params", {})) for p in document.get("preconditions", [])
+        ),
+    )
+    return truth.condition_key()
+
+
+def test_every_scenario_file_condition_is_assigned_to_a_split() -> None:
+    keys = {path.name: _scenario_condition_key(path) for path in sorted(SCENARIO_DIR.glob("*.toml"))}
+
+    assert {name: key for name, key in keys.items() if key not in CONDITION_SPLITS} == {}

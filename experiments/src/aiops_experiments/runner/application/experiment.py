@@ -5,6 +5,8 @@
 - 부하 작업 실패 시 즉시 중단(단계 진행 중 부하 없는 관측 방지)
 - 주입 해제 보장: 주입 시도 시점부터 정리 대상 등록, `finally`에서 단계 진행 중단 후 미해제 주입 해제·확인.
   SIGINT·SIGTERM은 실행 작업 취소로 변환 → 같은 `finally` 경로. 강제 종료(SIGKILL)는 주입 TTL 만료로 해제 (R6)
+- 사전 조건: baseline 전 적용·반영 확인(실패 시 단계 진행 없이 중단), 관측 수집 종료 후 원래 값 복원·확인.
+  적용 시도 시점부터 복원 대상 등록. 복원을 관측 수집 뒤에 두는 이유: 복원 흔적(설정 변경 로그)의 관측 구간 혼입 방지
 """
 
 from __future__ import annotations
@@ -29,6 +31,10 @@ class InjectionError(RuntimeError):
     pass
 
 
+class PreconditionError(RuntimeError):
+    pass
+
+
 class Injector(Protocol):
     mechanism: str
 
@@ -42,6 +48,24 @@ class Injector(Protocol):
 
     async def verify_removed(self) -> Mapping[str, Any]:
         """해제 확인. 활성이면 InjectionError."""
+        ...
+
+
+class Precondition(Protocol):
+    mechanism: str
+
+    async def apply(self) -> Mapping[str, Any]:
+        """설정 변경. 반환값에 원래 값 포함(정답 기록). 실패 시 PreconditionError."""
+        ...
+
+    async def verify_applied(self) -> Mapping[str, Any]:
+        """대상 반영 확인. 미반영이면 PreconditionError."""
+        ...
+
+    async def restore(self) -> Mapping[str, Any]: ...
+
+    async def verify_restored(self) -> Mapping[str, Any]:
+        """원래 값 반영 확인. 미반영이면 PreconditionError."""
         ...
 
 
@@ -74,6 +98,8 @@ class ExperimentOutcome:
     ended_at: datetime
     cleanup_verified: bool
     error: str | None = None
+    precondition_failed: bool = False
+    preconditions_restored: bool = True
 
 
 class ExperimentRunner:
@@ -88,6 +114,7 @@ class ExperimentRunner:
         lead_seconds: float = 0.5,
         cleanup_attempts: int = 3,
         cleanup_retry_seconds: float = 1.0,
+        preconditions: Sequence[Precondition] = (),
     ) -> None:
         self._scenario = scenario
         self._load = load_generator
@@ -101,18 +128,21 @@ class ExperimentRunner:
         self._attempted: list[Injector] = []
         self._removed: set[int] = set()
         self._accepting_signals = True
+        self._preconditions = tuple(preconditions)
+        self._applied_preconditions: list[Precondition] = []
 
     async def run(self) -> ExperimentOutcome:
         task = asyncio.current_task()
         assert task is not None
         received: list[str] = []
         installed = self._install_signal_handlers(task, received)
-        status, error = ExperimentStatus.FAILED, None
-        start = self._clock.monotonic() + self._lead_seconds
+        status, error, precondition_failed = ExperimentStatus.FAILED, None, False
         started_at = self._clock.utc_now()
         load_task: asyncio.Task[None] | None = None
         timeline_task: asyncio.Task[None] | None = None
         try:
+            await self._apply_preconditions()
+            start = self._clock.monotonic() + self._lead_seconds
             await sleep_until(self._clock, start)
             started_at = self._clock.utc_now()
             self._truth.update(started_at=started_at.isoformat(timespec="milliseconds"))
@@ -126,6 +156,8 @@ class ExperimentRunner:
         except asyncio.CancelledError:
             task.uncancel()
             status, error = ExperimentStatus.CANCELLED, f"cancelled by {','.join(received) or 'caller'}"
+        except PreconditionError as exc:  # 단계 진행 전 중단, 복원은 finally
+            error, precondition_failed = f"{type(exc).__name__}: {exc}", True
         except Exception as exc:  # 실행 실패도 정리 경로 진입
             error = f"{type(exc).__name__}: {exc}"
         finally:
@@ -142,17 +174,68 @@ class ExperimentRunner:
                 await asyncio.gather(load_task, return_exceptions=True)
             ended_at = self._clock.utc_now()
             observation = await self._finalize_collectors(started_at, ended_at)
+            preconditions_restored = await self._restore_preconditions()
             self._remove_signal_handlers(installed)
             self._truth.update(
                 status=status.value,
                 error=error,
                 ended_at=ended_at.isoformat(timespec="milliseconds"),
                 cleanup_verified=cleanup_verified,
+                preconditions_restored=preconditions_restored,
                 load_payload_counts={w: dict(c) for w, c in self._load.payload_counts.items()},
                 load_record_count=self._load.record_count,
                 observation=observation,
             )
-        return ExperimentOutcome(status, started_at, ended_at, cleanup_verified, error)
+        return ExperimentOutcome(
+            status, started_at, ended_at, cleanup_verified, error, precondition_failed, preconditions_restored
+        )
+
+    async def _apply_preconditions(self) -> None:
+        records: list[dict[str, Any]] = []
+        for precondition in self._preconditions:
+            self._applied_preconditions.append(precondition)  # 요청 실패여도 변경 가능 → 복원 대상
+            applied = dict(await precondition.apply())
+            self._truth.record("precondition_applied", mechanism=precondition.mechanism, response=applied)
+            records.append({"mechanism": precondition.mechanism, **applied})
+            self._truth.update(preconditions_applied=records)  # 원래 값 포함, 복원 근거
+            state = await precondition.verify_applied()
+            self._truth.record("precondition_verified", mechanism=precondition.mechanism, state=state)
+
+    async def _restore_preconditions(self) -> bool:
+        restored = True
+        for precondition in reversed(self._applied_preconditions):
+            restored = await self._restore_with_retry(precondition) and restored
+        return restored
+
+    async def _restore_with_retry(self, precondition: Precondition) -> bool:
+        for attempt in range(1, self._cleanup_attempts + 1):
+            try:
+                response = await precondition.restore()
+                state = await precondition.verify_restored()
+            except Exception as exc:
+                self._truth.record(
+                    "precondition_restore_failed",
+                    mechanism=precondition.mechanism,
+                    attempt=attempt,
+                    error=repr(exc),
+                )
+                if attempt < self._cleanup_attempts:
+                    await asyncio.sleep(self._cleanup_retry_seconds)
+                continue
+            self._truth.record(
+                "precondition_restored",
+                mechanism=precondition.mechanism,
+                attempt=attempt,
+                response=response,
+                state=state,
+            )
+            return True
+        self._truth.record(
+            "precondition_restore_unverified",
+            mechanism=precondition.mechanism,
+            note="target keeps the precondition value; restore manually before the next run",
+        )
+        return False
 
     async def _run_timeline(self, start: float) -> None:
         schedule = self._load.schedule

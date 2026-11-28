@@ -1,6 +1,7 @@
 """시나리오 정의 (evaluation/scenarios/*.toml의 도메인 표현).
 
 단계 순서 고정: baseline → inject → hold → remove → recover (docs/guides/experiments.md).
+사전 조건(precondition): baseline 전 적용, 실행 종료 후 복원하는 대상 설정 (예: SSM 파라미터).
 관측 구간은 단계와 무관한 고정 길이(`load.window_seconds`). 단계↔구간 대응은 정답 파일 한정 기록 (AGENTS.md R4).
 """
 
@@ -56,6 +57,19 @@ class Injection:
 
 
 @dataclass(frozen=True)
+class Precondition:
+    """baseline 전 대상 설정 변경, 실행 종료 후 원래 값 복원. 장애 주입 아님: 평가 조건(분리 키)의 일부."""
+
+    mechanism: str
+    params: Mapping[str, str | float | int] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.mechanism:
+            raise ScenarioError("precondition mechanism required")
+        object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
+
+
+@dataclass(frozen=True)
 class LoadProfile:
     rps: float
     seed: int
@@ -86,6 +100,7 @@ class Scenario:
     load: LoadProfile
     expected_root_cause: ExpectedRootCause
     ttl_margin_seconds: int = DEFAULT_TTL_MARGIN_SECONDS
+    preconditions: tuple[Precondition, ...] = ()
 
     def __post_init__(self) -> None:
         if not SCENARIO_ID_PATTERN.match(self.scenario_id):
