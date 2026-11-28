@@ -60,6 +60,43 @@
 | Recall 기준선 이상 | a7 0.826 ≥ 0.813 충족 |
 | 판정 | **부분 충족 — Phase 2 미완료.** 후속: 2차 증상 배제(후보 여러 개·시간 선후), unseen 표본 확대 |
 
+## P2-06 설계: Incident 단위 원인 후보 (a7 규칙 판 `a7-v2`)
+
+- 대상: 위 해석의 잔존 오연결 직접 원인(후보 1개 규칙의 2차 증상 선택). 학습 분리 사례: S03 실행 6283 해제 뒤 `llm-provider POST /v1/chat/completions timeout` 62건(trace 9개, 주 원인 `usage-service` trace 42개), S06 실행 직전 잔류 결과 미확인 정리 작업 `agent-orchestrator …Lambda.run latency` 실행당 52~65건(trace 2~3개), 호출 측 지표 `agent-orchestrator chat timeout`
+- 규칙: 실행(Incident 경계) 안 후보를 서비스별 집계, (근거 등급, 고유 trace 지지, 시작 시각) 순 주 원인 서비스 선택. 다른 서비스 후보는 주 원인 뒤 시작이면 2차 증상(주 원인 후보로 대체), 같은 등급·지지 비율 0.5 이상이면 근거 충돌(DEFERRED), 더 이른 약한 후보는 독립 유지. 상세: `intelligence/README.md` 원인 후보 근거 표
+- 방식 이름: a7 유지, 판정 근거 `judgment.evidence.rule = "a7-v2"` 기록 (근거: `intelligence/README.md`)
+- 지표 시작 순서 단독 미채택: S06의 지표 신호는 호출 측 timeout counter(요청 완료 시 기록)라 원인 서비스보다 호출 측을 먼저 지목. 지표 후보는 trace 부재 Event의 등급 1 후보로만 참여
+
+학습 분리 30회(정답 조건 키 train, 무효 목록 제외)만 수집한 임시 스키마 결과. 평가 분리 실행 미수집이라 위 결과 표 train 행(전체 수집 기준)과 다른 값:
+
+| 규칙 | Precision | Recall | S03↔S06 연결 | False Merge (반복 묶음) | False Merge (Incident) | Coverage |
+| --- | --- | --- | --- | --- | --- | --- |
+| a2 (참고) | 0.760 | 0.690 | 24 | 0.529 (9/17) | 0.181 | 1.000 |
+| a7 v1 (EXP-0008) | 0.867 | 0.715 | 15 | 0.370 (10/27) | 0.121 | 0.981 |
+| 변형: 최다 지지만 (`majority`) | 0.967 | 0.779 | 0 | 0.115 (3/26) | 0.122 | 0.981 |
+| 변형: 최초 시작만 (`earliest`) | 0.946 | 0.663 | 2 | 0.133 (4/30) | 0.131 | 0.981 |
+| 변형: 근거 등급 미사용 (`no-tier`) | 0.967 | 0.775 | 0 | 0.080 (2/25) | 0.121 | 0.981 |
+| **a7 v2 (채택)** | **0.967** | 0.775 | **0** | **0.080 (2/25)** | 0.121 | 0.981 |
+
+- v1 → v2: 반복 판정 FP 22 → 5, FN 57 → 43, 2차 증상 대체 178건·독립 유지 280건·충돌 보류 0건(`judgment.evidence.selection`), Coverage 동일(DEFERRED 117건 = 근거 없는 실행), p95 5.40 → 5.37 ms
+- 최초 시작만: S06 실행의 직전 잔류 지연 후보가 주입보다 먼저 시작 → 주 원인 오선택, Recall 0.663. 시작 시각은 2차 증상 판별에만 사용
+- 최다 지지만: Recall +0.004, 반복 묶음 False Merge 1건 증가(잔류 후보까지 주 원인으로 흡수). 시작 시각 조건 유지
+- 근거 등급: 학습 분리 결과 동일(고유 trace 지지 차이로 이미 분리). 오류 없는 지연 후보의 주 원인 선택 방지 장치로 유지, 효과 미측정
+- 충돌 비율 0.5: 학습 분리 경쟁 서비스 지지 비율 최대 0.21(6283) → 미도달, 미검증 가정값
+- 잔존 FP 5건: 전부 NOISE 관련(NOISE→S06 2, NOISE→S03 1, S06→NOISE 1, NOISE→NOISE 1)
+- 한계: 실행 = Incident 근사 의존(원인 2개 동시 장애는 지지 비슷하면 보류, S12 미측정), 평가 분리·unseen 미측정
+- 학습 분리 실행: 2026-11-27 a410 1c5e 4e92 ee5a 568c 9269 bebe c360 85f6 e816 0932 e5e7 969b ea1f 72f1 7d9d b0a4 3598 1bc4 c87c bd26 1c70, 2026-11-28 69fe bc8e 8d68 d824 f396 6283 89ba 5f13 (`r-<날짜>-<접미>`)
+
+```bash
+# 빈 스키마(INTELLIGENCE_DATABASE_URL에 search_path 지정), train-runs.txt = 위 학습 분리 실행 30개
+make intel ARGS="ingest --runs-dir experiments/runs --run-id $(cat train-runs.txt)"
+make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id $(cat train-runs.txt)"
+make intel ARGS="classify --method a7 --reset"   # v1: 커밋 61945fd, v2: 이 절 커밋
+make intel ARGS="export --method a7 --out /tmp/a7.jsonl"
+uv run --project evaluation python -m aiops_evaluation --judgments /tmp/a7.jsonl --split train --score-runs train-runs.txt
+uv run --project intelligence python experiments/tools/a7_rule_variants.py majority classify --method a7 --reset   # 변형
+```
+
 ## 한계와 위협 요인
 
 - 시간 구간 라벨: 주입 없는 원인 미상 장애(2회차)를 POLICY·NOISE로 라벨 → 해당 구간 무효 처리, 원인 미확정
