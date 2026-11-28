@@ -3,9 +3,9 @@
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
 from uuid import UUID, uuid4
 
+from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import Event, ObservationRun
 from incident_intelligence.ingestion.domain.log_line import parse_load_record, parse_service_log_line
 from incident_intelligence.ingestion.domain.selection import event_from_load_record, event_from_log_entry
@@ -48,22 +48,6 @@ class IngestionReport:
     @property
     def duplicates(self) -> int:
         return self.error_events - self.inserted
-
-
-class EventRepository(Protocol):
-    def save_run(self, run: ObservationRun) -> None: ...
-
-    def add_events(self, events: list[Event]) -> int:
-        """새로 저장한 Event 수 반환. 같은 (run_id, source)는 무시."""
-        ...
-
-    def list_runs(self) -> list[ObservationRun]:
-        """started_at 오름차순."""
-        ...
-
-    def list_events(self, run_id: str) -> list[Event]:
-        """observed_at, source 오름차순."""
-        ...
 
 
 class IngestRun:

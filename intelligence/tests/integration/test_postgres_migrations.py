@@ -1,6 +1,6 @@
 import pytest
 
-from incident_intelligence.support.schema_migrator import MigrationError, migrate
+from incident_intelligence.persistence.schema_migrator import MigrationError, migrate
 
 pytestmark = pytest.mark.integration
 

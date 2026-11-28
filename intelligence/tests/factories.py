@@ -5,7 +5,8 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from incident_intelligence.ingestion.adapters.run_directory import RunDirectoryReader
-from incident_intelligence.ingestion.application.ingest_run import EventRepository, IngestRun
+from incident_intelligence.ingestion.application.ingest_run import IngestRun
+from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import ErrorCategory, Event, ObservationRun
 
 FIXTURE_RUNS = Path(__file__).parent / "fixtures" / "runs"

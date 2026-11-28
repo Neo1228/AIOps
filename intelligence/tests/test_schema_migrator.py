@@ -1,6 +1,10 @@
 import pytest
 
-from incident_intelligence.support.schema_migrator import MigrationError, bundled_migrations, load_migrations
+from incident_intelligence.persistence.schema_migrator import (
+    MigrationError,
+    bundled_migrations,
+    load_migrations,
+)
 
 
 def test_load_migrations_orders_by_version_when_files_are_unordered(tmp_path):

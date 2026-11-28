@@ -14,7 +14,7 @@ globs: ["**/*.py", "**/pyproject.toml"]
 | 의존 방향 | `adapters → application → domain` |
 | 값 객체 | `@dataclass(frozen=True)`, 생성 시 검증 |
 | 조회 | 부재 가능 조회는 `find_*`(→ `None`), 반드시 있는 조회는 `get_*`(→ 예외) |
-| 금지 이름 | `Manager`, `Helper`, `Util(s)`, `Processor`, `Data`, `Info`, `Impl`, `Wrapper` 등 §3.2 목록 |
+| 금지 이름 | 타입: `Manager`, `Helper`, `Util(s)`, `Processor`, `Data`, `Info`, `Item`, `Object`, `Impl`, `Wrapper`, 접두 `Common` 등 §3.2 목록. 패키지: `support`, `common(s)`, `util(s)`, `helper(s)`, `misc` (guardrails `check_naming`) |
 | 테스트 | `test_<대상>.py`, `test_<행동>_when_<조건>` |
 | 외부 의존 | 실제 구현 우선, 테스트 코드 안의 테스트 대역만 허용. 테스트 대역은 구현 방식 이름(`InMemory*`, `Fixed*`, `Recording*`) |
 

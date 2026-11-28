@@ -2,13 +2,13 @@ import contextlib
 from uuid import UUID
 
 from factories import T0, TickingClock, make_event, make_run
+from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
 from in_memory_ingestion import InMemoryEventRepository
-from in_memory_retrieval import InMemoryIncidentRepository, InMemoryJudgmentRepository
 
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents
+from incident_intelligence.correlation.application.export_judgments import EXPORT_FIELDS, export_judgments
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.ingestion.domain.event import ErrorCategory
-from incident_intelligence.retrieval.application.classify_events import ClassifyEvents
-from incident_intelligence.retrieval.application.export_judgments import EXPORT_FIELDS, export_judgments
 
 
 def test_export_record_follows_shared_contract_fields_and_formats():

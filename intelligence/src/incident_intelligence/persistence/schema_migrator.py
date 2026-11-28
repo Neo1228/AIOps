@@ -42,7 +42,7 @@ class Migration:
 
 
 def bundled_migrations() -> Traversable:
-    return resources.files("incident_intelligence.support") / "migrations"
+    return resources.files("incident_intelligence.persistence") / "migrations"
 
 
 def load_migrations(directory: Traversable) -> list[Migration]:

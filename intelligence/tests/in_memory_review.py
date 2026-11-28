@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from in_memory_retrieval import InMemoryJudgmentRepository
+from in_memory_correlation import InMemoryJudgmentRepository
 
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.review.domain.review import Review

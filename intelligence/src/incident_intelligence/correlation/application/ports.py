@@ -1,12 +1,38 @@
+"""correlation 포트: Incident·판정 저장소와 과거 Incident 검색 전략.
+
+IncidentMatcher는 소비 측(ClassifyEvents) 소유 포트. 구현(검색 전략 A1~A8)은 `retrieval/adapters/`.
+retrieval이 correlation 도메인(Incident)을 쓰므로 포트를 retrieval에 두면 기능 간 순환 발생.
+"""
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
-from incident_intelligence.correlation.domain.incident import Incident
+from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
+from incident_intelligence.correlation.domain.judgment import Decision, Judgment
 from incident_intelligence.ingestion.domain.event import ErrorCategory
-from incident_intelligence.retrieval.domain.judgment import Decision, Judgment
+
+
+class ConcurrentStatusChangeError(Exception):
+    """조건부 상태 갱신 대상 0행: 다른 실행이 먼저 상태 변경."""
+
+
+class IncidentRepository(Protocol):
+    def add(self, incident: Incident, reason: str) -> None:
+        """새 Incident와 최초 상태 이력(None → DETECTED) 저장."""
+        ...
+
+    def record_transition(
+        self, incident: Incident, from_status: IncidentStatus, reason: str, occurred_at: datetime
+    ) -> None:
+        """`status = from_status`인 행만 갱신하고 이력 추가. 0행이면 ConcurrentStatusChangeError."""
+        ...
+
+    def delete_method(self, method: FingerprintMethod) -> int:
+        """지문 방식 1개의 Incident 전체 삭제 (재분류용). 삭제 건수 반환."""
+        ...
 
 
 class IncidentMatcher(Protocol):

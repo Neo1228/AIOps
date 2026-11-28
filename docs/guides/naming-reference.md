@@ -275,6 +275,29 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 
 유지 항목 요약: `AgentRun`, `AgentStep`, `MODEL_CALL`·`TOOL_CALL`, `QUOTA_RESERVED`, `OUTCOME_UNKNOWN`, `REJECTED`, `COMPLETED`·`FAILED`·`CANCELLED`, `TIMED_OUT`, `ModelInvocation`, `ModelDeployment`, `TokenQuota`, `QuotaReservation`·`reserve`·`release`·`EXPIRED`, `ModelUsageRecorded`, `UPSTREAM_TIMEOUT`, `UPSTREAM_UNAVAILABLE`, `QUOTA_EXCEEDED`, `INTERNAL_ERROR`, `ILLEGAL_STATUS_TRANSITION`, 표준 헤더 4종, AIP-158 페이지 규약, kebab-case 경로, snake_case JSON, `llm-provider`, 모델 별칭 `aiops-chat-small`·`aiops-chat-large`.
 
+## 11. Incident Intelligence 판정 용어
+
+조사일 2026-11-28. 대상: `intelligence/` Phase 1(지문, 반복 판정, 담당자 검토). 출처: 오류 추적(Sentry)과 알림 관리(Prometheus Alertmanager, PagerDuty, Opsgenie) 공식 문서.
+
+| 우리 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
+| --- | --- | --- | --- | --- |
+| 지문 `fingerprint`, `FingerprintMethod` | Sentry fingerprint: "Events with the same fingerprint are grouped together into an issue" | <https://docs.sentry.io/concepts/data-management/event-grouping/> | 유지 | 같은 지문 = 같은 묶음이라는 의미 일치 |
+| 지문 방식 `a1`·`a2`·`a2-location` | Sentry fingerprint rules(조건 → 지문 지정), 기본 그룹화 입력 stack trace·exception·message | <https://docs.sentry.io/concepts/data-management/event-grouping/fingerprint-rules/> | 유지 | PROJECT.md §6.2 실험 식별자(A1·A2). `a2-location`의 코드 위치(서비스·로거·예외 클래스)는 Sentry의 stack trace·exception 기준 그룹화와 같은 축 |
+| `Incident` (같은 지문 방식·지문의 오류 Event 묶음) | Sentry issue, Alertmanager group(`group_by` 라벨 기준 묶음), PagerDuty incident | <https://prometheus.io/docs/alerting/latest/configuration/>, <https://docs.pagerduty.com/incident-management/incidents/alerts> | 유지 | PROJECT.md §5.1 업무 처리 단위. Sentry issue는 코드 결함 단위, Alertmanager group은 알림 발송 단위라 미채택 |
+| `ATTACHED` (진행 중 Incident와 같은 지문) | PagerDuty: 같은 `dedup_key`의 열린 alert에 후속 이벤트 적용(deduplicate), Opsgenie: 같은 `alias`의 열린 alert는 새 alert 대신 `Count` 증가, Alertmanager deduplicating | <https://developer.pagerduty.com/docs/send-alert-event>, <https://support.atlassian.com/opsgenie/docs/what-is-alert-de-duplication/>, <https://prometheus.io/docs/alerting/latest/alertmanager/> | 유지, 설명에 "중복 제거(deduplication)" 병기 | 동작 일치. 다만 Event를 버리지 않고 판정 기록과 함께 기존 Incident에 연결하므로 결과 이름은 연결 상태 표현 |
+| `REPEAT`, `repeat_of` (종료된 과거 Incident와 같은 지문 → 새 Incident + 과거 연결) | PagerDuty: alert 종료 후 같은 `dedup_key` 트리거 이벤트는 새 alert 생성. Sentry Regressed: "A resolved issue that's come up again" | <https://developer.pagerduty.com/docs/send-alert-event>, <https://docs.sentry.io/product/issues/states-triage/> | 유지 | Sentry regression은 같은 issue 재개라 동작 차이. 새 Incident 생성은 PagerDuty 동작과 일치. 기획서 용어 "반복 이슈" 유지 |
+| `NEW` | Sentry issue 상태 New | <https://docs.sentry.io/product/issues/states-triage/> | 유지 | 같은 의미(첫 등장) |
+| `IGNORED` (정책 거절, Incident 미생성) | PagerDuty Event Orchestration suppress: incident 미생성·담당자 미통지, alert는 조회 가능 | <https://support.pagerduty.com/main/docs/event-orchestration> | 유지 | 동작(판정 기록 보존, Incident 미생성)은 suppress와 일치. suppress는 알림 억제 어휘라 "분석 대상 아님" 판정 표현에 IGNORED 유지. Alertmanager silence(시간 한정 음소거)·inhibition(다른 알림 발생 중 억제)은 의미 차이 |
+| `Judgment`, `Decision` (Event 1건의 판정 기록·결과) | 업계 용어 부재 (Sentry·PagerDuty는 그룹화 결과를 Event별 객체로 미보존) | — | 유지, 업계 용어 부재 | 처리 시간·LLM 토큰을 실험 측정 단위로 저장하는 도메인 객체 (PROJECT.md §5 처리 방식 표) |
+| `Review`, 검토 대상 NEW·REPEAT, `CONFIRMED`·`REJECTED` | Sentry `is:for_review`: 검토 표시 전 new·regressed issue | <https://docs.sentry.io/product/issues/states-triage/> | 유지 | 검토 대상 범위(새로 생긴 묶음과 재발 묶음)가 Sentry와 일치 |
+
+### `classify` 이름 결정
+
+| 대상 | 결정 | 근거 |
+| --- | --- | --- |
+| CLI `classify`, `ClassifyEvents`, `ClassificationReport` | 유지 | 결과가 닫힌 범주 4개(NEW·REPEAT·ATTACHED·IGNORED) 중 하나 배정 = 분류. 대안 `correlate`·`group`·`dedupe`는 ATTACHED(묶기)나 ATTACHED·REPEAT(중복)만 설명하고 NEW·IGNORED 미포함. `judge`는 산출 객체 `Judgment`와 맞지만 CLI 동사 변경 시 실험 보고서 0007 재현 명령(`make intel ARGS="classify --method $m --reset"`)·ADR-0013·Makefile 안내와 불일치(R3 재현성) |
+| 문서 용어 "반복 판정" | 유지, 코드 대응 고정 | "반복 판정" = `classify` 명령(`ClassifyEvents` 실행), "판정" = `Judgment` 1건, "판정 결과" = `Decision` |
+
 ## 결정 적용 기록 (2026-11-27)
 
 이름 정리 명세(A–E)의 적용 결과. 결정 근거는 §1 원칙과 §3–§9 대조표, 이력은 §10 권고 목록.

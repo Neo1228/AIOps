@@ -7,12 +7,11 @@ from uuid import UUID
 
 from in_memory_ingestion import InMemoryEventRepository
 
-from incident_intelligence.correlation.application.incident_repository import ConcurrentStatusChangeError
+from incident_intelligence.correlation.application.ports import ConcurrentStatusChangeError, JudgedEvent
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
+from incident_intelligence.correlation.domain.judgment import Decision, Judgment
 from incident_intelligence.ingestion.domain.event import Event
-from incident_intelligence.retrieval.application.ports import JudgedEvent
-from incident_intelligence.retrieval.domain.judgment import Decision, Judgment
 
 
 @dataclass

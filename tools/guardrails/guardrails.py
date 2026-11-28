@@ -10,7 +10,8 @@
 - R4     intelligence/ 코드가 정답 영역(evaluation/, ground-truth) 참조
 - R4     target-system/, contracts/ 에 시나리오 ID·라벨 누출
 - NAMING 금지 타입 이름 (design-conventions §3.2): Manager·Helper·Util(s)·Processor·
-         Data·Info·Impl·Wrapper 접미사, Base·Abstract 접두사, Java `I` 접두사 인터페이스
+         Data·Info·Item·Object·Common·Impl·Wrapper 접미사, Base·Abstract·Common 접두사,
+         Java `I` 접두사 인터페이스. Python 금지 패키지 이름(support·common·util(s)·helper(s)·misc)
 - ADR    ADR 형식 (front matter, 필수 절)
 - R3     실험 보고서의 원시 데이터·재현 명령 절
 - ALLOW  파일 단위 허용 표식 형식 (앞 20줄 안, 사유 필수, ALLOW_FILE_RULES만)
@@ -259,15 +260,22 @@ SHELL_COMMAND_PREFIXES: frozenset[str] = frozenset(
 
 # ---------------------------------------------------------------------------
 # NAMING: 금지 타입 이름 (docs/guides/design-conventions.md §3.2). 대소문자를 구분한다.
-# `UserData`는 걸리고 `Metadata`는 걸리지 않는다.
+# `UserData`는 걸리고 `Metadata`는 걸리지 않는다. 목록은 ArchUnit
+# (target-system/libs/arch-rules ArchitectureRules.FORBIDDEN_SUFFIX·FORBIDDEN_PREFIX)과 같다.
 # ---------------------------------------------------------------------------
-FORBIDDEN_NAME_SUFFIX = re.compile(r"(Manager|Helper|Util|Utils|Processor|Data|Info|Impl|Wrapper)$")
-FORBIDDEN_NAME_PREFIX = re.compile(r"^(Base|Abstract)(?=[A-Z])")
+FORBIDDEN_NAME_SUFFIX = re.compile(
+    r"(Manager|Helper|Util|Utils|Processor|Data|Info|Item|Object|Common|Impl|Wrapper)$"
+)
+FORBIDDEN_NAME_PREFIX = re.compile(r"^(Base|Abstract|Common)(?=[A-Z0-9])")
 JAVA_INTERFACE_I_PREFIX = re.compile(r"^I[A-Z][a-z]")
 JAVA_TYPE_DECLARATION = re.compile(
     r"(?:^|[\s;{}])(?:(@interface)|(class|interface|record|enum))\s+([A-Za-z_$][\w$]*)"
 )
 PYTHON_CLASS_DECLARATION = re.compile(r"^\s*class\s+([A-Za-z_]\w*)")
+# 책임이 드러나지 않는 Python 패키지(디렉터리) 이름. Java는 ArchUnit NO_CATCH_ALL_PACKAGES가 같은 목록 검사
+FORBIDDEN_PYTHON_PACKAGES: frozenset[str] = frozenset(
+    {"common", "commons", "util", "utils", "helper", "helpers", "misc", "support"}
+)
 NAMING_EXCLUDED_PATHS = ("tools/",)
 
 
@@ -792,15 +800,36 @@ def java_type_declarations(text: str):
             yield lineno, kind, match.group(3)
 
 
+def forbidden_python_packages(rel: str) -> list[str]:
+    """Python 파일 상대 경로의 상위 디렉터리 중 금지 패키지 이름인 디렉터리 경로 목록."""
+    parts = rel.split("/")[:-1]
+    return [
+        "/".join(parts[: index + 1]) for index, part in enumerate(parts) if part in FORBIDDEN_PYTHON_PACKAGES
+    ]
+
+
 def check_naming(root: Path) -> list[Violation]:
-    """NAMING: 책임이 드러나지 않는 타입 이름을 쓰지 않는지 검사한다 (design-conventions §3.2)."""
+    """NAMING: 책임이 드러나지 않는 타입·Python 패키지 이름을 쓰지 않는지 검사한다 (design-conventions §2.2, §3.2)."""
     violations = []
+    reported_packages: set[str] = set()
     for path in iter_files(root):
         if path.suffix not in {".java", ".py"}:
             continue
         rel = _rel(root, path)
         if rel.startswith(NAMING_EXCLUDED_PATHS):
             continue
+        if path.suffix == ".py":
+            for package in forbidden_python_packages(rel):
+                if package in reported_packages:
+                    continue
+                reported_packages.add(package)
+                violations.append(
+                    Violation(
+                        "NAMING",
+                        package,
+                        f"금지 패키지 이름 '{package.rsplit('/', 1)[-1]}'. 역할 이름을 쓴다 (예: persistence, config).",
+                    )
+                )
         text = read_text(path)
         if text is None:
             continue
