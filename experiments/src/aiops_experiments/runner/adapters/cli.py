@@ -1,6 +1,7 @@
 """실험 1회 실행 (`make exp-run SCENARIO=...`).
 
-종료 코드: 0 완료, 1 실행 실패, 2 시나리오 거부·사전 조건 적용 실패, 3 주입 해제·사전 조건 복원 미확인, 130 신호 중단.
+종료 코드: 0 완료, 1 실행 실패, 2 시나리오 거부·사전 조건 적용 실패, 3 주입 해제·사전 조건·무관 변경 복원 미확인, 130 신호 중단.
+변경 기록: 실행기의 모든 SSM 변경(사전 조건, 설정 변경 주입, 무관 변경, 각 복원)을 `<run>/changes.jsonl`에 기록.
 """
 
 from __future__ import annotations
@@ -25,6 +26,11 @@ from aiops_experiments.loadgen.adapters.jsonl import LOAD_FILE_NAME, JsonlRecord
 from aiops_experiments.loadgen.application.generator import LoadGenerator
 from aiops_experiments.loadgen.domain.workload import MessageMix
 from aiops_experiments.run_id import allocate_run_dir
+from aiops_experiments.runner.adapters.change_log import CHANGE_LOG_FILE, ChangeLogFile
+from aiops_experiments.runner.adapters.configuration_changes import (
+    build_configuration_changes,
+    check_configuration_changes,
+)
 from aiops_experiments.runner.adapters.ground_truth import GroundTruthFile
 from aiops_experiments.runner.adapters.injectors import (
     MechanismUnavailableError,
@@ -42,6 +48,7 @@ from aiops_experiments.runner.adapters.observation import (
 from aiops_experiments.runner.adapters.preconditions import (
     DEFAULT_SSM_ENDPOINT,
     VERIFY_TIMEOUT_SECONDS,
+    SsmParameterStore,
     build_preconditions,
     check_preconditions,
 )
@@ -66,6 +73,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--scenario", type=Path, required=True)
     parser.add_argument("--phase-seconds", type=float, help="모든 단계 길이 일괄 변경(확인 실행용)")
     parser.add_argument("--rps", type=float, help="시나리오 RPS 변경")
+    parser.add_argument(
+        "--seed", type=int, help="부하 시드 변경(메시지 선택·무관 변경 시각). 반복 실행별 변화용"
+    )
     parser.add_argument("--chat-api-url", default="http://127.0.0.1:8080")
     parser.add_argument("--llm-provider-url", default="http://127.0.0.1:8090")
     parser.add_argument("--usage-service-url", default="http://127.0.0.1:8083")
@@ -112,6 +122,16 @@ def ground_truth_header(
         ],
         "preconditions": [
             {"mechanism": p.mechanism, "params": dict(p.params)} for p in scenario.preconditions
+        ],
+        "decoys": [
+            {
+                "mechanism": d.mechanism,
+                "offset_min_seconds": d.offset_min_seconds,
+                "offset_max_seconds": d.offset_max_seconds,
+                "offset_seconds": offset,
+                "params": dict(d.params),
+            }
+            for d, offset in zip(scenario.decoys, scenario.decoy_offsets(), strict=True)
         ],
         "load": {**vars(scenario.load), "client_timeout_seconds": DEFAULT_TIMEOUT_SECONDS},
         "phases": [
@@ -171,19 +191,37 @@ async def _run_experiment(
                 ManifestCollector(run_dir, run_id, generator, scenario.load.seed, args.chat_api_url)
             )
             injectors = build_injectors(scenario.injections, mix, provider_admin=provider, usage_admin=usage)
+            metrics_urls = {
+                **PROMETHEUS_TARGETS,
+                "usage-service": f"{args.usage_service_url}/actuator/prometheus",
+            }
+            store = SsmParameterStore(ssm, ChangeLogFile(run_dir / CHANGE_LOG_FILE))
             preconditions = build_preconditions(
                 scenario.preconditions,
                 scenario.injections,
                 ssm=ssm,
                 metrics=metrics,
-                metrics_urls={
-                    **PROMETHEUS_TARGETS,
-                    "usage-service": f"{args.usage_service_url}/actuator/prometheus",
-                },
+                metrics_urls=metrics_urls,
                 verify_timeout_seconds=args.precondition_timeout,
+                store=store,
+            )
+            changes, decoys = build_configuration_changes(
+                scenario.injections,
+                scenario.decoys,
+                offsets=scenario.decoy_offsets(),
+                store=store,
+                metrics=metrics,
+                metrics_urls=metrics_urls,
+                preconditions=scenario.preconditions,
             )
             runner = ExperimentRunner(
-                scenario, generator, injectors, collectors, truth, preconditions=preconditions
+                scenario,
+                generator,
+                [*injectors, *changes],  # 설정 변경은 관리 API 주입 뒤 (점유 요청 시점의 풀 크기 = 변경 전)
+                collectors,
+                truth,
+                preconditions=preconditions,
+                decoys=decoys,
             )
             return await runner.run()
 
@@ -191,9 +229,10 @@ async def _run_experiment(
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        scenario = load_scenario(args.scenario).with_overrides(args.phase_seconds, args.rps)
+        scenario = load_scenario(args.scenario).with_overrides(args.phase_seconds, args.rps, args.seed)
         check_mechanisms(scenario.injections)
         check_preconditions(scenario.preconditions, scenario.injections)
+        check_configuration_changes(scenario.injections, scenario.decoys, scenario.preconditions)
     except (ScenarioError, MechanismUnavailableError, OSError) as exc:
         print(f"scenario rejected: {exc}", file=sys.stderr)
         return EXIT_SCENARIO_REJECTED
@@ -216,6 +255,11 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_CLEANUP_UNVERIFIED
     if not outcome.preconditions_restored:
         print("precondition restore NOT verified; check SSM parameters and target metrics", file=sys.stderr)
+        return EXIT_CLEANUP_UNVERIFIED
+    if not outcome.decoys_restored:
+        print(
+            "decoy restore NOT verified; check SSM parameters (changes.jsonl previous_value)", file=sys.stderr
+        )
         return EXIT_CLEANUP_UNVERIFIED
     if outcome.precondition_failed:
         return EXIT_SCENARIO_REJECTED

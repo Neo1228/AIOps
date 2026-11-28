@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/configuration-change.v1.schema.json",
+  "title": "ConfigurationChange v1",
+  "description": "설정 변경 기록 1건 (JSONL 1줄). 생산: 실험 실행기(`experiments/runs/<run_id>/changes.jsonl`, 실행기가 수행한 SSM 변경마다 1줄), intelligence SSM 이력 수집(`GetParameterHistory` 버전 1개 = 1건, 같은 형식으로 정규화). 소비: intelligence(`collect-changes`). 원인 여부·변경 의도 미기록: 모든 변경이 같은 형식 (AGENTS.md R4). 같은 변경의 식별 = (`kind`, `key`, `version`). 필드 순서 = properties 순서. 버스 이벤트 아님(공통 이벤트 필드 미사용)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["changed_at", "target_service", "kind", "key", "previous_value", "new_value", "version", "actor"],
+  "properties": {
+    "changed_at": {
+      "description": "변경 시각 (ISO-8601 UTC, 해석 규칙: contracts/fixtures/iso8601-timestamps.json). 실행기 = PutParameter 응답 수신 시각, SSM 이력 = LastModifiedDate",
+      "type": "string",
+      "format": "date-time"
+    },
+    "target_service": {
+      "description": "변경 대상 서비스. SSM 파라미터는 경로 규칙 `/aiops/target/<service>/<key>`의 `<service>` (docs/architecture/target-system.md §9)",
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "description": "변경 종류. 소비자는 모르는 값 수신 가능성 전제 (배포·이미지 태그 등 추가 예정)",
+      "enum": ["ssm-parameter"]
+    },
+    "key": {
+      "description": "변경 항목 식별자. ssm-parameter = 파라미터 전체 이름",
+      "type": "string",
+      "minLength": 1
+    },
+    "previous_value": {
+      "description": "변경 전 값. 미상(생성, 이력 보존 범위 밖 첫 버전) 시 null",
+      "type": ["string", "null"]
+    },
+    "new_value": {
+      "description": "변경 후 값",
+      "type": "string"
+    },
+    "version": {
+      "description": "변경 후 버전 (SSM 파라미터 버전, 1부터). 응답에 버전 없으면 null",
+      "type": ["integer", "null"],
+      "minimum": 1
+    },
+    "actor": {
+      "description": "변경 주체. 실험 실행기 = `experiment-runner`, SSM 이력의 LastModifiedUser 부재 시 null",
+      "type": ["string", "null"]
+    }
+  },
+  "examples": [
+    {
+      "changed_at": "2026-11-29T03:01:00.512+00:00",
+      "target_service": "usage-service",
+      "kind": "ssm-parameter",
+      "key": "/aiops/target/usage-service/db-max-pool-size",
+      "previous_value": "10",
+      "new_value": "2",
+      "version": 26,
+      "actor": "experiment-runner"
+    },
+    {
+      "changed_at": "2026-11-29T03:01:01.020+00:00",
+      "target_service": "llm-gateway",
+      "kind": "ssm-parameter",
+      "key": "/aiops/target/llm-gateway/llm-provider-read-timeout",
+      "previous_value": "10s",
+      "new_value": "11s",
+      "version": 2,
+      "actor": null
+    }
+  ]
+}

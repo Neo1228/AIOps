@@ -8,6 +8,7 @@ import pytest
 
 from aiops_experiments.loadgen.adapters.chat_api import DEFAULT_TIMEOUT_SECONDS
 from aiops_experiments.runner.adapters.cli import ground_truth_header
+from aiops_experiments.runner.adapters.configuration_changes import check_configuration_changes
 from aiops_experiments.runner.adapters.injectors import check_mechanisms
 from aiops_experiments.runner.adapters.preconditions import DB_MAX_POOL_SIZE, check_preconditions
 from aiops_experiments.runner.adapters.scenario_toml import load_scenario
@@ -26,6 +27,7 @@ BASE_FILES = {
     "S02": "S02-quota-exceeded.toml",
     "S03": "S03-db-connection-pool-exhaustion.toml",
     "S06": "S06-provider-latency.toml",
+    "S10": "S10-config-change.toml",
 }
 
 
@@ -47,6 +49,7 @@ def test_runnable_scenarios_pass_mechanism_check(path: Path) -> None:
 
     check_mechanisms(scenario.injections)
     check_preconditions(scenario.preconditions, scenario.injections)
+    check_configuration_changes(scenario.injections, scenario.decoys, scenario.preconditions)
 
 
 def test_variant_files_share_mechanism_with_base_and_differ_in_params() -> None:
@@ -97,3 +100,22 @@ def test_pool_size_variants_set_pool_and_hold_whole_pool(suffix: str, pool_size:
 
 def test_base_files_have_no_preconditions() -> None:
     assert all(not load_scenario(SCENARIO_DIR / name).preconditions for name in BASE_FILES.values())
+
+
+def test_config_change_scenarios_pair_one_cause_with_decoys_before_after_and_on_same_service() -> None:
+    for path in SCENARIO_DIR.glob("S10-*.toml"):
+        scenario = load_scenario(path)
+        (cause,) = [i for i in scenario.injections if i.mechanism == "config.parameter"]
+        (hold,) = [i for i in scenario.injections if i.mechanism == "db.connection-hold"]
+        assert cause.params["name"] == DB_MAX_POOL_SIZE and hold.params["connections"] == int(
+            cause.params["value"]
+        )
+        assert len(scenario.decoys) >= 3  # Top-3 기준선 판별에 원인 외 후보 3개 이상
+        assert any(
+            "/usage-service/" in str(d.params["name"]) for d in scenario.decoys
+        )  # 같은 서비스 무관 변경
+        assert any(d.offset_max_seconds < 0 for d in scenario.decoys)  # 원인 전
+        assert any(d.offset_min_seconds > 0 for d in scenario.decoys)  # 원인 뒤
+        assert all(d.offset_max_seconds < 2.0 for d in scenario.decoys)  # 장애 시작(풀 반영 + timeout 2s) 전
+        # 확인 실행(PHASE_SECONDS=20) 허용
+        scenario.with_overrides(phase_seconds=20)

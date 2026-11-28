@@ -5,6 +5,7 @@
 | `db.connection-hold` | usage-service `PUT/GET/DELETE /admin/faults/db-connection-hold` (ADR-0012) |
 | `request.invalid-payload` | 부하 생성기 무효 입력 비율 변경 (프로세스 내부, 실행 종료와 함께 소멸) |
 | `request.low-quota-workspace` | 부하 생성기의 소량 한도 워크스페이스 송신 비율 변경 (같은 방식, target 상태 불변) |
+| `config.parameter` | SSM 파라미터 변경 (`configuration_changes.py`, 이 모듈은 이름만 허용·생성 제외) |
 
 llm-provider 주입 상태는 1개 → 같은 시나리오의 provider.* 메커니즘은 PUT 1회로 병합.
 관리 API 주입은 공통 규칙: 모든 PUT에 TTL 지정, 해제 = DELETE 후 GET `active: false` 확인 (AGENTS.md R6).
@@ -40,10 +41,11 @@ MECHANISM_PARAMS = {
     LOW_QUOTA_WORKSPACE: "ratio",
 }
 UNAVAILABLE_MECHANISMS = {
-    "config.parameter": "실행기 미구현 (Phase 0 범위 밖)",
     "deploy.version": "실행기 미구현 (Phase 0 범위 밖)",
 }
-SUPPORTED_MECHANISMS = tuple(MECHANISM_PARAMS)
+# 별도 모듈 구현 메커니즘: 파라미터 검사·생성은 configuration_changes 모듈
+CONFIG_PARAMETER = "config.parameter"
+SUPPORTED_MECHANISMS = (*MECHANISM_PARAMS, CONFIG_PARAMETER)
 
 
 class MechanismUnavailableError(ValueError):
@@ -58,6 +60,8 @@ def check_mechanisms(injections: Sequence[Injection]) -> None:
             raise MechanismUnavailableError(
                 f"mechanism {mechanism} not available: {UNAVAILABLE_MECHANISMS[mechanism]}"
             )
+        if mechanism == CONFIG_PARAMETER:
+            continue
         if mechanism not in SUPPORTED_MECHANISMS:
             raise MechanismUnavailableError(
                 f"unknown mechanism {mechanism}; supported: {SUPPORTED_MECHANISMS}"

@@ -10,7 +10,9 @@ from typing import Any
 
 from aiops_evaluation.adapters.timestamps import parse_timestamp
 from aiops_evaluation.domain.ground_truth import (
+    CONFIG_CHANGE_MECHANISM,
     DEFAULT_LABEL_GRACE_SECONDS,
+    CausalChange,
     GroundTruthError,
     InjectionCondition,
     RunTruth,
@@ -29,6 +31,35 @@ def _phase_started_at(document: dict[str, Any], phase: str, started_at: datetime
         if planned["phase"] == phase:
             return started_at + timedelta(seconds=float(planned["start_offset_seconds"]))
     raise GroundTruthError(f"phase {phase} missing")
+
+
+def _causal_change(document: dict[str, Any]) -> CausalChange | None:
+    """설정 변경 주입의 적용 응답(`injection_applied`, 실행기 기록). 적용 전 중단·설정 변경 주입 없음 = None."""
+    for event in document.get("events", []):
+        if event.get("event") == "injection_applied" and event.get("mechanism") == CONFIG_CHANGE_MECHANISM:
+            response = event["response"]
+            version = response.get("version")
+            return CausalChange(
+                key=str(response["name"]),
+                version=int(version) if version else None,
+                changed_at=parse_timestamp(str(response.get("changed_at") or event["at"])),
+            )
+    return None
+
+
+def _decoys(document: dict[str, Any]) -> tuple[InjectionCondition, ...]:
+    """무관 변경 조건: 파라미터 + 적용 시각 구간(inject 시작 기준). 시드로 정해지는 실제 시각은 조건 키 제외."""
+    return tuple(
+        InjectionCondition(
+            str(item["mechanism"]),
+            {
+                **item.get("params", {}),
+                "offset_min_seconds": float(item["offset_min_seconds"]),
+                "offset_max_seconds": float(item["offset_max_seconds"]),
+            },
+        )
+        for item in document.get("decoys", [])
+    )
 
 
 def parse_run_truth(document: dict[str, Any]) -> RunTruth:
@@ -53,6 +84,8 @@ def parse_run_truth(document: dict[str, Any]) -> RunTruth:
         label_grace_seconds=float(
             document.get("load", {}).get(CLIENT_TIMEOUT_FIELD, DEFAULT_LABEL_GRACE_SECONDS)
         ),
+        decoys=_decoys(document),
+        causal_change=_causal_change(document),
     )
 
 

@@ -26,7 +26,7 @@
 | 1 | 코드 참조 | `intelligence/`의 `evaluation/` 읽기·import | `make lint-guardrails` |
 | 2 | 텔레메트리 라벨 | 장애 대상 시스템 로그·span 속성·메트릭 라벨·HTTP 헤더의 시나리오 ID·원인 이름 | 시나리오 ID는 `target-system/` 대상 guardrails 검사. 원인 이름("pool exhaustion" 같은 문자열의 의도적 로그 기록)은 리뷰. 라이브러리 기본 오류 메시지(예: Hikari `Connection is not available, request timed out`)는 실제 운영 환경에도 보이는 근거라 허용 |
 | 3 | run_id·파일명 | `runs/S03-1/`처럼 이름에 시나리오 포함 | 무작위 ID |
-| 4 | 시각 정보 | 실행 산출물의 주입 시작·종료 시각 | 정답 파일 한정 기록 |
+| 4 | 시각 정보 | 실행 산출물의 주입 시작·종료 시각 | 정답 파일 한정 기록. 예외: 변경 기록(`changes.jsonl`)의 설정 변경 시각은 Phase 3 관측 입력(운영 환경 변경 이력과 같은 정보) → 원인 변경과 무관 변경을 같은 형식·같은 행위자로 함께 기록, 원인 여부 미기록 |
 | 5 | 실행기 로그 | 실행기 자체 로그(`inject latency...`)의 관측 데이터 폴더 혼입 | 실행기 로그는 `evaluation/ground-truth/` 쪽 기록 |
 
 ## 실행 단계 (P0-13 실행기 기준)
@@ -62,12 +62,14 @@ stateDiagram-v2
 | recover 종료 | 진행 중 요청 완료 대기, 컨테이너 로그 수집, 실행별 trace 추출 | `load_drain_started` |
 | 관측 수집 종료 후 | 사전 조건 원래 값 복원·반영 확인(최대 3회). 복원 흔적의 관측 구간 혼입 방지 목적의 수집 뒤 배치 | `precondition_restored` 또는 `precondition_restore_unverified` |
 | 오류·신호·부하 작업 실패 | 단계 진행 중단, 미해제 주입 해제·확인(최대 3회) | `run_aborted`, `cleanup_removed` 또는 `cleanup_unverified` |
+| inject 시작 + 무관 변경별 시드 결정 시각 (무관 변경 있는 시나리오) | 무관 변경 적용(원래 값 기록)·저장 값 확인. 단계 진행과 별도 작업 | `decoy_applied`, `decoy_verified` |
+| 관측 수집 종료 후 (무관 변경 있는 시나리오) | 무관 변경 원래 값 복원·확인(최대 3회, 사전 조건 복원보다 먼저) | `decoy_restored` 또는 `decoy_restore_unverified` |
 
 - 관측 구간: 단계와 무관한 고정 길이(`[load] window_seconds`, 기본 10초) 시간 구간. 구간 경계 = 지표 스냅숏 시각(고정 주기)
 - 단계 시작과 구간 경계가 같은 시각이면 단계 동작 먼저(주입 시각 지연 방지)
 - 주입 요청 실패도 정리 대상: 요청 시도 시점부터 해제 목록 등록
 - 해제 미확인 시 종료 코드 3, 정답 파일 `cleanup_verified: false`. 남은 주입은 TTL 만료까지 유지
-- 사전 조건 복원 미확인 시 종료 코드 3, 정답 파일 `preconditions_restored: false`. 자동 만료 없음 → 다음 실행 전 수동 복원
+- 사전 조건 복원 미확인 시 종료 코드 3, 정답 파일 `preconditions_restored: false`. 자동 만료 없음 → 다음 실행 전 수동 복원. 무관 변경도 같은 규칙(`decoys_restored`)
 
 ### 사전 조건 (precondition)
 
@@ -82,6 +84,22 @@ stateDiagram-v2
 - 정답 기록: 헤더 `preconditions`(메커니즘·파라미터), `preconditions_applied`(원래 값 포함), 적용·확인·복원 사건
 - 관측 데이터 영향: 변경된 설정값 자체(예: 스냅숏의 `hikaricp_connections_max`)는 실제 운영 설정과 같은 관측 근거. 적용 시각은 baseline 이전, 복원은 관측 수집 이후
 
+### 설정 변경 주입과 무관 변경 (Phase 3, S10)
+
+시간상 가까운 무관 변경과 원인 변경의 구분 실험용 (ROADMAP P3-02, PROJECT.md §7). 구현: `experiments/src/aiops_experiments/runner/adapters/configuration_changes.py`.
+
+| 구분 | 시나리오 키 | 적용 | 해제·복원 | 확인 |
+| --- | --- | --- | --- | --- |
+| 원인 변경 `config.parameter` | `[[injections]]` | inject 시작, 같은 단계 관리 API 주입 뒤 | remove 단계에서 원래 값 | 저장 값. 적용·복원 15초 경과 뒤 확인 시점(hold·recover)에 반영 지표(`hikaricp_connections_max`)도 확인 |
+| 무관 변경 | `[[decoys]]` | inject 시작 + [`offset_min_seconds`, `offset_max_seconds`] 안 부하 시드 결정 난수 시각(무관 변경마다 독립, `--seed`·`SEED_BASE`로 실행별 변경) | 관측 수집 종료 후 원래 값 | 저장 값 |
+
+- 원인 변경 대상: 실행 중 반영 파라미터 한정(현재 `/aiops/target/usage-service/db-max-pool-size`). 무관 변경 대상: 기동 시 1회 조회 파라미터 한정(chat-api·agent-orchestrator·llm-gateway timeout, usage-service `reservation-ttl`, `docs/architecture/target-system.md` §9) → 실행 중 대상 동작 불변. usage-service 무관 변경 = 원인과 같은 서비스, 서비스 일치만으로 구분 불가 조건
+- 지표 확인 지연 이유: 반영 대기(조회 주기 최대 5초)를 단계 동작 안에서 기다리면 구간 경계 스냅숏 시각 지연. 무관 변경도 같은 이유로 단계 진행과 별도 작업
+- 대상 쪽 TTL 없음(SSM 자동 만료 미지원): TTL 대신 복원 확인으로 수용(AGENTS.md R6, target-system.md §7). 해제 = 실행기 `finally` 복원·확인 + `run_batch.sh` 실행마다 독립 확인 + 정답 파일 원래 값 기록. SIGKILL 시 다음 실행 전 수동 복원 (사전 조건과 같은 처리)
+- 정답 기록: 원인 변경 = `injection_applied` 응답(`name`, `value`, `original_value`, `version`, `changed_at`), 무관 변경 = 헤더 `decoys`(시각 구간과 실제 시각 `offset_seconds`), `decoys_applied`, `decoy_*` 사건
+- 선행: `/aiops/target/usage-service/reservation-ttl` 파라미터 존재(Floci 초기화 스크립트 `PARAMETERS`, 기존 Floci는 초기화 스크립트 재실행 필요). 부재 시 무관 변경 적용 실패 → 실행 실패(정리 경로)
+- 변경 기록(`changes.jsonl`): 실행기의 모든 SSM 변경(사전 조건·원인 변경·무관 변경과 각 복원) 1건 1줄. 형식: `contracts/events/configuration-change.v1.schema.json`. 실행 시작 시 빈 파일 생성(파일 부재 = 기록 도입 전 실행)
+
 ## 실행 방법
 
 선행: `make up`, LLM 응답이 필요한 실행은 `make llm-up` (종료 후 `make llm-down`).
@@ -91,7 +109,7 @@ stateDiagram-v2
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 (주입 대상 URL 기본값: llm-provider `127.0.0.1:8090`, usage-service `127.0.0.1:8083`) |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
-| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인·실행 간 실제 대기 기록, 실행별 자원 표본(`resources.jsonl`). 형식: `docs/guides/evaluation.md` §5 |
+| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제와 SSM 복원 독립 확인(`experiments/tools/ssm_restore_check.py`: `changes.jsonl` 항목별 실행 전 값 = 현재 값)·실행 간 실제 대기 기록, 실행별 자원 표본(`resources.jsonl`). 형식: `docs/guides/evaluation.md` §5 |
 | `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계, 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계. trace 입력: 실행별 `traces.jsonl.gz` 우선, 없으면 `TRACES` 전역 파일의 실행 구간 span (평가 도구, 정답 파일 사용. `--ground-truth-dir`·`--invalidated-runs`로 경로 변경, 사후 무효 실행은 회복 통계 제외) |
 | `uv run --project experiments --locked python experiments/tools/extract_run_traces.py [run_id ...]` | 기존 실행의 `traces.jsonl.gz` 보충 추출(추가 전용, 이미 있으면 건너뜀). Collector 파일 범위 밖 실행은 `uncovered` |
 
@@ -102,7 +120,7 @@ stateDiagram-v2
 | 0 | 완료 |
 | 1 | 실행 실패 (정리 경로 수행) |
 | 2 | 시나리오 거부 (형식 오류, 미구현 메커니즘, 실행 산출물 미생성) 또는 사전 조건 적용·반영 확인 실패(단계 진행 없음, 복원 시도) |
-| 3 | 주입 해제 미확인 또는 사전 조건 복원 미확인 |
+| 3 | 주입 해제 미확인 또는 사전 조건·무관 변경 복원 미확인 |
 | 130 | 신호 중단 (정리 경로 수행) |
 
 ## 실행 산출물
@@ -115,6 +133,7 @@ stateDiagram-v2
 | | `logs/<서비스>.log` | 실행 구간 컨테이너 로그 (`docker compose logs --since --until --timestamps`) |
 | | `traces.jsonl.gz` | 실행 구간 [started_at − 5초, ended_at + 30초]에 시작한 span. Collector 출력(`infra/otel/output/traces.jsonl`, 회전 파일 `traces-*.jsonl`)에서 실행 종료 시 추출, OTLP JSON 줄 형식(ResourceSpans 단위) 유지 (ADR-0014) |
 | | `resources.jsonl` | `run_batch.sh` 실행 한정(`make exp-run` 단독 실행은 미기록, ROADMAP P3-00). 실행기 시작 직전(`point` `start`)·종료 직후(`end`) 2줄: `at`(조회 시작 UTC), `host_load_avg`(1·5·15분), `host_cpus`, `containers`(Compose 프로젝트 `aip` 실행 중 컨테이너의 `docker stats --no-stream` `{{json .}}` 원문: `Name`, `CPUPerc`, `MemUsage`, `MemPerc`, `NetIO`, `BlockIO`, `PIDs`), 조회 실패 시 `error`. 실험 환경 교란(동시 작업·자원 경합) 판단 근거, 시나리오 정보 미포함 |
+| | `changes.jsonl` | 실행기가 수행한 SSM 변경 1건 1줄(변경 시각, 대상 서비스, 항목, 이전·이후 값, 버전, 행위자). 원인 여부 미기록 |
 | `evaluation/ground-truth/<run_id>.json` | — | 시나리오 ID, 기대 원인, 주입 메커니즘·파라미터·TTL, 사전 조건과 원래 값, 단계↔구간 대응, 사건 시각, 실행기 로그, 입력 종류 집계, trace 추출 결과(span 수, Collector 기록 대기) |
 
 - 구간 id `w1`~`wN`: 순서 기반 중립 이름, 단계와 무관한 고정 주기 경계. 단계 시각과 구간별 겹치는 단계 목록은 정답 파일(`events`, `window_phases`) 한정
