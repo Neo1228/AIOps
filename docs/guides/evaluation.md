@@ -1,6 +1,6 @@
 # 평가 가이드
 
-Incident Intelligence 판정 결과의 채점 기준 (ROADMAP P1-06, P1-07). 지표 목록 원본: PROJECT.md §6.5, 데이터 분리 원칙: PROJECT.md §13.2.
+Incident Intelligence 판정 결과의 채점 기준 (ROADMAP P1-06, P1-07, Phase 3 변경 추적 P3-03·P3-04). 지표 목록 원본: PROJECT.md §6.5·§17, 데이터 분리 원칙: PROJECT.md §13.2.
 
 ## 1. 구성과 격리
 
@@ -103,8 +103,9 @@ stateDiagram-v2
 
 | 항목 | 결정 |
 | --- | --- |
-| 분리 단위 | 조건 키 = 시나리오 ID + 주입 메커니즘·파라미터 + 사전 조건 (예: `S06 provider.latency:latency_ms=12000`) |
+| 분리 단위 | 조건 키 = 시나리오 ID + 주입 메커니즘·파라미터 + 사전 조건 + 무관 변경 (예: `S06 provider.latency:latency_ms=12000`) |
 | 사전 조건 표기 | 주입 뒤 `pre:<메커니즘>:<파라미터>` (예: `S03 db.connection-hold:connections=6 pre:ssm.parameter:name=/aiops/target/usage-service/db-max-pool-size,value=6`). 사전 조건 없는 실행의 키는 도입 전 형식과 동일. 같은 주입이라도 사전 조건이 다르면 다른 조건 |
+| 무관 변경 표기 | 사전 조건 뒤 `decoy:<메커니즘>:<파라미터>,offset_max_seconds=<초>,offset_min_seconds=<초>` (S10, inject 기준 시각 구간). 대상·값·구간 중 하나라도 다르면 다른 조건. 구간 안 실제 시각은 시드 결정 난수라 조건 키 제외(시드와 같은 실행 설정 취급) |
 | 학습(train) | 시나리오별 기본 조건 파일 |
 | 평가(eval) | 기본 조건과 파라미터가 다른 변형 파일 |
 | 미배정 | 표에 없는 조건. train·eval 제외, `all`에만 포함 |
@@ -118,10 +119,12 @@ stateDiagram-v2
 | S02 정상 정책 거절 | `ratio=0.5` (`S02-quota-exceeded.toml`) | `ratio=0.2` (`-20pct`) |
 | S03 DB 커넥션 풀 고갈 | `connections=10` (`S03-db-connection-pool-exhaustion.toml`) | `connections=8` (`-8conn`), 풀 6개 + `connections=6` (`-pool6`), 풀 16개 + `connections=16` (`-pool16`) |
 | S06 제공자 응답 지연 | `latency_ms=15000` (`S06-provider-latency.toml`) | `latency_ms=12000`, `20000` (`-12s`, `-20s`) |
+| S10 잘못된 설정 변경 | 풀 10 → 2 + 점유 2개, 무관 변경 4개(같은 서비스 `reservation-ttl` 1개, 원인 전·뒤·양쪽 걸친 구간) (`S10-config-change.toml`) | 풀 10 → 3 + 점유 3개, 무관 변경 5개(같은 서비스 1개, 대상·값·구간 상이) (`-pool3`) |
 
 - Phase 1 분석 방식(A1·A2)은 학습 단계 없는 규칙 기반 → train = 규칙 조정 시 열람 허용 범위, eval = 규칙 조정 후 1회 채점 범위
 - S03 풀 크기 평가 조건(`-pool6`, `-pool16`): 사전 조건 `ssm.parameter`(`db-max-pool-size`)로 풀 크기를 바꾼 전체 고갈 조건. 학습 조건(풀 10개 전체 점유)과 같은 원인, 풀 크기만 차이 → 규칙의 풀 크기 의존 여부 확인 목적. 실행 결과 미측정(대상 시스템의 실행 중 풀 크기 반영 구현 #99 후 실행)
 - S03 평가 조건(`connections=8`): 풀 최대 10개 중 2개 잔여 조건. 1 RPS 실행 2회(`r-20261127-dd62`, `r-20261127-6e13`)의 엣지 오류 0건(`experiments/runs/<run_id>/load.jsonl`, 재현: `experiments/tools/run_batch.sh evaluation/scenarios/S03-db-connection-pool-exhaustion-8conn.toml`) → 증상 없는 경계 조건. 오류 Event 0건 실행은 `runs_without_events`로 표시, 반복 판정 분모 미포함
+- S10 무관 변경 시각: 원인 변경(inject 시작) 기준 원인 전 구간(−18~−2초), 원인 뒤 구간(0.2~1.8초: 풀 축소 반영 최대 5초 + 쿼터 예약 timeout 2초 전), 양쪽 걸친 구간 혼합. 같은 서비스 무관 변경은 원인 근처 좁은 구간(−4~1.8초, eval −3~1.8초)이라 시드에 따라 원인보다 장애 시작에 가까움 → 시간 근접(b0)·서비스 일치만으로 순위 미확정. 증상 발생 여부·장애 시작 시각 미측정 (P3-02 실행 후 기록)
 
 ## 5. 평가 데이터 확대 (P1-07)
 
@@ -153,7 +156,31 @@ sequenceDiagram
     end
 ```
 
-## 6. 한계
+## 6. 변경 추적 평가 (Phase 3)
+
+| 항목 | 결정 |
+| --- | --- |
+| 입력 | 변경 후보 순위 JSONL (공유 계약 `contracts/events/change-ranking-export.v1.schema.json`, 한 줄 = Incident 1건, 한 파일 = 순위 방식 1종), 정답 파일 |
+| 정답 원인 변경 | 정답 파일 사건 `injection_applied`(메커니즘 `config.parameter`) 응답의 파라미터 이름·SSM 버전·변경 시각 |
+| 같은 변경 판정 | 항목(`key`) 일치 + 버전 일치. 버전 없는 후보는 변경 시각 차 ≤ 1초 |
+| 채점 대상 Incident | 유효 실행(완료 + 해제 확인) + 원인 변경 기록 + 선택 분리 소속 + Incident 시작 ∈ [원인 변경 시각, remove 시작 + 유예). 원인 변경 전 시작 Incident는 그 변경의 결과가 아니므로 제외(`unscored_incidents` 사유별 집계) |
+| Top-k Accuracy | 원인 변경이 후보 k위 이내인 채점 대상 Incident 비율 (k = 1, 3). 후보 미포함(구간 밖, 수집 누락)은 실패 |
+| 실행 단위 보조 | 실행마다 가장 이른 채점 대상 Incident 1건의 Top-k (`run_top_k`): Incident 분할 수의 영향 제거 |
+| 탐지 누락 | 원인 변경 기록 실행 중 채점 대상 Incident 0건 실행 = `runs_without_scored_incident` (분모 미포함, 별도 보고) |
+| 그 밖 출력 | 원인 변경 순위 분포(`cause_ranks`, 미포함 = `absent`), 평균 후보 수, 평균 처리 시간 |
+
+```bash
+uv run --project evaluation python -m aiops_evaluation \
+  --change-rankings <순위.jsonl> --ground-truth-dir evaluation/ground-truth [--split train|eval|all] [--out <보고.json>]
+# 또는
+make eval-changes RANKINGS=<순위.jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+```
+
+- `--judgments`와 `--change-rankings`는 둘 중 하나만 지정. 종료 코드는 §1과 동일
+- 순위 규칙 설계(근거 일치 등급, 후보 구간 길이)는 train 조건만 열람, eval은 규칙 확정 후 1회 채점 (ROADMAP P3-04)
+- 계약 검사: 생산자 `intelligence/tests/test_change_tracking.py`, 소비자 `evaluation/tests/test_change_rankings.py`
+
+## 7. 한계
 
 | 한계 | 영향 | 대응 시점 |
 | --- | --- | --- |
@@ -161,3 +188,5 @@ sequenceDiagram
 | 원인 = 시나리오 ID | 같은 시나리오 안 원인 위치 차이(서비스·메커니즘 조합) 미구분 | S12(원인 2개 동시) 도입 시 |
 | 정책 거절 = 시나리오 단위 | 정책 시나리오 정답 구간 안 시스템 장애 Event의 POLICY 처리 | 정책·장애 동시 주입 실험 도입 시 |
 | Recall@K, MRR, RCA Top-1 미측정 | 후보 순위 출력 없는 Phase 1 판정 형식 | 검색 순위 출력 도입(Phase 2) |
+| S10 원인 라벨 = `S10` | 반복 판정 평가(§3)에서 S10 실행의 풀 고갈 증상이 S03과 다른 원인으로 채점 (증상 경로는 같은 Hikari 풀 고갈) | S10 실행을 반복 판정 평가에 포함하는 시점 |
+| 변경 추적 정답 = 실행당 원인 변경 1건 | 원인 변경 2건 이상·배포 변경 조합 미평가 | S09(배포 변경) 도입 시 |
