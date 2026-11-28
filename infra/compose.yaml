@@ -1,5 +1,5 @@
 # 대상 시스템(target) 로컬 실험 환경 (장애 대상 시스템). 근거: docs/architecture/target-system.md, ADR-0002
-# - 게이트 기술 추가 시 make guardrails 실패 (AGENTS.md R2)
+# - 게이트 기술 추가 시 make lint-guardrails 실패 (AGENTS.md R2)
 # - 모든 포트: 127.0.0.1 바인딩
 # - AWS: Floci 에뮬레이터, Phase 0 허용 범위는 SQS·SSM만
 # - 서비스 이미지 빌드 컨텍스트: ../target-system (Gradle 멀티 프로젝트 루트)

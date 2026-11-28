@@ -11,4 +11,4 @@ repeatMode: always
 - 도입 조건: `docs/decisions/`의 `status: accepted` ADR + `tech` 목록 등재
 - ADR 부재 시: 이 변경 중단, `/adr <주제>`로 `proposed` 초안 작성 뒤 사용자 확인
 - Phase 0 AWS 서비스는 SQS·SSM Parameter Store만 허용
-- 목록 원본: `tools/guardrails/guardrails.py`의 `GATED_TECH`, 검사: `make guardrails`
+- 목록 원본: `tools/guardrails/guardrails.py`의 `GATED_TECH`, 검사: `make lint-guardrails`

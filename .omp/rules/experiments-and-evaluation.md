@@ -13,7 +13,7 @@ globs: ["experiments/**", "evaluation/**", "docs/experiments/**"]
 | 장애 주입 | 로컬 격리 환경 한정, 해제(reset)와 자동 만료(TTL) 필수, 실험 실패 시에도 주입 상태 정리 (R6) |
 | 정답 데이터 | `evaluation/` 한정. 분석 코드(`intelligence/`)의 import·경로 참조 금지 (R4) |
 | 텔레메트리 누설 | 시나리오 ID·원인 라벨의 로그·헤더·지표 라벨 유입 금지. 실행기가 대상 시스템에 넘기는 값은 메커니즘 이름과 매개변수만 |
-| 보고서 형식 | `docs/experiments/` 템플릿과 `make guardrails` 형식 검사 준수 |
+| 보고서 형식 | `docs/experiments/` 템플릿과 `make lint-guardrails` 형식 검사 준수 |
 
 ## 실험 보고서 필수 항목
 

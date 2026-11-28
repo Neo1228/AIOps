@@ -1,6 +1,6 @@
 # AIOps 품질 게이트
 # 게이트 목록·추가 절차·오탐 처리: docs/guides/quality-gates.md
-# GNU Make 3.81(macOS 기본) ~ 4.x(ubuntu CI) 공용. 저장소 루트에서 실행
+# GNU Make 3.81(macOS 기본) ~ 4.x 공용. 저장소 루트에서 실행
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -44,12 +44,14 @@ files = { { $(LIST_FILES); } | grep -E '$(1)' | grep -Ev '$(if $(2),$(2),^$$)' |
 pick = { { $(SOURCE_FILES); } | grep -E '$(1)' | grep -Ev '$(if $(2),$(2),^$$)' || true; }
 # pyproject.toml 프로젝트 디렉터리
 PY_PROJECTS = $(call files,$(PYPROJECT_RE)) | sed -e 's|/[^/]*$$||' -e 's|^pyproject\.toml$$|.|'
+# pytest `integration` 마커를 선언한 pyproject.toml 프로젝트 디렉터리
+PY_INTEGRATION_PROJECTS = for d in $$($(PY_PROJECTS)); do \
+	  grep -Eq '^[[:space:]]*"integration:' "$$d/pyproject.toml" && printf '%s\n' "$$d"; done; true
 # 어느 pyproject.toml 프로젝트에도 속하지 않는 Python 파일(루트 ruff.toml 적용)
 LOOSE_PY = projs=$$($(PY_PROJECTS) | tr '\n' ' '); $(call files,\.py$$) | awk -v p="$$projs" \
 	'BEGIN { n = split(p, a, " ") } { for (i = 1; i <= n; i++) if (a[i] == "." || index($$0, a[i] "/") == 1) next; print }'
-# $(call no_docker,<게이트>): 로컬은 경고 후 건너뜀, CI는 실패
-no_docker = if [ -n "$$CI" ]; then echo "  실패: docker 미설치 — CI에서 $(1) 생략 불가" >&2; exit 1; \
-	else echo "  SKIP: docker 미설치 — $(1) 미실행(로컬 한정, CI에서는 실패)"; fi
+# $(call no_docker,<게이트>): 경고 후 건너뜀. CI 재도입 시 실패로 전환(docs/guides/quality-gates.md CI 절)
+no_docker = echo "  SKIP: docker 미설치 — $(1) 미실행"
 
 DOC_RE        := ^(AGENTS|README)\.md$$|^(docs|\.omp|contracts|infra|experiments|evaluation|intelligence|target-system|tools)/.*\.md$$
 DOC_EXCL_RE   := ^docs/PROJECT\.md$$
@@ -60,7 +62,7 @@ PYPROJECT_RE  := (^|/)pyproject\.toml$$
 OPENAPI_RE    := ^contracts/http/[^/]+\.openapi\.ya?ml$$
 DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
-.PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs guardrails \
+.PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
 	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary intel
 
@@ -97,8 +99,6 @@ pre-commit: ## 커밋 전 빠른 검사(.githooks/pre-commit에서 호출)
 	@$(MAKE) --no-print-directory lint-docs lint-shell STAGED=1
 
 ##@ 정적 검사
-
-guardrails: lint-guardrails ## lint-guardrails 별칭(AGENTS.md 표기)
 
 lint-guardrails: ## 규칙 검사(AGENTS.md R2 R4 R7)
 	@echo "==> lint-guardrails: python3 tools/guardrails/guardrails.py"
@@ -174,11 +174,15 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
 
-test-integration: ## DB 통합 테스트(Gradle integrationTest + intelligence pytest -m integration, Compose PostgreSQL). 선행: make up. make check 제외
+test-integration: ## DB 통합 테스트(Gradle integrationTest + integration 마커 선언 Python 프로젝트 pytest -m integration, Compose PostgreSQL). 선행: make up. make check 제외
 	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose PostgreSQL localhost:5432 필요)"
 	@$(GRADLE) integrationTest
-	@echo "==> test-integration: pytest -m integration — intelligence (intelligence DB 필요, 미연결 시 실패)"
-	@cd intelligence && uv run --locked pytest -q -m integration
+	@dirs=$$($(PY_INTEGRATION_PROJECTS)); \
+	if [ -z "$$dirs" ]; then echo "  실패: integration 마커 선언 pyproject.toml 프로젝트 0개" >&2; exit 1; fi; \
+	rc=0; for dir in $$dirs; do \
+	  echo "==> test-integration: pytest -m integration(uv.lock 버전) — $$dir (DB 필요, 미연결 시 실패)"; \
+	  (cd "$$dir" && uv run --locked pytest -q -m integration) || rc=1; \
+	done; exit $$rc
 
 ##@ 로컬 환경
 
