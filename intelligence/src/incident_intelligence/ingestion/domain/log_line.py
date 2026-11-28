@@ -1,7 +1,7 @@
 """실행 산출물 원본 줄 해석.
 
 - 서비스 로그: `docker compose logs` 형식 `<container>  | <timestamp> <body>`. body는 JSON 객체(P0-11 이후)
-  또는 일반 텍스트(P0-11 이전, uvicorn 접근 로그 등). 일반 텍스트 줄은 해석 불가(None)
+  또는 일반 텍스트(P0-11 이전 실행, PR #102 이전 llm-provider uvicorn 접근 로그). 일반 텍스트 줄은 해석 불가(None)
 - 부하 결과: `load.jsonl` 1줄 = 엣지 응답 1건(`ts`, `status`, `error_code`, `request_id`)
 """
 
