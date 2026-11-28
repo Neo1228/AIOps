@@ -6,11 +6,12 @@ Incident Intelligence 판정 결과의 채점 기준 (ROADMAP P1-06, P1-07). 지
 
 | 구성 요소 | 위치 | 입력 | 출력 |
 | --- | --- | --- | --- |
-| 분석 시스템 | `intelligence/` | `experiments/runs/<run_id>/` 관측 데이터 | 판정 내보내기 JSONL (Phase 1 공유 계약: `contracts/events/judgment-export.v1.schema.json`) |
+| 분석 시스템 | `intelligence/` | `experiments/runs/<run_id>/` 관측 데이터 | 판정 내보내기 JSONL (Phase 1부터 공유 계약: `contracts/events/judgment-export.v1.schema.json`) |
 | 평가기 | `evaluation/` (uv 프로젝트 `aiops-evaluation`, 패키지 `aiops_evaluation`) | 판정 JSONL, `evaluation/ground-truth/<run_id>.json` | 평가 보고 JSON |
 
 - 의존 방향: 평가기 → 판정 JSONL 읽기 한정. 분석 시스템의 평가기·정답 참조 금지 (AGENTS.md R4, `make lint-guardrails`)
 - 평가기 외부 의존: 표준 라이브러리 한정. LLM 미사용 (AGENTS.md R5)
+- 선택 필드(`root_cause_candidate`·`evidence_ref` a7 근거, `match_score` a4 검색 점수): 평가기 채점 미사용, 필수 필드만 있는 Phase 1 줄과 호환
 - 계약 검사: 생산자(`intelligence/tests/test_judgment_export_contract.py`)와 소비자(`evaluation/tests/test_judgment_contract.py`)가 각각 스키마 파일 기준으로 시험. 시각 해석 규칙은 `contracts/fixtures/iso8601-timestamps.json` 공통 벡터
 
 ```mermaid
@@ -78,9 +79,9 @@ stateDiagram-v2
 | `repeat.recall` | 반복 판정 Recall | TP / (TP + FN) | null |
 | `false_merge.rate` | False Merge Rate (Incident 내) | 정답 라벨 2종 이상 Incident 수 / Incident 수 | null |
 | `issue_false_merge.rate` | False Merge Rate (반복 연결 묶음) | 원인 2종 이상 묶음 수 / Incident 2개 이상 묶음 수 | null |
-| `coverage.rate` | Coverage | 결정(NEW·REPEAT·ATTACHED·IGNORED) Event 수 / Event 수 | null |
-| `processing_time.p95_ms` | P95 처리 시간 | `processing_ms` 95번째 백분위수(nearest-rank: 오름차순 ceil(0.95 × n)번째. `make exp-summary` 단계별 p95·회복 기준과 같은 정의) | null |
-| `llm_tokens` | 비용 | `llm_tokens` 합계 (Phase 1 기대값 0) | 0 |
+| `coverage.rate` | Coverage | 결정(NEW·REPEAT·ATTACHED·IGNORED) Event 수 / Event 수. 그 밖 값(a7 근거 부족 판단 보류 `DEFERRED` 등)은 보류, 값별 건수 `coverage.deferred_decisions` | null |
+| `processing_time.p95_ms` | P95 처리 시간 | `processing_ms` 95번째 백분위수(nearest-rank: 오름차순 ceil(0.95 × n)번째. `make exp-summary` 단계별 p95·회복 기준과 같은 정의). a7은 Event 근거 수집 시간 포함 | null |
+| `llm_tokens` | 비용 | `llm_tokens` 합계 (Phase 1·a7 기대값 0) | 0 |
 | `policy.policy_ignored_rate` | 정책 거절 구분 | `POLICY` Event 중 IGNORED 비율. 보조: POLICY 아닌 IGNORED 수, 원인 POLICY Incident 수 | null |
 
 | 반복 판정 구분 | 조건 |

@@ -280,3 +280,14 @@ def test_run_releases_connections_when_hold_request_fails(
     assert outcome.status is ExperimentStatus.FAILED and outcome.cleanup_verified
     assert connection_hold_admin.methods()[:2] == ["PUT", "DELETE"]
     assert "injection_applied" not in _events(truth)
+
+
+def test_run_completes_when_remove_phase_delete_fails_once(
+    tmp_path: Path, fault_admin: FaultAdminServer
+) -> None:
+    fault_admin.failing_deletes = 1
+
+    outcome, _, truth, _ = _run(tmp_path, fault_admin)
+
+    assert outcome.status is ExperimentStatus.COMPLETED and outcome.cleanup_verified
+    assert "cleanup_attempt_failed" in _events(truth) and "injection_removed" in _events(truth)

@@ -55,7 +55,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         help=f"사후 무효 실행 목록 TOML (기본: 정답 디렉터리 상위의 {INVALIDATED_RUNS_FILE})",
     )
+    parser.add_argument(
+        "--score-runs",
+        type=Path,
+        help="채점 대상 run_id 목록 파일(줄마다 1개). 반복 연결 대상은 전체 판정 기준 유지",
+    )
     return parser.parse_args(argv)
+
+
+def _read_run_scope(path: Path | None) -> set[str] | None:
+    if path is None:
+        return None
+    return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
 def report_to_dict(report: EvaluationReport) -> dict[str, Any]:
@@ -84,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
             SplitSelection(args.split),
             args.grace_seconds,
             unusable,
+            _read_run_scope(args.score_runs),
         )
     except (OSError, JudgmentError, GroundTruthError) as exc:
         print(f"input error: {exc}", file=sys.stderr)

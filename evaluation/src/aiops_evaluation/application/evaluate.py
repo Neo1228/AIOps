@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -73,7 +73,9 @@ def evaluate(
     selection: SplitSelection = SplitSelection.ALL,
     grace_seconds: float | None = None,
     unusable_runs: Mapping[str, str] | None = None,
+    run_scope: Collection[str] | None = None,
 ) -> EvaluationReport:
+    """run_scope: 채점 대상 실행 제한(예: 규칙 설계 이후 실행만). 반복 연결 대상·정답 반복 판단은 전체 실행 기준 유지."""
     items = list(judgments)
     methods = {judgment.method for judgment in items}
     if len(methods) > 1:
@@ -108,9 +110,13 @@ def evaluate(
 
     incidents = build_incidents(labelled)
     splits = {split for split in Split if selection.includes(split)}
-    scored_events = [event for event in labelled if event.split in splits]
+
+    def in_scope(split: Split, run_id: str) -> bool:
+        return split in splits and (run_scope is None or run_id in run_scope)
+
+    scored_events = [event for event in labelled if in_scope(event.split, event.judgment.run_id)]
     scored_incidents = sorted(
-        (incident for incident in incidents.values() if incident.split in splits),
+        (incident for incident in incidents.values() if in_scope(incident.split, incident.run_id)),
         key=lambda incident: (incident.run_started_at, incident.incident_id),
     )
 
@@ -137,7 +143,7 @@ def evaluate(
             for run_id, truth in truths.items()
             if run_id not in present
             and truth.invalid_reason() is None
-            and split_of(truth.condition_key()) in splits
+            and in_scope(split_of(truth.condition_key()), run_id)
         )
     )
     conditions: dict[str, Counter[str]] = defaultdict(Counter)
@@ -160,7 +166,7 @@ def evaluate(
             incidents, scored_incidents, {cause: sorted(starts) for cause, starts in cause_run_starts.items()}
         ),
         false_merge=incident_false_merge(scored_incidents),
-        issue_false_merge=issue_false_merge(incidents, splits),
+        issue_false_merge=issue_false_merge(incidents, splits, run_scope),
         coverage=coverage(scored_events),
         policy=policy_score(scored_events, scored_incidents),
         processing_time=processing_time(scored_events),

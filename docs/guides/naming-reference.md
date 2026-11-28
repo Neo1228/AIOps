@@ -290,12 +290,18 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | `IGNORED` (정책 거절, Incident 미생성) | PagerDuty Event Orchestration suppress: incident 미생성·담당자 미통지, alert는 조회 가능 | <https://support.pagerduty.com/main/docs/event-orchestration> | 유지 | 동작(판정 기록 보존, Incident 미생성)은 suppress와 일치. suppress는 알림 억제 어휘라 "분석 대상 아님" 판정 표현에 IGNORED 유지. Alertmanager silence(시간 한정 음소거)·inhibition(다른 알림 발생 중 억제)은 의미 차이 |
 | `Judgment`, `Decision` (Event 1건의 판정 기록·결과) | 업계 용어 부재 (Sentry·PagerDuty는 그룹화 결과를 Event별 객체로 미보존) | — | 유지, 업계 용어 부재 | 처리 시간·LLM 토큰을 실험 측정 단위로 저장하는 도메인 객체 (PROJECT.md §5 처리 방식 표) |
 | `Review`, 검토 대상 NEW·REPEAT, `CONFIRMED`·`REJECTED` | Sentry `is:for_review`: 검토 표시 전 new·regressed issue | <https://docs.sentry.io/product/issues/states-triage/> | 유지 | 검토 대상 범위(새로 생긴 묶음과 재발 묶음)가 Sentry와 일치 |
+| 방식 `a4`, `IncidentTextMatcher`, `incident_document`, `match_score` | PROJECT.md §6.2 A4(텍스트 검색), PostgreSQL full text search `tsvector`·`ts_rank_cd`(cover density ranking) | <https://www.postgresql.org/docs/current/textsearch-controls.html#TEXTSEARCH-RANKING> | 유지 | 기획서 실험 식별자. 검색 대상 = Incident 문서(시간 범위 로그), 점수 이름은 PostgreSQL 순위 함수 결과(rank)와 구분해 판정 기준값 의미의 `match_score` |
+| 지문 방식 `a7` (a2 + 원인 후보) | PROJECT.md §6.2 A7 "Trace 및 Metric 기반 원인 분석" | — | 유지 | 기획서 실험 식별자. 원인 후보 = (서비스, 연산, 오류 유형) |
+| `DEFERRED` (원인 후보 근거 부족, Incident 미생성) | 업계 용어 부재 (Sentry·PagerDuty 그룹화는 모든 이벤트를 묶음에 배정) | — | 유지, 업계 용어 부재 | PROJECT.md §5 "판단 보류"와 Coverage 정의(판단 보류 없이 결과를 반환한 비율)의 직역. 평가기는 결정 4종 밖의 값을 판단 보류로 집계 |
+| `evidence` 패키지, `EventEvidence`, `RootCauseCandidate` | PROJECT.md §5 Evidence("분석에 사용된 관측 가능한 근거")·Root Cause. OpenTelemetry `error.type`(오류 유형 속성) | <https://opentelemetry.io/docs/specs/semconv/attributes-registry/error/> | 유지 | 기획서 도메인 용어. 후보(candidate) = 검증 전 원인 추정, Phase 3 이후 Hypothesis와 구분 |
+| 원인 후보 연산: `http.route`, `rpc.service`/`rpc.method`, `db.query.summary`, `gen_ai.operation.name` | OpenTelemetry semantic conventions 속성 이름 그대로 사용 | <https://opentelemetry.io/docs/specs/semconv/http/http-spans/>, <https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/> | 유지 | 계측 속성과 같은 이름이라 근거 span과 직접 대응 |
+| 지표 신호 `POOL_SATURATION`·`CLIENT_TIMEOUT`·`SERVER_ERROR`·`LATENCY_SHIFT`, 연산 `db.client.connection pool=<pool>` | USE method(Utilization·Saturation·Errors), OpenTelemetry `db.client.connection.*` 지표 | <https://www.brendangregg.com/usemethod.html>, <https://opentelemetry.io/docs/specs/semconv/database/database-metrics/> | 유지 | 포화(saturation)를 오류보다 원인 쪽으로 보는 USE 순서를 신호 우선순위로 사용 |
 
 ### `classify` 이름 결정
 
 | 대상 | 결정 | 근거 |
 | --- | --- | --- |
-| CLI `classify`, `ClassifyEvents`, `ClassificationReport` | 유지 | 결과가 닫힌 범주 4개(NEW·REPEAT·ATTACHED·IGNORED) 중 하나 배정 = 분류. 대안 `correlate`·`group`·`dedupe`는 ATTACHED(묶기)나 ATTACHED·REPEAT(중복)만 설명하고 NEW·IGNORED 미포함. `judge`는 산출 객체 `Judgment`와 맞지만 CLI 동사 변경 시 실험 보고서 0007 재현 명령(`make intel ARGS="classify --method $m --reset"`)·ADR-0013·Makefile 안내와 불일치(R3 재현성) |
+| CLI `classify`, `ClassifyEvents`, `ClassificationReport` | 유지 | 결과가 닫힌 범주(NEW·REPEAT·ATTACHED·IGNORED, a7은 판단 보류 DEFERRED 추가) 중 하나 배정 = 분류. 대안 `correlate`·`group`·`dedupe`는 ATTACHED(묶기)나 ATTACHED·REPEAT(중복)만 설명하고 NEW·IGNORED 미포함. `judge`는 산출 객체 `Judgment`와 맞지만 CLI 동사 변경 시 실험 보고서 0007 재현 명령(`make intel ARGS="classify --method $m --reset"`)·ADR-0013·Makefile 안내와 불일치(R3 재현성) |
 | 문서 용어 "반복 판정" | 유지, 코드 대응 고정 | "반복 판정" = `classify` 명령(`ClassifyEvents` 실행), "판정" = `Judgment` 1건, "판정 결과" = `Decision` |
 
 ## 결정 적용 기록 (2026-11-27)

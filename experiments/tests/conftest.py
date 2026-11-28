@@ -26,6 +26,7 @@ class FaultAdminServer:
         self.fault: dict[str, Any] | None = None
         self.expires_at = 0.0
         self.ignore_delete = False
+        self.failing_deletes = 0  # 앞선 DELETE N회 500 응답 (해제 요청 일시 실패 재현)
         self.fail_put = False
         self._lock = threading.Lock()
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -94,6 +95,10 @@ class FaultAdminServer:
             def do_DELETE(self) -> None:
                 admin.paths.append(self.path)
                 admin.requests.append(("DELETE", None))
+                if admin.failing_deletes > 0:
+                    admin.failing_deletes -= 1
+                    self._reply(500, {"error": "busy"})
+                    return
                 if not admin.ignore_delete:
                     with admin._lock:
                         admin.fault = None

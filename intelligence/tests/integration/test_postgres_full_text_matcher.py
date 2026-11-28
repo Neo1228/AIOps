@@ -1,0 +1,88 @@
+"""V0005: Incident 문서 전문 검색(tsvector + ts_rank_cd)과 a4 판정 저장."""
+
+from datetime import timedelta
+from uuid import uuid4
+
+import pytest
+from factories import T0, ingest_fixture_runs, make_run
+
+from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
+from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents
+from incident_intelligence.correlation.application.export_judgments import export_judgments
+from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
+from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
+from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
+    PostgresExactFingerprintIncidentMatcher,
+)
+from incident_intelligence.retrieval.adapters.postgres_full_text_incident_matcher import (
+    PostgresFullTextIncidentMatcher,
+)
+
+pytestmark = pytest.mark.integration
+
+
+def _resolved(connection, run_id: str, offset: int, document: str) -> Incident:
+    PostgresEventRepository(connection).save_run(make_run(run_id, offset))
+    incident = Incident.detect(uuid4(), FingerprintMethod.A4, "f", run_id, T0 + timedelta(minutes=offset))
+    incidents = PostgresIncidentRepository(connection)
+    incidents.add(incident, "test")
+    PostgresFullTextIncidentMatcher(connection).index(incident, document)
+    incident.resolve(T0 + timedelta(minutes=offset + 1))
+    incidents.record_transition(incident, IncidentStatus.DETECTED, "test", incident.resolved_at)
+    return incident
+
+
+def test_find_most_similar_ranks_resolved_documents_and_skips_open_or_unrelated(connection):
+    pool = _resolved(
+        connection, "r-1", 0, "svc_usage_service hikari pool connection timeout\nsvc_chat_api outcome"
+    )
+    _resolved(connection, "r-2", 5, "svc_llm_gateway provider read timeout\nsvc_chat_api outcome")
+    _resolved(connection, "r-3", 10, "svc_tool_runtime unrelated words")
+    _resolved(connection, "r-5", 15, "svc_chat_api outcome")  # 일반 단어만 있는 짧은 최근 문서
+    matcher = PostgresFullTextIncidentMatcher(connection)
+    PostgresEventRepository(connection).save_run(make_run("r-4", 20))
+    open_incident = Incident.detect(uuid4(), FingerprintMethod.A4, "f", "r-4", T0 + timedelta(minutes=20))
+    PostgresIncidentRepository(connection).add(open_incident, "test")
+    matcher.index(open_incident, "svc_usage_service hikari pool connection timeout")
+
+    match = matcher.find_most_similar(
+        FingerprintMethod.A4,
+        "svc_usage_service hikari pool connection timeout it's \\ x\nsvc_chat_api outcome",
+    )
+
+    assert match is not None
+    assert match.incident.incident_id == pool.incident_id
+    assert 0 < match.score < 1
+    assert matcher.find_most_similar(FingerprintMethod.A4, "nothing shared") is None
+    assert matcher.find_most_similar(FingerprintMethod.A4, "") is None
+    assert matcher.find_most_similar(FingerprintMethod.A2, "svc_usage_service hikari") is None
+
+
+def test_classify_a4_with_postgres_stores_documents_and_match_scores(connection):
+    ingest_fixture_runs(PostgresEventRepository(connection))
+    use_case = ClassifyEvents(
+        events=PostgresEventRepository(connection),
+        incidents=PostgresIncidentRepository(connection),
+        matcher=PostgresExactFingerprintIncidentMatcher(connection),
+        judgments=PostgresJudgmentRepository(connection),
+        transaction=connection.transaction,
+        text_matcher=PostgresFullTextIncidentMatcher(connection),
+        text_min_score=0.0,
+    )
+
+    use_case.execute(FingerprintMethod.A4)
+
+    records = export_judgments(PostgresJudgmentRepository(connection), FingerprintMethod.A4)
+    creating = [record for record in records if record["decision"] in ("NEW", "REPEAT")]
+    assert creating and all("match_score" in record for record in records)
+    assert all(
+        record["match_score"] is None for record in records if record["decision"] not in ("NEW", "REPEAT")
+    )
+    repeats = [record for record in creating if record["decision"] == "REPEAT"]
+    assert repeats and all(record["match_score"] > 0 for record in repeats)
+    documents = connection.execute("SELECT count(*) FROM incident_document").fetchone()
+    assert documents == (len(creating),)
+    use_case.reset(FingerprintMethod.A4)
+    assert connection.execute("SELECT count(*) FROM incident_document").fetchone() == (0,)
