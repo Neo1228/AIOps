@@ -15,6 +15,7 @@ from test_experiment import InstantSender, _scenario
 from aiops_experiments.loadgen.adapters.jsonl import LOAD_FILE_NAME, JsonlRecordSink
 from aiops_experiments.loadgen.application.generator import LoadGenerator
 from aiops_experiments.loadgen.domain.workload import MessageMix
+from aiops_experiments.runner.adapters import cli
 from aiops_experiments.runner.adapters.cli import ground_truth_header
 from aiops_experiments.runner.adapters.ground_truth import GroundTruthFile
 from aiops_experiments.runner.adapters.injectors import MechanismUnavailableError, build_injectors
@@ -290,3 +291,49 @@ def test_ground_truth_header_records_preconditions(tmp_path: Path) -> None:
     assert header["preconditions"] == [
         {"mechanism": "ssm.parameter", "params": {"name": DB_MAX_POOL_SIZE, "value": "6"}}
     ]
+
+
+POOL6_SCENARIO = (
+    Path(__file__).resolve().parents[2] / "evaluation/scenarios/S03-db-connection-pool-exhaustion-pool6.toml"
+)
+
+
+def _outcome(status: ExperimentStatus, **fields: Any) -> ExperimentOutcome:
+    now = datetime(2026, 11, 28)
+    return ExperimentOutcome(status, now, now, cleanup_verified=True, **fields)
+
+
+@pytest.mark.parametrize(
+    ("outcome", "exit_code"),
+    [
+        (_outcome(ExperimentStatus.COMPLETED), 0),
+        (_outcome(ExperimentStatus.FAILED, error="PreconditionError: x", precondition_failed=True), 2),
+        (_outcome(ExperimentStatus.COMPLETED, preconditions_restored=False), 3),
+        (_outcome(ExperimentStatus.FAILED, precondition_failed=True, preconditions_restored=False), 3),
+    ],
+    ids=["completed", "apply-failed", "restore-unverified", "apply-failed-and-restore-unverified"],
+)
+def test_main_maps_precondition_outcome_to_exit_code(
+    monkeypatch: pytest.MonkeyPatch, outcome: ExperimentOutcome, exit_code: int
+) -> None:
+    async def fixed_execute(args: Any, scenario: Any, path: Path) -> tuple[str, ExperimentOutcome]:
+        assert scenario.preconditions  # 사전 조건 검사 통과 후 실행 단계 진입
+        return "r-20261128-0001", outcome
+
+    monkeypatch.setattr(cli, "execute", fixed_execute)
+
+    assert cli.main(["--scenario", str(POOL6_SCENARIO)]) == exit_code
+
+
+def test_main_rejects_scenario_with_invalid_precondition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unexpected_execute(*args: Any) -> None:
+        raise AssertionError("rejected scenario must not run")
+
+    monkeypatch.setattr(cli, "execute", unexpected_execute)
+    text = POOL6_SCENARIO.read_text(encoding="utf-8").replace('value = "6"', 'value = "0"')
+    path = tmp_path / "S03-invalid-pool.toml"
+    path.write_text(text, encoding="utf-8")
+
+    assert cli.main(["--scenario", str(path)]) == 2
