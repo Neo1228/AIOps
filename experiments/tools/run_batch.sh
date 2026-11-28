@@ -8,11 +8,18 @@
 #   PHASE_SECONDS=20 RPS=1          모든 단계 길이·RPS 일괄 변경 (runner --phase-seconds --rps)
 #   RUNS_DIR=experiments/runs       관측 데이터 위치 (runner --runs-dir)
 #   GROUND_TRUTH_DIR=evaluation/ground-truth  정답 위치 (runner --ground-truth-dir)
-#   COOLDOWN_SECONDS=160            실행 간 대기. agent-orchestrator 결과 미확인 Run 정리(reconcile after 2m + interval 30s)가
-#                                   다음 실행 구간으로 넘어가지 않는 최소값 (EXP-0007 실행 간 잔류 영향)
+#   COOLDOWN_SECONDS=10             실행 간 최소 대기
+#   COOLDOWN_MAX_SECONDS=300        최소 대기 후 agent-orchestrator 게이지 aiops_agent_runs_outcome_unknown = 0까지 조회하는 상한.
+#                                   결과 미확인 Run 정리(reconcile after 2m + interval 30s)의 다음 실행 구간 잔류 방지 (#93)
+#   COOLDOWN_POLL_SECONDS=5         게이지 조회 간격 (게이지 캐시 최대 5 s)
+#   COOLDOWN_FALLBACK_SECONDS=160   게이지 조회 불가(지표 부재·응답 실패) 시 고정 대기(실행 종료부터). 정리 주기 2m + 30s 이상
+#   ORCHESTRATOR_METRICS_URL=http://127.0.0.1:8081/actuator/prometheus  게이지 조회 대상
 #   LLM_PROVIDER_URL=http://127.0.0.1:8090 USAGE_SERVICE_URL=http://127.0.0.1:8083  주입 해제 독립 확인 대상
 #
-# 기록 파일(TSV): 첫 줄 시작 시각(UTC), 실행마다 1줄(시각, 회차, 시나리오 파일, run_id, 종료 코드, 해제 확인), 끝 줄 종료 시각
+# 기록 파일(TSV): 첫 줄 시작 시각(UTC), 실행마다 1줄(시각, 회차, 시나리오 파일, run_id, 종료 코드, 해제 확인,
+#   실제 대기 초, 대기 결과), 끝 줄 종료 시각
+#   대기 결과: drained(게이지 0), timeout(상한 도달, 게이지 값 병기), fallback(게이지 조회 불가 → 고정 대기),
+#              last(마지막 실행, 대기 없음), stopped(중단 조건), interrupted(대기 중 신호)
 #   run_id "-": 실행 디렉터리 할당 전 실패(runs_before·runs_after 차이로 확인)
 # 중단 조건: 종료 코드 2(시나리오 거부), 3(주입 해제 미확인), 130(신호), 실행 후 주입 잔존. 종료 코드 1은 기록 후 계속
 set -euo pipefail
@@ -42,10 +49,18 @@ phase_seconds="${PHASE_SECONDS:-20}"
 rps="${RPS:-1}"
 runs_dir="${RUNS_DIR:-experiments/runs}"
 ground_truth_dir="${GROUND_TRUTH_DIR:-evaluation/ground-truth}"
-cooldown="${COOLDOWN_SECONDS:-160}"
+cooldown_min="${COOLDOWN_SECONDS:-10}"
+cooldown_max="${COOLDOWN_MAX_SECONDS:-300}"
+cooldown_poll="${COOLDOWN_POLL_SECONDS:-5}"
+cooldown_fallback="${COOLDOWN_FALLBACK_SECONDS:-160}"
+orchestrator_metrics_url="${ORCHESTRATOR_METRICS_URL:-http://127.0.0.1:8081/actuator/prometheus}"
 provider_url="${LLM_PROVIDER_URL:-http://127.0.0.1:8090}"
 usage_url="${USAGE_SERVICE_URL:-http://127.0.0.1:8083}"
 log_file="${log_file:-$runs_dir/batch-$(date -u +%Y%m%dT%H%M%SZ).tsv}"
+
+for value in "$cooldown_min" "$cooldown_max" "$cooldown_poll" "$cooldown_fallback"; do
+  case "$value" in '' | *[!0-9]*) echo "cooldown settings must be non-negative integers: $value" >&2 && exit 2 ;; esac
+done
 
 for scenario in "$@"; do
   [ -f "$scenario" ] || {
@@ -70,13 +85,49 @@ faults_cleared() {
   fault_inactive "$provider_url/admin/faults" && fault_inactive "$usage_url/admin/faults/db-connection-hold"
 }
 
+# 결과 미확인 Run 수(게이지 표본 합). 응답 실패·게이지 부재 시 실패 반환
+outcome_unknown_runs() {
+  local body
+  body="$(curl -sf --max-time 5 "$orchestrator_metrics_url")" || return 1
+  awk '/^aiops_agent_runs_outcome_unknown[{ ]/ { total += $NF; found = 1 }
+    END { if (!found) exit 1; printf "%d\n", total }' <<<"$body"
+}
+
+# 실행 간 대기: 최소 대기 → 게이지 0까지 조회(상한) / 게이지 조회 불가 시 고정 대기. 결과: cooldown_waited, cooldown_result
+cooldown_started=0
+cooldown() {
+  local elapsed value
+  cooldown_started="$(date +%s)"
+  sleep "$cooldown_min"
+  while :; do
+    elapsed=$(($(date +%s) - cooldown_started))
+    if ! value="$(outcome_unknown_runs)"; then
+      if [ "$elapsed" -lt "$cooldown_fallback" ]; then sleep $((cooldown_fallback - elapsed)); fi
+      cooldown_result=fallback
+      break
+    fi
+    if [ "$value" -eq 0 ]; then
+      cooldown_result=drained
+      break
+    fi
+    if [ "$elapsed" -ge "$cooldown_max" ]; then
+      cooldown_result="timeout(outcome_unknown=$value)"
+      break
+    fi
+    sleep "$cooldown_poll"
+  done
+  cooldown_waited=$(($(date +%s) - cooldown_started))
+}
+
 mkdir -p "$(dirname "$log_file")" "$runs_dir"
 before="$(list_runs | tr '\n' ' ')"
 {
   printf '# batch_started_at=%s phase_seconds=%s rps=%s repeats=%s runs_dir=%s ground_truth_dir=%s\n' \
     "$(utc_now)" "$phase_seconds" "$rps" "$repeats" "$runs_dir" "$ground_truth_dir"
+  printf '# cooldown_min=%s cooldown_max=%s cooldown_poll=%s cooldown_fallback=%s orchestrator_metrics_url=%s\n' \
+    "$cooldown_min" "$cooldown_max" "$cooldown_poll" "$cooldown_fallback" "$orchestrator_metrics_url"
   printf '# runs_before=%s\n' "$before"
-  printf 'started_at\trepeat\tscenario_file\trun_id\texit_code\tfaults_cleared\n'
+  printf 'started_at\trepeat\tscenario_file\trun_id\texit_code\tfaults_cleared\tcooldown_seconds\tcooldown_result\n'
 } >>"$log_file"
 
 finish() {
@@ -90,13 +141,17 @@ finish() {
 trap finish EXIT
 
 # 실행 중 신호: 진행 중 실행의 기록 1줄(종료 코드 130) 후 종료. 실행기는 같은 신호로 정리 경로 수행
+# 대기 중 신호: 대기 직전 실행의 기록 1줄(대기 결과 interrupted) 후 종료
 output_file=""
 current=""
+pending=""
 interrupted() {
   if [ -n "$current" ]; then
     local run_id=""
     [ -n "$output_file" ] && run_id="$(sed -n 's/^run_id=\([^ ]*\).*/\1/p' "$output_file" | head -n 1)"
-    printf '%s\t%s\t130\t-\n' "$current" "${run_id:--}" >>"$log_file"
+    printf '%s\t%s\t130\t-\t-\t-\n' "$current" "${run_id:--}" >>"$log_file"
+  elif [ -n "$pending" ]; then
+    printf '%s\t%s\tinterrupted\n' "$pending" "$(($(date +%s) - cooldown_started))" >>"$log_file"
   fi
   [ -z "$output_file" ] || rm -f "$output_file"
   exit 130
@@ -129,18 +184,28 @@ for ((rep = 1; rep <= repeats; rep++)); do
     current=""
     cleared=no
     if faults_cleared; then cleared=yes; fi
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$started" "$rep" "$scenario" "${run_id:--}" "$code" "$cleared" >>"$log_file"
+    row="$(printf '%s\t%s\t%s\t%s\t%s\t%s' "$started" "$rep" "$scenario" "${run_id:--}" "$code" "$cleared")"
     case "$code" in
       2 | 3 | 130)
+        printf '%s\t0\tstopped\n' "$row" >>"$log_file"
         echo "stopping batch: runner exit code $code" >&2
         exit "$code"
         ;;
     esac
     if [ "$cleared" != yes ]; then
+      printf '%s\t0\tstopped\n' "$row" >>"$log_file"
       echo "stopping batch: fault injection still active after run ${run_id:--}" >&2
       exit 3
     fi
-    if [ "$count" -lt "$total" ]; then sleep "$cooldown"; fi
+    if [ "$count" -lt "$total" ]; then
+      pending="$row"
+      cooldown
+      pending=""
+      printf '%s\t%s\t%s\n' "$row" "$cooldown_waited" "$cooldown_result" >>"$log_file"
+      echo "cooldown: ${cooldown_waited}s ($cooldown_result)" >&2
+    else
+      printf '%s\t0\tlast\n' "$row" >>"$log_file"
+    fi
   done
 done
 echo "batch log: $log_file" >&2
