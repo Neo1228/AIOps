@@ -10,7 +10,7 @@
 | `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`: `analysis/traces.py` 파서 위의 얇은 CLI), 기존 실행 trace 보충 추출(`extract_run_traces.py`, ADR-0014) | P0-11, P1-07 |
 | `tests/` | pytest (`make test-py`) | — |
 | `benchmarks/` | llm-provider 기준 측정 스크립트 (ADR-0003) | P0-03 |
-| `runs/<run_id>/` | 관측 데이터(부하 결과, 로그, 지표 스냅숏 `.prom.gz`, 실행별 trace `traces.jsonl.gz`). git 제외 (ADR-0014) | — |
+| `runs/<run_id>/` | 관측 데이터(부하 결과, 로그, 지표 스냅숏 `.prom.gz`, 실행별 trace `traces.jsonl.gz`, `run_batch.sh` 실행의 자원 표본 `resources.jsonl`). git 제외 (ADR-0014) | — |
 
 - uv 프로젝트(`pyproject.toml`, `uv.lock`), 패키지 `aiops_experiments`, 의존성 `httpx` 한정
 - 기능(`loadgen`, `runner`)마다 `domain/`, `application/`, `adapters/` 계층 (design-conventions §2.3)

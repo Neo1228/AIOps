@@ -98,3 +98,4 @@ cd intelligence && uv run --locked pytest -q -m integration
 ```
 
 - 환경: PostgreSQL 17(Compose `postgres`), Python 3.13, psycopg 3.3.9 (`intelligence/uv.lock`)
+- 배치 변경(P3-00, 기술 변경 0건): 같은 이미지의 별도 컨테이너 `intelligence-db`(localhost:5433)로 이전. 위 DB 생성 절차 불필요(이미지 초기화 변수로 생성), 현재 재현: `make intel-db && make intel ARGS=migrate`. 전환 절차: `infra/README.md` 분석 DB 절

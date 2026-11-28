@@ -5,7 +5,7 @@ import os
 import psycopg
 
 DATABASE_URL_ENV = "INTELLIGENCE_DATABASE_URL"
-DEFAULT_DATABASE_URL = "postgresql://intelligence:intelligence@localhost:5432/intelligence"
+DEFAULT_DATABASE_URL = "postgresql://intelligence:intelligence@localhost:5433/intelligence"
 CONNECT_TIMEOUT_SECONDS = 5
 
 

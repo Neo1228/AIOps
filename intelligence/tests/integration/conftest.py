@@ -1,4 +1,4 @@
-"""DB 통합 테스트 공용 픽스처. Compose PostgreSQL(intelligence DB) 필수, 미연결 시 실패(건너뛰기 금지).
+"""DB 통합 테스트 공용 픽스처. Compose intelligence-db(localhost:5433) 필수, 미연결 시 실패(건너뛰기 금지).
 
 테스트마다 임시 스키마(`it_<난수>`) 생성 후 삭제. 실데이터(public 스키마) 미접촉.
 """
@@ -20,7 +20,7 @@ def schema():
     try:
         admin = connect()
     except psycopg.OperationalError as error:
-        pytest.fail(f"PostgreSQL 연결 실패({database_url()}). 선행: make up — {error}")
+        pytest.fail(f"PostgreSQL 연결 실패({database_url()}). 선행: make up 또는 make intel-db — {error}")
     with admin:
         admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(name)))
         try:

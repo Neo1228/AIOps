@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval intel
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval intel intel-db
 
 ##@ 종합
 
@@ -174,13 +174,13 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
 
-test-integration: ## DB 통합 테스트(Gradle integrationTest + integration 마커 선언 Python 프로젝트 pytest -m integration, Compose PostgreSQL). 선행: make up. make check 제외
-	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose PostgreSQL localhost:5432 필요)"
+test-integration: ## DB 통합 테스트(Gradle integrationTest: Compose postgres + integration 마커 선언 Python 프로젝트 pytest -m integration: Compose intelligence-db). 선행: make up. make check 제외
+	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose postgres localhost:5432 필요)"
 	@$(GRADLE) integrationTest
 	@dirs=$$($(PY_INTEGRATION_PROJECTS)); \
 	if [ -z "$$dirs" ]; then echo "  실패: integration 마커 선언 pyproject.toml 프로젝트 0개" >&2; exit 1; fi; \
 	rc=0; for dir in $$dirs; do \
-	  echo "==> test-integration: pytest -m integration(uv.lock 버전) — $$dir (DB 필요, 미연결 시 실패)"; \
+	  echo "==> test-integration: pytest -m integration(uv.lock 버전) — $$dir (Compose intelligence-db localhost:5433 필요, 미연결 시 실패)"; \
 	  (cd "$$dir" && uv run --locked pytest -q -m integration) || rc=1; \
 	done; exit $$rc
 
@@ -227,13 +227,16 @@ eval: ## 평가기 실행(판정 JSONL vs 정답). JUDGMENTS=<jsonl> SPLIT=all|t
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --judgments $(JUDGMENTS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
-##@ Incident Intelligence (선행: make up. make check 제외)
+##@ Incident Intelligence (선행: make up 또는 make intel-db. 대상 postgres와 별도 DB localhost:5433. make check 제외)
 
 INTEL := uv run --project intelligence --locked python -m incident_intelligence
 
 intel: ## 분석 CLI 실행. ARGS="ingest --runs-dir experiments/runs --run-id r-…" | "classify --method a2" | "export --method a2 --out …"
 	@test -n "$(ARGS)" || { echo "ARGS 필요: make intel ARGS=\"classify --method a2\"" >&2; exit 2; }
 	$(INTEL) $(ARGS)
+
+intel-db: ## 분석 DB(intelligence-db)만 기동. 대상 시스템 미기동 상태의 분석·Python 통합 테스트용(bind mount 없음 → 연결 worktree 허용)
+	$(COMPOSE) up -d --wait intelligence-db
 
 ##@ 저장소 설정
 

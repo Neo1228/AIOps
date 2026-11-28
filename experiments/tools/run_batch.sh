@@ -21,6 +21,9 @@
 #   대기 결과: drained(게이지 0), timeout(상한 도달, 게이지 값 병기), fallback(게이지 조회 불가 → 고정 대기),
 #              last(마지막 실행, 대기 없음), stopped(중단 조건), interrupted(대기 중 신호)
 #   run_id "-": 실행 디렉터리 할당 전 실패(runs_before·runs_after 차이로 확인)
+# 자원 표본(ROADMAP P3-00): 실행마다 시작 직전·종료 직후 aip-* 컨테이너 `docker stats --no-stream` + 호스트 load average를
+#   실행 디렉터리 resources.jsonl에 2줄 기록. 관측 데이터: 시각·지점(start|end)·수치만, 시나리오 정보 미기록 (AGENTS.md R4).
+#   docker 조회 실패 시 error 필드 기록 후 계속. run_id 미할당 실행은 미기록
 # 중단 조건: 종료 코드 2(시나리오 거부), 3(주입 해제 미확인), 130(신호), 실행 후 주입 잔존. 종료 코드 1은 기록 후 계속
 set -euo pipefail
 
@@ -93,6 +96,43 @@ outcome_unknown_runs() {
     END { if (!found) exit 1; printf "%d\n", total }' <<<"$body"
 }
 
+# 호스트 load average [1m, 5m, 15m] JSON 배열. Linux /proc/loadavg, macOS sysctl vm.loadavg("{ 1.23 1.45 1.67 }"). 조회 불가 시 null
+host_load_avg() {
+  local values=""
+  if [ -r /proc/loadavg ]; then
+    values="$(awk '{ printf "%s,%s,%s", $1, $2, $3 }' /proc/loadavg)"
+  elif values="$(sysctl -n vm.loadavg 2>/dev/null)"; then
+    values="$(awk '{ printf "%s,%s,%s", $2, $3, $4 }' <<<"$values")"
+  fi
+  case "$values" in
+    *[!0-9.,]* | '' | *,,* | ,* | *,) echo null ;;
+    *) printf '[%s]\n' "$values" ;;
+  esac
+}
+
+# 자원 표본 JSON 1줄: point(start|end), at(조회 시작 UTC), host_load_avg, host_cpus, containers(docker stats `{{json .}}` 원문 배열)
+# 대상: Compose 프로젝트 aip 실행 중 컨테이너(이름 aip-<서비스>-<n>). docker stats --no-stream 1회 약 2초
+resource_sample() {
+  local at names containers="" error="" cpus
+  at="$(utc_now)"
+  cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" || cpus=""
+  case "$cpus" in '' | *[!0-9]*) cpus=null ;; esac
+  if ! names="$(docker ps --filter label=com.docker.compose.project=aip --format '{{.Names}}' 2>/dev/null)"; then
+    error="docker ps failed"
+  elif [ -z "$names" ]; then
+    error="no running aip containers"
+  else
+    # 컨테이너 이름: 공백·glob 문자 없음(Compose 규칙) → 단어 분리 의도
+    # shellcheck disable=SC2086
+    if ! containers="$(docker stats --no-stream --format '{{json .}}' $names 2>/dev/null | paste -s -d, -)"; then
+      containers=""
+      error="docker stats failed"
+    fi
+  fi
+  printf '{"point":"%s","at":"%s","host_load_avg":%s,"host_cpus":%s,"containers":[%s]%s}\n' \
+    "$1" "$at" "$(host_load_avg)" "$cpus" "$containers" "${error:+,\"error\":\"$error\"}"
+}
+
 # 실행 간 대기: 최소 대기 → 게이지 0까지 조회(상한) / 게이지 조회 불가 시 고정 대기. 결과: cooldown_waited, cooldown_result
 cooldown_started=0
 cooldown() {
@@ -143,6 +183,7 @@ trap finish EXIT
 # 실행 중 신호: 진행 중 실행의 기록 1줄(종료 코드 130) 후 종료. 실행기는 같은 신호로 정리 경로 수행
 # 대기 중 신호: 대기 직전 실행의 기록 1줄(대기 결과 interrupted) 후 종료
 output_file=""
+resource_file=""
 current=""
 pending=""
 interrupted() {
@@ -154,6 +195,7 @@ interrupted() {
     printf '%s\t%s\tinterrupted\n' "$pending" "$(($(date +%s) - cooldown_started))" >>"$log_file"
   fi
   [ -z "$output_file" ] || rm -f "$output_file"
+  [ -z "$resource_file" ] || rm -f "$resource_file"
   exit 130
 }
 trap interrupted INT TERM
@@ -168,8 +210,10 @@ count=0
 for ((rep = 1; rep <= repeats; rep++)); do
   for scenario in "$@"; do
     count=$((count + 1))
-    started="$(utc_now)"
     echo "[$count/$total] repeat=$rep scenario=$scenario" >&2
+    resource_file="$(mktemp)"
+    resource_sample start >"$resource_file"
+    started="$(utc_now)"
     output_file="$(mktemp)"
     current="$(printf '%s\t%s\t%s' "$started" "$rep" "$scenario")"
     set +e
@@ -178,8 +222,13 @@ for ((rep = 1; rep <= repeats; rep++)); do
       --runs-dir "$runs_dir" --ground-truth-dir "$ground_truth_dir" 2>&1 | tee "$output_file" >&2
     code="${PIPESTATUS[0]}"
     set -e
+    resource_sample end >>"$resource_file"
     run_id="$(sed -n 's/^run_id=\([^ ]*\).*/\1/p' "$output_file" | head -n 1)"
-    rm -f "$output_file"
+    if [ -n "$run_id" ] && [ -d "$runs_dir/$run_id" ]; then
+      cat "$resource_file" >"$runs_dir/$run_id/resources.jsonl"
+    fi
+    rm -f "$output_file" "$resource_file"
+    resource_file=""
     output_file=""
     current=""
     cleared=no
