@@ -8,8 +8,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from aiops_evaluation.adapters.judgements_jsonl import parse_timestamp
-from aiops_evaluation.domain.ground_truth import GroundTruthError, InjectionCondition, RunTruth
+from aiops_evaluation.adapters.timestamps import parse_timestamp
+from aiops_evaluation.domain.ground_truth import (
+    DEFAULT_LABEL_GRACE_SECONDS,
+    GroundTruthError,
+    InjectionCondition,
+    RunTruth,
+)
+
+# 실행기 기록: 부하 생성기 응답 대기 상한(초). 정답 구간 유예의 근거 (docs/guides/evaluation.md §2)
+CLIENT_TIMEOUT_FIELD = "client_timeout_seconds"
 
 
 def _phase_started_at(document: dict[str, Any], phase: str, started_at: datetime) -> datetime:
@@ -41,6 +49,9 @@ def parse_run_truth(document: dict[str, Any]) -> RunTruth:
         preconditions=tuple(
             InjectionCondition(str(item["mechanism"]), dict(item.get("params", {})))
             for item in document.get("preconditions", [])
+        ),
+        label_grace_seconds=float(
+            document.get("load", {}).get(CLIENT_TIMEOUT_FIELD, DEFAULT_LABEL_GRACE_SECONDS)
         ),
     )
 

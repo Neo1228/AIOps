@@ -1,14 +1,14 @@
-"""분석 결과 내보내기 JSONL 읽기 (Phase 1 공유 계약: 내보내기 JSONL)."""
+"""분석 결과 내보내기 JSONL 읽기 (Phase 1 공유 계약: contracts/events/judgment-export.v1.schema.json)."""
 
 from __future__ import annotations
 
 import json
 from collections.abc import Iterator
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from aiops_evaluation.domain.judgement import Judgement, JudgementError
+from aiops_evaluation.adapters.timestamps import parse_timestamp
+from aiops_evaluation.domain.judgment import Judgment, JudgmentError
 
 REQUIRED_FIELDS = (
     "event_id",
@@ -28,21 +28,17 @@ REQUIRED_FIELDS = (
 )
 
 
-def parse_timestamp(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
-
-
-def parse_judgement(record: dict[str, Any]) -> Judgement:
+def parse_judgment(record: dict[str, Any]) -> Judgment:
     missing = [name for name in REQUIRED_FIELDS if name not in record]
     if missing:
-        raise JudgementError(f"missing fields {missing}")
+        raise JudgmentError(f"missing fields {missing}")
     llm_tokens = record["llm_tokens"]
     if isinstance(llm_tokens, bool) or not isinstance(llm_tokens, int):
-        raise JudgementError(f"llm_tokens must be an integer: {llm_tokens!r}")
+        raise JudgmentError(f"llm_tokens must be an integer: {llm_tokens!r}")
     processing_ms = record["processing_ms"]
     if isinstance(processing_ms, bool) or not isinstance(processing_ms, int | float):
-        raise JudgementError(f"processing_ms must be a number: {processing_ms!r}")
-    return Judgement(
+        raise JudgmentError(f"processing_ms must be a number: {processing_ms!r}")
+    return Judgment(
         event_id=str(record["event_id"]),
         run_id=str(record["run_id"]),
         source=str(record["source"]),
@@ -60,12 +56,12 @@ def parse_judgement(record: dict[str, Any]) -> Judgement:
     )
 
 
-def read_judgements(path: Path) -> Iterator[Judgement]:
+def read_judgments(path: Path) -> Iterator[Judgment]:
     with path.open(encoding="utf-8") as file:
         for number, line in enumerate(file, start=1):
             if not line.strip():
                 continue
             try:
-                yield parse_judgement(json.loads(line))
-            except (json.JSONDecodeError, JudgementError, ValueError, TypeError) as exc:
-                raise JudgementError(f"{path}:{number}: {exc}") from exc
+                yield parse_judgment(json.loads(line))
+            except (json.JSONDecodeError, JudgmentError, ValueError, TypeError) as exc:
+                raise JudgmentError(f"{path}:{number}: {exc}") from exc

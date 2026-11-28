@@ -9,7 +9,13 @@ import pytest
 from conftest import BASE, truth_document
 
 from aiops_evaluation.adapters.ground_truth_json import parse_run_truth, read_ground_truth_dir
-from aiops_evaluation.domain.ground_truth import NOISE, POLICY, InjectionCondition, RunTruth
+from aiops_evaluation.domain.ground_truth import (
+    DEFAULT_LABEL_GRACE_SECONDS,
+    NOISE,
+    POLICY,
+    InjectionCondition,
+    RunTruth,
+)
 from aiops_evaluation.domain.split import CONDITION_SPLITS, Split, SplitSelection, split_of
 
 SCENARIO_DIR = Path(__file__).resolve().parents[1] / "scenarios"
@@ -24,6 +30,25 @@ def test_label_at_returns_cause_when_inside_window_or_grace() -> None:
     assert truth.label_at(BASE + timedelta(seconds=60 + 29)) == "S06"
     assert truth.label_at(BASE + timedelta(seconds=60 + 30)) == NOISE
     assert truth.label_at(BASE + timedelta(seconds=60 + 10), grace_seconds=0) == NOISE
+
+
+def test_label_grace_follows_recorded_load_client_timeout() -> None:
+    document = truth_document("r-1", "S06", 15000, BASE)
+    document["load"] = {"rps": 1.0, "client_timeout_seconds": 10.0}
+
+    truth = parse_run_truth(document)
+
+    assert truth.label_grace_seconds == 10.0
+    assert truth.label_at(BASE + timedelta(seconds=60 + 9)) == "S06"
+    assert truth.label_at(BASE + timedelta(seconds=60 + 10)) == NOISE
+    assert truth.label_at(BASE + timedelta(seconds=60 + 20), grace_seconds=30) == "S06"
+
+
+def test_label_grace_defaults_to_pre_recording_timeout_when_not_recorded() -> None:
+    document = truth_document("r-1", "S06", 15000, BASE)
+    document.pop("load", None)
+
+    assert parse_run_truth(document).label_grace_seconds == DEFAULT_LABEL_GRACE_SECONDS == 30.0
 
 
 @pytest.mark.parametrize("scenario_id", ["S01", "S02"])
@@ -130,3 +155,4 @@ def test_every_scenario_file_condition_is_assigned_to_a_split() -> None:
     keys = {path.name: _scenario_condition_key(path) for path in sorted(SCENARIO_DIR.glob("*.toml"))}
 
     assert {name: key for name, key in keys.items() if key not in CONDITION_SPLITS} == {}
+    assert set(CONDITION_SPLITS) - set(keys.values()) == set()

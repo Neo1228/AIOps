@@ -5,20 +5,20 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from conftest import BASE, judgement, truth_document
+from conftest import BASE, judgment, truth_document
 
 from aiops_evaluation.adapters.ground_truth_json import read_ground_truth_dir, read_invalidated_runs
-from aiops_evaluation.adapters.judgements_jsonl import read_judgements
+from aiops_evaluation.adapters.judgments_jsonl import read_judgments
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
-from aiops_evaluation.domain.judgement import JudgementError
+from aiops_evaluation.domain.judgment import JudgmentError
 from aiops_evaluation.domain.metrics import LabelledEvent, build_incidents
 from aiops_evaluation.domain.split import Split, SplitSelection
 
 
 def _evaluate(dataset: tuple[Path, Path], selection: SplitSelection) -> EvaluationReport:
-    judgements, truth_dir = dataset
+    judgments, truth_dir = dataset
     truths, unusable = read_ground_truth_dir(truth_dir)
-    return evaluate(read_judgements(judgements), truths, selection, unusable_runs=unusable)
+    return evaluate(read_judgments(judgments), truths, selection, unusable_runs=unusable)
 
 
 def test_evaluate_labels_events_by_window_when_runs_are_valid(dataset) -> None:
@@ -78,32 +78,32 @@ def test_evaluate_uses_train_history_when_split_is_eval(dataset) -> None:
 
 
 def test_evaluate_counts_missed_repeat_as_false_negative_when_new_is_decided(dataset) -> None:
-    judgements, truth_dir = dataset
-    lines = judgements.read_text().replace(
+    judgments, truth_dir = dataset
+    lines = judgments.read_text().replace(
         '"decision": "REPEAT", "repeat_of": "iA"', '"decision": "NEW", "repeat_of": null'
     )
-    judgements.write_text(lines)
+    judgments.write_text(lines)
 
-    repeat = _evaluate((judgements, truth_dir), SplitSelection.ALL).repeat
+    repeat = _evaluate((judgments, truth_dir), SplitSelection.ALL).repeat
 
     assert (repeat.true_positive, repeat.false_positive, repeat.false_negative) == (1, 0, 1)
     assert repeat.recall == 0.5
 
 
 def test_evaluate_rejects_input_when_methods_are_mixed(dataset) -> None:
-    judgements, truth_dir = dataset
-    judgements.write_text(judgements.read_text().replace('"method": "a2"', '"method": "a1"', 1))
+    judgments, truth_dir = dataset
+    judgments.write_text(judgments.read_text().replace('"method": "a2"', '"method": "a1"', 1))
 
-    with pytest.raises(JudgementError, match="mix methods"):
-        _evaluate((judgements, truth_dir), SplitSelection.ALL)
+    with pytest.raises(JudgmentError, match="mix methods"):
+        _evaluate((judgments, truth_dir), SplitSelection.ALL)
 
 
-def test_evaluate_lists_runs_without_events_when_no_judgement_matches(dataset) -> None:
-    judgements, truth_dir = dataset
-    kept = [line for line in judgements.read_text().splitlines() if '"run_id": "r-d"' not in line]
-    judgements.write_text("\n".join(kept) + "\n")
+def test_evaluate_lists_runs_without_events_when_no_judgment_matches(dataset) -> None:
+    judgments, truth_dir = dataset
+    kept = [line for line in judgments.read_text().splitlines() if '"run_id": "r-d"' not in line]
+    judgments.write_text("\n".join(kept) + "\n")
 
-    report = _evaluate((judgements, truth_dir), SplitSelection.EVAL)
+    report = _evaluate((judgments, truth_dir), SplitSelection.EVAL)
 
     assert report.runs_without_events == ("r-d",)
     assert report.conditions == {"S06 provider.latency:latency_ms=12000": {"runs_without_events": 1}}
@@ -111,12 +111,12 @@ def test_evaluate_lists_runs_without_events_when_no_judgement_matches(dataset) -
 
 
 def test_evaluate_lists_invalid_runs_when_they_have_no_events(dataset) -> None:
-    judgements, truth_dir = dataset
+    judgments, truth_dir = dataset
     failed = truth_document("r-g", "S06", 15000, BASE, status="failed")
     (truth_dir / "r-g.json").write_text(json.dumps(failed))
     (truth_dir / "r-h.json").write_text(json.dumps({"run_id": "r-h", "status": "failed"}))
 
-    report = _evaluate((judgements, truth_dir), SplitSelection.ALL)
+    report = _evaluate((judgments, truth_dir), SplitSelection.ALL)
 
     assert report.excluded_runs == {
         "r-f": "cleanup_verified=false",
@@ -125,11 +125,11 @@ def test_evaluate_lists_invalid_runs_when_they_have_no_events(dataset) -> None:
     }
 
 
-def test_evaluate_counts_unresolved_target_when_repeat_points_outside_judgements(dataset) -> None:
-    judgements, truth_dir = dataset
-    judgements.write_text(judgements.read_text().replace('"repeat_of": "iB"', '"repeat_of": "missing"'))
+def test_evaluate_counts_unresolved_target_when_repeat_points_outside_judgments(dataset) -> None:
+    judgments, truth_dir = dataset
+    judgments.write_text(judgments.read_text().replace('"repeat_of": "iB"', '"repeat_of": "missing"'))
 
-    repeat = _evaluate((judgements, truth_dir), SplitSelection.ALL).repeat
+    repeat = _evaluate((judgments, truth_dir), SplitSelection.ALL).repeat
 
     assert repeat.unresolved_targets == 1
     assert repeat.links["S06->UNRESOLVED"] == 1
@@ -142,8 +142,8 @@ def test_build_incidents_picks_earliest_label_when_counts_tie(tmp_path) -> None:
     truth_dir.mkdir()
     (truth_dir / "r-1.json").write_text(json.dumps(truth_document("r-1", "S03", 10, started)))
     records = [
-        judgement("n", "r-1", started + timedelta(seconds=5), "NEW", "i1"),
-        judgement("c", "r-1", started + timedelta(seconds=30), "ATTACHED", "i1"),
+        judgment("n", "r-1", started + timedelta(seconds=5), "NEW", "i1"),
+        judgment("c", "r-1", started + timedelta(seconds=30), "ATTACHED", "i1"),
     ]
     path = tmp_path / "j.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in records))
@@ -151,7 +151,7 @@ def test_build_incidents_picks_earliest_label_when_counts_tie(tmp_path) -> None:
     truths, _ = read_ground_truth_dir(truth_dir)
     incidents = build_incidents(
         LabelledEvent(j, truths["r-1"].label_at(j.observed_at), Split.TRAIN, started)
-        for j in read_judgements(path)
+        for j in read_judgments(path)
     )
 
     assert incidents["i1"].cause == "NOISE"

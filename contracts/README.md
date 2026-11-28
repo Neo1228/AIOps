@@ -13,6 +13,8 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 | `http/llm-gateway.openapi.yaml` | OpenAPI 3.1 | llm-gateway | 모델 호출 |
 | `http/tool-runtime.openapi.yaml` | OpenAPI 3.1 | tool-runtime | 툴 목록, 툴 실행 |
 | `events/model-usage-recorded.v1.schema.json` | JSON Schema 2020-12 | llm-gateway | `ModelUsageRecorded` v1 |
+| `events/judgment-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 판정 내보내기 JSONL 1줄(오류 Event 1건). 소비: evaluation. 생산자·소비자 각각 필드·형식 시험 (`intelligence/tests/test_judgment_export_contract.py`, `evaluation/tests/test_judgment_contract.py`) |
+| `fixtures/iso8601-timestamps.json` | 시험 벡터 | 공통 | ISO-8601 시각 해석 규칙(`Z`, 나노초 절삭, 시간대 없는 값 = UTC). intelligence·evaluation·experiments 각 파서가 같은 벡터를 시험 |
 
 - 계약 범위 밖: 외부 LLM 제공자 API(`target-system/external/llm-provider`). 외부 형식(OpenAI Chat Completions 호환 형태) 그대로 사용, llm-gateway가 내부 계약으로 변환
 - 외부 LLM 제공자 응답 헤더 `X-Upstream-Model`: 실제 업스트림 모델 이름. llm-gateway가 이벤트 `response_model`에 기록, 헤더 부재 시 요청 별칭

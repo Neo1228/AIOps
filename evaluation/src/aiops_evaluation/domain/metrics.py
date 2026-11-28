@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from aiops_evaluation.domain.ground_truth import NON_CAUSE_LABELS, POLICY
-from aiops_evaluation.domain.judgement import Decision, Judgement
+from aiops_evaluation.domain.judgment import Decision, Judgment
 from aiops_evaluation.domain.split import Split
 
 UNRESOLVED = "UNRESOLVED"
@@ -20,7 +20,7 @@ UNRESOLVED = "UNRESOLVED"
 
 @dataclass(frozen=True)
 class LabelledEvent:
-    judgement: Judgement
+    judgment: Judgment
     label: str
     split: Split
     run_started_at: datetime
@@ -47,27 +47,27 @@ class IncidentView:
 def build_incidents(events: Iterable[LabelledEvent]) -> dict[str, IncidentView]:
     grouped: dict[str, list[LabelledEvent]] = defaultdict(list)
     for event in events:
-        if event.judgement.incident_id:
-            grouped[event.judgement.incident_id].append(event)
+        if event.judgment.incident_id:
+            grouped[event.judgment.incident_id].append(event)
     incidents: dict[str, IncidentView] = {}
     for incident_id, members in grouped.items():
-        members.sort(key=lambda e: (e.judgement.observed_at, e.judgement.event_id))
+        members.sort(key=lambda e: (e.judgment.observed_at, e.judgment.event_id))
         labels = Counter(e.label for e in members)
         first_seen = {label: index for index, label in reversed(list(enumerate(e.label for e in members)))}
         first = members[0]
         repeat_of = next(
-            (e.judgement.repeat_of for e in members if e.judgement.decision == Decision.REPEAT), None
+            (e.judgment.repeat_of for e in members if e.judgment.decision == Decision.REPEAT), None
         )
         incidents[incident_id] = IncidentView(
             incident_id=incident_id,
-            run_id=first.judgement.run_id,
+            run_id=first.judgment.run_id,
             run_started_at=first.run_started_at,
             split=first.split,
             labels=dict(labels),
             # 다수결, 동률 시 가장 이른 Event 라벨
             cause=max(labels, key=lambda label: (labels[label], -first_seen[label])),
             repeat_of=repeat_of,
-            error_code=first.judgement.error_code,
+            error_code=first.judgment.error_code,
         )
     return incidents
 
@@ -197,8 +197,8 @@ class CoverageScore:
 
 def coverage(events: Sequence[LabelledEvent]) -> CoverageScore:
     """판단 보류 없이 결정한 Event 비율. 결정 = NEW·REPEAT·ATTACHED·IGNORED, 그 밖의 값 = 보류."""
-    decided = sum(event.judgement.is_decided for event in events)
-    deferred = Counter(event.judgement.decision for event in events if not event.judgement.is_decided)
+    decided = sum(event.judgment.is_decided for event in events)
+    deferred = Counter(event.judgment.decision for event in events if not event.judgment.is_decided)
     return CoverageScore(decided, len(events), _ratio(decided, len(events)), dict(deferred))
 
 
@@ -215,9 +215,9 @@ class PolicyScore:
 
 def policy_score(events: Sequence[LabelledEvent], scored: Sequence[IncidentView]) -> PolicyScore:
     policy = [event for event in events if event.label == POLICY]
-    ignored = sum(event.judgement.decision == Decision.IGNORED for event in policy)
+    ignored = sum(event.judgment.decision == Decision.IGNORED for event in policy)
     non_policy_ignored = sum(
-        event.label != POLICY and event.judgement.decision == Decision.IGNORED for event in events
+        event.label != POLICY and event.judgment.decision == Decision.IGNORED for event in events
     )
     return PolicyScore(
         policy_events=len(policy),
@@ -245,7 +245,7 @@ class ProcessingTime:
 
 
 def processing_time(events: Sequence[LabelledEvent]) -> ProcessingTime:
-    values = [event.judgement.processing_ms for event in events]
+    values = [event.judgment.processing_ms for event in events]
     return ProcessingTime(
         count=len(values),
         p50_ms=nearest_rank(values, 0.50),
@@ -255,4 +255,4 @@ def processing_time(events: Sequence[LabelledEvent]) -> ProcessingTime:
 
 
 def total_llm_tokens(events: Sequence[LabelledEvent]) -> int:
-    return sum(event.judgement.llm_tokens for event in events)
+    return sum(event.judgment.llm_tokens for event in events)

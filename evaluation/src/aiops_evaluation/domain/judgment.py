@@ -19,12 +19,12 @@ class Decision(StrEnum):
 DECIDED = frozenset(Decision)
 
 
-class JudgementError(ValueError):
+class JudgmentError(ValueError):
     pass
 
 
 @dataclass(frozen=True)
-class Judgement:
+class Judgment:
     event_id: str
     run_id: str
     source: str
@@ -42,17 +42,17 @@ class Judgement:
 
     def __post_init__(self) -> None:
         if not self.event_id or not self.run_id:
-            raise JudgementError("event_id and run_id required")
+            raise JudgmentError("event_id and run_id required")
         if self.observed_at.tzinfo is None:
-            raise JudgementError(f"observed_at must carry a timezone: {self.event_id}")
+            raise JudgmentError(f"observed_at must carry a timezone: {self.event_id}")
         if self.processing_ms < 0:
-            raise JudgementError(f"processing_ms must be >= 0: {self.event_id}")
+            raise JudgmentError(f"processing_ms must be >= 0: {self.event_id}")
         if self.llm_tokens < 0:
-            raise JudgementError(f"llm_tokens must be >= 0: {self.event_id}")
+            raise JudgmentError(f"llm_tokens must be >= 0: {self.event_id}")
         if self.decision == Decision.REPEAT and not self.repeat_of:
-            raise JudgementError(f"REPEAT requires repeat_of: {self.event_id}")
+            raise JudgmentError(f"REPEAT requires repeat_of: {self.event_id}")
         if self.decision in (Decision.NEW, Decision.REPEAT, Decision.ATTACHED) and not self.incident_id:
-            raise JudgementError(f"{self.decision} requires incident_id: {self.event_id}")
+            raise JudgmentError(f"{self.decision} requires incident_id: {self.event_id}")
 
     @property
     def is_decided(self) -> bool:

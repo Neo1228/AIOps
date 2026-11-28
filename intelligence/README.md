@@ -27,7 +27,7 @@
 ```bash
 make intel ARGS="ingest --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"
 make intel ARGS="classify --method a2"            # a1 | a2 | a2-location, --reset: 재판정
-make intel ARGS="export --method a2 --out /tmp/judgements-a2.jsonl"
+make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록
 ```
