@@ -305,14 +305,14 @@ stateDiagram-v2
 | S07 | 제공자의 처리 후 응답 폐기 | llm-provider | `504`, Run `OUTCOME_UNKNOWN` |
 | S08 | llm-gateway 요청 스레드 고갈 (느린 제공자 + 큰 timeout) | llm-gateway | 모든 에이전트 응답 지연, `504` 전파 |
 | S09 | 특정 버전 llm-gateway의 토큰 계산 결함 | llm-gateway | 사용량 확정값 불일치 |
-| S10 | SSM 파라미터 변경 (예: 제공자 read timeout 50ms) | 설정 | `504` 급증 |
+| S10 | SSM 파라미터 변경: usage-service DB 풀 최대 크기 축소(실행 중 반영) + 상시 커넥션 점유, 같은 시간대 다른 서비스 파라미터 무관 변경 | usage-service (설정) | `504 UPSTREAM_TIMEOUT` (S03과 같은 경로, 미측정) |
 | S11 | S03 1건에서 엣지 지연·오류율·usage 풀·SQS 적체 알림 동시 발생 | usage-service | 알림 여러 건 |
 | S12 | S03과 S06 동시 발생 | usage-service, 제공자 | `504` (원인 2개) |
 | S13 | 한 서비스의 trace·로그 일부 유실 | 관측 | 근거 부족 |
 | S14 | 해결된 장애의 같은 조건 재주입 | — | 이전과 같은 증상 |
 
 - 에이전트 플랫폼 고유 장애 후보: 툴 실행 timeout, 에이전트 무한 루프(`max_steps` 초과 → `INCOMPLETE`), 스트리밍 응답 중단. 기획서 밖 항목이라 사용 전 ROADMAP 등재 필수
-- Phase 0 재현 대상: S01, S03, S06. Phase 1 추가: S02 (`request.low-quota-workspace`)
+- Phase 0 재현 대상: S01, S03, S06. Phase 1 추가: S02 (`request.low-quota-workspace`). Phase 3 추가: S10 (`config.parameter` + `db.connection-hold`). timeout 파라미터는 기동 시 1회 조회(§9)라 실행 중 변경의 증상 유발 불가 → 실행 중 반영되는 풀 크기를 원인 변경으로 사용, timeout 파라미터는 무관 변경 대상
 
 ## 7. 장애 주입 메커니즘
 
@@ -326,8 +326,10 @@ stateDiagram-v2
 | `request.invalid-payload` | 부하 생성기 (`experiments/`) | 무효 입력(빈 내용, 공백, 길이 초과, 없는 에이전트) 비율 변경. target 상태 불변 | 주입 전 비율 복원, 실행기 종료 시 소멸 |
 | `request.low-quota-workspace` | 부하 생성기 (`experiments/`) | 소량 한도 워크스페이스(`...0002`) 대화로 보내는 요청 비율 변경. 쿼터 예약 거절은 사용량 미변경, target 상태 불변 | 동일 |
 | `db.connection-hold` | usage-service | `PUT /admin/faults/db-connection-hold {"connections", "ttl_seconds"}`: Hikari 풀 커넥션 N개를 트랜잭션 없이 점유, 나머지 요청은 커넥션 대기 (ADR-0012). 기본 비활성, Compose 로컬 환경만 활성 | TTL 만료, `DELETE /admin/faults/db-connection-hold`, 프로세스 종료 |
-| `config.parameter` | SSM Parameter Store | `aws ssm put-parameter --overwrite` | 이전 버전 복원 |
+| `config.parameter` | SSM Parameter Store | 실험 실행기 SSM `PutParameter`(Overwrite), 원래 값·버전 정답 기록. 실행 중 반영 파라미터만 증상 유발(§9) | remove 단계에서 원래 값 `PutParameter`. 대상 쪽 TTL 없음 → 실행기 `finally` 복원 |
 | `deploy.version` | Docker 이미지 태그 | 결함 버전 이미지로 교체 | 이전 태그로 교체 |
+
+- SSM 변경 주입(`config.parameter`, 무관 변경)은 TTL 대신 복원 확인: 실행기 `finally` 복원·확인(실패 시 종료 코드 3) + `run_batch.sh` 실행마다 독립 확인(`experiments/tools/ssm_restore_check.py`, 실행 전 값 = 현재 값). SSM 값 자동 만료 미지원
 
 ## 8. 관측 기준
 
@@ -356,6 +358,7 @@ stateDiagram-v2
 | `/aiops/target/agent-orchestrator/agent-run-timeout`, `usage-service-read-timeout`, `llm-gateway-read-timeout`, `tool-runtime-read-timeout` | agent-orchestrator | 기동 시 1회 | 단위 있는 양수 시간 |
 | `/aiops/target/llm-gateway/llm-provider-read-timeout` | llm-gateway | 기동 시 1회 | 단위 있는 양수 시간 |
 | `/aiops/target/usage-service/db-max-pool-size` | usage-service | 실행 중: 5s 주기 조회(`aiops.target.parameter-store.refresh-interval`), 값이 바뀌면 Hikari 풀(`usage-db`)에 즉시 반영 | 정수 1~50 |
+| `/aiops/target/usage-service/reservation-ttl` | usage-service | 기동 시 1회 (쿼터 예약 유효 시간, 애플리케이션 속성 기본 5m) | 단위 있는 양수 시간 |
 
 usage-service DB 풀 크기 반영 규칙:
 

@@ -2,12 +2,15 @@
 
 단계 순서 고정: baseline → inject → hold → remove → recover (docs/guides/experiments.md).
 사전 조건(precondition): baseline 전 적용, 실행 종료 후 복원하는 대상 설정 (예: SSM 파라미터).
+무관 변경(decoy): inject 단계 시작 기준 시각 구간 안 시드 결정 난수 시각에 적용하는 장애 영향 없는 설정 변경, 관측 수집 종료 후 복원.
+원인 변경과 같은 관측 변경 기록에 남고, 원인 여부는 정답 파일 한정 (AGENTS.md R4).
 관측 구간은 단계와 무관한 고정 길이(`load.window_seconds`). 단계↔구간 대응은 정답 파일 한정 기록 (AGENTS.md R4).
 """
 
 from __future__ import annotations
 
 import math
+import random
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -21,6 +24,7 @@ DEFAULT_TTL_MARGIN_SECONDS = 30
 DEFAULT_WINDOW_SECONDS = 10.0
 SCENARIO_ID_PATTERN = re.compile(r"^S\d{2}$")
 _EPSILON = 1e-9
+DECOY_OFFSET_SEED_PREFIX = "decoy-offsets:"
 
 
 class ScenarioError(ValueError):
@@ -48,11 +52,31 @@ class Phase:
 @dataclass(frozen=True)
 class Injection:
     mechanism: str
-    params: Mapping[str, float | int] = field(default_factory=dict)
+    params: Mapping[str, float | int | str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.mechanism:
             raise ScenarioError("injection mechanism required")
+        object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
+
+
+@dataclass(frozen=True)
+class Decoy:
+    """무관 변경 1건. 적용 시각 = inject 단계 시작 기준 [offset_min, offset_max]초 안 시드 결정 난수(음수 = baseline 중).
+
+    같은 값이면 고정 시각. 실제 시각: `Scenario.decoy_offsets()` (정답 파일 기록).
+    """
+
+    mechanism: str
+    offset_min_seconds: float
+    offset_max_seconds: float
+    params: Mapping[str, str | float | int] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.mechanism:
+            raise ScenarioError("decoy mechanism required")
+        if self.offset_min_seconds > self.offset_max_seconds:
+            raise ScenarioError("decoy offset_min_seconds must be <= offset_max_seconds")
         object.__setattr__(self, "params", MappingProxyType(dict(self.params)))
 
 
@@ -101,6 +125,7 @@ class Scenario:
     expected_root_cause: ExpectedRootCause
     ttl_margin_seconds: int = DEFAULT_TTL_MARGIN_SECONDS
     preconditions: tuple[Precondition, ...] = ()
+    decoys: tuple[Decoy, ...] = ()
 
     def __post_init__(self) -> None:
         if not SCENARIO_ID_PATTERN.match(self.scenario_id):
@@ -115,6 +140,14 @@ class Scenario:
             raise ScenarioError(
                 f"injection TTL exceeds {MAX_INJECTION_TTL_SECONDS}s: shorten inject/hold phases"
             )
+        baseline = self.phase(PhaseName.BASELINE).duration_seconds
+        inject = self.phase(PhaseName.INJECT).duration_seconds
+        for decoy in self.decoys:
+            if not (-baseline <= decoy.offset_min_seconds and decoy.offset_max_seconds < inject):
+                raise ScenarioError(
+                    f"decoy offsets must be within -baseline..inject ({-baseline}..{inject}): "
+                    f"{decoy.offset_min_seconds}..{decoy.offset_max_seconds}"
+                )
 
     def phase(self, name: PhaseName) -> Phase:
         return next(phase for phase in self.phases if phase.name is name)
@@ -150,10 +183,25 @@ class Scenario:
             ]
         return mapping
 
-    def with_overrides(self, phase_seconds: float | None = None, rps: float | None = None) -> Scenario:
-        """짧은 확인 실행용 단계 길이·RPS 일괄 변경."""
+    def decoy_offsets(self) -> tuple[float, ...]:
+        """무관 변경별 실제 적용 시각(inject 시작 기준 초, 0.1초 단위). 부하 시드 결정 난수: 같은 시드 = 같은 시각."""
+        offsets = []
+        for index, decoy in enumerate(self.decoys):
+            # 무관 변경마다 독립 난수열 (시드·순번·대상 이름): 다른 파일·다른 무관 변경 간 시각 상관 제거
+            rng = random.Random(
+                f"{DECOY_OFFSET_SEED_PREFIX}{self.load.seed}:{index}:{decoy.params.get('name', '')}"
+            )
+            offsets.append(round(rng.uniform(decoy.offset_min_seconds, decoy.offset_max_seconds), 1))
+        return tuple(offsets)
+
+    def with_overrides(
+        self, phase_seconds: float | None = None, rps: float | None = None, seed: int | None = None
+    ) -> Scenario:
+        """짧은 확인 실행용 단계 길이·RPS 일괄 변경, 반복 실행별 시드 변경(메시지 선택·무관 변경 시각)."""
         phases = self.phases
         if phase_seconds is not None:
             phases = tuple(Phase(phase.name, phase_seconds) for phase in self.phases)
         load = replace(self.load, rps=rps) if rps is not None else self.load
+        if seed is not None:
+            load = replace(load, seed=seed)
         return replace(self, phases=phases, load=load)

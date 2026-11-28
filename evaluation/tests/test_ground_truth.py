@@ -147,6 +147,17 @@ def _scenario_condition_key(path: Path) -> str:
         preconditions=tuple(
             InjectionCondition(p["mechanism"], p.get("params", {})) for p in document.get("preconditions", [])
         ),
+        decoys=tuple(
+            InjectionCondition(
+                d["mechanism"],
+                {
+                    **d.get("params", {}),
+                    "offset_min_seconds": float(d["offset_min_seconds"]),
+                    "offset_max_seconds": float(d["offset_max_seconds"]),
+                },
+            )
+            for d in document.get("decoys", [])
+        ),
     )
     return truth.condition_key()
 

@@ -1,6 +1,6 @@
 # intelligence — Incident Intelligence
 
-장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용).
+장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치).
 
 | 항목 | 기준 |
 | --- | --- |
@@ -18,10 +18,11 @@
 | `correlation` | 지문(A1·A2·코드 위치·A4·A7), Incident 문서, Incident와 상태, 반복 판정, JSONL 출력 | `FingerprintMethod`, `Incident`, `incident_document`, `ClassifyEvents`, `Judgment`, `Decision` |
 | `retrieval` | 과거 Incident 검색 전략 구현 (포트 `IncidentMatcher`·`IncidentTextMatcher`는 `correlation/application/ports.py`) | `PostgresExactFingerprintIncidentMatcher`, `PostgresFullTextIncidentMatcher` |
 | `review` | 담당자 검토 기록과 소요 시간 | `RecordReview`, `Review` |
+| `change_tracking` | 설정 변경 기록 수집(실행별 `changes.jsonl`, SSM 파라미터 이력), a7 Incident별 후보 변경 순위·JSONL 출력 | `ChangeEvent`, `CollectChanges`, `RankChanges`, `rank_changes` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
 - 포트(Protocol): 기능마다 `<기능>/application/ports.py`
-- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review` (순환 금지, design-conventions §9)
+- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking` (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -32,6 +33,8 @@ make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a4 |
 make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록
+make intel ARGS="collect-changes --runs-dir experiments/runs --run-id <run_id> [--ssm-endpoint-url http://127.0.0.1:4566]"
+make intel ARGS="rank-changes --method b1 [--window-seconds 300] --out /tmp/rankings-b1.jsonl"  # b0 | b1, 선행: classify --method a7
 ```
 
 - DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5433/intelligence`, Compose `intelligence-db`). 선행: `make up` 또는 `make intel-db`(분석 DB 단독 기동)
@@ -108,6 +111,22 @@ PROJECT.md §6.2 A4(텍스트 검색)의 최하단 단계: PostgreSQL 전문 검
 - 학습 분리 결과(같은 29개 run): a4 Precision 0.812·Recall 0.857·F1 0.834·S03↔S06 연결 0건·묶음 False Merge 2/4, a2 Precision 0.683·Recall 0.754·S03↔S06 연결 13건·묶음 False Merge 14/20. 재현: 학습 분리 run만 `ingest` → `classify --method a4 --reset [--text-min-score <값>]` → `export` → `make eval SPLIT=train`
 - 한계: `ts_rank_cd`는 단어 희소도(IDF) 미반영 → 공통 단어(`svc_agent_orchestrator`, `timeout`) 비중 과대. BM25 등 상위 단계는 이 한계 측정 뒤 검토 (R13)
 
+## 변경 추적 (Phase 3)
+
+| 단계 | 입력 | 규칙 |
+| --- | --- | --- |
+| 변경 수집 (`collect-changes`) | 실행별 `changes.jsonl`(실행기의 모든 SSM 변경), SSM `GetParametersByPath`·`GetParameterHistory`(읽기 전용) | 형식: `contracts/events/configuration-change.v1.schema.json`. 같은 변경(kind·key·버전 일치 + 시각 차 60초 이하, 버전 없으면 값 일치 + 1초 이하) 1건 저장(`change_event`, V0006), 재실행 멱등 |
+| Incident 입력 | a7 판정(`classify --method a7`), Event 근거 | 시작 시각 = 소속 첫 Event, 원인 후보 = Incident 생성 판정의 근거 후보, trace 경로 서비스 = 소속 Event span 경로 서비스 합집합 |
+| 후보 구간 | 변경 기록 | [Incident 시작 − W, Incident 시작], W 기본 300초. 시작 뒤 변경은 후보 제외(변경 → 증상 선후) |
+| b0 (P3-03 기준선) | 후보 | Incident 시작에 가까운 순 |
+| b1 (P3-04) | 후보 + 근거 | 근거 일치 등급(원인 후보 서비스 = 변경 대상 > trace 경로 서비스 > 불일치), 같은 등급 안 지표 관련 단어 수(내림차순), 시간 근접 순 |
+| 출력 (`rank-changes`) | — | 공유 계약 `contracts/events/change-ranking-export.v1.schema.json` (한 줄 = Incident 1건, 후보 순위·앞섬 초·일치 등급) |
+
+- 지표 관련 단어: 변경 항목 마지막 경로 조각 단어(`db-max-pool-size` → max·pool·size) ∩ 변경 대상 서비스의 Event 근거 지표 신호 단어(신호 종류 `POOL_SATURATION`, 지표 이름 `hikaricp_connections_pending`, 라벨 제외). 같은 서비스에 변경이 여럿일 때 구분 근거. 출력 `matched_terms`
+- 근거 범위(train 한정 설계): 연산 이름·지표 라벨(`http_route`)은 요청 식별자라 제외 → API 이름을 닮은 설정(예: `reservation-ttl` ↔ `POST /v1/quota-reservations`)의 우연 일치 방지. 이름 목록·대응표·시나리오 정보 미사용. S10 학습 실행의 측정은 미실행(지표 신호 발생 여부 포함)
+- SSM 접근: 표준 라이브러리 urllib의 AWS JSON 1.1 직접 호출(새 의존성 0건, 로컬 Floci 한정 요청 서명 생략). Floci 2.5.0 이력 보존 범위가 최근 버전 일부(2026-11-29 실측: 버전 25인 `db-max-pool-size`의 반환 이력 = 버전 21~25, `MaxResults` 50에서도 5건. 재현: `curl -s -X POST http://127.0.0.1:4566/ -H 'X-Amz-Target: AmazonSSM.GetParameterHistory' -H 'Content-Type: application/x-amz-json-1.1' -d '{"Name":"/aiops/target/usage-service/db-max-pool-size","MaxResults":50}'`) → 실행마다 `changes.jsonl`과 함께 수집
+- 순위 규칙 설계·W 결정은 학습 분리 실행만 열람 (평가 기준: `docs/guides/evaluation.md` §6)
+
 ## Incident 상태
 
 업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 2 이후)는 별개 (PROJECT.md §5.1).
@@ -133,5 +152,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review}.py`, 객체 생성 `tests/factories.py` |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking}.py`, 객체 생성 `tests/factories.py` |
 | DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터, CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |

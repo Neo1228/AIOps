@@ -6,6 +6,7 @@
 - SSM 접근: AWS JSON 1.1 HTTP API를 httpx로 직접 호출(새 의존성 없음, R13). 대상 = 로컬 Floci(`127.0.0.1:4566`) 한정, 요청 서명 생략
 - 대상 시스템 반영: 대상 서비스의 SSM 주기 조회 → 실행 중 설정 반영. 확인 = `/actuator/prometheus` 지표 (최대 30 s)
 - 허용 파라미터: 반영 확인 지표가 정의된 이름만 (`PARAMETER_EFFECTS`). 값 범위 = 대상 서비스 허용 범위
+- 변경 기록: 저장소에 변경 기록(`ChangeLogFile`)을 넘기면 `PutParameter` 성공마다 `changes.jsonl` 1줄 (적용·복원 공통)
 """
 
 from __future__ import annotations
@@ -14,7 +15,8 @@ import asyncio
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Protocol
 
 import httpx
 
@@ -94,11 +96,33 @@ def check_preconditions(preconditions: Sequence[PreconditionSpec], injections: S
                     )
 
 
-class SsmParameterStore:
-    """SSM Parameter Store HTTP API (AWS JSON 1.1, `X-Amz-Target: AmazonSSM.<동작>`)."""
+class ChangeLog(Protocol):
+    def record(
+        self, name: str, previous_value: str | None, new_value: str, version: int | None, changed_at: datetime
+    ) -> None: ...
 
-    def __init__(self, client: httpx.AsyncClient) -> None:
+
+@dataclass(frozen=True)
+class ParameterChange:
+    version: int
+    changed_at: datetime
+
+
+class SsmParameterStore:
+    """SSM Parameter Store HTTP API (AWS JSON 1.1, `X-Amz-Target: AmazonSSM.<동작>`).
+
+    change_log: `PutParameter` 성공마다 변경 1건 기록(이전 값 = 호출 측이 아는 값, 추가 조회 없음). None이면 미기록.
+    """
+
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        change_log: ChangeLog | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
         self._client = client
+        self._change_log = change_log
+        self._now = now
 
     async def find_parameter(self, name: str) -> str | None:
         response = await self._call("GetParameter", {"Name": name})
@@ -109,11 +133,17 @@ class SsmParameterStore:
         self._raise_for_status("GetParameter", response)
         return str(response.json()["Parameter"]["Value"])
 
-    async def put_parameter(self, name: str, value: str) -> int:
+    async def put_parameter(self, name: str, value: str, previous_value: str | None = None) -> int:
+        return (await self.change_parameter(name, value, previous_value)).version
+
+    async def change_parameter(self, name: str, value: str, previous_value: str | None) -> ParameterChange:
         body = {"Name": name, "Value": value, "Type": "String", "Overwrite": True}
         response = await self._call("PutParameter", body)
         self._raise_for_status("PutParameter", response)
-        return int(response.json().get("Version", 0))
+        change = ParameterChange(int(response.json().get("Version", 0)), self._now())
+        if self._change_log is not None:
+            self._change_log.record(name, previous_value, value, change.version, change.changed_at)
+        return change
 
     async def _call(self, action: str, body: Mapping[str, Any]) -> httpx.Response:
         headers = {"X-Amz-Target": SSM_TARGET_PREFIX + action, "Content-Type": AWS_JSON_CONTENT_TYPE}
@@ -161,7 +191,7 @@ class SsmParameterPrecondition:
         if original is None:
             raise PreconditionError(f"SSM parameter {self._name} not found; original value unknown")
         self._original = original
-        version = await self._store.put_parameter(self._name, self._value)
+        version = await self._store.put_parameter(self._name, self._value, previous_value=original)
         return {"name": self._name, "value": self._value, "original_value": original, "version": version}
 
     async def verify_applied(self) -> Mapping[str, Any]:
@@ -170,7 +200,7 @@ class SsmParameterPrecondition:
     async def restore(self) -> Mapping[str, Any]:
         if self._original is None:  # 원래 값 조회 전 실패 → 변경 없음
             return {"name": self._name, "skipped": "not changed"}
-        version = await self._store.put_parameter(self._name, self._original)
+        version = await self._store.put_parameter(self._name, self._original, previous_value=self._value)
         return {"name": self._name, "value": self._original, "version": version}
 
     async def verify_restored(self) -> Mapping[str, Any]:
@@ -209,9 +239,11 @@ def build_preconditions(
     metrics_urls: Mapping[str, str],
     verify_timeout_seconds: float = VERIFY_TIMEOUT_SECONDS,
     poll_seconds: float = VERIFY_POLL_SECONDS,
+    store: SsmParameterStore | None = None,
 ) -> list[Precondition]:
+    """store: 변경 기록이 연결된 공용 저장소(설정 변경 주입과 공유). None이면 기록 없는 저장소."""
     check_preconditions(preconditions, injections)
-    store = SsmParameterStore(ssm)
+    store = store or SsmParameterStore(ssm)
     built: list[Precondition] = []
     for precondition in preconditions:
         name = str(precondition.params["name"])

@@ -2,6 +2,7 @@ package aiops.target.usage.config;
 
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
+import aiops.target.shared.ssm.SsmTimeouts;
 import aiops.target.usage.quota.application.TokenQuotaService;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.reservation.api.ModelUsageEventListener;
@@ -16,7 +17,9 @@ import io.opentelemetry.api.trace.Tracer;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import javax.sql.DataSource;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -36,6 +39,7 @@ import software.amazon.awssdk.services.ssm.SsmClient;
  * 유스케이스 조립: 저장소 포트 구현(JDBC), 트랜잭션, 시계, 설정값 주입, SQS 사용량 이벤트 소비자, SSM DB 풀 크기 주기 조회.
  *
  * <p>DB 풀 최대 크기: 기동 시 애플리케이션 속성({@code db-max-pool-size}), 실행 중 SSM 값 주기 반영 ({@link DbMaxPoolSizeRefresher}).
+ * 예약 유효 시간: 기동 시 1회 SSM 조회 ({@link #reservationTtl}).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({
@@ -62,6 +66,9 @@ public class UsageServiceConfiguration {
     /** SSM 주기 조회 활성 설정 키. */
     static final String PARAMETER_STORE_ENABLED = "aiops.target.parameter-store.enabled";
 
+    /** 예약 유효 시간 SSM 파라미터 (기동 시 1회 조회). */
+    static final String RESERVATION_TTL_PARAMETER = "/aiops/target/usage-service/reservation-ttl";
+
     @Bean
     Clock clock() {
         return Clock.systemUTC();
@@ -73,9 +80,27 @@ public class UsageServiceConfiguration {
             TokenQuotaRepository tokenQuotas,
             TransactionOperations transactionOperations,
             Clock clock,
-            UsageServiceProperties properties) {
+            UsageServiceProperties properties,
+            ObjectProvider<SsmClient> ssmClient) {
+        Optional<SsmParameterStore> parameterStore =
+                Optional.ofNullable(ssmClient.getIfAvailable()).map(SsmParameterStore::new);
         return new QuotaReservationService(
-                reservations, tokenQuotas, transactionOperations, clock, properties.reservationTtl());
+                reservations,
+                tokenQuotas,
+                transactionOperations,
+                clock,
+                reservationTtl(properties.reservationTtl(), parameterStore));
+    }
+
+    /**
+     * 예약 유효 시간: 기동 시 1회 SSM {@value #RESERVATION_TTL_PARAMETER} 조회, 부재·조회 실패·해석 불가 시 애플리케이션 속성. 값 변경 반영은 재시작
+     * 필요 (실행 중 반영은 DB 풀 크기 한정).
+     */
+    static Duration reservationTtl(Duration fallback, Optional<SsmParameterStore> parameterStore) {
+        return SsmTimeouts.resolve(
+                RESERVATION_TTL_PARAMETER,
+                fallback,
+                parameterStore.flatMap(store -> store.findValue(RESERVATION_TTL_PARAMETER)));
     }
 
     @Bean

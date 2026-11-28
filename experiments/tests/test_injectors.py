@@ -89,8 +89,8 @@ def test_build_injectors_merges_provider_mechanisms_into_one_put(fault_admin: Fa
 
 
 def test_check_mechanisms_refuses_unavailable_mechanism_with_reason() -> None:
-    with pytest.raises(MechanismUnavailableError, match="config.parameter not available.*Phase 0"):
-        check_mechanisms([Injection("config.parameter", {"name": "x"})])
+    with pytest.raises(MechanismUnavailableError, match="deploy.version not available.*Phase 0"):
+        check_mechanisms([Injection("deploy.version", {"tag": "x"})])
 
 
 def test_connection_hold_injector_puts_connections_with_ttl_and_deletes(

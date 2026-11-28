@@ -28,6 +28,7 @@ PARAMETERS=(
   "/aiops/target/agent-orchestrator/tool-runtime-read-timeout 5s"
   "/aiops/target/llm-gateway/llm-provider-read-timeout 10s"
   "/aiops/target/usage-service/db-max-pool-size 10"
+  "/aiops/target/usage-service/reservation-ttl 5m"
 )
 
 queue_url() {

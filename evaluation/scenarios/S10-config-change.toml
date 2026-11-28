@@ -1,0 +1,62 @@
+# S10 잘못된 환경 설정 변경 (PROJECT.md §4.3·§7, ROADMAP P3-02). 학습(train) 기본 조건
+# 원인 변경: usage-service DB 풀 최대 크기 10 → 2 (SSM, 실행 중 반영). 상시 점유 2개(db.connection-hold)와 겹쳐 풀 고갈
+#   - 점유 2개 단독(풀 10): 잔여 8개 → 증상 없음 (점유 8개·잔여 2개도 증상 0건, docs/guides/evaluation.md §4 S03 평가 조건)
+#   - 풀 2 단독: 잔여 2개 → 같은 근거로 증상 없음 가정 (미측정)
+# 무관 변경(decoy) 4개: 기동 시 1회 조회 파라미터 변경 → 실행 중 영향 없음. 같은 서비스(usage-service reservation-ttl) 1개 포함 → 서비스 일치만으로 원인 구분 불가
+# 변경 기록: 실행기의 모든 SSM 변경이 experiments/runs/<run_id>/changes.jsonl에 같은 형식으로 기록, 원인 여부는 정답 파일 한정
+# 실행: make exp-run SCENARIO=evaluation/scenarios/S10-config-change.toml
+id = "S10"
+title = "usage-service DB 풀 크기 설정 축소 (무관 변경 4개)"
+
+[expected_root_cause]
+service = "usage-service"
+description = "SSM db-max-pool-size 축소로 Hikari 풀 고갈, 쿼터 예약 대기·timeout이 엣지 504 UPSTREAM_TIMEOUT으로 전파"
+
+[load]
+rps = 1.0
+seed = 42
+invalid_ratio = 0.0
+window_seconds = 10
+
+[phases]
+baseline = 60
+inject = 30
+hold = 60
+remove = 30
+recover = 60
+
+# 관리 API 주입 먼저(점유 요청 시점 풀 10), 설정 변경은 inject 단계 마지막. remove 단계에서 둘 다 해제·복원
+[[injections]]
+mechanism = "db.connection-hold"
+params = { connections = 2 }
+
+[[injections]]
+mechanism = "config.parameter"
+params = { name = "/aiops/target/usage-service/db-max-pool-size", value = "2" }
+
+# 무관 변경 적용 시각: inject 시작 기준 [offset_min_seconds, offset_max_seconds] 안 부하 시드 결정 난수(정답 파일 decoys.offset_seconds).
+# 원인 전 구간·원인 뒤 구간(풀 축소 반영 최대 5s + 쿼터 예약 timeout 2s 이전)·양쪽 걸친 구간 혼합. 하한 −18: PHASE_SECONDS=20 확인 실행 허용
+# 같은 서비스 무관 변경은 원인 근처 양쪽 걸친 좁은 구간: 원인 뒤(시간상 더 가까운) 경우가 시드에 따라 발생
+[[decoys]]
+mechanism = "config.parameter"
+offset_min_seconds = -4.0
+offset_max_seconds = 1.8
+params = { name = "/aiops/target/usage-service/reservation-ttl", value = "6m" }
+
+[[decoys]]
+mechanism = "config.parameter"
+offset_min_seconds = -18.0
+offset_max_seconds = -2.0
+params = { name = "/aiops/target/llm-gateway/llm-provider-read-timeout", value = "11s" }
+
+[[decoys]]
+mechanism = "config.parameter"
+offset_min_seconds = 0.2
+offset_max_seconds = 1.8
+params = { name = "/aiops/target/agent-orchestrator/tool-runtime-read-timeout", value = "6s" }
+
+[[decoys]]
+mechanism = "config.parameter"
+offset_min_seconds = 0.2
+offset_max_seconds = 1.8
+params = { name = "/aiops/target/chat-api/agent-orchestrator-read-timeout", value = "26s" }

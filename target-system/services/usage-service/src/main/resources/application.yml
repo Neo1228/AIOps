@@ -49,7 +49,7 @@ logging:
 
 aiops:
   target:
-    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 실행 중 반영: db-max-pool-size 한정 (나머지는 이 파일·환경 변수)
+    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 실행 중 반영: db-max-pool-size 한정, 기동 시 1회 SSM 조회: reservation-ttl (나머지는 이 파일·환경 변수)
     usage-service:
       # HikariCP 최대 커넥션 수 (기동 시 값). 실행 중 SSM 값(1~50)을 주기 조회로 반영 (parameter-store.refresh-interval)
       db-max-pool-size: 10

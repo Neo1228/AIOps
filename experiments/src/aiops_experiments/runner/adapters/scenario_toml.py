@@ -9,6 +9,7 @@ from typing import Any
 from aiops_experiments.runner.domain.scenario import (
     DEFAULT_TTL_MARGIN_SECONDS,
     DEFAULT_WINDOW_SECONDS,
+    Decoy,
     ExpectedRootCause,
     Injection,
     LoadProfile,
@@ -60,4 +61,14 @@ def parse_scenario(document: dict[str, Any]) -> Scenario:
             Precondition(str(item["mechanism"]), dict(item.get("params", {})))
             for item in document.get("preconditions", [])
         ),
+        decoys=tuple(_decoy(item) for item in document.get("decoys", [])),
     )
+
+
+def _decoy(item: dict[str, Any]) -> Decoy:
+    """`offset_seconds`(고정 시각) 또는 `offset_min_seconds`·`offset_max_seconds`(시드 결정 난수 구간)."""
+    if "offset_seconds" in item:
+        low = high = float(item["offset_seconds"])
+    else:
+        low, high = float(item["offset_min_seconds"]), float(item["offset_max_seconds"])
+    return Decoy(str(item["mechanism"]), low, high, dict(item.get("params", {})))

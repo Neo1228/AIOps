@@ -139,10 +139,11 @@ curl -s -X DELETE localhost:8083/admin/faults/db-connection-hold
 | `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `5s` | agent-orchestrator → tool-runtime |
 | `/aiops/target/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
 | `/aiops/target/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
+| `/aiops/target/usage-service/reservation-ttl` | `5m` | usage-service 쿼터 예약 유효 시간 (기동 시 1회 조회) |
 
 - 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
 - 초기화 실패 시 Floci 종료 (fail-fast)
-- 반영 시점: timeout 파라미터는 서비스 기동 시 1회 조회(변경 반영에 재기동 필요). `/aiops/target/usage-service/db-max-pool-size`는 usage-service가 5s 주기로 조회해 실행 중 Hikari 풀에 반영 (허용 범위 1~50, 범위 밖은 현재 값 유지). 기동 시 값은 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`). 상세: `docs/architecture/target-system.md` §9
+- 반영 시점: timeout 파라미터와 `reservation-ttl`은 서비스 기동 시 1회 조회(변경 반영에 재기동 필요). `/aiops/target/usage-service/db-max-pool-size`는 usage-service가 5s 주기로 조회해 실행 중 Hikari 풀에 반영 (허용 범위 1~50, 범위 밖은 현재 값 유지). 기동 시 값은 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`). 상세: `docs/architecture/target-system.md` §9
 
 ## usage-service DB 스키마와 워크스페이스 시드
 

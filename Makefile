@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval eval-changes intel intel-db
 
 ##@ 종합
 
@@ -226,6 +226,11 @@ eval: ## 평가기 실행(판정 JSONL vs 정답). JUDGMENTS=<jsonl> SPLIT=all|t
 	@test -n "$(JUDGMENTS)" || { echo "JUDGMENTS 필요: make eval JUDGMENTS=/tmp/judgments-a2.jsonl SPLIT=eval" >&2; exit 2; }
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --judgments $(JUDGMENTS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
+
+eval-changes: ## 변경 추적 평가(변경 후보 순위 JSONL vs 정답 원인 변경, Top-1·Top-3). RANKINGS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+	@test -n "$(RANKINGS)" || { echo "RANKINGS 필요: make eval-changes RANKINGS=/tmp/rankings-b1.jsonl SPLIT=train" >&2; exit 2; }
+	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
+	uv run --project evaluation --locked python -m aiops_evaluation --change-rankings $(RANKINGS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
 ##@ Incident Intelligence (선행: make up 또는 make intel-db. 대상 postgres와 별도 DB localhost:5433. make check 제외)
 

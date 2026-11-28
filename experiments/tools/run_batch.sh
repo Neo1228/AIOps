@@ -6,6 +6,7 @@
 #
 # 환경 변수(기본값):
 #   PHASE_SECONDS=20 RPS=1          모든 단계 길이·RPS 일괄 변경 (runner --phase-seconds --rps)
+#   SEED_BASE=(미지정)               지정 시 반복 회차별 시드 = SEED_BASE + 회차 − 1 (runner --seed: 메시지 선택·무관 변경 시각). 미지정 = 시나리오 시드
 #   RUNS_DIR=experiments/runs       관측 데이터 위치 (runner --runs-dir)
 #   GROUND_TRUTH_DIR=evaluation/ground-truth  정답 위치 (runner --ground-truth-dir)
 #   COOLDOWN_SECONDS=10             실행 간 최소 대기
@@ -15,6 +16,7 @@
 #   COOLDOWN_FALLBACK_SECONDS=160   게이지 조회 불가(지표 부재·응답 실패) 시 고정 대기(실행 종료부터). 정리 주기 2m + 30s 이상
 #   ORCHESTRATOR_METRICS_URL=http://127.0.0.1:8081/actuator/prometheus  게이지 조회 대상
 #   LLM_PROVIDER_URL=http://127.0.0.1:8090 USAGE_SERVICE_URL=http://127.0.0.1:8083  주입 해제 독립 확인 대상
+#   SSM_ENDPOINT_URL=http://127.0.0.1:4566  SSM 복원 독립 확인 대상 (실행별 changes.jsonl의 실행 전 값, tools/ssm_restore_check.py)
 #
 # 기록 파일(TSV): 첫 줄 시작 시각(UTC), 실행마다 1줄(시각, 회차, 시나리오 파일, run_id, 종료 코드, 해제 확인,
 #   실제 대기 초, 대기 결과), 끝 줄 종료 시각
@@ -50,6 +52,7 @@ cd "$repo_root"
 
 phase_seconds="${PHASE_SECONDS:-20}"
 rps="${RPS:-1}"
+seed_base="${SEED_BASE:-}"
 runs_dir="${RUNS_DIR:-experiments/runs}"
 ground_truth_dir="${GROUND_TRUTH_DIR:-evaluation/ground-truth}"
 cooldown_min="${COOLDOWN_SECONDS:-10}"
@@ -59,7 +62,10 @@ cooldown_fallback="${COOLDOWN_FALLBACK_SECONDS:-160}"
 orchestrator_metrics_url="${ORCHESTRATOR_METRICS_URL:-http://127.0.0.1:8081/actuator/prometheus}"
 provider_url="${LLM_PROVIDER_URL:-http://127.0.0.1:8090}"
 usage_url="${USAGE_SERVICE_URL:-http://127.0.0.1:8083}"
+ssm_url="${SSM_ENDPOINT_URL:-http://127.0.0.1:4566}"
 log_file="${log_file:-$runs_dir/batch-$(date -u +%Y%m%dT%H%M%SZ).tsv}"
+
+case "$seed_base" in *[!0-9]*) echo "SEED_BASE must be a non-negative integer: $seed_base" >&2 && exit 2 ;; esac
 
 for value in "$cooldown_min" "$cooldown_max" "$cooldown_poll" "$cooldown_fallback"; do
   case "$value" in '' | *[!0-9]*) echo "cooldown settings must be non-negative integers: $value" >&2 && exit 2 ;; esac
@@ -86,6 +92,13 @@ fault_inactive() {
 
 faults_cleared() {
   fault_inactive "$provider_url/admin/faults" && fault_inactive "$usage_url/admin/faults/db-connection-hold"
+}
+
+# 실행기가 바꾼 SSM 파라미터의 실행 전 값 복원 확인(changes.jsonl 기준, 변경 0건이면 통과). 실행기 자체 확인과 별개
+ssm_restored() {
+  [ -n "$1" ] || return 0
+  uv run --project experiments --locked python experiments/tools/ssm_restore_check.py \
+    --runs-dir "$runs_dir" --ssm-endpoint-url "$ssm_url" "$1" >&2
 }
 
 # 결과 미확인 Run 수(게이지 표본 합). 응답 실패·게이지 부재 시 실패 반환
@@ -217,8 +230,10 @@ for ((rep = 1; rep <= repeats; rep++)); do
     output_file="$(mktemp)"
     current="$(printf '%s\t%s\t%s' "$started" "$rep" "$scenario")"
     set +e
+    seed_args=()
+    if [ -n "$seed_base" ]; then seed_args=(--seed "$((seed_base + rep - 1))"); fi
     uv run --project experiments --locked python -m aiops_experiments.runner \
-      --scenario "$scenario" --phase-seconds "$phase_seconds" --rps "$rps" \
+      --scenario "$scenario" --phase-seconds "$phase_seconds" --rps "$rps" "${seed_args[@]}" \
       --runs-dir "$runs_dir" --ground-truth-dir "$ground_truth_dir" 2>&1 | tee "$output_file" >&2
     code="${PIPESTATUS[0]}"
     set -e
@@ -232,7 +247,7 @@ for ((rep = 1; rep <= repeats; rep++)); do
     output_file=""
     current=""
     cleared=no
-    if faults_cleared; then cleared=yes; fi
+    if faults_cleared && ssm_restored "$run_id"; then cleared=yes; fi
     row="$(printf '%s\t%s\t%s\t%s\t%s\t%s' "$started" "$rep" "$scenario" "${run_id:--}" "$code" "$cleared")"
     case "$code" in
       2 | 3 | 130)
@@ -243,7 +258,7 @@ for ((rep = 1; rep <= repeats; rep++)); do
     esac
     if [ "$cleared" != yes ]; then
       printf '%s\t0\tstopped\n' "$row" >>"$log_file"
-      echo "stopping batch: fault injection still active after run ${run_id:--}" >&2
+      echo "stopping batch: fault injection or SSM change still active after run ${run_id:--}" >&2
       exit 3
     fi
     if [ "$count" -lt "$total" ]; then
