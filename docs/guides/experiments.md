@@ -91,7 +91,7 @@ stateDiagram-v2
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 (주입 대상 URL 기본값: llm-provider `127.0.0.1:8090`, usage-service `127.0.0.1:8083`) |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
-| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인·실행 간 실제 대기 기록. 형식: `docs/guides/evaluation.md` §5 |
+| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인·실행 간 실제 대기 기록, 실행별 자원 표본(`resources.jsonl`). 형식: `docs/guides/evaluation.md` §5 |
 | `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계, 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계. trace 입력: 실행별 `traces.jsonl.gz` 우선, 없으면 `TRACES` 전역 파일의 실행 구간 span (평가 도구, 정답 파일 사용. `--ground-truth-dir`·`--invalidated-runs`로 경로 변경, 사후 무효 실행은 회복 통계 제외) |
 | `uv run --project experiments --locked python experiments/tools/extract_run_traces.py [run_id ...]` | 기존 실행의 `traces.jsonl.gz` 보충 추출(추가 전용, 이미 있으면 건너뜀). Collector 파일 범위 밖 실행은 `uncovered` |
 
@@ -114,6 +114,7 @@ stateDiagram-v2
 | | `metrics/b<n>-<서비스>.prom.gz`, `metrics/snapshots.jsonl` | 구간 경계(고정 주기)마다 서비스 5개 `/actuator/prometheus` 원문(gzip)과 수집 결과. ADR-0014 이전 실행은 `.prom`(평문). 읽기: `aiops_experiments.artifact_files`(두 형식 모두) |
 | | `logs/<서비스>.log` | 실행 구간 컨테이너 로그 (`docker compose logs --since --until --timestamps`) |
 | | `traces.jsonl.gz` | 실행 구간 [started_at − 5초, ended_at + 30초]에 시작한 span. Collector 출력(`infra/otel/output/traces.jsonl`, 회전 파일 `traces-*.jsonl`)에서 실행 종료 시 추출, OTLP JSON 줄 형식(ResourceSpans 단위) 유지 (ADR-0014) |
+| | `resources.jsonl` | `run_batch.sh` 실행 한정(`make exp-run` 단독 실행은 미기록, ROADMAP P3-00). 실행기 시작 직전(`point` `start`)·종료 직후(`end`) 2줄: `at`(조회 시작 UTC), `host_load_avg`(1·5·15분), `host_cpus`, `containers`(Compose 프로젝트 `aip` 실행 중 컨테이너의 `docker stats --no-stream` `{{json .}}` 원문: `Name`, `CPUPerc`, `MemUsage`, `MemPerc`, `NetIO`, `BlockIO`, `PIDs`), 조회 실패 시 `error`. 실험 환경 교란(동시 작업·자원 경합) 판단 근거, 시나리오 정보 미포함 |
 | `evaluation/ground-truth/<run_id>.json` | — | 시나리오 ID, 기대 원인, 주입 메커니즘·파라미터·TTL, 사전 조건과 원래 값, 단계↔구간 대응, 사건 시각, 실행기 로그, 입력 종류 집계, trace 추출 결과(span 수, Collector 기록 대기) |
 
 - 구간 id `w1`~`wN`: 순서 기반 중립 이름, 단계와 무관한 고정 주기 경계. 단계 시각과 구간별 겹치는 단계 목록은 정답 파일(`events`, `window_phases`) 한정
@@ -123,6 +124,8 @@ stateDiagram-v2
 - 무효 입력 종류(빈 내용, 공백, 길이 초과, 없는 에이전트)는 `load.jsonl` 미기록, 정답 파일 `load_payload_counts` 한정
 - trace 추출 대기: Collector 배치·파일 기록 지연 흡수 목적. 종료 시각 ≥ `ended_at`인 span 기록 확인까지 최대 10초 대기 후 추출. 추출은 줄 단위 스트리밍(전역 파일 전체 적재 없음)
 - 실행 구간 겹침(보충 추출 한정): 실행 간 대기 35초 미만 기존 실행은 끝 여유(30초)에 다음 실행 baseline span 포함 가능. 실행 종료 시 추출은 다음 실행 시작 전이라 미해당. 단계별 집계는 정답 단계 시각 기준이라 영향 미해당
+- 자원 표본 시각: `start`는 실행기 기동 전(사전 조건 적용·`run.json` `started_at` 이전), `end`는 실행기 종료 후(trace 추출 이후). 실행 중간 변화는 지표 스냅숏(`metrics/`) 한정. `docker stats --no-stream` 1회 약 2초(CPU 사용률 = 조회 구간 평균)
+- 자원 표본 해석: macOS(Docker Desktop, colima)의 `host_load_avg`·`host_cpus`는 호스트 macOS 값, `MemUsage` 분모는 컨테이너 VM 메모리. 분석 DB(`intelligence-db`)도 `aip` 프로젝트 컨테이너라 표본 포함 → 실행 중 분석 작업 여부 확인 가능
 
 ## 부하 생성기
 
