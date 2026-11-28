@@ -269,11 +269,10 @@ class ExperimentRunner:
             case PhaseName.HOLD:
                 await self._verify_active("injection_active_verified")
             case PhaseName.REMOVE:
+                # 해제 요청도 재시도: 지연 주입 중 대상 관리 API 응답 지연(ReadTimeout)으로 실행 중단 방지 (r-20261128-02be)
                 for injector in self._attempted:
-                    await injector.remove()
-                    state = await injector.verify_removed()
-                    self._removed.add(id(injector))
-                    self._truth.record("injection_removed", mechanism=injector.mechanism, state=state)
+                    if not await self._remove_with_retry(injector, removed_event="injection_removed"):
+                        raise InjectionError(f"{injector.mechanism}: removal not verified in remove phase")
             case PhaseName.RECOVER:
                 for injector in self._attempted:
                     state = await injector.verify_removed()
@@ -298,7 +297,7 @@ class ExperimentRunner:
             verified = await self._remove_with_retry(injector) and verified
         return verified
 
-    async def _remove_with_retry(self, injector: Injector) -> bool:
+    async def _remove_with_retry(self, injector: Injector, removed_event: str = "cleanup_removed") -> bool:
         for attempt in range(1, self._cleanup_attempts + 1):
             try:
                 await injector.remove()
@@ -311,7 +310,7 @@ class ExperimentRunner:
                     await asyncio.sleep(self._cleanup_retry_seconds)
                 continue
             self._removed.add(id(injector))
-            self._truth.record("cleanup_removed", mechanism=injector.mechanism, attempt=attempt, state=state)
+            self._truth.record(removed_event, mechanism=injector.mechanism, attempt=attempt, state=state)
             return True
         self._truth.record(
             "cleanup_unverified",
