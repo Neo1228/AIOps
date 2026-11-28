@@ -3,23 +3,15 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Protocol
 from uuid import UUID, uuid4
 
+from incident_intelligence.correlation.application.ports import JudgedEvent, JudgmentRepository
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
-from incident_intelligence.retrieval.application.ports import JudgedEvent, JudgmentRepository
-from incident_intelligence.retrieval.domain.judgment import Decision
+from incident_intelligence.correlation.domain.judgment import Decision
+from incident_intelligence.review.application.ports import ReviewRepository
 from incident_intelligence.review.domain.review import Review, ReviewOutcome
 
 REVIEWABLE_DECISIONS = frozenset(decision for decision in Decision if decision.is_reviewable)
-
-
-class ReviewRepository(Protocol):
-    def add(self, review: Review) -> None: ...
-
-    def find_by_judgment(self, judgment_id: UUID) -> Review | None: ...
-
-    def list_by_method(self, method: FingerprintMethod) -> list[Review]: ...
 
 
 class ReviewRejectedError(Exception):

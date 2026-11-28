@@ -5,14 +5,14 @@ import pytest
 from factories import TickingClock, ingest_fixture_runs
 
 from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
+from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.judgment import Decision
 from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
     PostgresExactFingerprintIncidentMatcher,
 )
-from incident_intelligence.retrieval.adapters.postgres_judgment_repository import PostgresJudgmentRepository
-from incident_intelligence.retrieval.application.classify_events import ClassifyEvents
-from incident_intelligence.retrieval.domain.judgment import Decision
 from incident_intelligence.review.adapters.postgres_review_repository import PostgresReviewRepository
 from incident_intelligence.review.application.record_review import RecordReview
 from incident_intelligence.review.domain.review import ReviewOutcome

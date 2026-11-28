@@ -4,14 +4,14 @@ from uuid import uuid4
 
 import pytest
 from factories import T0, TickingClock, make_event, make_run
+from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
 from in_memory_ingestion import InMemoryEventRepository
-from in_memory_retrieval import InMemoryIncidentRepository, InMemoryJudgmentRepository
 from in_memory_review import InMemoryReviewRepository
 
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.judgment import Decision
 from incident_intelligence.ingestion.domain.event import ErrorCategory
-from incident_intelligence.retrieval.application.classify_events import ClassifyEvents
-from incident_intelligence.retrieval.domain.judgment import Decision
 from incident_intelligence.review.application.record_review import RecordReview, ReviewRejectedError
 from incident_intelligence.review.domain.review import Review, ReviewOutcome
 

@@ -19,17 +19,19 @@ from uuid import UUID
 import psycopg
 
 from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
+from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents, RunOrderError
+from incident_intelligence.correlation.application.export_judgments import export_judgments
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.judgment import Decision
 from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
 from incident_intelligence.ingestion.adapters.run_directory import RunDirectoryReader
 from incident_intelligence.ingestion.application.ingest_run import IngestRun
+from incident_intelligence.persistence.database import connect
+from incident_intelligence.persistence.schema_migrator import migrate
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
     PostgresExactFingerprintIncidentMatcher,
 )
-from incident_intelligence.retrieval.adapters.postgres_judgment_repository import PostgresJudgmentRepository
-from incident_intelligence.retrieval.application.classify_events import ClassifyEvents, RunOrderError
-from incident_intelligence.retrieval.application.export_judgments import export_judgments
-from incident_intelligence.retrieval.domain.judgment import Decision
 from incident_intelligence.review.adapters.postgres_review_repository import PostgresReviewRepository
 from incident_intelligence.review.application.record_review import (
     REVIEWABLE_DECISIONS,
@@ -38,8 +40,6 @@ from incident_intelligence.review.application.record_review import (
     ReviewRejectedError,
 )
 from incident_intelligence.review.domain.review import ReviewOutcome
-from incident_intelligence.support.database import connect
-from incident_intelligence.support.schema_migrator import migrate
 
 METHODS = [method.value for method in FingerprintMethod]
 

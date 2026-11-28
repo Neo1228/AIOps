@@ -3,10 +3,10 @@ from uuid import UUID
 
 import psycopg
 
+from incident_intelligence.correlation.application.ports import JudgedEvent
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.judgment import Decision, Judgment
 from incident_intelligence.ingestion.domain.event import ErrorCategory
-from incident_intelligence.retrieval.application.ports import JudgedEvent
-from incident_intelligence.retrieval.domain.judgment import Decision, Judgment
 
 JUDGED_EVENT_SELECT = """
 SELECT j.judgment_id, e.event_id, e.run_id, e.source, e.observed_at, e.service, e.error_code, e.category,

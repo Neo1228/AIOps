@@ -19,13 +19,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from incident_intelligence.correlation.application.incident_repository import IncidentRepository
+from incident_intelligence.correlation.application.ports import (
+    IncidentMatcher,
+    IncidentRepository,
+    JudgmentRepository,
+)
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod, fingerprint
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
-from incident_intelligence.ingestion.application.ingest_run import EventRepository
+from incident_intelligence.correlation.domain.judgment import Decision, Judgment
+from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import ErrorCategory, Event, ObservationRun
-from incident_intelligence.retrieval.application.ports import IncidentMatcher, JudgmentRepository
-from incident_intelligence.retrieval.domain.judgment import Decision, Judgment
 
 DETECTED_REASON = "first error event of fingerprint"
 RUN_ENDED_REASON = "observation run ended"

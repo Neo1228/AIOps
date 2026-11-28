@@ -6,16 +6,16 @@ import pytest
 from factories import T0, ingest_fixture_runs, make_event, make_run
 
 from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
-from incident_intelligence.correlation.application.incident_repository import ConcurrentStatusChangeError
+from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
+from incident_intelligence.correlation.application.classify_events import ClassifyEvents
+from incident_intelligence.correlation.application.export_judgments import EXPORT_FIELDS, export_judgments
+from incident_intelligence.correlation.application.ports import ConcurrentStatusChangeError
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
 from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
     PostgresExactFingerprintIncidentMatcher,
 )
-from incident_intelligence.retrieval.adapters.postgres_judgment_repository import PostgresJudgmentRepository
-from incident_intelligence.retrieval.application.classify_events import ClassifyEvents
-from incident_intelligence.retrieval.application.export_judgments import EXPORT_FIELDS, export_judgments
 
 pytestmark = pytest.mark.integration
 

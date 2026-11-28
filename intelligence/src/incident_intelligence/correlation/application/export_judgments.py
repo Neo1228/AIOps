@@ -3,8 +3,8 @@
 from datetime import UTC
 from typing import Any
 
+from incident_intelligence.correlation.application.ports import JudgedEvent, JudgmentRepository
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
-from incident_intelligence.retrieval.application.ports import JudgedEvent, JudgmentRepository
 
 EXPORT_FIELDS = (
     "event_id",
