@@ -44,6 +44,26 @@ class IncidentMatcher(Protocol):
 
 
 @dataclass(frozen=True)
+class TextMatch:
+    """전문 검색 1순위 과거 Incident와 점수 (PostgreSQL `ts_rank_cd`)."""
+
+    incident: Incident
+    score: float
+
+
+class IncidentTextMatcher(Protocol):
+    """Incident 문서 전문 검색 전략 (A4, design-conventions §3.3(c)). 구현은 `retrieval/adapters/`."""
+
+    def index(self, incident: Incident, document: str) -> None:
+        """Incident 문서 저장 (검색 대상 등록)."""
+        ...
+
+    def find_most_similar(self, method: FingerprintMethod, document: str) -> TextMatch | None:
+        """같은 방식의 종료된(RESOLVED) 과거 Incident 중 문서 점수 최고 1건. 공통 단어 없으면 None."""
+        ...
+
+
+@dataclass(frozen=True)
 class JudgedEvent:
     """판정과 원본 Event 필드 결합 (내보내기·검토 표시용)."""
 
@@ -64,6 +84,7 @@ class JudgedEvent:
     processing_ms: float
     llm_tokens: int
     evidence: JudgmentEvidence | None = None
+    match_score: float | None = None
 
 
 class JudgmentRepository(Protocol):

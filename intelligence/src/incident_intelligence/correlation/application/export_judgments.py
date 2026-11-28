@@ -1,6 +1,7 @@
 """판정 내보내기 (공유 계약 judgment-export.v1: 한 줄 = 오류 Event 1건). 평가기와의 유일한 연결점.
 
-선택 필드(`OPTIONAL_EXPORT_FIELDS`): 근거 사용 방식(a7) 판정에만 기록. 그 밖 방식의 줄은 Phase 1과 동일.
+선택 필드(`OPTIONAL_EXPORT_FIELDS`): `root_cause_candidate`·`evidence_ref`는 근거 사용 방식(a7) 줄,
+`match_score`는 전문 검색 방식(a4) 줄에만 기록. 그 밖 방식의 줄은 Phase 1과 동일.
 """
 
 from datetime import UTC
@@ -25,7 +26,7 @@ EXPORT_FIELDS = (
     "processing_ms",
     "llm_tokens",
 )
-OPTIONAL_EXPORT_FIELDS = ("root_cause_candidate", "evidence_ref")
+OPTIONAL_EXPORT_FIELDS = ("root_cause_candidate", "evidence_ref", "match_score")
 
 
 def export_record(judged: JudgedEvent) -> dict[str, Any]:
@@ -65,6 +66,8 @@ def export_record(judged: JudgedEvent) -> dict[str, Any]:
             "metric_signals": list(ref.metric_signals),
             "reason": ref.reason,
         }
+    if judged.method.uses_text_retrieval:
+        ordered["match_score"] = round(judged.match_score, 6) if judged.match_score is not None else None
     return ordered
 
 

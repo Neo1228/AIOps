@@ -5,6 +5,7 @@
 | a1 | 오류 코드 + 원본 메시지 (정확 일치) |
 | a2 | 오류 코드 + 가변값(UUID, ISO 시각, 16진 ID, 숫자) 치환 메시지 |
 | a2-location | a2 + 서비스 + 로거 + 예외 클래스 (코드 위치) |
+| a4 | a2 (실행 안 Incident 묶기 단위). 과거 Incident 연결은 지문 대신 Incident 문서 전문 검색 (`incident_document`) |
 | a7 | a2 + 원인 후보(서비스·연산·오류 유형, `evidence` 수집 결과). 후보 없으면 `root_cause=none` (판단 보류) |
 """
 
@@ -22,12 +23,18 @@ class FingerprintMethod(StrEnum):
     A1 = "a1"
     A2 = "a2"
     A2_LOCATION = "a2-location"
+    A4 = "a4"
     A7 = "a7"
 
     @property
     def uses_evidence(self) -> bool:
         """원인 후보 근거 필요 방식 (Phase 2)."""
         return self is FingerprintMethod.A7
+
+    @property
+    def uses_text_retrieval(self) -> bool:
+        """과거 Incident 연결을 Incident 문서 전문 검색으로 판정 (A4, PROJECT.md §6.2)."""
+        return self is FingerprintMethod.A4
 
 
 # 치환 순서 중요: UUID → 시각 → 16진 ID → 숫자 (앞 규칙의 일부 숫자를 뒤 규칙이 덮어쓰지 않도록)
@@ -60,7 +67,7 @@ def fingerprint(event: Event, method: FingerprintMethod, candidate: RootCauseCan
     match method:
         case FingerprintMethod.A1:
             return f"{code}{SEPARATOR}{event.message}"
-        case FingerprintMethod.A2:
+        case FingerprintMethod.A2 | FingerprintMethod.A4:
             return f"{code}{SEPARATOR}{normalize_message(event.message)}"
         case FingerprintMethod.A2_LOCATION:
             return SEPARATOR.join(

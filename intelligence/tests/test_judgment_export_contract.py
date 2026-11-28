@@ -15,7 +15,11 @@ from uuid import UUID
 
 import pytest
 from factories import T0, TickingClock, make_event, make_run
-from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
+from in_memory_correlation import (
+    InMemoryIncidentRepository,
+    InMemoryJudgmentRepository,
+    InMemoryTextIncidentMatcher,
+)
 from in_memory_evidence import InMemoryEvidenceRepository
 from in_memory_ingestion import InMemoryEventRepository
 
@@ -144,7 +148,14 @@ def _export(method: FingerprintMethod) -> list[dict[str, Any]]:
         ],
     )
     ClassifyEvents(
-        events, incidents, incidents, judgments, contextlib.nullcontext, TickingClock(), evidence=evidence
+        events,
+        incidents,
+        incidents,
+        judgments,
+        contextlib.nullcontext,
+        TickingClock(),
+        evidence=evidence,
+        text_matcher=InMemoryTextIncidentMatcher(incidents),
     ).execute(method)
     return export_judgments(judgments, method)
 
@@ -163,7 +174,10 @@ def test_export_fields_match_contract_in_order() -> None:
     assert [*EXPORT_FIELDS, *OPTIONAL_EXPORT_FIELDS] == list(SCHEMA["properties"])
 
 
-@pytest.mark.parametrize("method", [method for method in FingerprintMethod if not method.uses_evidence])
+@pytest.mark.parametrize(
+    "method",
+    [method for method in FingerprintMethod if not method.uses_evidence and not method.uses_text_retrieval],
+)
 def test_phase1_methods_export_only_required_fields(method: FingerprintMethod) -> None:
     assert all(list(record) == list(EXPORT_FIELDS) for record in _export(method))
 
@@ -186,6 +200,17 @@ def test_a7_export_records_candidate_evidence_and_deferred_decision() -> None:
     )
     assert deferred["evidence_ref"]["reason"] == "trace_not_found; no_metric_signal"
     assert records["load.jsonl:9"]["decision"] == "IGNORED"
+
+
+def test_a4_export_records_match_score_only_on_incident_creating_decisions() -> None:
+    records = _export(FingerprintMethod.A4)
+
+    assert all(list(record) == [*EXPORT_FIELDS, "match_score"] for record in records)
+    assert {record["decision"]: record["match_score"] for record in records} == {
+        "NEW": None,
+        "ATTACHED": None,
+        "IGNORED": None,
+    }
 
 
 @pytest.mark.parametrize("example", SCHEMA["examples"])

@@ -18,7 +18,7 @@ from incident_intelligence.ingestion.domain.event import ErrorCategory
 JUDGED_EVENT_SELECT = """
 SELECT j.judgment_id, e.event_id, e.run_id, e.source, e.observed_at, e.service, e.error_code, e.category,
        e.message, j.method, j.fingerprint, j.incident_id, j.decision, j.repeat_of, j.processing_ms, j.llm_tokens,
-       j.evidence
+       j.evidence, j.match_score
 FROM judgment j
 JOIN event e ON e.event_id = j.event_id
 JOIN observation_run r ON r.run_id = e.run_id
@@ -34,8 +34,8 @@ class PostgresJudgmentRepository:
         self._connection.execute(
             """
             INSERT INTO judgment (judgment_id, event_id, method, fingerprint, decision, incident_id, repeat_of,
-                                  processing_ms, llm_tokens, judged_at, evidence)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                  processing_ms, llm_tokens, judged_at, evidence, match_score)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 judgment.judgment_id,
@@ -49,6 +49,7 @@ class PostgresJudgmentRepository:
                 judgment.llm_tokens,
                 judgment.judged_at,
                 Jsonb(evidence_document(judgment.evidence)) if judgment.evidence else None,
+                judgment.match_score,
             ),
         )
 
@@ -106,6 +107,7 @@ def judged_event_of_row(row: tuple[Any, ...]) -> JudgedEvent:
         processing_ms,
         llm_tokens,
         evidence,
+        match_score,
     ) = row
     return JudgedEvent(
         judgment_id=judgment_id,
@@ -125,6 +127,7 @@ def judged_event_of_row(row: tuple[Any, ...]) -> JudgedEvent:
         processing_ms=float(processing_ms),
         llm_tokens=int(llm_tokens),
         evidence=evidence_of_document(evidence) if evidence is not None else None,
+        match_score=float(match_score) if match_score is not None else None,
     )
 
 

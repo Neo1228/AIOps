@@ -1,13 +1,18 @@
 """테스트 대역 (naming-reference §9): Incident·판정 저장소의 메모리 구현. PostgreSQL 어댑터와 같은 의미."""
 
 import copy
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
 from in_memory_ingestion import InMemoryEventRepository
 
-from incident_intelligence.correlation.application.ports import ConcurrentStatusChangeError, JudgedEvent
+from incident_intelligence.correlation.application.ports import (
+    ConcurrentStatusChangeError,
+    JudgedEvent,
+    TextMatch,
+)
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
 from incident_intelligence.correlation.domain.judgment import Decision, Judgment
@@ -138,4 +143,36 @@ class InMemoryJudgmentRepository:
             processing_ms=judgment.processing_ms,
             llm_tokens=judgment.llm_tokens,
             evidence=judgment.evidence,
+            match_score=judgment.match_score,
         )
+
+
+class InMemoryTextIncidentMatcher:
+    """전문 검색 대역: 점수 = 공통 고유 단어 수 / 질의 고유 단어 수. RESOLVED Incident만 대상 (PostgreSQL과 같은 조건)."""
+
+    def __init__(self, incidents: InMemoryIncidentRepository) -> None:
+        self._incidents = incidents
+        self.documents: dict[UUID, str] = {}
+
+    def index(self, incident: Incident, document: str) -> None:
+        self.documents[incident.incident_id] = document
+
+    def find_most_similar(self, method: FingerprintMethod, document: str) -> TextMatch | None:
+        query = _words(document)
+        scored = [
+            (len(query & _words(self.documents[incident.incident_id])) / len(query), incident)
+            for incident in self._incidents.incidents.values()
+            if incident.method is method
+            and incident.status is IncidentStatus.RESOLVED
+            and incident.incident_id in self.documents
+            and query
+        ]
+        scored = [(score, incident) for score, incident in scored if score > 0]
+        if not scored:
+            return None
+        score, incident = max(scored, key=lambda item: (item[0], item[1].resolved_at, item[1].detected_at))
+        return TextMatch(incident, score)
+
+
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.lower()))

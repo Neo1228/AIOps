@@ -26,6 +26,7 @@ def make_event(
     event_id: UUID | None = None,
     trace_id: str | None = None,
     http_status: int | None = None,
+    level: str | None = "WARN",
 ) -> Event:
     return Event(
         event_id=event_id or uuid4(),
@@ -34,7 +35,7 @@ def make_event(
         observed_at=observed_at,
         service=service,
         message=message,
-        level="WARN",
+        level=level,
         logger=logger,
         error_code=error_code,
         category=category,

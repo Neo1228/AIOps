@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aiops.local/contracts/events/judgment-export.v1.schema.json",
   "title": "JudgmentExport v1",
-  "description": "판정 내보내기 JSONL 1줄 = 오류 Event 1건의 판정 (Phase 1부터 공유 계약). 생산: intelligence(`export` 명령), 소비: evaluation(`--judgments`). 분석 시스템과 평가기의 유일한 연결점 (AGENTS.md R4, docs/guides/evaluation.md §1). 한 파일 = 방식(method) 1종. 필드 순서 = properties 순서. 선택 필드(`root_cause_candidate`, `evidence_ref`)는 근거 사용 방식(a7) 줄에만 기록, 소비자는 채점에 미사용",
+  "description": "판정 내보내기 JSONL 1줄 = 오류 Event 1건의 판정 (Phase 1부터 공유 계약). 생산: intelligence(`export` 명령), 소비: evaluation(`--judgments`). 분석 시스템과 평가기의 유일한 연결점 (AGENTS.md R4, docs/guides/evaluation.md §1). 한 파일 = 방식(method) 1종. 필드 순서 = properties 순서. 선택 필드: `root_cause_candidate`·`evidence_ref`는 근거 사용 방식(a7) 줄, `match_score`는 전문 검색 방식(a4) 줄에만 기록, 소비자는 채점에 미사용",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,7 +55,7 @@
     },
     "method": {
       "description": "지문 방식 (docs/guides/evaluation.md, intelligence/README.md)",
-      "enum": ["a1", "a2", "a2-location", "a7"]
+      "enum": ["a1", "a2", "a2-location", "a4", "a7"]
     },
     "fingerprint": {
       "description": "정규화 지문",
@@ -123,6 +123,11 @@
           "type": ["string", "null"]
         }
       }
+    },
+    "match_score": {
+      "description": "선택 필드(a4). Incident 생성 판정(NEW·REPEAT)의 전문 검색 1순위 과거 Incident 점수(PostgreSQL ts_rank_cd, 0~1). 후보 없음·그 밖 판정은 null. REPEAT = 점수 ≥ 임계값",
+      "type": ["number", "null"],
+      "minimum": 0
     }
   },
   "allOf": [
@@ -203,6 +208,23 @@
         "metric_signals": [],
         "reason": "trace_file_absent; no_metric_signal"
       }
+    },
+    {
+      "event_id": "9e4a1b2c-3d5f-4a6b-8c7d-2e1f0a9b8c7d",
+      "run_id": "r-20261127-ee5a",
+      "source": "logs/agent-orchestrator.log:88",
+      "observed_at": "2026-11-27T05:12:39.551000+00:00",
+      "service": "agent-orchestrator",
+      "error_code": "UPSTREAM_TIMEOUT",
+      "category": "SYSTEM_FAILURE",
+      "method": "a4",
+      "fingerprint": "UPSTREAM_TIMEOUT | downstream_call_failed run_id=<uuid> failure=TIMED_OUT",
+      "incident_id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+      "decision": "REPEAT",
+      "repeat_of": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+      "processing_ms": 3.214,
+      "llm_tokens": 0,
+      "match_score": 0.912345
     }
   ]
 }

@@ -4,7 +4,11 @@ from datetime import timedelta
 
 import pytest
 from factories import T0, TickingClock, ingest_fixture_runs, make_event, make_run
-from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
+from in_memory_correlation import (
+    InMemoryIncidentRepository,
+    InMemoryJudgmentRepository,
+    InMemoryTextIncidentMatcher,
+)
 from in_memory_evidence import InMemoryEvidenceRepository
 from in_memory_ingestion import InMemoryEventRepository
 
@@ -25,7 +29,9 @@ from incident_intelligence.evidence.domain.evidence import (
 )
 from incident_intelligence.ingestion.domain.event import ErrorCategory
 
-PHASE1_METHODS = [method for method in FingerprintMethod if not method.uses_evidence]
+PHASE1_METHODS = [
+    method for method in FingerprintMethod if not method.uses_evidence and not method.uses_text_retrieval
+]
 
 
 class Store:
@@ -34,6 +40,7 @@ class Store:
         self.incidents = InMemoryIncidentRepository()
         self.judgments = InMemoryJudgmentRepository(self.events)
         self.evidence = InMemoryEvidenceRepository()
+        self.text = InMemoryTextIncidentMatcher(self.incidents)
 
     def classify(self) -> ClassifyEvents:
         return ClassifyEvents(
@@ -45,6 +52,8 @@ class Store:
             clock=TickingClock(),
             timer=iter(range(0, 10_000)).__next__,
             evidence=self.evidence,
+            text_matcher=self.text,
+            text_min_score=0.5,
         )
 
     def add(self, run_id: str, offset_minutes: int, *events) -> None:
@@ -339,3 +348,83 @@ def test_a7_refuses_runs_without_collected_evidence():
         store.classify().execute(FingerprintMethod.A7)
 
     assert store.decisions(FingerprintMethod.A7) == []
+
+
+def _a4_run(store: Store, run_id: str, offset: int, cause_lines: list[tuple[str, str]]):
+    edge = make_event(run_id, "logs/chat-api.log:1", "outcome unknown", level="INFO", observed_at=T0)
+    causes = [
+        make_event(
+            run_id,
+            f"logs/{service}.log:{n}",
+            message,
+            service=service,
+            error_code=None,
+            observed_at=T0 + timedelta(milliseconds=100 * n),
+        )
+        for n, (service, message) in enumerate(cause_lines, start=1)
+    ]
+    store.add(run_id, offset, edge, *causes)
+    return edge
+
+
+def _judged_by_event(store: Store, method: FingerprintMethod):
+    return {judged.event_id: judged for judged in store.judgments.list_judged_events(method)}
+
+
+POOL_LINES = [("usage-service", "hikari pool connection timeout")]
+PROVIDER_LINES = [("llm-gateway", "provider read timeout")]
+
+
+def test_a4_links_same_edge_message_to_past_incident_with_similar_document():
+    store = Store()
+    pool_edge = _a4_run(store, "r-1", 0, POOL_LINES)
+    provider_edge = _a4_run(store, "r-2", 10, PROVIDER_LINES)
+    repeat_edge = _a4_run(store, "r-3", 20, POOL_LINES)
+
+    store.classify().execute(FingerprintMethod.A2)
+    store.classify().execute(FingerprintMethod.A4)
+
+    a2 = _judged_by_event(store, FingerprintMethod.A2)
+    a4 = _judged_by_event(store, FingerprintMethod.A4)
+    assert (
+        a2[repeat_edge.event_id].repeat_of == a2[provider_edge.event_id].incident_id
+    )  # 지문만으로는 최근 원인
+    assert a4[provider_edge.event_id].decision is Decision.NEW
+    assert a4[provider_edge.event_id].match_score == 0.25  # 공통 단어 timeout 1 / 4
+    assert a4[repeat_edge.event_id].decision is Decision.REPEAT
+    assert (
+        store.incidents.incidents[a4[repeat_edge.event_id].repeat_of].run_id == "r-1"
+    )  # 같은 원인 문서 실행
+    assert a4[pool_edge.event_id].decision is Decision.NEW
+    assert a4[repeat_edge.event_id].match_score == 1.0
+    assert a4[repeat_edge.event_id].fingerprint == a2[repeat_edge.event_id].fingerprint
+
+
+def test_a4_attaches_same_fingerprint_within_run_and_ignores_policy_rejection():
+    store = Store()
+    first = make_event("r-1", "logs/chat-api.log:1", "outcome unknown", observed_at=T0)
+    second = make_event(
+        "r-1", "logs/chat-api.log:2", "outcome unknown", observed_at=T0 + timedelta(seconds=1)
+    )
+    policy = make_event(
+        "r-1",
+        "load.jsonl:1",
+        "http_response status=400",
+        "INVALID_MESSAGE",
+        ErrorCategory.POLICY_REJECTION,
+        level=None,
+    )
+    store.add("r-1", 0, first, second, policy)
+
+    report = store.classify().execute(FingerprintMethod.A4)
+
+    a4 = _judged_by_event(store, FingerprintMethod.A4)
+    assert [a4[e.event_id].decision for e in (first, second, policy)] == [
+        Decision.NEW,
+        Decision.ATTACHED,
+        Decision.IGNORED,
+    ]
+    assert a4[second.event_id].incident_id == a4[first.event_id].incident_id
+    assert a4[first.event_id].match_score is None
+    assert store.text.documents[a4[first.event_id].incident_id] == "svc_chat_api outcome unknown"  # 고유 줄
+    assert report.incidents == 1

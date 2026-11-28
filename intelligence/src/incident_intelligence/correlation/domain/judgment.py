@@ -71,6 +71,7 @@ class Judgment:
     judged_at: datetime
     llm_tokens: int = 0
     evidence: JudgmentEvidence | None = None
+    match_score: float | None = None  # a4: 전문 검색 1순위 과거 Incident 점수 (Incident 생성 판정만)
 
     def __post_init__(self) -> None:
         if self.processing_ms < 0:
@@ -79,6 +80,8 @@ class Judgment:
             raise ValueError("llm_tokens는 0 이상")
         if self.decision.creates_no_incident != (self.incident_id is None):
             raise ValueError("IGNORED·DEFERRED만 incident_id 없음")
+        if self.match_score is not None and not self.decision.is_reviewable:
+            raise ValueError("match_score는 NEW·REPEAT만 보유")
         if self.decision is Decision.DEFERRED and (
             self.evidence is None or self.evidence.candidate is not None
         ):

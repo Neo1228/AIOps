@@ -2,7 +2,7 @@
 
 python -m incident_intelligence ingest --runs-dir experiments/runs --run-id <run_id> [...]
 python -m incident_intelligence collect-evidence --runs-dir experiments/runs --run-id <run_id> [...]
-python -m incident_intelligence classify --method <a1|a2|a2-location|a7> [--reset]
+python -m incident_intelligence classify --method <a1|a2|a2-location|a4|a7> [--reset] [--text-min-score X]
 python -m incident_intelligence export --method <method> --out <path.jsonl>
 python -m incident_intelligence review list --method <method> [--decision NEW|REPEAT] [--pending]
 python -m incident_intelligence review decide <judgment_id> [--outcome confirmed|rejected --reason TEXT]
@@ -22,7 +22,11 @@ import psycopg
 
 from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
 from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
-from incident_intelligence.correlation.application.classify_events import ClassifyEvents, RunOrderError
+from incident_intelligence.correlation.application.classify_events import (
+    DEFAULT_TEXT_MIN_SCORE,
+    ClassifyEvents,
+    RunOrderError,
+)
 from incident_intelligence.correlation.application.export_judgments import export_judgments
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.judgment import Decision
@@ -38,6 +42,9 @@ from incident_intelligence.persistence.database import connect
 from incident_intelligence.persistence.schema_migrator import migrate
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
     PostgresExactFingerprintIncidentMatcher,
+)
+from incident_intelligence.retrieval.adapters.postgres_full_text_incident_matcher import (
+    PostgresFullTextIncidentMatcher,
 )
 from incident_intelligence.review.adapters.postgres_review_repository import PostgresReviewRepository
 from incident_intelligence.review.application.record_review import (
@@ -71,6 +78,12 @@ def build_parser() -> argparse.ArgumentParser:
     classify.add_argument("--method", choices=METHODS, required=True)
     classify.add_argument(
         "--reset", action="store_true", help="해당 방식의 판정·Incident 삭제 후 전체 재판정"
+    )
+    classify.add_argument(
+        "--text-min-score",
+        type=float,
+        default=DEFAULT_TEXT_MIN_SCORE,
+        help=f"a4 REPEAT 최소 전문 검색 점수 (기본 {DEFAULT_TEXT_MIN_SCORE}, 임계값 실험용)",
     )
 
     export = commands.add_parser("export", help="판정 JSONL 내보내기 (Phase 1 공유 계약)")
@@ -177,6 +190,8 @@ def _classify(args: argparse.Namespace, connection: psycopg.Connection, out: Tex
         judgments=PostgresJudgmentRepository(connection),
         transaction=connection.transaction,
         evidence=PostgresEvidenceRepository(connection),
+        text_matcher=PostgresFullTextIncidentMatcher(connection),
+        text_min_score=args.text_min_score,
     )
     if args.reset:
         use_case.reset(method)

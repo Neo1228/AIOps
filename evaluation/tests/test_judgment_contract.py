@@ -121,7 +121,7 @@ def test_deferred_contract_line_counts_as_deferred_in_coverage() -> None:
 
     score = coverage(events)
 
-    assert (score.decided, score.total) == (2, 3)
+    assert (score.decided, score.total) == (3, 4)
     assert score.deferred_decisions == {"DEFERRED": 1}
 
 
@@ -134,6 +134,7 @@ def test_deferred_contract_line_counts_as_deferred_in_coverage() -> None:
         ({"extra": 1}, "unexpected extra"),
         ({"method": "a7", "root_cause_candidate": {"service": "s"}}, "missing operation"),
         ({"decision": "DEFERRED", "repeat_of": None}, "incident_id"),
+        ({"method": "a4", "match_score": -0.1}, "match_score"),
     ],
 )
 def test_contract_check_rejects_invalid_lines(change: dict[str, Any], expected: str) -> None:
