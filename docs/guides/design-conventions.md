@@ -23,8 +23,12 @@ contracts/
   http/<service>.openapi.yaml           서비스 HTTP API 계약 (구현보다 먼저 작성)
   events/<event-name>.v<N>.schema.json  이벤트 계약 (JSON Schema)
 target-system/                          target (Gradle 멀티 프로젝트 루트)
-  libs/shared-web/                     서비스 공통 기술 요소 (도메인 타입 금지)
-  libs/arch-rules/              ArchUnit 규칙 (모든 서비스 테스트 공유)
+  libs/shared-kernel/                  도메인 공용 값 객체·도메인 예외 (순수 Java, 도메인 패키지가 의존 가능한 유일한 공용 위치)
+  libs/shared-web/                     서비스 공통 웹 기술 요소 (도메인 타입 금지)
+  libs/shared-ssm/                     SSM 파라미터 조회·클라이언트 생성 (파라미터 이름은 서비스 소유)
+  libs/shared-telemetry/               trace ID 조회, 메시지 W3C trace context 전파 (OpenTelemetry API만)
+  libs/contract-test/                  contracts/ 계약과 구현의 일치 검사 지원 (테스트 전용)
+  libs/arch-rules/                     ArchUnit 규칙 (모든 서비스 테스트 공유)
   services/<service>/                   Spring Boot 서비스 하나
   external/llm-provider/                외부 LLM 제공자 프록시 (Python, ADR-0003)
 infra/                                  compose, Floci init 스크립트, DB init
@@ -43,7 +47,10 @@ aiops.<service>                   chat | orchestrator | llmgateway | usage | too
 │   ├── application/                    유스케이스: 트랜잭션 경계, 호출 순서, 사가(saga)
 │   ├── domain/                         엔티티, 값 객체, 상태 enum, 도메인 예외, 포트(인터페이스)
 │   └── infrastructure/                 아웃바운드 어댑터: JDBC 저장소, HTTP 클라이언트, SQS, SSM
-└── support/                            서비스 설정: 오류 응답 매핑, 관측 설정, 장애 주입 설정
+├── config/                             서비스 설정: 빈 구성, 설정 속성(`*Properties`), 관측 설정
+├── web/                                웹 공통 어댑터: 오류 코드(`ErrorCode`), 오류 응답 매핑(`*ProblemExceptionHandler`)
+├── observation/                        관측 장식(decorator): agent가 만들 수 없는 GenAI·메시지 span (§7)
+└── fault/                              장애 주입 기능 (usage-service, 실험 전용 엔드포인트)
 ```
 
 의존 방향:
@@ -58,8 +65,10 @@ api ──▶ application ──▶ domain ◀── infrastructure
 | `api` 경계 | `infrastructure` 직접 사용 금지. 도메인 엔티티 대신 DTO로 응답 |
 | 기능 간 참조 | `application`·`domain` 경유만 허용. 다른 기능의 `infrastructure` 참조 금지 |
 | 순환 | 패키지 순환 의존 금지 |
-| 금지 패키지 | `common`, `util`, `helper`, `misc`. 서비스 공통 설정은 `support`, 서비스 간 공통 기술 요소는 `libs/shared-web` |
-| `libs/shared-web` | 오류 응답 형식, 오류 분류, 표준 헤더 이름, 요청 컨텍스트 같은 **기술 요소만**. 도메인 타입(`AgentRun`, `TokenCount`) 금지. 서비스 간 도메인 모델 공유는 분산 모놀리스 |
+| 금지 패키지 | `common`, `util`, `helper`, `misc`, `support`(복수형 포함). 서비스 설정은 `config`, 웹 공통 어댑터는 `web`, 서비스 간 공통 기술 요소는 `libs/shared-*` |
+| 4계층 검사 범위 | `api`·`application`·`domain`·`infrastructure` 의존 방향 검사는 기능 패키지만 대상. `config`·`web`·`observation`·`fault`는 계층 밖 구성 요소로 검사 제외(금지 패키지·순환 검사는 적용) |
+| 기술 라이브러리(`libs/shared-web`·`shared-ssm`·`shared-telemetry`) | 오류 응답 형식, 오류 분류, 표준 헤더 이름, 요청 컨텍스트, SSM·관측 공용 코드 같은 **기술 요소만**. 도메인 타입(`AgentRun`, `TokenCount`) 금지. 서비스 간 도메인 모델 공유는 분산 모놀리스 |
+| `libs/shared-kernel` | 특정 서비스 업무에 속하지 않는 범용 값 객체·도메인 예외만 허용(`IdempotencyKey`, `IllegalStatusTransitionException`). 서비스 업무 엔티티·상태 enum 금지 |
 
 ### 2.3 Python 패키지
 
@@ -333,7 +342,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | application | 유스케이스, 사가 보상 | 포트를 테스트 대역(`InMemory*`, `Fixed*`, `Recording*`, naming-reference §9)으로 교체 |
 | api | 요청 검증, 오류 매핑 | Spring MVC slice 테스트 |
 | 구조 | 패키지 의존, 금지 이름 | ArchUnit (`libs/arch-rules`) |
-| 계약 | OpenAPI·이벤트 스키마 준수 | P0-02 이후 결정 |
+| 계약 | 상태·역할 enum, 오류 코드와 `contracts/` 정의 일치 | 서비스별 `ContractConformanceTests` + `libs/contract-test`(`ContractSchemas`, `ContractEnumAssertions`). `make test-java` 포함 |
 
 ## 9. Incident Intelligence (Phase 1부터)
 
