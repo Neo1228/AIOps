@@ -56,6 +56,13 @@ public final class InMemoryAgentRunRepository implements AgentRunRepository, InM
     }
 
     @Override
+    public synchronized long countOutcomeUnknownRuns() {
+        return runs.values().stream()
+                .filter(run -> run.status() == AgentRunStatus.OUTCOME_UNKNOWN)
+                .count();
+    }
+
+    @Override
     public synchronized boolean add(AgentRun run, String reason) {
         if (findByIdempotencyKey(run.idempotencyKey()).isPresent()) {
             return false;

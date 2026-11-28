@@ -56,6 +56,15 @@ class ObservabilityEndpointsTests {
         assertThat(response.body()).contains("jvm_memory_used_bytes").contains("application=\"agent-orchestrator\"");
     }
 
+    /** 결과 미확인 Run 게이지 노출 (실행기 정리 확인용). DB 미연결이면 값 NaN, 이름은 노출. */
+    @Test
+    void prometheusEndpointExposesOutcomeUnknownRunsGauge() throws Exception {
+        HttpResponse<String> response = get("/actuator/prometheus");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("aiops_agent_runs_outcome_unknown{application=\"agent-orchestrator\"}");
+    }
+
     private HttpResponse<String> get(String path) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofSeconds(5))

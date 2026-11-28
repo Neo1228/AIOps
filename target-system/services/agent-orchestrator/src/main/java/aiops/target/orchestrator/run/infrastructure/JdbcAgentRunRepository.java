@@ -90,6 +90,16 @@ public class JdbcAgentRunRepository implements AgentRunRepository {
     }
 
     @Override
+    public long countOutcomeUnknownRuns() {
+        // 부분 인덱스 agent_run_outcome_unknown_idx(WHERE status = 'OUTCOME_UNKNOWN') 사용
+        return jdbcClient
+                .sql("SELECT count(*) FROM agent_run WHERE status = :status")
+                .param("status", AgentRunStatus.OUTCOME_UNKNOWN.name())
+                .query(Long.class)
+                .single();
+    }
+
+    @Override
     public boolean add(AgentRun run, String reason) {
         int inserted = jdbcClient
                 .sql("""

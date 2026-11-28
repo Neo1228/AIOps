@@ -20,6 +20,9 @@ public interface AgentRunRepository {
     /** 대사 대상: {@code updated_at <= updatedBefore}인 OUTCOME_UNKNOWN Run ID, 오래된 순 최대 {@code limit}건. */
     List<AgentRunId> listOutcomeUnknownRunIds(Instant updatedBefore, int limit);
 
+    /** 현재 OUTCOME_UNKNOWN 상태 Run 수 (결과 미확인 게이지). */
+    long countOutcomeUnknownRuns();
+
     /**
      * QUEUED Run 저장과 생성 이력 기록.
      *
