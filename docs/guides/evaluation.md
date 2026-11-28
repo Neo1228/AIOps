@@ -11,7 +11,7 @@ Incident Intelligence 판정 결과의 채점 기준 (ROADMAP P1-06, P1-07). 지
 
 - 의존 방향: 평가기 → 판정 JSONL 읽기 한정. 분석 시스템의 평가기·정답 참조 금지 (AGENTS.md R4, `make lint-guardrails`)
 - 평가기 외부 의존: 표준 라이브러리 한정. LLM 미사용 (AGENTS.md R5)
-- 선택 필드(`root_cause_candidate`, `evidence_ref`, a7 근거): 평가기 채점 미사용, 필수 필드만 있는 Phase 1 줄과 호환
+- 선택 필드(`root_cause_candidate`·`evidence_ref` a7 근거, `match_score` a4 검색 점수): 평가기 채점 미사용, 필수 필드만 있는 Phase 1 줄과 호환
 - 계약 검사: 생산자(`intelligence/tests/test_judgment_export_contract.py`)와 소비자(`evaluation/tests/test_judgment_contract.py`)가 각각 스키마 파일 기준으로 시험. 시각 해석 규칙은 `contracts/fixtures/iso8601-timestamps.json` 공통 벡터
 
 ```mermaid

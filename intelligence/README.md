@@ -1,6 +1,6 @@
 # intelligence — Incident Intelligence
 
-장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문(규칙 기반, LLM 미사용).
+장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용).
 
 | 항목 | 기준 |
 | --- | --- |
@@ -15,8 +15,8 @@
 | --- | --- | --- |
 | `ingestion` | 실행 산출물(`logs/*.log`, `load.jsonl`, `run.json`)에서 오류 Event 선택 | `Event`, `ObservationRun`, `IngestRun` |
 | `evidence` | 오류 Event별 원인 후보와 근거(trace span 경로, 지표 신호) 수집 | `CollectEvidence`, `RootCauseCandidate`, `EventEvidence`, `TraceIndex`, `MetricTimeline` |
-| `correlation` | 지문(A1·A2·코드 위치·A7), Incident와 상태, 반복 판정, JSONL 출력 | `FingerprintMethod`, `Incident`, `ClassifyEvents`, `Judgment`, `Decision` |
-| `retrieval` | 과거 Incident 검색 전략 구현 (포트 `IncidentMatcher`는 `correlation/application/ports.py`) | `PostgresExactFingerprintIncidentMatcher` |
+| `correlation` | 지문(A1·A2·코드 위치·A4·A7), Incident 문서, Incident와 상태, 반복 판정, JSONL 출력 | `FingerprintMethod`, `Incident`, `incident_document`, `ClassifyEvents`, `Judgment`, `Decision` |
+| `retrieval` | 과거 Incident 검색 전략 구현 (포트 `IncidentMatcher`·`IncidentTextMatcher`는 `correlation/application/ports.py`) | `PostgresExactFingerprintIncidentMatcher`, `PostgresFullTextIncidentMatcher` |
 | `review` | 담당자 검토 기록과 소요 시간 | `RecordReview`, `Review` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
@@ -28,7 +28,7 @@
 ```bash
 make intel ARGS="ingest --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"
 make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"  # a7 선행, 실행별 교체
-make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a7, --reset: 재판정
+make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a4 | a7, --reset: 재판정, a4 --text-min-score: 임계값 실험
 make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록
@@ -36,7 +36,7 @@ make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·r
 
 - DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5432/intelligence`)
 - 모든 명령은 시작 시 미적용 마이그레이션 적용
-- 내보내기 형식: 공유 계약 `contracts/events/judgment-export.v1.schema.json`(한 줄 = 오류 Event 1건, `event_id`·`decision`·`repeat_of`·`processing_ms`·`llm_tokens` …). a7 줄만 선택 필드 `root_cause_candidate`·`evidence_ref` 추가
+- 내보내기 형식: 공유 계약 `contracts/events/judgment-export.v1.schema.json`(한 줄 = 오류 Event 1건, `event_id`·`decision`·`repeat_of`·`processing_ms`·`llm_tokens` …). a7 줄만 선택 필드 `root_cause_candidate`·`evidence_ref`, a4 줄만 `match_score` 추가
 - `collect-evidence` 이후 Event 근거를 다시 수집하면 `classify --method a7 --reset`으로 재판정 (판정은 판정 시점 근거 요약을 `judgment.evidence`에 보관)
 
 ## 오류 Event 선택
@@ -53,6 +53,7 @@ make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·r
 | --- | --- | --- |
 | 정책 거절 | IGNORED | 미생성 |
 | a7: 원인 후보 부재 (Event 근거 NONE·미수집) | DEFERRED (판단 보류) | 미생성 |
+| a4: 같은 run의 a2 지문 묶음 첫 Event, 과거 Incident 문서 점수 1순위 ≥ 임계값 | REPEAT (연결 대상 = 1순위) | 새 Incident |
 | 같은 run의 진행 중 Incident와 같은 지문 | ATTACHED | 기존 Incident |
 | 종료된 과거 Incident와 같은 지문 | REPEAT | 새 Incident + `repeat_of` |
 | 그 밖 | NEW | 새 Incident |
@@ -77,6 +78,31 @@ a7 지문 = a2 지문 + `root_cause=<서비스> <연산> <오류 유형>` (후�
 - 저장: `event_evidence`(V0004, Event 1건당 1행: 후보, trace_id, 엣지 → 후보 span 경로, 지표 신호, 부재 사유, 수집 시간)
 - a7 처리 시간 = 판정 시간 + Event 근거 수집 시간(실행 원본 읽기 시간 균등 분배 포함)
 - 임계값 설계·사례 확인은 학습 분리(train) 실행만 사용, 평가 분리(eval)는 최종 측정에만 사용
+
+## Incident 문서 전문 검색 (Phase 2, a4)
+
+PROJECT.md §6.2 A4(텍스트 검색)의 최하단 단계: PostgreSQL 전문 검색(`tsvector`·`ts_rank_cd`, V0005 `incident_document`), 새 인프라·의존성 0건.
+
+| 단계 | 규칙 |
+| --- | --- |
+| Incident 묶기 | a2 지문과 같은 run 안 묶기(ATTACHED 동일). Incident 생성 판정만 run 전체를 본 뒤 결정 (run 경계 = 장애 종료 근사, Incident 시간 범위 = run 안 첫~마지막 Event) |
+| 문서 | Incident 시간 범위 ±1 s의 전 서비스 WARN·ERROR 로그 고유 줄 `svc_<서비스> <정규화 메시지>` (부하 결과·INFO 오류 코드 줄 제외) |
+| 점수 | sqrt(ts_rank_cd(과거 문서, 현재 질의, 2) × ts_rank_cd(현재 문서, 과거 질의, 2)), 질의 = 문서 고유 단어 OR, 구성 `simple` |
+| 판정 | 종료된 과거 a4 Incident 중 점수 1순위 ≥ 0.085 → REPEAT, 아니면 NEW. 점수는 판정 `match_score`에 기록 |
+| 처리 시간 | Incident 생성 판정 = 문서 구성 + 검색 시간, ATTACHED = 기록 시간 |
+
+임계값·점수 방식 결정 (학습 분리 29개 run만 수집한 임시 스키마, 평가 분리 미사용):
+
+| 점수 방식 (정규화) | 학습 분리 관찰 | 판단 |
+| --- | --- | --- |
+| 원문 문서, 한 방향 0·1·4·32 | 같은 줄 반복으로 단어별 위치 상한(256) 도달 → 점수 포화·동점, 사실상 최근 Incident 선택(a2와 같은 동작). 임계값 0~0.97 판정 동일, S03→S06 연결 9건 | 기각 |
+| 원문·고유 줄, 한 방향 8·16 | 고유 단어 수 정규화가 짧은 일반 문서 우대 → S03↔S06 연결 최대 64건 | 기각 |
+| 고유 줄, 한 방향 2 | 일반 단어만 있는 짧은 과거 문서가 모든 질의에 높은 점수 | 기각 |
+| 고유 줄, 양방향 기하 평균 2 | 임계값 이상에서 S03↔S06 연결 0건 | 채택 |
+
+- 임계값 0.085: 임계값 0으로 판정(`--text-min-score 0`)한 뒤 1순위 점수 40개 고유값 전부를 임계값으로 바꿔 학습 분리 평가 → 반복 판정 F1(Precision·Recall 조화 평균) 최대 구간(0.0838 초과 ~ 0.0870 이하, 판정 동일)의 중간값. 1순위 후보는 임계값과 무관(Incident 집합 = a2 묶기 고정)이라 점수 미달 REPEAT를 NEW로 바꾸면 정확히 재현
+- 학습 분리 결과(같은 29개 run): a4 Precision 0.812·Recall 0.857·F1 0.834·S03↔S06 연결 0건·묶음 False Merge 2/4, a2 Precision 0.683·Recall 0.754·S03↔S06 연결 13건·묶음 False Merge 14/20. 재현: 학습 분리 run만 `ingest` → `classify --method a4 --reset [--text-min-score <값>]` → `export` → `make eval SPLIT=train`
+- 한계: `ts_rank_cd`는 단어 희소도(IDF) 미반영 → 공통 단어(`svc_agent_orchestrator`, `timeout`) 비중 과대. BM25 등 상위 단계는 이 한계 측정 뒤 검토 (R13)
 
 ## Incident 상태
 
