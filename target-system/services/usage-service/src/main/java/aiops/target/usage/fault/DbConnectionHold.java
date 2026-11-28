@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Future;
+import java.util.function.IntSupplier;
 import javax.sql.DataSource;
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 
@@ -17,6 +18,7 @@ import org.springframework.jdbc.CannotGetJdbcConnectionException;
  * 장애 주입 메커니즘 {@code db.connection-hold}: DB 커넥션 풀에서 커넥션 N개를 빌려 트랜잭션 없이 보유, 풀의 나머지 요청은 커넥션 대기.
  *
  * <ul>
+ *   <li>점유 상한 = 요청 시점의 풀 최대 크기 (실행 중 크기 변경 반영)
  *   <li>TTL 필수(1s~{@link #MAX_TTL}). 반환 시점: TTL 만료(예약 작업), {@link #releaseConnections()}, {@link #close()}(애플리케이션 종료)
  *   <li>점유 1건만 유지: 새 점유 요청은 기존 점유를 먼저 반환한 뒤 획득
  *   <li>획득은 전부 또는 없음: 일부 획득 후 실패 시 획득분 반환 후 예외. 획득 대기 상한 = 풀 connectionTimeout
@@ -29,7 +31,7 @@ public final class DbConnectionHold implements AutoCloseable {
     public static final Duration MAX_TTL = Duration.ofSeconds(1_800);
 
     private final DataSource dataSource;
-    private final int maxConnections;
+    private final IntSupplier maxConnections;
     private final Clock clock;
     private final ExpiryScheduler expiryScheduler;
     private final Object lock = new Object();
@@ -39,23 +41,21 @@ public final class DbConnectionHold implements AutoCloseable {
 
     /**
      * @param dataSource 커넥션 풀
-     * @param maxConnections 점유 상한 = 풀 최대 크기
+     * @param maxConnections 점유 상한 = 풀 현재 최대 크기 (요청마다 조회)
      * @param clock 점유·만료 시각 기준
      * @param expiryScheduler TTL 만료 반환 작업 예약
      */
-    public DbConnectionHold(DataSource dataSource, int maxConnections, Clock clock, ExpiryScheduler expiryScheduler) {
-        if (maxConnections < 1) {
-            throw new IllegalArgumentException("maxConnections must be at least 1");
-        }
+    public DbConnectionHold(
+            DataSource dataSource, IntSupplier maxConnections, Clock clock, ExpiryScheduler expiryScheduler) {
         this.dataSource = Objects.requireNonNull(dataSource, "dataSource must not be null");
-        this.maxConnections = maxConnections;
+        this.maxConnections = Objects.requireNonNull(maxConnections, "maxConnections must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.expiryScheduler = Objects.requireNonNull(expiryScheduler, "expiryScheduler must not be null");
     }
 
-    /** 점유 상한 (풀 최대 크기). */
+    /** 점유 상한 (풀 현재 최대 크기). */
     public int maxConnections() {
-        return maxConnections;
+        return maxConnections.getAsInt();
     }
 
     /** 현재 시각. 남은 시간 계산 기준. */
@@ -66,13 +66,14 @@ public final class DbConnectionHold implements AutoCloseable {
     /**
      * 커넥션 {@code count}개를 {@code ttl} 동안 점유. 기존 점유는 먼저 반환.
      *
-     * @throws IllegalArgumentException {@code count}가 1~풀 최대 크기 밖, {@code ttl}이 1s~{@link #MAX_TTL} 밖
+     * @throws IllegalArgumentException {@code count}가 1~풀 현재 최대 크기 밖, {@code ttl}이 1s~{@link #MAX_TTL} 밖
      * @throws CannotGetJdbcConnectionException 커넥션 획득 실패 (획득분은 반환 완료, 점유 없음)
      */
     public HeldConnections holdConnections(int count, Duration ttl) {
         Objects.requireNonNull(ttl, "ttl must not be null");
-        if (count < 1 || count > maxConnections) {
-            throw new IllegalArgumentException("connections must be within 1.." + maxConnections);
+        int max = maxConnections();
+        if (count < 1 || count > max) {
+            throw new IllegalArgumentException("connections must be within 1.." + max);
         }
         if (ttl.compareTo(Duration.ofSeconds(1)) < 0 || ttl.compareTo(MAX_TTL) > 0) {
             throw new IllegalArgumentException("ttl must be within 1s.." + MAX_TTL.toSeconds() + "s");

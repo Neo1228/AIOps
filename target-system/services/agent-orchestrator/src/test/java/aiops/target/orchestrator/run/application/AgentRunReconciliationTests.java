@@ -230,6 +230,11 @@ class AgentRunReconciliationTests {
         }
 
         @Override
+        public long countOutcomeUnknownRuns() {
+            return delegate.countOutcomeUnknownRuns();
+        }
+
+        @Override
         public boolean add(AgentRun run, String reason) {
             return delegate.add(run, reason);
         }

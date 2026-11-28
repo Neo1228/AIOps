@@ -1,6 +1,6 @@
 package aiops.target.usage.fault;
 
-import aiops.target.usage.config.UsageServiceProperties;
+import aiops.target.usage.config.DbConnectionPool;
 import io.micrometer.observation.ObservationPredicate;
 import java.time.Clock;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -26,7 +26,10 @@ public class FaultInjectionConfiguration {
     /** 주입 제어 요청 경로 접두사. HTTP 관측(지표·span) 제외 대상. */
     static final String ADMIN_PATH_PREFIX = "/admin/";
 
-    /** 종료 시 대기 중 만료 작업 미실행·즉시 정지 (TTL 최대 30분 대기 방지). */
+    /**
+     * 주입 만료 전용 실행기. 앱 스케줄 작업은 {@code taskScheduler}(config 패키지)가 담당, 이 실행기 미공유 (DB 커넥션 대기 작업이 만료 반환을 지연하지
+     * 않도록). 종료 시 대기 중 만료 작업 미실행·즉시 정지 (TTL 최대 30분 대기 방지).
+     */
     @Bean(destroyMethod = "shutdownNow")
     ScheduledThreadPoolExecutor faultExpiryExecutor() {
         ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, task -> {
@@ -42,12 +45,13 @@ public class FaultInjectionConfiguration {
     @Bean(destroyMethod = "close")
     DbConnectionHold dbConnectionHold(
             DataSource dataSource,
-            UsageServiceProperties properties,
+            DbConnectionPool dbConnectionPool,
             Clock clock,
             ScheduledThreadPoolExecutor faultExpiryExecutor) {
         ExpiryScheduler scheduler =
                 (task, delay) -> faultExpiryExecutor.schedule(task, delay.toNanos(), TimeUnit.NANOSECONDS);
-        return new DbConnectionHold(dataSource, properties.dbMaxPoolSize(), clock, scheduler);
+        // 점유 상한: 요청 시점의 풀 최대 크기 (SSM 실행 중 변경 반영)
+        return new DbConnectionHold(dataSource, dbConnectionPool::maximumPoolSize, clock, scheduler);
     }
 
     /** 주입 제어 요청({@code /admin/**})의 HTTP 서버 관측 제외: 지표({@code http.server.requests})·span에 주입 흔적 미기록 (R4). */

@@ -9,4 +9,5 @@ COPY src ./src
 RUN uv sync --locked
 
 EXPOSE 8090
-CMD ["uv", "run", "--no-sync", "uvicorn", "llm_provider.app:app", "--host", "0.0.0.0", "--port", "8090"]
+# JSON 한 줄 로그(uvicorn 포함)와 JSON 접근 로그: python -m llm_provider (structured_logging.log_config)
+CMD ["uv", "run", "--no-sync", "python", "-m", "llm_provider"]

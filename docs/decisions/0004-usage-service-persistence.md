@@ -66,7 +66,7 @@ supersedes:
 | 멱등성 | `quota_reservation.idempotency_key` unique 제약 + `INSERT ... ON CONFLICT DO NOTHING`. 같은 키·같은 본문(workspace_id, run_id, requested_tokens 일치) → 기존 예약 반환, 다른 본문 → `422 IDEMPOTENCY_KEY_REUSED`. 같은 키 동시 요청은 unique 인덱스 대기 후 기존 예약 반환. 재판정 3회 안에 미확정 시 `409 IDEMPOTENCY_REQUEST_IN_PROGRESS`. 키 범위는 서비스 전역(호출자 agent-orchestrator 1개, 키 값 UUID 전제) |
 | 확정 사용량 | `input_tokens + output_tokens`가 예약량 초과여도 실제 사용량 그대로 기록. 잔여량은 0 하한(`TokenQuota.remainingTokens`). 근거: 이미 소비된 토큰의 과금 누락 방지 |
 | 테스트 분리 | `make check`: domain 단독 테스트, application 테스트(`InMemory*` 포트 대역), Spring MVC slice 테스트. `make test-integration`: Gradle `integrationTest` 소스 세트·태스크, Compose PostgreSQL(`usage` DB) 연결. DB 미기동 시 건너뛰기 대신 실패 |
-| 커넥션 풀 크기 | `aiops.target.usage-service.db-max-pool-size`(기본 10) → `spring.datasource.hikari.maximum-pool-size`. SSM 파라미터 `/aiops/target/usage-service/db-max-pool-size`와 같은 이름. SSM 연동은 P0-15 착수 시 |
+| 커넥션 풀 크기 | `aiops.target.usage-service.db-max-pool-size`(기본 10) → `spring.datasource.hikari.maximum-pool-size`. SSM 파라미터 `/aiops/target/usage-service/db-max-pool-size`와 같은 이름. SSM 연동은 P0-15 착수 시. 이후 실행 중 SSM 반영 구현(1~50, `docs/architecture/target-system.md` §9) |
 
 ## 도입 결과
 

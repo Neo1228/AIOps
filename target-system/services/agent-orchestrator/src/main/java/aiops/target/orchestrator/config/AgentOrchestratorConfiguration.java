@@ -2,6 +2,7 @@ package aiops.target.orchestrator.config;
 
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
 import aiops.target.orchestrator.observation.ObservedAgentRunSaga;
+import aiops.target.orchestrator.observation.OutcomeUnknownRunsGauge;
 import aiops.target.orchestrator.observation.TracedModelClient;
 import aiops.target.orchestrator.observation.TracedToolClient;
 import aiops.target.orchestrator.run.api.AgentRunReconciler;
@@ -142,6 +143,12 @@ public class AgentOrchestratorConfiguration {
     @Bean
     AgentRunReconciler agentRunReconciler(AgentRunReconciliation reconciliation, MeterRegistry meterRegistry) {
         return new AgentRunReconciler(reconciliation, meterRegistry);
+    }
+
+    /** 결과 미확인 Run 수 게이지 (수집 시 DB 조회, 캐시 최대 5s). */
+    @Bean
+    OutcomeUnknownRunsGauge outcomeUnknownRunsGauge(AgentRunRepository runs, Clock clock, MeterRegistry meterRegistry) {
+        return new OutcomeUnknownRunsGauge(runs, clock, OutcomeUnknownRunsGauge.DEFAULT_MAX_AGE, meterRegistry);
     }
 
     /** 대사 주기 등록. 첫 실행 지연 = 간격 (기동 직후·테스트 컨텍스트 실행 시간 안 실행 없음). */

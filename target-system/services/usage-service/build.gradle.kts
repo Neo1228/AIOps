@@ -12,6 +12,9 @@ dependencies {
     implementation("software.amazon.awssdk:sqs")
     implementation("software.amazon.awssdk:apache5-client")
 
+    // SSM(DB 풀 크기 주기 조회): libs/shared-ssm (ADR-0002)
+    implementation(project(":libs:shared-ssm"))
+
     // 소비 측 본문 검사와 contracts/events JSON Schema(draft 2020-12)의 판정 일치 검증. 테스트 전용
     testImplementation("com.networknt:json-schema-validator:3.0.9")
 }

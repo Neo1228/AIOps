@@ -7,6 +7,7 @@
   - tools·tool_calls·usage: 그대로 전달
 - Admin API: 장애 주입 (`GET/PUT/DELETE /admin/faults`). 로컬 실험 환경 전용
 - 헬스: `/health` 프로세스 생존, `/health/upstream` 업스트림 확인
+- 로그: JSON 한 줄, 요청 1건당 접근 로그 1줄 (`structured_logging`, 헬스·Admin API 제외)
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from llm_provider.faults import MAX_LATENCY_MS, MAX_TTL_SECONDS, FaultState
 from llm_provider.settings import Settings
+from llm_provider.structured_logging import AccessLogMiddleware
 from llm_provider.telemetry import instrument_app, instrument_client, tracer_provider_from_env
 
 DROP_POLL_SECONDS = 1.0
@@ -88,6 +90,8 @@ def create_app(
             yield
 
     app = FastAPI(title="llm-provider", lifespan=lifespan)
+    # 접근 로그: 서버 span 안쪽에서 기록 (trace_id·span_id 포함)
+    app.add_middleware(AccessLogMiddleware)
     instrument_app(app, tracer_provider)
 
     @app.exception_handler(RequestValidationError)

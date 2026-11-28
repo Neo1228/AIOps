@@ -243,4 +243,16 @@ class JdbcAgentRunRepositoryTests {
         assertThat(runs.listOutcomeUnknownRunIds(base.plusSeconds(1), 1)).containsExactly(oldest.id());
         assertThat(runs.listOutcomeUnknownRunIds(base.minusNanos(1000), 10)).isEmpty();
     }
+
+    /** 공유 DB 기존 행 영향 배제: 저장 전후 개수 차이로 확인. */
+    @Test
+    void countOutcomeUnknownRunsCountsOnlyOutcomeUnknownRows() {
+        long before = runs.countOutcomeUnknownRuns();
+        Instant base = Instant.parse("2000-01-01T00:00:00Z");
+        storedOutcomeUnknown(base);
+        storedOutcomeUnknown(base.plusSeconds(1));
+        runs.add(testRuns.queued(), "createAgentRun");
+
+        assertThat(runs.countOutcomeUnknownRuns()).isEqualTo(before + 2);
+    }
 }

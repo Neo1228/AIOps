@@ -109,7 +109,7 @@ sequenceDiagram
 
 - 점유는 풀 커넥션 수만 조절. 커넥션 누수(반환 누락) 패턴, 부분 점유의 간헐 대기 재현은 별도 실험 필요
 - 관리 API 응답 시각은 서버 시계 기준. 실험 실행기 단계 시각과 별도
-- 풀 크기 SSM 연동(`/aiops/target/usage-service/db-max-pool-size`) 미구현: 점유 상한은 애플리케이션 속성 값 기준
+- (해소, 2026-11-28) 풀 크기 SSM 연동(`/aiops/target/usage-service/db-max-pool-size`): 실행 중 주기 조회로 Hikari 풀에 반영, 점유 상한은 요청 시점의 현재 풀 최대 크기 기준 (`docs/architecture/target-system.md` §9)
 - `connectionTimeout` 하위 < 상위 원칙 예외 유지 여부는 S03 실험 결과(대기 스레드 수, 복구 시간) 확인 후 재검토
 
 ## 재현 조건
