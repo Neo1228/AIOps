@@ -351,16 +351,22 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 ```text
 incident_intelligence/
   ingestion/      Event·Alert 수집과 정규화
-  correlation/    중복 제거, Incident 후보 그룹화
-  retrieval/      과거 장애 검색 (IncidentMatcher 전략)
+  correlation/    지문, 중복 제거, Incident 후보 그룹화, 반복 판정(Judgment)과 내보내기
+  retrieval/      과거 장애 검색 전략 구현 (IncidentMatcher 구현체 한정)
   investigation/  Investigation 실행, Planner, Tool Executor
   evidence/       Evidence 수집·검증, Hypothesis 관리
   change/         Change Event 수집, ChangeRanker 전략
   review/         담당자 검토
   knowledge/      검증된 지식과 조사 전략
+  persistence/    DB 연결, 스키마 마이그레이션 실행기와 SQL 파일 (기능 패키지 아님)
 ```
 
 - 기능 패키지 내부: `domain/`, `application/`, `adapters/`
+- 포트(Protocol)는 `<기능>/application/ports.py` 한 곳. 유스케이스 모듈에 포트 정의 금지
+- 기능 간 의존은 단방향(`ingestion ← correlation ← retrieval`, `correlation ← review`), 순환 금지 (Java `NO_CYCLES_BETWEEN_FEATURES`와 동일 기준)
+- 포트 소유는 소비 측 기능. 예: `IncidentMatcher`는 `correlation/application/ports.py`, 구현은 `retrieval/adapters/` (retrieval이 correlation 도메인 `Incident` 사용, 반대 방향 포트 배치 시 순환)
+- 다른 기능 참조는 `application/ports.py`와 `domain/`만. 다른 기능의 `adapters/`·유스케이스 모듈 import 금지 (구성 루트 `cli.py` 예외)
+- 금지 패키지 이름: `support`, `common`, `commons`, `util`, `utils`, `helper`, `helpers`, `misc` (`make lint-guardrails`)
 - 비교 실험 대상(검색 A1~A8, 변경 순위, Agent 구조)은 §3.3(c)에 따른 전략 인터페이스
 - LLM 호출 코드는 `adapters/` 한정. 정규화, 중복 제거, 권한 검증, 근거 ID 검증은 LLM 미사용 (AGENTS.md R5)
 - `evaluation/` 참조 금지 (AGENTS.md R4)

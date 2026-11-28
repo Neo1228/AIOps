@@ -14,10 +14,13 @@
 | 패키지 | 역할 | 주요 타입 |
 | --- | --- | --- |
 | `ingestion` | 실행 산출물(`logs/*.log`, `load.jsonl`, `run.json`)에서 오류 Event 선택 | `Event`, `ObservationRun`, `IngestRun` |
-| `correlation` | 지문(A1·A2·코드 위치), Incident와 상태 | `FingerprintMethod`, `Incident`, `IncidentStatus` |
-| `retrieval` | 과거 Incident 검색(`IncidentMatcher`), 반복 판정, JSONL 출력 | `ClassifyEvents`, `Judgment`, `Decision` |
+| `correlation` | 지문(A1·A2·코드 위치), Incident와 상태, 반복 판정, JSONL 출력 | `FingerprintMethod`, `Incident`, `ClassifyEvents`, `Judgment`, `Decision` |
+| `retrieval` | 과거 Incident 검색 전략 구현 (포트 `IncidentMatcher`는 `correlation/application/ports.py`) | `PostgresExactFingerprintIncidentMatcher` |
 | `review` | 담당자 검토 기록과 소요 시간 | `RecordReview`, `Review` |
-| `support` | DB 연결, 마이그레이션 실행기 | `schema_migrator` |
+| `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
+
+- 포트(Protocol): 기능마다 `<기능>/application/ports.py`
+- 기능 간 의존: `ingestion ← correlation ← retrieval`, `correlation ← review` (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -78,5 +81,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스(테스트 대역 `tests/in_memory_{ingestion,retrieval,review}.py`, 객체 생성 `tests/factories.py`) |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터. 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review}.py`, 객체 생성 `tests/factories.py` |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터, CLI 전체 흐름. 테스트마다 임시 스키마, DB 미연결 시 실패 |
