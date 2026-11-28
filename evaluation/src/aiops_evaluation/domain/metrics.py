@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -158,7 +158,9 @@ def incident_false_merge(scored: Sequence[IncidentView]) -> FalseMergeScore:
     )
 
 
-def issue_false_merge(incidents: Mapping[str, IncidentView], split_filter: set[Split]) -> FalseMergeScore:
+def issue_false_merge(
+    incidents: Mapping[str, IncidentView], split_filter: set[Split], run_scope: Collection[str] | None = None
+) -> FalseMergeScore:
     """반복 연결 묶음 기준 혼합 비율.
 
     묶음 = repeat_of 연결의 연결 요소. 대상 = Incident 2개 이상 묶음 중 분리 대상 Incident 포함 묶음.
@@ -181,7 +183,11 @@ def issue_false_merge(incidents: Mapping[str, IncidentView], split_filter: set[S
     considered = [
         members
         for members in groups.values()
-        if len(members) > 1 and any(member.split in split_filter for member in members)
+        if len(members) > 1
+        and any(
+            member.split in split_filter and (run_scope is None or member.run_id in run_scope)
+            for member in members
+        )
     ]
     mixed = sum(len({member.cause for member in members}) > 1 for members in considered)
     return FalseMergeScore(mixed, len(considered), _ratio(mixed, len(considered)))

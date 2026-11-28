@@ -1,0 +1,84 @@
+# EXP-0008: Phase 2 — 근본 원인 근거 기반 반복 판정 (a4 전문 검색, a7 trace·지표)
+
+- 날짜: 2026-11-28
+- Phase / 작업: P2-01~P2-05 (이슈 #115)
+- 기준선: EXP-0007 (A2 정규화 지문)
+
+## 질문
+
+- 같은 엣지 증상(504 `UPSTREAM_TIMEOUT`)의 서로 다른 원인(S03 커넥션 풀 고갈, S06 LLM 제공자 지연)을 반복 판정에서 분리 가능한지
+- 하위 단계(전 서비스 로그 전문 검색, a4)로 충분한지, trace·지표 근거(a7)가 추가로 필요한지
+
+## 방식
+
+| 방식 | 지문·검색 | 근거 범위 |
+| --- | --- | --- |
+| a2 (기준선) | 정규화 메시지 지문 정확 일치 | 오류 Event 1건의 메시지 |
+| a4 | a2 묶기 + Incident 문서(시간 범위 내 전 서비스 WARN·ERROR 로그) PostgreSQL 전문 검색, 점수 ≥ 0.085면 REPEAT | 전 서비스 로그 |
+| a7 | a2 지문 + 원인 후보(trace 최심 오류 span·지연 기여 span의 서비스·연산·오류 유형, trace 부재 시 지표 신호) | trace·지표 |
+
+- 규칙·임계값 설계: train 분리 실행만 사용 (a4 임계값 F1 최대 구간 0.0838~0.0870의 중앙). 예외: a7 설계 초기 eval 실행 1회 trace 1건 열람·전체 오류 span 계수 1회 (규칙 미반영, 이후 train으로 재확인)
+- LLM 미사용 (R5)
+
+## 데이터
+
+| 항목 | 값 |
+| --- | --- |
+| 분석 대상 | 실행별 trace 보유 유효 실행 56회 중 정답 채점 53회, 오류 Event 10,007건 |
+| 재수집 | 12개 조건 × 2회(1회차 12:47~13:05, 2회차 13:05~13:52 UTC) + 재실행 1회(batch2) |
+| 무효 처리 | 2회차 14회: 주입 없는 정책 거절 실행에서 원인 미상 504(6ab9 2, 0758 21, a3bc 39, 6ee2 7, 84a1 8건) → 정답 라벨 불성립. 원인 미확정: 같은 시간 동시 분석 작업(공유 PostgreSQL·호스트), 직전 S06 잔류 가설은 재현 시험 1쌍(r-20261128-4416 S06 20 s → 5f13 S01)에서 504 0건 |
+| 실패 1회 | r-20261128-02be: 해제 단계 DELETE ReadTimeout → 해제 단계 재시도 추가 |
+| 규칙 설계 후 실행 (unseen) | batch2 12회, 그중 eval 조건 7회 |
+
+## 결과
+
+| 분리 | 방식 | Precision | Recall | False Merge (Incident) | False Merge (반복 묶음) | S03↔S06 연결 | p95 (ms/Event) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 전체 53회 | a2 | 0.788 | 0.813 | 0.174 | 0.50 (14/28) | 26 | 0.07 |
+| 전체 53회 | a4 | **0.858** | **0.869** | 0.174 | 0.67 (4/6) | 20 | 0.03 |
+| 전체 53회 | a7 | 0.855 | 0.826 | **0.125** | **0.35** (16/46) | **15** | 11.4 |
+| train 26회 | a2 / a4 / a7 | 0.885 / 0.921 / 0.947 | 0.920 / 0.936 / 0.910 | 0.178 / 0.178 / 0.122 | — | 6 / 7 / 0 | — |
+| eval 27회 | a2 / a4 / a7 | 0.690 / 0.795 / 0.763 | 0.706 / 0.802 / 0.741 | 0.170 / 0.170 / 0.129 | 0.52 / 0.67 / 0.36 | 20 / 13 / 15 | — |
+| unseen eval 7회 | a2 / a4 / a7 | 0.547 / 0.571 / 0.587 | 0.537 / 0.593 / 0.543 | 0.246 / 0.246 / 0.176 | 0.61 / 0.80 / 0.44 | 12 / 13 / 15 | — |
+
+전 서비스 로그 BM25 1순위 검색(측정 도구, Incident 문서): S03·S06 질의 273건 중 원인 일치 250건(0.916), 1순위 동점 원인 혼합 0건
+
+## 해석
+
+- 기준선 대비: 전체 53회에서 a4·a7 모두 Precision·Recall 상승, S03↔S06 연결 감소(26 → 20·15). a7만 반복 묶음 False Merge 감소(0.50 → 0.35)
+- 하위 단계 a4의 성능이 a7과 비슷: 구분력의 상당 부분이 trace 자체보다 하위 서비스 로그까지 근거 범위 확대에서 발생
+- 일반화 미확인: 규칙 설계 후 실행(unseen eval 7회)에서 세 방식 모두 Precision 0.55~0.59, S03↔S06 연결 a7 15건으로 기준선(12건) 초과. 표본 7회로 결론 불가
+- 잔존 오연결의 직접 원인(a7 후보 분포): S06 실행 일부의 원인 후보가 `usage-service POST /v1/quota-reservations timeout`, 이전 수집 S03 실행 일부가 `llm-provider timeout`(게이지 대기 도입 전 잔류). 후보 1개만 쓰는 규칙이 2차 증상을 원인으로 선택
+- 초기 41회 측정의 "a7 S03↔S06 연결 0건"은 데이터 부분집합 결과, 전체 데이터에서 재현 실패
+
+## Phase 2 완료 조건 판정
+
+| 기준 | 결과 |
+| --- | --- |
+| S03↔S06 연결 감소 | 전체 충족(26 → 15), unseen 미충족(12 → 15) |
+| 반복 묶음 False Merge 감소 | a7 충족(0.50 → 0.35), a4 미충족 |
+| Recall 기준선 이상 | a7 0.826 ≥ 0.813 충족 |
+| 판정 | **부분 충족 — Phase 2 미완료.** 후속: 2차 증상 배제(후보 여러 개·시간 선후), unseen 표본 확대 |
+
+## 한계와 위협 요인
+
+- 시간 구간 라벨: 주입 없는 원인 미상 장애(2회차)를 POLICY·NOISE로 라벨 → 해당 구간 무효 처리, 원인 미확정
+- unseen 표본 7회
+- a7 처리 시간은 근거 수집 포함(Event당 11 ms 안팎), a4·a2는 1 ms 미만
+- a4 `ts_rank_cd`는 희귀도 가중 부재 (BM25 대비 약점)
+
+## 원시 데이터
+
+- 실행: `experiments/runs/<run_id>/`(trace `traces.jsonl.gz`), 정답 `evaluation/ground-truth/`, 무효 목록 `evaluation/invalidated-runs.toml`
+- 배치 기록: 1·2회차 `run_batch.sh -n 2` 12개 조건, batch2 `-n 1` (run_id: e852, 5f4b, d824, cdf0, f396, 3217, 56e5, 1e0d, 6283, fff0, 5fc7, 89ba)
+
+## 재현 명령
+
+```bash
+make intel ARGS="ingest --runs-dir experiments/runs --run-id <유효 실행…>"
+make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id <유효 실행…>"
+for m in a2 a4 a7; do make intel ARGS="classify --method $m --reset"; make intel ARGS="export --method $m --out /tmp/$m.jsonl"; done
+make eval JUDGMENTS=/tmp/a7.jsonl SPLIT=eval
+uv run --project evaluation python -m aiops_evaluation --judgments /tmp/a7.jsonl --split eval --score-runs <batch2 run_id 파일>
+python3 experiments/tools/text_retrieval_probe.py --runs-dir experiments/runs --ground-truth-dir evaluation/ground-truth --judgments /tmp/a2.jsonl
+```

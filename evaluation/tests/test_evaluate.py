@@ -171,3 +171,21 @@ def test_read_ground_truth_dir_excludes_runs_when_invalidated(tmp_path: Path) ->
     assert set(truths) == {"r-1"}
     assert unusable == {"r-2": "invalidated: baseline contaminated"}
     assert read_invalidated_runs(tmp_path / "absent.toml") == {}
+
+
+def test_evaluate_scores_only_scoped_runs_when_run_scope_given(dataset) -> None:
+    judgments, truth_dir = dataset
+    truths, unusable = read_ground_truth_dir(truth_dir)
+    full = evaluate(read_judgments(judgments), truths, SplitSelection.ALL, unusable_runs=unusable)
+    scope = {run.run_id for run in full.scored_runs[-1:]}
+
+    scoped = evaluate(
+        read_judgments(judgments), truths, SplitSelection.ALL, unusable_runs=unusable, run_scope=scope
+    )
+
+    assert {run.run_id for run in scoped.scored_runs} == scope
+    assert scoped.incidents <= full.incidents
+    assert (
+        scoped.repeat.unresolved_targets == full.repeat.unresolved_targets
+        or scoped.repeat.unresolved_targets == 0
+    )
