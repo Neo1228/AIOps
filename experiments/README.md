@@ -6,6 +6,8 @@
 | --- | --- | --- |
 | `src/aiops_experiments/loadgen/` | 고정 RPS·시드·시간 부하 생성기 (열린 루프) | P0-12 |
 | `src/aiops_experiments/runner/` | baseline → inject → hold → remove → recover 실행기 | P0-13 |
+| `src/aiops_experiments/analysis/` | 실행 결과 요약: 단계별 성공률·오류·지연, 회복 시간, 원인 span 집계 (`make exp-summary`) | P0-16, P0-17 |
+| `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`) | P0-11, P1-07 |
 | `tests/` | pytest (`make test-py`) | — |
 | `benchmarks/` | llm-provider 기준 측정 스크립트 (ADR-0003) | P0-03 |
 | `runs/<run_id>/` | 관측 데이터(부하 결과, 로그, 지표). git 제외 | — |
@@ -24,4 +26,5 @@
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 |
 | `make exp-run SCENARIO=... PHASE_SECONDS=20 RPS=1` | 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 (구간 `w1` 1개) |
+| `make exp-summary RUNS="r-… r-…"` | 실행 결과 요약 (`docs/guides/experiments.md`) |
 | `uv run --project experiments --locked python -m aiops_experiments.runner --help` | 실행기 전체 옵션 |

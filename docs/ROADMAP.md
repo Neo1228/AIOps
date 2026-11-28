@@ -157,7 +157,9 @@ flowchart LR
 | 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | 에이전트 정답 품질 실험 착수 시: 툴 호출 성공률 0.9 미만(EXP-0001 2차: 0.67) 또는 출력 일치율 1.0 미만 |
 | usage-service 저장: Spring `JdbcClient`, Flyway | 채택 | ADR-0004 | 쿼터 행 잠금 대기 p95 측정 시 (S04) |
 | llm-gateway 제공자 호출(JDK `HttpClient`), 시작 시 SSM 1회 조회, SQS 직접 발행, 이벤트 스키마 검증(networknt, 테스트 한정) | 채택 | ADR-0006 | SSM 값 변경 실험 등재 시(주기 갱신), 발행 실패가 실험 해석을 바꾸는 경우(Outbox, Phase 5) |
-| Trace 저장소 (Collector file / Jaeger / Tempo) | Collector file exporter (L0) | ADR-0005 accepted | P0-11 |
+| Trace 저장소 (Collector file / Jaeger / Tempo) | Collector file exporter (L0) | ADR-0005 accepted | Jaeger(L1) 상향 조건 충족 시: S06·S07 측정 run에서 부모 링크 누락 span, jq 외 수작업 대조, trace 1건 재구성 10분 이상 중 1건 이상 |
+| Java 계측: OpenTelemetry Java agent 자동 계측 + 수동 GenAI·SQS span | 채택 | ADR-0011 | agent의 messaging semconv 새 이름 기본 지원 시(수동 SQS span 제거), agent 기동 지연·메모리의 실험 지표 영향 측정 시 |
+| intelligence 저장: PostgreSQL `intelligence` DB(psycopg), 자체 SQL 마이그레이션 실행기 | 채택 | ADR-0013 | 마이그레이션 파일 20개 초과·backfill·분기 병합 필요 시(Alembic), P1-08 Recall@k·False Merge Rate 한계 확인 시(검색 L1) |
 | Testcontainers | 게이트 (ADR-0004 미도입) | — | CI의 Compose 기동 불가 또는 테스트 간 DB 상태 간섭 확인 시 |
 | Kafka, Redis | 게이트 | — | Phase 5 (E2 DB 큐 한계 측정 후) |
 | Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 (PostgreSQL 검색 기준선 측정 후) |
