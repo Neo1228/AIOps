@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,9 @@ class DbConnectionHoldTests {
     private static final Instant NOW = Instant.parse("2026-11-27T10:00:00Z");
     private static final int POOL_SIZE = 10;
 
+    /** 풀 현재 최대 크기 (실행 중 변경 모사). */
+    final AtomicInteger poolSize = new AtomicInteger(POOL_SIZE);
+
     RecordingDataSource dataSource;
     RecordingExpiryScheduler scheduler;
     DbConnectionHold hold;
@@ -26,7 +30,7 @@ class DbConnectionHoldTests {
     void setUp() {
         dataSource = new RecordingDataSource();
         scheduler = new RecordingExpiryScheduler();
-        hold = new DbConnectionHold(dataSource, POOL_SIZE, Clock.fixed(NOW, ZoneOffset.UTC), scheduler);
+        hold = new DbConnectionHold(dataSource, poolSize::get, Clock.fixed(NOW, ZoneOffset.UTC), scheduler);
     }
 
     @Test
@@ -147,6 +151,24 @@ class DbConnectionHoldTests {
                 .hasMessageContaining("ttl");
 
         assertThat(dataSource.acquiredConnections()).isZero();
+    }
+
+    @Test
+    void validatesConnectionCountAgainstCurrentPoolSize() {
+        poolSize.set(POOL_SIZE + 6);
+
+        HeldConnections held = hold.holdConnections(POOL_SIZE + 6, Duration.ofSeconds(30));
+
+        assertThat(held.count()).isEqualTo(POOL_SIZE + 6);
+        assertThat(hold.maxConnections()).isEqualTo(POOL_SIZE + 6);
+
+        hold.releaseConnections();
+        poolSize.set(2);
+
+        assertThatThrownBy(() -> hold.holdConnections(3, Duration.ofSeconds(30)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("connections must be within 1..2");
+        assertThat(dataSource.openConnections()).isZero();
     }
 
     @Test

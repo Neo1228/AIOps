@@ -1,6 +1,6 @@
 package aiops.target.usage.fault;
 
-import aiops.target.usage.config.UsageServiceProperties;
+import aiops.target.usage.config.DbConnectionPool;
 import io.micrometer.observation.ObservationPredicate;
 import java.time.Clock;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -42,12 +42,13 @@ public class FaultInjectionConfiguration {
     @Bean(destroyMethod = "close")
     DbConnectionHold dbConnectionHold(
             DataSource dataSource,
-            UsageServiceProperties properties,
+            DbConnectionPool dbConnectionPool,
             Clock clock,
             ScheduledThreadPoolExecutor faultExpiryExecutor) {
         ExpiryScheduler scheduler =
                 (task, delay) -> faultExpiryExecutor.schedule(task, delay.toNanos(), TimeUnit.NANOSECONDS);
-        return new DbConnectionHold(dataSource, properties.dbMaxPoolSize(), clock, scheduler);
+        // 점유 상한: 요청 시점의 풀 최대 크기 (SSM 실행 중 변경 반영)
+        return new DbConnectionHold(dataSource, dbConnectionPool::maximumPoolSize, clock, scheduler);
     }
 
     /** 주입 제어 요청({@code /admin/**})의 HTTP 서버 관측 제외: 지표({@code http.server.requests})·span에 주입 흔적 미기록 (R4). */

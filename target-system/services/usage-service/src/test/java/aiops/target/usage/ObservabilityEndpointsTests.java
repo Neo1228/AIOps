@@ -34,6 +34,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
             "spring.flyway.enabled=false",
             "management.health.db.enabled=false",
             "aiops.target.usage-events.consumer.enabled=false",
+            "aiops.target.parameter-store.enabled=false",
             "spring.datasource.hikari.connection-timeout=250"
         })
 @AutoConfigureMetrics

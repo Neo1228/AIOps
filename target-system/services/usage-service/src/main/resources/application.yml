@@ -49,9 +49,9 @@ logging:
 
 aiops:
   target:
-    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 연동 미구현 (현재 값 출처: 이 파일·환경 변수)
+    # 키 이름: SSM 파라미터 /aiops/target/usage-service/<key>와 동일. SSM 실행 중 반영: db-max-pool-size 한정 (나머지는 이 파일·환경 변수)
     usage-service:
-      # HikariCP 최대 커넥션 수
+      # HikariCP 최대 커넥션 수 (기동 시 값). 실행 중 SSM 값(1~50)을 주기 조회로 반영 (parameter-store.refresh-interval)
       db-max-pool-size: 10
       # 예약 만료 시각 = 생성 시각 + reservation-ttl (가정값. Agent Run 제한 20s 대비 여유)
       reservation-ttl: 5m
@@ -73,7 +73,13 @@ aiops:
         wait-time: 5s
         max-messages: 10
         retry-backoff: 1s
-    # AWS SDK(SQS) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
+    # SSM Parameter Store 주기 조회 (DB 풀 최대 크기). 조회 실패·부재·무효 값: 현재 값 유지
+    parameter-store:
+      enabled: true
+      call-timeout: 2s
+      # 조회 주기 (고정 지연, 첫 조회도 이 값 이후). 변경 반영 지연 상한 ≈ 주기 + call-timeout
+      refresh-interval: 5s
+    # AWS SDK(SQS·SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
     aws:
       region: ${AWS_REGION:us-east-1}
       endpoint-url: ${AWS_ENDPOINT_URL:}

@@ -1,5 +1,7 @@
 package aiops.target.usage.config;
 
+import aiops.target.shared.ssm.SsmClients;
+import aiops.target.shared.ssm.SsmParameterStore;
 import aiops.target.usage.quota.application.TokenQuotaService;
 import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.reservation.api.ModelUsageEventListener;
@@ -14,6 +16,8 @@ import io.opentelemetry.api.trace.Tracer;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
+import javax.sql.DataSource;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,15 +29,28 @@ import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.SqsClientBuilder;
+import software.amazon.awssdk.services.ssm.SsmClient;
 
-/** 유스케이스 조립: 저장소 포트 구현(JDBC), 트랜잭션, 시계, 설정값 주입, SQS 사용량 이벤트 소비자. */
+/**
+ * 유스케이스 조립: 저장소 포트 구현(JDBC), 트랜잭션, 시계, 설정값 주입, SQS 사용량 이벤트 소비자, SSM DB 풀 크기 주기 조회.
+ *
+ * <p>DB 풀 최대 크기: 기동 시 애플리케이션 속성({@code db-max-pool-size}), 실행 중 SSM 값 주기 반영 ({@link DbMaxPoolSizeRefresher}).
+ */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({UsageServiceProperties.class, UsageEventsProperties.class, AwsProperties.class})
+@EnableConfigurationProperties({
+    UsageServiceProperties.class,
+    UsageEventsProperties.class,
+    AwsProperties.class,
+    ParameterStoreProperties.class
+})
 @EnableScheduling
 public class UsageServiceConfiguration {
 
     /** SQS 응답 수신 여유: long polling 대기 + 이 값 = socket timeout. */
     private static final Duration RECEIVE_MARGIN = Duration.ofSeconds(5);
+
+    /** SSM 주기 조회 활성 설정 키. */
+    static final String PARAMETER_STORE_ENABLED = "aiops.target.parameter-store.enabled";
 
     @Bean
     Clock clock() {
@@ -122,5 +139,34 @@ public class UsageServiceConfiguration {
             QuotaReservationExpirySweeper sweeper, UsageServiceProperties properties) {
         Duration interval = properties.expirySweep().interval();
         return registrar -> registrar.addFixedDelayTask(new FixedDelayTask(sweeper::sweep, interval, interval));
+    }
+
+    /** DB 커넥션 풀(HikariCP) 최대 크기 조회·변경. 장애 주입 점유 상한도 이 현재 값 기준. */
+    @Bean
+    DbConnectionPool dbConnectionPool(DataSource dataSource) {
+        return DbConnectionPool.of(dataSource);
+    }
+
+    /** SSM 조회 전용 클라이언트 (연결·호출 상한 명시, 커넥션 2개). */
+    @Bean
+    @ConditionalOnBooleanProperty(PARAMETER_STORE_ENABLED)
+    SsmClient ssmClient(AwsProperties aws, ParameterStoreProperties parameterStore) {
+        return SsmClients.create(aws.region(), aws.endpointUrl(), aws.connectTimeout(), parameterStore.callTimeout());
+    }
+
+    @Bean
+    @ConditionalOnBooleanProperty(PARAMETER_STORE_ENABLED)
+    DbMaxPoolSizeRefresher dbMaxPoolSizeRefresher(SsmClient ssmClient, DbConnectionPool dbConnectionPool) {
+        return new DbMaxPoolSizeRefresher(
+                new SsmParameterStore(ssmClient), DbMaxPoolSizeRefresher.PARAMETER, dbConnectionPool);
+    }
+
+    /** DB 풀 크기 SSM 조회 스케줄: 고정 지연, 첫 실행도 interval 이후. */
+    @Bean
+    @ConditionalOnBooleanProperty(PARAMETER_STORE_ENABLED)
+    SchedulingConfigurer dbMaxPoolSizeRefreshSchedule(
+            DbMaxPoolSizeRefresher refresher, ParameterStoreProperties parameterStore) {
+        Duration interval = parameterStore.refreshInterval();
+        return registrar -> registrar.addFixedDelayTask(new FixedDelayTask(refresher::refresh, interval, interval));
     }
 }

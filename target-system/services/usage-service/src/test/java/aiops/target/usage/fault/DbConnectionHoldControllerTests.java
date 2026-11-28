@@ -154,7 +154,7 @@ class DbConnectionHoldControllerTests {
 
         @Bean
         DbConnectionHold dbConnectionHold(RecordingDataSource dataSource, RecordingExpiryScheduler scheduler) {
-            return new DbConnectionHold(dataSource, POOL_SIZE, Clock.fixed(NOW, ZoneOffset.UTC), scheduler);
+            return new DbConnectionHold(dataSource, () -> POOL_SIZE, Clock.fixed(NOW, ZoneOffset.UTC), scheduler);
         }
     }
 }

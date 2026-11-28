@@ -38,6 +38,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
             "aiops.target.usage-service.db-max-pool-size=" + DbConnectionHoldIntegrationTests.POOL_SIZE,
             "spring.datasource.hikari.connection-timeout=1000",
             "aiops.target.usage-events.consumer.enabled=false",
+            "aiops.target.parameter-store.enabled=false",
             "aiops.target.usage-service.expiry-sweep.interval=1h",
             FaultInjectionConfiguration.ENABLED_PROPERTY + "=true"
         })
