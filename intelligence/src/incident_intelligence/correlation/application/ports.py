@@ -11,7 +11,7 @@ from uuid import UUID
 
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
-from incident_intelligence.correlation.domain.judgment import Decision, Judgment
+from incident_intelligence.correlation.domain.judgment import Decision, Judgment, JudgmentEvidence
 from incident_intelligence.ingestion.domain.event import ErrorCategory
 
 
@@ -63,6 +63,7 @@ class JudgedEvent:
     repeat_of: UUID | None
     processing_ms: float
     llm_tokens: int
+    evidence: JudgmentEvidence | None = None
 
 
 class JudgmentRepository(Protocol):

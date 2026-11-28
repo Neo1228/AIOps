@@ -2,9 +2,12 @@
 
 import io
 import json
+import shutil
+from datetime import UTC, datetime
 
 import pytest
 from factories import FIXTURE_RUNS
+from otlp_fixtures import pool_timeout_trace, provider_latency_trace, write_traces
 from psycopg.conninfo import make_conninfo
 
 from incident_intelligence import cli
@@ -30,7 +33,7 @@ def run(argv: list[str], stdin: str = "") -> tuple[int, str]:
 def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, tmp_path, capsys):
     code, migrated = run(["migrate"])
     assert code == 0
-    assert [line.split()[1] for line in migrated.splitlines()] == ["V1", "V2", "V3"]
+    assert [line.split()[1] for line in migrated.splitlines()] == ["V1", "V2", "V3", "V4"]
     assert run(["migrate"]) == (0, "")
 
     ingest_args = ["ingest", "--runs-dir", str(FIXTURE_RUNS), "--run-id", "r-fixture-a", "r-fixture-b"]
@@ -54,6 +57,69 @@ def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, t
     assert run(["classify", "--method", "a2", "--reset"])[0] == 2
     assert "classify --reset 거부" in capsys.readouterr().err
     assert run(["review", "list", "--method", "a2", "--pending"])[1].splitlines()[-1] == "total=6 reviewed=1"
+
+
+def _runs_with_traces(tmp_path):
+    """고정 관측 run 복사 + trace 파일. r-fixture-a의 41fb… trace는 일부러 누락(근거 부재)."""
+    runs = tmp_path / "runs"
+    shutil.copytree(FIXTURE_RUNS, runs)
+    write_traces(
+        runs / "r-fixture-b" / "traces.jsonl.gz",
+        provider_latency_trace(
+            "0971d5eace0748ccf10549bde9f74173", datetime(2026, 11, 27, 13, 46, 37, 713000, UTC)
+        )
+        + pool_timeout_trace(
+            "e69b0a83e6f93594d8cbbd7f4a0b050b", datetime(2026, 11, 27, 13, 46, 38, 713000, UTC)
+        ),
+    )
+    write_traces(
+        runs / "r-fixture-a" / "traces.jsonl.gz",
+        provider_latency_trace(
+            "172643c0726df957fb547d356d678f45", datetime(2026, 11, 27, 14, 1, 1, 442000, UTC)
+        ),
+    )
+    return runs
+
+
+def test_cli_classifies_a7_with_collected_evidence_and_exports_evidence_fields(scoped_url, tmp_path, capsys):
+    runs = _runs_with_traces(tmp_path)
+    assert run(["ingest", "--runs-dir", str(runs), "--run-id", "r-fixture-a", "r-fixture-b"])[0] == 0
+
+    assert run(["classify", "--method", "a7"])[0] == 2
+    assert "collect-evidence 선행 필요" in capsys.readouterr().err
+
+    code, collected = run(
+        ["collect-evidence", "--runs-dir", str(runs), "--run-id", "r-fixture-b", "r-fixture-a"]
+    )
+    assert code == 0
+    assert collected.splitlines() == [
+        "r-fixture-b: events=5 traces=2 TRACE=5 METRIC=0 NONE=0 time_matched=2 absence=-",
+        "r-fixture-a: events=6 traces=1 TRACE=3 METRIC=0 NONE=3 time_matched=1 "
+        "absence=edge_span_unmatched; no_metric_signal:2,trace_not_found; no_metric_signal:1",
+    ]
+    code, classified = run(["classify", "--method", "a7"])
+    assert code == 0
+    assert classified == "a7: runs=2 incidents=8 NEW=6 REPEAT=2 ATTACHED=0 IGNORED=1 DEFERRED=2\n"
+
+    out = tmp_path / "a7.jsonl"
+    assert run(["export", "--method", "a7", "--out", str(out)])[0] == 0
+    records = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert {record["method"] for record in records} == {"a7"}
+    traced = next(
+        record
+        for record in records
+        if record["source"] == "load.jsonl:3" and record["run_id"] == "r-fixture-b"
+    )
+    assert traced["root_cause_candidate"] == {
+        "service": "usage-service",
+        "operation": "POST /v1/quota-reservations",
+        "error_type": "http_500",
+    }
+    assert traced["evidence_ref"]["trace_id"] == "e69b0a83e6f93594d8cbbd7f4a0b050b"
+    deferred = [record for record in records if record["decision"] == "DEFERRED"]
+    assert all(
+        record["incident_id"] is None and record["root_cause_candidate"] is None for record in deferred
+    )
 
 
 def _judgment_id_of(schema: str, event_id: str) -> str:

@@ -137,4 +137,5 @@ class InMemoryJudgmentRepository:
             repeat_of=judgment.repeat_of,
             processing_ms=judgment.processing_ms,
             llm_tokens=judgment.llm_tokens,
+            evidence=judgment.evidence,
         )

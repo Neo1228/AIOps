@@ -1,7 +1,8 @@
 """명령줄 진입점과 구성(composition root). 모든 명령은 시작 시 미적용 마이그레이션 적용.
 
 python -m incident_intelligence ingest --runs-dir experiments/runs --run-id <run_id> [...]
-python -m incident_intelligence classify --method <a1|a2|a2-location> [--reset]
+python -m incident_intelligence collect-evidence --runs-dir experiments/runs --run-id <run_id> [...]
+python -m incident_intelligence classify --method <a1|a2|a2-location|a7> [--reset]
 python -m incident_intelligence export --method <method> --out <path.jsonl>
 python -m incident_intelligence review list --method <method> [--decision NEW|REPEAT] [--pending]
 python -m incident_intelligence review decide <judgment_id> [--outcome confirmed|rejected --reason TEXT]
@@ -9,6 +10,7 @@ python -m incident_intelligence review decide <judgment_id> [--outcome confirmed
 
 import argparse
 import collections
+import collections.abc
 import getpass
 import json
 import sys
@@ -24,6 +26,11 @@ from incident_intelligence.correlation.application.classify_events import Classi
 from incident_intelligence.correlation.application.export_judgments import export_judgments
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.judgment import Decision
+from incident_intelligence.evidence.adapters.otlp_trace_file import OtlpTraceFileReader
+from incident_intelligence.evidence.adapters.postgres_evidence_repository import PostgresEvidenceRepository
+from incident_intelligence.evidence.adapters.prometheus_snapshot_directory import PrometheusSnapshotDirectory
+from incident_intelligence.evidence.application.collect_evidence import CollectEvidence
+from incident_intelligence.evidence.domain.evidence import EvidenceKind
 from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
 from incident_intelligence.ingestion.adapters.run_directory import RunDirectoryReader
 from incident_intelligence.ingestion.application.ingest_run import IngestRun
@@ -45,9 +52,7 @@ METHODS = [method.value for method in FingerprintMethod]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="incident_intelligence", description="Incident Intelligence Phase 1"
-    )
+    parser = argparse.ArgumentParser(prog="incident_intelligence", description="Incident Intelligence")
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("migrate", help="미적용 스키마 마이그레이션 적용")
@@ -55,6 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
     ingest = commands.add_parser("ingest", help="관측 디렉터리의 오류 Event 수집 (멱등)")
     ingest.add_argument("--runs-dir", type=Path, required=True)
     ingest.add_argument("--run-id", dest="run_ids", action="extend", nargs="+", required=True)
+
+    collect = commands.add_parser(
+        "collect-evidence", help="수집한 오류 Event의 원인 후보·근거 수집 (trace·지표 스냅샷, 실행별 교체)"
+    )
+    collect.add_argument("--runs-dir", type=Path, required=True)
+    collect.add_argument("--run-id", dest="run_ids", action="extend", nargs="+", required=True)
 
     classify = commands.add_parser("classify", help="미판정 run의 반복 판정 (run 시작 시각 순)")
     classify.add_argument("--method", choices=METHODS, required=True)
@@ -105,6 +116,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return 0
         case "ingest":
             return _ingest(args, connection, out)
+        case "collect-evidence":
+            return _collect_evidence(args, connection, out)
         case "classify":
             return _classify(args, connection, out)
         case "export":
@@ -128,6 +141,33 @@ def _ingest(args: argparse.Namespace, connection: psycopg.Connection, out: TextI
     return 0
 
 
+def _collect_evidence(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    use_case = CollectEvidence(
+        events=PostgresEventRepository(connection),
+        traces=OtlpTraceFileReader(args.runs_dir),
+        metrics=PrometheusSnapshotDirectory(args.runs_dir),
+        evidence=PostgresEvidenceRepository(connection),
+        transaction=connection.transaction,
+    )
+    for run_id in args.run_ids:
+        report = use_case.execute(run_id)
+        kinds = " ".join(f"{kind.value}={report.kinds.get(kind, 0)}" for kind in EvidenceKind)
+        reasons = ",".join(f"{reason}:{count}" for reason, count in sorted(report.absence_reasons.items()))
+        traces = report.traces if report.traces is not None else "-"
+        print(
+            f"{run_id}: events={report.events} traces={traces} {kinds} time_matched={report.time_matched} "
+            f"absence={reasons or '-'}",
+            file=out,
+        )
+    return 0
+
+
+def _counts(method: FingerprintMethod, counts: collections.abc.Mapping[Decision, int]) -> str:
+    """판단 보류(DEFERRED)는 근거 사용 방식만 표시 (Phase 1 방식 출력 유지)."""
+    shown = [d for d in Decision if d is not Decision.DEFERRED or method.uses_evidence]
+    return " ".join(f"{decision.value}={counts.get(decision, 0)}" for decision in shown)
+
+
 def _classify(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
     method = FingerprintMethod(args.method)
     use_case = ClassifyEvents(
@@ -136,12 +176,15 @@ def _classify(args: argparse.Namespace, connection: psycopg.Connection, out: Tex
         matcher=PostgresExactFingerprintIncidentMatcher(connection),
         judgments=PostgresJudgmentRepository(connection),
         transaction=connection.transaction,
+        evidence=PostgresEvidenceRepository(connection),
     )
     if args.reset:
         use_case.reset(method)
     report = use_case.execute(method)
-    counts = " ".join(f"{decision.value}={count}" for decision, count in report.decisions.items())
-    print(f"{method}: runs={len(report.runs)} incidents={report.incidents} {counts}", file=out)
+    print(
+        f"{method}: runs={len(report.runs)} incidents={report.incidents} {_counts(method, report.decisions)}",
+        file=out,
+    )
     return 0
 
 
@@ -152,8 +195,8 @@ def _export(args: argparse.Namespace, connection: psycopg.Connection, out: TextI
     with args.out.open("w", encoding="utf-8") as handle:
         for record in records:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    decisions = collections.Counter(record["decision"] for record in records)
-    counts = " ".join(f"{decision.value}={decisions.get(decision.value, 0)}" for decision in Decision)
+    decisions = collections.Counter(Decision(record["decision"]) for record in records)
+    counts = _counts(method, decisions)
     fingerprints = len({record["fingerprint"] for record in records})
     print(
         f"{method}: events={len(records)} {counts} distinct_fingerprints={fingerprints} → {args.out}",

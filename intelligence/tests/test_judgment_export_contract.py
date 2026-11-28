@@ -1,7 +1,7 @@
 """판정 내보내기 계약(contracts/events/judgment-export.v1.schema.json) 생산자 측 검사.
 
 jsonschema 의존 없이 계약 파일이 쓰는 키워드만 검사 (type, enum, const, required, properties,
-additionalProperties, minimum, minLength, format date-time·uuid, allOf, if/then).
+additionalProperties, items, minimum, minLength, format date-time·uuid, allOf, if/then).
 """
 
 from __future__ import annotations
@@ -14,13 +14,25 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from factories import TickingClock, make_event, make_run
+from factories import T0, TickingClock, make_event, make_run
 from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
+from in_memory_evidence import InMemoryEvidenceRepository
 from in_memory_ingestion import InMemoryEventRepository
 
 from incident_intelligence.correlation.application.classify_events import ClassifyEvents
-from incident_intelligence.correlation.application.export_judgments import EXPORT_FIELDS, export_judgments
+from incident_intelligence.correlation.application.export_judgments import (
+    EXPORT_FIELDS,
+    OPTIONAL_EXPORT_FIELDS,
+    export_judgments,
+)
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.evidence.domain.evidence import (
+    EventEvidence,
+    EvidenceKind,
+    RootCauseCandidate,
+    SpanStep,
+    TraceLink,
+)
 from incident_intelligence.ingestion.domain.event import ErrorCategory
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "contracts/events/judgment-export.v1.schema.json"
@@ -72,6 +84,9 @@ def schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[s
         errors.append(f"{path}: {value!r} < minimum")
     if "minLength" in schema and isinstance(value, str) and len(value) < schema["minLength"]:
         errors.append(f"{path}: shorter than minLength")
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            errors += schema_errors(item, schema["items"], f"{path}[{index}]")
     if isinstance(value, dict):
         errors += [f"{path}: missing {name}" for name in schema.get("required", []) if name not in value]
         properties = schema.get("properties", {})
@@ -91,22 +106,46 @@ def _export(method: FingerprintMethod) -> list[dict[str, Any]]:
     events = InMemoryEventRepository()
     incidents = InMemoryIncidentRepository()
     judgments = InMemoryJudgmentRepository(events)
+    evidence = InMemoryEvidenceRepository()
     events.save_run(make_run("r-1", 0))
-    events.add_events(
+    traced = make_event("r-1", "logs/chat-api.log:3", "timeout")
+    unexplained = make_event("r-1", "logs/chat-api.log:4", "timeout")
+    rejected = make_event(
+        "r-1",
+        "load.jsonl:9",
+        "http_response status=400",
+        "INVALID_MESSAGE",
+        ErrorCategory.POLICY_REJECTION,
+    )
+    events.add_events([traced, unexplained, rejected])
+    evidence.replace_run(
+        "r-1",
         [
-            make_event("r-1", "logs/chat-api.log:3", "timeout"),
-            make_event(
+            EventEvidence(
+                traced.event_id,
                 "r-1",
-                "load.jsonl:9",
-                "http_response status=400",
-                "INVALID_MESSAGE",
-                ErrorCategory.POLICY_REJECTION,
+                EvidenceKind.TRACE,
+                RootCauseCandidate("llm-provider", "POST /v1/chat/completions", "timeout"),
+                T0,
+                0.3,
+                trace_id="0971d5eace0748ccf10549bde9f74173",
+                trace_link=TraceLink.EVENT_TRACE_ID,
+                span_path=(SpanStep("aa00000000000001", "chat-api", "POST", 10.0, True),),
             ),
-        ]
+            EventEvidence(
+                unexplained.event_id,
+                "r-1",
+                EvidenceKind.NONE,
+                None,
+                T0,
+                0.1,
+                absence_reason="trace_not_found; no_metric_signal",
+            ),
+        ],
     )
-    ClassifyEvents(events, incidents, incidents, judgments, contextlib.nullcontext, TickingClock()).execute(
-        method
-    )
+    ClassifyEvents(
+        events, incidents, incidents, judgments, contextlib.nullcontext, TickingClock(), evidence=evidence
+    ).execute(method)
     return export_judgments(judgments, method)
 
 
@@ -120,4 +159,43 @@ def test_exported_lines_satisfy_contract_schema(method: FingerprintMethod) -> No
 
 
 def test_export_fields_match_contract_in_order() -> None:
-    assert list(EXPORT_FIELDS) == SCHEMA["required"] == list(SCHEMA["properties"])
+    assert list(EXPORT_FIELDS) == SCHEMA["required"]
+    assert [*EXPORT_FIELDS, *OPTIONAL_EXPORT_FIELDS] == list(SCHEMA["properties"])
+
+
+@pytest.mark.parametrize("method", [method for method in FingerprintMethod if not method.uses_evidence])
+def test_phase1_methods_export_only_required_fields(method: FingerprintMethod) -> None:
+    assert all(list(record) == list(EXPORT_FIELDS) for record in _export(method))
+
+
+def test_a7_export_records_candidate_evidence_and_deferred_decision() -> None:
+    records = {record["source"]: record for record in _export(FingerprintMethod.A7)}
+
+    traced = records["logs/chat-api.log:3"]
+    assert traced["root_cause_candidate"] == {
+        "service": "llm-provider",
+        "operation": "POST /v1/chat/completions",
+        "error_type": "timeout",
+    }
+    assert traced["evidence_ref"]["span_ids"] == ["aa00000000000001"]
+    deferred = records["logs/chat-api.log:4"]
+    assert (deferred["decision"], deferred["incident_id"], deferred["root_cause_candidate"]) == (
+        "DEFERRED",
+        None,
+        None,
+    )
+    assert deferred["evidence_ref"]["reason"] == "trace_not_found; no_metric_signal"
+    assert records["load.jsonl:9"]["decision"] == "IGNORED"
+
+
+@pytest.mark.parametrize("example", SCHEMA["examples"])
+def test_contract_examples_satisfy_schema(example: dict[str, Any]) -> None:
+    assert schema_errors(example, SCHEMA) == []
+
+
+def test_contract_rejects_deferred_line_with_incident() -> None:
+    deferred = next(example for example in SCHEMA["examples"] if example["decision"] == "DEFERRED")
+
+    errors = schema_errors({**deferred, "incident_id": "6f1d2c3b-8a9e-4b7c-9d0e-1a2b3c4d5e6f"}, SCHEMA)
+
+    assert any("incident_id" in error for error in errors)

@@ -5,11 +5,14 @@
 | 조건 | 판정 | Incident |
 | --- | --- | --- |
 | 정책 거절(category POLICY_REJECTION) | IGNORED | 미생성 |
+| 근거 사용 방식(a7)에서 원인 후보 없음 (Event 근거 NONE·미수집) | DEFERRED (판단 보류) | 미생성 |
 | 같은 run의 진행 중 Incident와 같은 지문 | ATTACHED | 기존 Incident |
 | 종료된 과거 Incident와 같은 지문 | REPEAT | 새 Incident + repeat_of |
 | 그 밖 | NEW | 새 Incident |
 
 run 처리 순서: 시작 시각 오름차순. run 1개 처리 후 그 run의 Incident 전부 RESOLVED.
+a7: 판정 전 `collect-evidence`로 Event 근거 수집 필수(미수집 run이 있으면 EvidenceNotCollectedError).
+처리 시간 = 판정 시간 + Event 근거 수집 시간(evidence processing_ms).
 """
 
 import time
@@ -26,7 +29,14 @@ from incident_intelligence.correlation.application.ports import (
 )
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod, fingerprint
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
-from incident_intelligence.correlation.domain.judgment import Decision, Judgment
+from incident_intelligence.correlation.domain.judgment import (
+    Decision,
+    EvidenceRef,
+    Judgment,
+    JudgmentEvidence,
+)
+from incident_intelligence.evidence.application.ports import EvidenceRepository
+from incident_intelligence.evidence.domain.evidence import EventEvidence
 from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import ErrorCategory, Event, ObservationRun
 
@@ -36,6 +46,10 @@ RUN_ENDED_REASON = "observation run ended"
 
 class RunOrderError(Exception):
     """이미 판정한 run보다 먼저 시작한 run의 미판정 Event 존재 (시간순 처리 위반)."""
+
+
+class EvidenceNotCollectedError(ValueError):
+    """근거 사용 방식의 판정 대상 run에 Event 근거 미수집."""
 
 
 @dataclass
@@ -57,6 +71,7 @@ class ClassifyEvents:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         timer: Callable[[], float] = time.perf_counter,
         new_id: Callable[[], UUID] = uuid4,
+        evidence: EvidenceRepository | None = None,
     ) -> None:
         self._events = events
         self._incidents = incidents
@@ -66,6 +81,7 @@ class ClassifyEvents:
         self._clock = clock
         self._timer = timer
         self._new_id = new_id
+        self._evidence = evidence
 
     def reset(self, method: FingerprintMethod) -> None:
         """지문 방식 1개의 판정·Incident 삭제. 검토 기록이 있으면 저장소가 거부 (사람 기록 보존)."""
@@ -85,6 +101,8 @@ class ClassifyEvents:
                 raise RunOrderError(
                     f"{method}: 판정 완료 run보다 먼저 시작한 미판정 run {early}. classify --reset 필요"
                 )
+        if method.uses_evidence:
+            self._require_evidence(method, [run.run_id for run in pending])
         for run in pending:
             with self._transaction():
                 self._classify_run(method, run, report)
@@ -96,9 +114,11 @@ class ClassifyEvents:
     ) -> None:
         open_incidents: dict[str, Incident] = {}
         last_observed: datetime | None = None
+        evidences = self._evidence.list_run(run.run_id) if method.uses_evidence and self._evidence else {}
         for event in self._events.list_events(run.run_id):
             started = self._timer()
-            judgment = self._judge(method, event, open_incidents, started)
+            evidence = evidences.get(event.event_id) if method.uses_evidence else None
+            judgment = self._judge(method, event, open_incidents, started, evidence)
             self._judgments.add(judgment)
             report.decisions[judgment.decision] += 1
             last_observed = event.observed_at
@@ -111,14 +131,39 @@ class ClassifyEvents:
             )
         report.incidents += len(open_incidents)
 
+    def _require_evidence(self, method: FingerprintMethod, run_ids: list[str]) -> None:
+        if self._evidence is None:
+            raise EvidenceNotCollectedError(f"{method}: Event 근거 저장소 미지정")
+        collected = self._evidence.collected_run_ids()
+        missing = [
+            run_id for run_id in run_ids if run_id not in collected and self._events.list_events(run_id)
+        ]
+        if missing:
+            raise EvidenceNotCollectedError(
+                f"{method}: Event 근거 미수집 run {missing}. collect-evidence 선행 필요"
+            )
+
     def _judge(
-        self, method: FingerprintMethod, event: Event, open_incidents: dict[str, Incident], started: float
+        self,
+        method: FingerprintMethod,
+        event: Event,
+        open_incidents: dict[str, Incident],
+        started: float,
+        evidence: EventEvidence | None = None,
     ) -> Judgment:
-        value = fingerprint(event, method)
+        summary: JudgmentEvidence | None = None
+        evidence_ms = 0.0
+        if method.uses_evidence:
+            candidate = evidence.candidate if evidence is not None else None
+            summary = JudgmentEvidence(candidate, EvidenceRef.of(evidence))
+            evidence_ms = evidence.processing_ms if evidence is not None else 0.0
+        value = fingerprint(event, method, summary.candidate if summary else None)
         incident_id: UUID | None = None
         repeat_of: UUID | None = None
         if event.category is ErrorCategory.POLICY_REJECTION:
             decision = Decision.IGNORED
+        elif summary is not None and summary.candidate is None:
+            decision = Decision.DEFERRED
         elif value in open_incidents:
             decision = Decision.ATTACHED
             incident_id = open_incidents[value].incident_id
@@ -140,6 +185,7 @@ class ClassifyEvents:
             decision=decision,
             incident_id=incident_id,
             repeat_of=repeat_of,
-            processing_ms=max(0.0, (self._timer() - started) * 1000.0),
+            processing_ms=max(0.0, (self._timer() - started) * 1000.0) + evidence_ms,
             judged_at=self._clock(),
+            evidence=summary,
         )

@@ -1,4 +1,7 @@
-"""판정 내보내기 (Phase 1 공유 계약: 한 줄 = 오류 Event 1건). 평가기와의 유일한 연결점."""
+"""판정 내보내기 (공유 계약 judgment-export.v1: 한 줄 = 오류 Event 1건). 평가기와의 유일한 연결점.
+
+선택 필드(`OPTIONAL_EXPORT_FIELDS`): 근거 사용 방식(a7) 판정에만 기록. 그 밖 방식의 줄은 Phase 1과 동일.
+"""
 
 from datetime import UTC
 from typing import Any
@@ -22,6 +25,7 @@ EXPORT_FIELDS = (
     "processing_ms",
     "llm_tokens",
 )
+OPTIONAL_EXPORT_FIELDS = ("root_cause_candidate", "evidence_ref")
 
 
 def export_record(judged: JudgedEvent) -> dict[str, Any]:
@@ -41,7 +45,27 @@ def export_record(judged: JudgedEvent) -> dict[str, Any]:
         "processing_ms": round(judged.processing_ms, 3),
         "llm_tokens": judged.llm_tokens,
     }
-    return {name: record[name] for name in EXPORT_FIELDS}
+    ordered = {name: record[name] for name in EXPORT_FIELDS}
+    if judged.evidence is not None:
+        candidate = judged.evidence.candidate
+        ref = judged.evidence.ref
+        ordered["root_cause_candidate"] = (
+            {
+                "service": candidate.service,
+                "operation": candidate.operation,
+                "error_type": candidate.error_type,
+            }
+            if candidate
+            else None
+        )
+        ordered["evidence_ref"] = {
+            "kind": ref.kind.value,
+            "trace_id": ref.trace_id,
+            "span_ids": list(ref.span_ids),
+            "metric_signals": list(ref.metric_signals),
+            "reason": ref.reason,
+        }
+    return ordered
 
 
 def export_judgments(judgments: JudgmentRepository, method: FingerprintMethod) -> list[dict[str, Any]]:

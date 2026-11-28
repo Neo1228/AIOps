@@ -5,20 +5,29 @@
 | a1 | 오류 코드 + 원본 메시지 (정확 일치) |
 | a2 | 오류 코드 + 가변값(UUID, ISO 시각, 16진 ID, 숫자) 치환 메시지 |
 | a2-location | a2 + 서비스 + 로거 + 예외 클래스 (코드 위치) |
+| a7 | a2 + 원인 후보(서비스·연산·오류 유형, `evidence` 수집 결과). 후보 없으면 `root_cause=none` (판단 보류) |
 """
 
 import re
 from enum import StrEnum
 
+from incident_intelligence.evidence.domain.evidence import RootCauseCandidate
 from incident_intelligence.ingestion.domain.event import Event
 
 SEPARATOR = " | "
+NO_ROOT_CAUSE = "none"
 
 
 class FingerprintMethod(StrEnum):
     A1 = "a1"
     A2 = "a2"
     A2_LOCATION = "a2-location"
+    A7 = "a7"
+
+    @property
+    def uses_evidence(self) -> bool:
+        """원인 후보 근거 필요 방식 (Phase 2)."""
+        return self is FingerprintMethod.A7
 
 
 # 치환 순서 중요: UUID → 시각 → 16진 ID → 숫자 (앞 규칙의 일부 숫자를 뒤 규칙이 덮어쓰지 않도록)
@@ -45,7 +54,8 @@ def normalize_message(message: str) -> str:
     return normalized
 
 
-def fingerprint(event: Event, method: FingerprintMethod) -> str:
+def fingerprint(event: Event, method: FingerprintMethod, candidate: RootCauseCandidate | None = None) -> str:
+    """candidate = a7 원인 후보 (그 밖 방식은 무시)."""
     code = event.error_code or ""
     match method:
         case FingerprintMethod.A1:
@@ -62,3 +72,6 @@ def fingerprint(event: Event, method: FingerprintMethod) -> str:
                     f"exception={event.exception_class or ''}",
                 )
             )
+        case FingerprintMethod.A7:
+            root_cause = candidate.key if candidate is not None else NO_ROOT_CAUSE
+            return f"{fingerprint(event, FingerprintMethod.A2)}{SEPARATOR}root_cause={root_cause}"
