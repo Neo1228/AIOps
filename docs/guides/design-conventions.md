@@ -363,7 +363,7 @@ incident_intelligence/
 
 - 기능 패키지 내부: `domain/`, `application/`, `adapters/`
 - 포트(Protocol)는 `<기능>/application/ports.py` 한 곳. 유스케이스 모듈에 포트 정의 금지
-- 기능 간 의존은 단방향(`ingestion ← correlation ← retrieval`, `correlation ← review`), 순환 금지 (Java `NO_CYCLES_BETWEEN_FEATURES`와 동일 기준)
+- 기능 간 의존은 단방향(`ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`), 순환 금지 (Java `NO_CYCLES_BETWEEN_FEATURES`와 동일 기준)
 - 포트 소유는 소비 측 기능. 예: `IncidentMatcher`는 `correlation/application/ports.py`, 구현은 `retrieval/adapters/` (retrieval이 correlation 도메인 `Incident` 사용, 반대 방향 포트 배치 시 순환)
 - 다른 기능 참조는 `application/ports.py`와 `domain/`만. 다른 기능의 `adapters/`·유스케이스 모듈 import 금지 (구성 루트 `cli.py` 예외)
 - 금지 패키지 이름: `support`, `common`, `commons`, `util`, `utils`, `helper`, `helpers`, `misc` (`make lint-guardrails`)
