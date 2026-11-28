@@ -360,8 +360,8 @@ stateDiagram-v2
 usage-service DB 풀 크기 반영 규칙:
 
 - 반영 경로: `HikariConfigMXBean.setMaximumPoolSize`·`setMinimumIdle`. `minimumIdle`: 기동 설정이 고정 크기 풀(미설정, HikariCP 기본)이면 새 최대 크기와 동일, 별도 값이면 `min(기동 값, 새 최대)`
-- 확대: 새 커넥션은 요청 시 새 상한까지 생성. 축소: 이미 열린 커넥션 즉시 종료 없음, 새 커넥션 생성만 새 상한 기준
-- 반영 로그: INFO `event=db_max_pool_size_applied` (`previous_db_max_pool_size`, `db_max_pool_size`, `db_min_idle`). 무효 값: WARN `event=ssm_parameter_value_ignored`, `error_code=INVALID_PARAMETER_VALUE`, 현재 값 유지 (같은 무효 값 반복 시 경고 1회)
+- 확대: 새 커넥션은 요청 시 새 상한까지 생성. 축소: 유휴 커넥션 즉시 축출(`HikariPoolMXBean.softEvictConnections`), 사용 중 커넥션은 반환 시 종료. 축출 없으면 상한 초과 유휴 커넥션이 유휴 시간 만료(기본 10분)까지 대여 가능 → 축소 실효 0 (실측 r-20261128-ef77: 최대 6, 열린 커넥션 10)
+- 반영 로그: INFO `event=db_max_pool_size_applied` (`previous_db_max_pool_size`, `db_max_pool_size`, `db_min_idle`). 무효 값: WARN `event=ssm_parameter_value_ignored`, `error_code=INVALID_PARAMETER_VALUE`, 현재 값 유지 (같은 무효 값 반복 시 경고 1회). 로그 전용 코드: HTTP 응답 계약(`contracts/http/common.yaml` ErrorCode) 대상 아님 → 분석 수집 분류 null
 - 반영 확인 지표: `hikaricp_connections_max{pool="usage-db"}` (HikariCP 풀 통계 갱신 주기 1s). 변경 후 반영까지 대체로 조회 주기 5s + SSM 호출 상한 2s + 지표 갱신 1s 이내 (앱 스케줄러 `usage-scheduling-` 스레드 2개를 만료 예약 정리 작업과 공유, 장애 주입 만료 실행기와 분리)
 - 기동 직후 첫 조회 전(최대 5s)은 애플리케이션 속성 값(기본 10) 적용
 - 장애 주입 `db.connection-hold`의 점유 상한(`max_connections`)은 요청 시점의 현재 풀 최대 크기 기준
