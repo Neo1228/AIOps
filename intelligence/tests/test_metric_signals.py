@@ -187,6 +187,12 @@ def test_snapshot_directory_reads_manifest_and_gzip_files(tmp_path):
                     "ts": "2026-11-27T12:00:20Z",
                     "file": "b2-usage-service.prom",
                 },
+                {
+                    "boundary": 3,
+                    "service": "usage-service",
+                    "ts": "2026-11-27T12:00:30Z",
+                    "error": "ReadTimeout",
+                },
             )
         ),
         encoding="utf-8",

@@ -35,6 +35,8 @@ class PrometheusSnapshotDirectory:
             if not line.strip():
                 continue
             entry = json.loads(line)
+            if "file" not in entry:  # 수집 실패 경계(예: {"error": "ReadTimeout"}) → 근거 없음
+                continue
             path = _existing(directory, str(entry["file"]))
             if path is None:
                 continue
