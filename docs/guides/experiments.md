@@ -53,18 +53,34 @@ stateDiagram-v2
 
 | 단계 시작 | 실행기 동작 | 정답 기록 사건 |
 | --- | --- | --- |
+| baseline 전 (사전 조건 있는 시나리오) | 사전 조건 적용(원래 값 기록), 대상 반영 확인(최대 30초). 실패 시 단계 진행 없이 중단(종료 코드 2) | `precondition_applied`, `precondition_verified` |
 | baseline | 부하 시작 | `phase_started` |
 | inject | 주입 요청(TTL = inject + hold + 여유 30초), 활성 확인 | `injection_applied`, `injection_active_verified` |
 | hold | 활성 재확인 | `injection_active_verified` |
 | remove | 해제 요청, 비활성 확인(GET) | `injection_removed` |
 | recover | 비활성 재확인 | `injection_absence_verified` |
-| recover 종료 | 진행 중 요청 완료 대기, 컨테이너 로그 수집 | `load_drain_started` |
+| recover 종료 | 진행 중 요청 완료 대기, 컨테이너 로그 수집, 실행별 trace 추출 | `load_drain_started` |
+| 관측 수집 종료 후 | 사전 조건 원래 값 복원·반영 확인(최대 3회). 복원 흔적의 관측 구간 혼입 방지 목적의 수집 뒤 배치 | `precondition_restored` 또는 `precondition_restore_unverified` |
 | 오류·신호·부하 작업 실패 | 단계 진행 중단, 미해제 주입 해제·확인(최대 3회) | `run_aborted`, `cleanup_removed` 또는 `cleanup_unverified` |
 
 - 관측 구간: 단계와 무관한 고정 길이(`[load] window_seconds`, 기본 10초) 시간 구간. 구간 경계 = 지표 스냅숏 시각(고정 주기)
 - 단계 시작과 구간 경계가 같은 시각이면 단계 동작 먼저(주입 시각 지연 방지)
 - 주입 요청 실패도 정리 대상: 요청 시도 시점부터 해제 목록 등록
 - 해제 미확인 시 종료 코드 3, 정답 파일 `cleanup_verified: false`. 남은 주입은 TTL 만료까지 유지
+- 사전 조건 복원 미확인 시 종료 코드 3, 정답 파일 `preconditions_restored: false`. 자동 만료 없음 → 다음 실행 전 수동 복원
+
+### 사전 조건 (precondition)
+
+장애 주입과 별개로 실행 동안 유지하는 대상 설정. 평가 조건(학습·평가 분리 키)의 일부 (`docs/guides/evaluation.md` §4).
+
+| 메커니즘 | 적용·복원 | 반영 확인 |
+| --- | --- | --- |
+| `ssm.parameter` | SSM Parameter Store(Floci `127.0.0.1:4566`) `GetParameter`로 원래 값 기록 → `PutParameter`(Overwrite). 복원 = 원래 값 `PutParameter` | 파라미터별 대상 지표. `/aiops/target/usage-service/db-max-pool-size` → usage-service `hikaricp_connections_max` 표본 전부 = 설정값 |
+
+- SSM 접근: AWS JSON 1.1 HTTP API의 httpx 직접 호출(기존 의존성, 로컬 Floci 한정 요청 서명 생략). 새 SDK·CLI 의존성 0건
+- 허용 파라미터: 반영 확인 지표가 정의된 이름 한정. 값 범위 1~50(대상 서비스 허용 범위), `db.connection-hold` 점유 수 ≤ 풀 크기 검사
+- 정답 기록: 헤더 `preconditions`(메커니즘·파라미터), `preconditions_applied`(원래 값 포함), 적용·확인·복원 사건
+- 관측 데이터 영향: 변경된 설정값 자체(예: 스냅숏의 `hikaricp_connections_max`)는 실제 운영 설정과 같은 관측 근거. 적용 시각은 baseline 이전, 복원은 관측 수집 이후
 
 ## 실행 방법
 
@@ -75,8 +91,9 @@ stateDiagram-v2
 | `make exp-run SCENARIO=evaluation/scenarios/S06-provider-latency.toml` | 실험 1회 (주입 대상 URL 기본값: llm-provider `127.0.0.1:8090`, usage-service `127.0.0.1:8083`) |
 | `make exp-run SCENARIO=<파일> PHASE_SECONDS=20 RPS=1` | 모든 단계 길이·RPS 일괄 변경 (확인 실행) |
 | `make exp-load RPS=1 DURATION=60 SEED=42` | 주입 없는 단독 부하 |
-| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인 기록. 형식: `docs/guides/evaluation.md` §5 |
-| `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계. `TRACES` 지정 시 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계 (평가 도구, 정답 파일 사용) |
+| `experiments/tools/run_batch.sh -n 2 -l <기록 파일> <시나리오 파일>...` | 시나리오 목록 반복 실행(기본 `PHASE_SECONDS=20 RPS=1`), run_id·종료 코드·주입 해제 독립 확인·실행 간 실제 대기 기록. 형식: `docs/guides/evaluation.md` §5 |
+| `make exp-summary RUNS="r-… r-…" [TRACES=infra/otel/output/traces.jsonl]` | 실행 결과 요약: 단계별 성공률·오류 코드·지연, 회복 시간, 반복 실행 집계, 단계별 엣지 오류 trace의 가장 깊은 오류 span(원인 위치) 집계. trace 입력: 실행별 `traces.jsonl.gz` 우선, 없으면 `TRACES` 전역 파일의 실행 구간 span (평가 도구, 정답 파일 사용) |
+| `uv run --project experiments --locked python experiments/tools/extract_run_traces.py [run_id ...]` | 기존 실행의 `traces.jsonl.gz` 보충 추출(추가 전용, 이미 있으면 건너뜀). Collector 파일 범위 밖 실행은 `uncovered` |
 
 회복 시간 기준: 해제(remove) 시작부터 연속 5건이 성공이고 지연 ≤ baseline p95 × 1.5가 되는 첫 요청까지의 시간. 끝까지 미충족이면 미회복.
 
@@ -84,8 +101,8 @@ stateDiagram-v2
 | --- | --- |
 | 0 | 완료 |
 | 1 | 실행 실패 (정리 경로 수행) |
-| 2 | 시나리오 거부 (형식 오류, 미구현 메커니즘). 실행 산출물 미생성 |
-| 3 | 주입 해제 미확인 |
+| 2 | 시나리오 거부 (형식 오류, 미구현 메커니즘, 실행 산출물 미생성) 또는 사전 조건 적용·반영 확인 실패(단계 진행 없음, 복원 시도) |
+| 3 | 주입 해제 미확인 또는 사전 조건 복원 미확인 |
 | 130 | 신호 중단 (정리 경로 수행) |
 
 ## 실행 산출물
@@ -94,15 +111,18 @@ stateDiagram-v2
 | --- | --- | --- |
 | `experiments/runs/<run_id>/` | `load.jsonl` | 요청 1건당 1줄: `ts`, `window`, `status`, `latency_ms`, `error_code`, `request_id`, `lag_ms` |
 | | `run.json` | 실행 시작·종료 시각, 고정 길이 구간 시각, RPS·시드·대상 URL, 기록 건수 |
-| | `metrics/b<n>-<서비스>.prom`, `metrics/snapshots.jsonl` | 구간 경계(고정 주기)마다 서비스 5개 `/actuator/prometheus` 원문과 수집 결과 |
+| | `metrics/b<n>-<서비스>.prom.gz`, `metrics/snapshots.jsonl` | 구간 경계(고정 주기)마다 서비스 5개 `/actuator/prometheus` 원문(gzip)과 수집 결과. ADR-0014 이전 실행은 `.prom`(평문). 읽기: `aiops_experiments.artifact_files`(두 형식 모두) |
 | | `logs/<서비스>.log` | 실행 구간 컨테이너 로그 (`docker compose logs --since --until --timestamps`) |
-| `evaluation/ground-truth/<run_id>.json` | — | 시나리오 ID, 기대 원인, 주입 메커니즘·파라미터·TTL, 단계↔구간 대응, 사건 시각, 실행기 로그, 입력 종류 집계 |
+| | `traces.jsonl.gz` | 실행 구간 [started_at − 5초, ended_at + 30초]에 시작한 span. Collector 출력(`infra/otel/output/traces.jsonl`, 회전 파일 `traces-*.jsonl`)에서 실행 종료 시 추출, OTLP JSON 줄 형식(ResourceSpans 단위) 유지 (ADR-0014) |
+| `evaluation/ground-truth/<run_id>.json` | — | 시나리오 ID, 기대 원인, 주입 메커니즘·파라미터·TTL, 사전 조건과 원래 값, 단계↔구간 대응, 사건 시각, 실행기 로그, 입력 종류 집계, trace 추출 결과(span 수, Collector 기록 대기) |
 
 - 구간 id `w1`~`wN`: 순서 기반 중립 이름, 단계와 무관한 고정 주기 경계. 단계 시각과 구간별 겹치는 단계 목록은 정답 파일(`events`, `window_phases`) 한정
 - 중단 실행의 정답 파일 `load_payload_counts`(발사 수)와 `load_record_count`(기록 수) 차이: 취소된 진행 중 요청은 미기록
 - `error_code`: chat-api Problem 본문 `code`. 응답 미수신은 `CLIENT_TIMEOUT`(30초), `CLIENT_TRANSPORT_ERROR`
 - 관측 로그 제외 대상: 주입 제어 요청(`/admin/` 경로) 접근 로그 줄. 제외 건수는 정답 파일 `observation` 항목. usage-service는 `/admin/**` 요청을 HTTP 지표·span에서도 제외 (ADR-0012)
 - 무효 입력 종류(빈 내용, 공백, 길이 초과, 없는 에이전트)는 `load.jsonl` 미기록, 정답 파일 `load_payload_counts` 한정
+- trace 추출 대기: Collector 배치·파일 기록 지연 흡수 목적. 종료 시각 ≥ `ended_at`인 span 기록 확인까지 최대 10초 대기 후 추출. 추출은 줄 단위 스트리밍(전역 파일 전체 적재 없음)
+- 실행 구간 겹침(보충 추출 한정): 실행 간 대기 35초 미만 기존 실행은 끝 여유(30초)에 다음 실행 baseline span 포함 가능. 실행 종료 시 추출은 다음 실행 시작 전이라 미해당. 단계별 집계는 정답 단계 시각 기준이라 영향 미해당
 
 ## 부하 생성기
 

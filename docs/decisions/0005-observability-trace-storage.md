@@ -91,3 +91,9 @@ supersedes:
 - 판정: 2단계(Jaeger) 미도입 유지
 - 근거: 1단계(file exporter + `trace_check.py`·`aiops_experiments.analysis.traces`)로 서비스 경유 순서, SQS 발행→소비 연결, 단계별 원인 span 집계 확인 (EXP-0004·0006)
 - 재검토 조건: Phase 1 이후 trace 조회 빈도 증가로 스크립트 조회 비용이 분석 시간의 병목이 되는 경우
+
+## 개정 (2026-11-28): 실행별 trace 보관 구현
+
+- 요구사항 "실행별 trace 파일을 run_id 디렉터리에 저장"의 미구현 확인: Collector 설정 주석의 실행기 복사 주장과 달리 복사 코드 0건, 전역 파일은 회전 상한 약 1 GB(약 170회분) 초과 시 과거 실행 삭제
+- 구현: 실행 종료 시 실행 구간 span만 `experiments/runs/<run_id>/traces.jsonl.gz`로 추출, 기존 실행 보충 도구, Collector 설정 주석 정정 → [ADR-0014](0014-run-artifact-retention.md)
+- 2단계(Jaeger) 판정 유지: 실행별 파일 적재 0.06 s(ADR-0014 도입 결과)
