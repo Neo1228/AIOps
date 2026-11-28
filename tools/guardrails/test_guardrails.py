@@ -347,6 +347,54 @@ class NamingTest(RepoTestCase):
         self.write("target-system/mocks/m/.venv/lib/z.py", "class FooUtils:\n    pass\n")
         self.assertEqual(self.naming(), [])
 
+    def test_names_aligned_with_arch_rules_fail(self) -> None:
+        self.write(
+            "target-system/services/chat-api/src/main/java/aiops/chat/Z.java",
+            "public record MessageItem(String id) {}\nclass ValueObject {}\nclass ErrorCommon {}\n"
+            "class CommonErrors {}\nclass Base64Codec {}\n",
+        )
+        self.write("intelligence/src/p/x.py", "class EventItem:\n    pass\n\nclass CommonParser:\n    pass\n")
+        names = sorted(v.message.split()[3] for v in self.naming())
+        self.assertEqual(
+            names,
+            [
+                "Base64Codec",
+                "CommonErrors",
+                "CommonParser",
+                "ErrorCommon",
+                "EventItem",
+                "MessageItem",
+                "ValueObject",
+            ],
+        )
+
+    def test_names_not_matching_arch_rules_pass(self) -> None:
+        self.write(
+            "target-system/services/chat-api/src/main/java/aiops/chat/W.java",
+            "class Commonwealth {}\nclass ObjectStore {}\nclass ItemCount {}\nclass Basement {}\n",
+        )
+        self.write("intelligence/src/p/y.py", "class Common:\n    pass\n")
+        violations = self.naming()
+        self.assertEqual([v.message.split()[3] for v in violations], ["Common"])
+
+    def test_python_catch_all_packages_fail(self) -> None:
+        for name in ("support", "common", "commons", "util", "utils", "helper", "helpers", "misc"):
+            self.write(f"intelligence/src/incident_intelligence/{name}/__init__.py", "")
+            self.write(f"intelligence/src/incident_intelligence/{name}/database.py", "X = 1\n")
+        paths = sorted(v.path for v in self.naming())
+        self.assertEqual(
+            paths,
+            sorted(f"intelligence/src/incident_intelligence/{name}" for name in g.FORBIDDEN_PYTHON_PACKAGES),
+        )
+        self.assertEqual(len(paths), 8)
+
+    def test_python_role_packages_and_modules_pass(self) -> None:
+        self.write("intelligence/src/incident_intelligence/persistence/database.py", "X = 1\n")
+        self.write("intelligence/src/incident_intelligence/ingestion/supporting.py", "X = 1\n")
+        self.write("tools/support/x.py", "X = 1\n")
+        self.write("target-system/services/a/src/main/java/aiops/a/support/Config.java", "class Config {}\n")
+        self.assertEqual(self.naming(), [])
+
 
 class SpecIntegrityTest(RepoTestCase):
     def test_modified_spec_fails(self) -> None:
