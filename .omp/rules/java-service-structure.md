@@ -16,14 +16,19 @@ globs: ["target-system/**/*.java", "target-system/**/*.gradle.kts"]
 | `<feature>/application` | 유스케이스, 트랜잭션 경계, 호출 순서, 사가(saga) |
 | `<feature>/domain` | 엔티티, 값 객체, 상태 enum, 도메인 예외, 포트 인터페이스. 순수 Java |
 | `<feature>/infrastructure` | JDBC 저장소, HTTP 클라이언트, SQS, SSM 어댑터 |
-| `support` | 오류 응답 매핑, 관측 설정, 장애 주입 설정 |
-| `libs/shared-web` | 기술 요소만(오류 형식, 표준 헤더, 요청 컨텍스트). 도메인 타입 금지 |
+| `config` | 서비스 설정: 빈 구성, 설정 속성, 관측 설정 |
+| `web` | 오류 코드, 오류 응답 매핑(`*ProblemExceptionHandler`) |
+| `observation` | 관측 장식(decorator): GenAI·메시지 span |
+| `fault` | 장애 주입 기능(usage-service) |
+| `libs/shared-web`·`shared-ssm`·`shared-telemetry` | 기술 요소만(오류 형식, 표준 헤더, 요청 컨텍스트, SSM, trace 전파). 도메인 타입 금지 |
+| `libs/shared-kernel` | 범용 값 객체·도메인 예외만(`IdempotencyKey`). 서비스 업무 엔티티·상태 enum 금지 |
 
 - 의존 방향: `api → application → domain ← infrastructure`
 - `domain`의 Spring·JDBC·AWS SDK·Jackson·서블릿 import 금지
 - 컨트롤러의 도메인 엔티티 직접 응답 금지, DTO 변환
 - 다른 기능의 `infrastructure` 참조 금지, 패키지 순환 금지
-- `common`·`util`·`helper`·`misc` 패키지 금지
+- `common`·`util`·`helper`·`misc`·`support` 패키지 금지
+- 4계층 의존 방향 검사는 기능 패키지만 대상. `config`·`web`·`observation`·`fault`는 계층 밖
 
 ## 명사 (§3)
 

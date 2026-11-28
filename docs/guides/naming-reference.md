@@ -310,14 +310,10 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | `IllegalStatusTransitionException`, `ContractEnumAssertions`, `ContractSchemas` | 유지 | 설명적 이름 |
 | `TokenQuota`, `QuotaReservation`, `ModelInvocation`, `ToolExecution`, `AgentRun`, `AgentStep` | 유지 | 계약 용어와 일치 |
 | SQS `model-usage-events`, Compose 서비스명, DB 이름 | 유지 | 인프라 식별자 변경 비용 대비 이득 미해당 |
-| `https://aip.local` 스키마 `$id`, Dockerfile 사용자 `aip`, Compose 프로젝트 이름 `aip` | 유지 | 계약 식별자와 인프라 식별자. 변경 시 볼륨·계약 참조 재작업 필요 |
+| Dockerfile 사용자 `aip`, Compose 프로젝트 이름 `aip` | 유지 | 인프라 식별자. 변경 시 볼륨·이미지 참조 재작업 필요 |
 
 ### 인프라 적용
 
 SSM 경로와 모델 별칭이 바뀌므로 Floci·PostgreSQL 볼륨 재생성 (`docker compose down -v` 후 기동). Flyway V1·V2 파일 편집 금지 (체크섬 유지, V1 CHECK 제약 유효).
 
-### 열린 항목
-
-| 항목 | 상태 |
-| --- | --- |
-| V2 시드 에이전트 정의의 모델 별칭 `aip-chat-small` 잔존 | V2 미편집에 따라 재생성 DB에도 옛 별칭 유입. 별칭 정합은 후속 마이그레이션(V3) 처리 필요. 사용자 확인 대기 |
+- V2 시드 에이전트 정의의 옛 모델 별칭 `aip-chat-small`: agent-orchestrator `V3__rename_model_alias.sql`로 `aiops-chat-small` 정합

@@ -78,5 +78,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스(테스트 대역 `tests/in_memory.py`) |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스(테스트 대역 `tests/in_memory_{ingestion,retrieval,review}.py`, 객체 생성 `tests/factories.py`) |
 | DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터. 테스트마다 임시 스키마, DB 미연결 시 실패 |

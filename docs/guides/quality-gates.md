@@ -17,8 +17,8 @@
 | Python 린트·형식 | `lint-py` | ruff: 프로젝트는 각 `uv.lock`, 프로젝트 밖 파일은 0.17.6 | `pyproject.toml` 프로젝트 전체(자동 탐색) + 프로젝트 밖 `*.py` | 각 `pyproject.toml`의 `[tool.ruff]`, 루트 `ruff.toml` | make check |
 | Dockerfile | `lint-docker` | hadolint v2.15.1(로컬 설치본, 없으면 Docker 이미지) | 저장소 전체 `Dockerfile` | `.hadolint.yaml` | make check |
 | 규칙 검사기 테스트 | `test-guardrails` | Python unittest | `tools/guardrails/` | — | make check |
-| Java 테스트 | `test-java` | Gradle `test`(ArchUnit 포함) | `target-system/` | `target-system/libs/arch-rules` | make check |
-| DB 통합 테스트 | `test-integration` | Gradle `integrationTest`(별도 소스 세트), pytest `-m integration` | `target-system/services/usage-service/src/integrationTest/`, `intelligence/tests/integration/` | Compose PostgreSQL `usage`·`intelligence` DB(localhost:5432). DB 미기동 시 건너뛰기 대신 실패(ADR-0004, ADR-0013). intelligence는 테스트마다 임시 스키마 | DB 저장소·스키마 변경 시 수동. `make check`·CI 제외 |
+| Java 테스트 | `test-java` | Gradle `test`(ArchUnit, 계약 일치 `ContractConformanceTests` 포함) | `target-system/` | `target-system/libs/arch-rules` | make check |
+| DB 통합 테스트 | `test-integration` | Gradle `integrationTest`(별도 소스 세트), pytest `-m integration` | `target-system/services/{usage-service,agent-orchestrator,chat-api}/src/integrationTest/`, `integration` 마커를 선언한 `pyproject.toml` 프로젝트(현재 `intelligence/tests/integration/`) | Compose PostgreSQL 서비스별 DB·`intelligence` DB(localhost:5432). DB 미기동 시 건너뛰기 대신 실패(ADR-0004, ADR-0013). intelligence는 테스트마다 임시 스키마 | DB 저장소·스키마 변경 시 수동. `make check`·CI 제외 |
 | Python 테스트 | `test-py` | pytest(각 `uv.lock`) | `tests/`가 있는 `pyproject.toml` 프로젝트(자동 탐색) | 각 `pyproject.toml` | make check |
 | 편집기 공통 형식 | — | EditorConfig | 저장소 전체 | `.editorconfig` | 편집 시점 |
 
@@ -28,7 +28,7 @@
 | --- | --- | --- |
 | `make pre-commit` | 작성자 확인, 규칙 검사, 스테이징된 `*.md` 문체, 스테이징된 셸 스크립트 | `.githooks/pre-commit`에서 호출. 수 초 이내 |
 | `make check` | `lint` + `test` 전체 | 작업 완료 조건, PR 병합 전 필수 (결과를 PR에 기록) |
-| `make test-integration` | usage-service·intelligence DB 통합 테스트 | 선행 `make up`. 저장소 SQL·마이그레이션·동시 예약·과거 Incident 검색 검증 |
+| `make test-integration` | usage-service·agent-orchestrator·chat-api·intelligence DB 통합 테스트 | 선행 `make up`. 저장소 SQL·마이그레이션·동시 예약·사가 저장·과거 Incident 검색 검증 |
 | `make -k lint` | 모든 정적 검사, 실패해도 계속 | 실패 목록 한 번에 확인 |
 | `make lint-docs FILES="a.md b.md"` | 지정 파일만 | 문서 수정 중 확인. `lint-shell`, `lint-md`도 같은 변수 지원 |
 | `make lint-docs STAGED=1` | 스테이징 파일만 | pre-commit과 같은 범위 |
@@ -44,7 +44,7 @@
 
 | 종류 | 작업 | 게이트 반영 |
 | --- | --- | --- |
-| Python 프로젝트 | `pyproject.toml` + `uv.lock` 생성, dev 의존성에 `ruff`·`pytest`, 테스트는 `tests/` | `lint-py`, `test-py` 자동 탐색. Makefile 수정 불필요 |
+| Python 프로젝트 | `pyproject.toml` + `uv.lock` 생성, dev 의존성에 `ruff`·`pytest`, 테스트는 `tests/`. DB 통합 테스트는 `[tool.pytest.ini_options] markers`에 `integration` 선언 | `lint-py`, `test-py`, `test-integration` 자동 탐색. Makefile 수정 불필요 |
 | Java 서비스 | `target-system/settings.gradle.kts`에 `include` 추가 | Gradle 멀티 프로젝트로 `lint-java`, `test-java` 자동 포함 |
 | Dockerfile, 워크플로, YAML, Markdown, 셸 스크립트 | 파일 추가 | 해당 게이트 자동 포함 |
 | HTTP 계약 | `contracts/http/<service>.openapi.yaml` 추가 | `lint-openapi` 자동 포함 |

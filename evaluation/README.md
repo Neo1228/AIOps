@@ -19,7 +19,7 @@ uv run --project evaluation python -m aiops_evaluation \
 
 | 주체 | 읽기 | 쓰기 |
 | --- | --- | --- |
-| 실험 실행기 (`experiments/runner/`) | 허용 | 허용 |
-| 평가기 (Phase 1부터) | 허용 | 결과만 |
+| 실험 실행기 (`experiments/src/aiops_experiments/runner/`) | 허용 | 허용 |
+| 평가기 (`src/aiops_evaluation/`) | 허용 | 결과만 |
 | Incident Intelligence (`intelligence/`) | **금지** (guardrails 검사) | 금지 |
 | 장애 대상 시스템 (`target-system/`) | 금지 | 금지 |

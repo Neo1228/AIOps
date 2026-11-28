@@ -92,6 +92,7 @@ docs/
   guides/                   설계 규칙, 명명 기준, 품질 게이트, 기술 도입, 실험 가이드
 contracts/                  서비스 HTTP API(OpenAPI)와 이벤트(JSON Schema) 계약
 target-system/              target: Gradle 멀티 프로젝트 (services/, libs/) + external/
+  libs/                     shared-kernel, shared-web, shared-ssm, shared-telemetry, contract-test, arch-rules (design-conventions §2.1)
 infra/                      Docker Compose, Floci(AWS 에뮬레이터) init, DB init
 experiments/                실험 실행기, 부하 생성기, 실행 산출물(runs/, git 제외)
 evaluation/                 [분석 Agent 접근 금지] 시나리오 정의, 주입 조건, 정답 (R4)
@@ -108,7 +109,11 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 | `make lint-docs` | 한국어 문서 문체 검사 |
 | `make fmt` | Java·Python 포맷 적용 |
 | `make up` / `make down` | 로컬 실험 환경 시작·종료 |
-| `make llm-up` / `make llm-down` | 호스트 Ollama 기동·종료 (LLM 호출이 필요한 실험 시에만) |
+| `make llm-up` / `make llm-down` / `make llm-status` | 호스트 Ollama 기동·종료·상태 확인 (LLM 호출이 필요한 실험 시에만) |
+| `make test-integration` | DB 통합 테스트 (선행 `make up`, `make check` 제외) |
+| `make exp-load` / `make exp-run` / `make exp-summary` | 부하 단독 실행 / 실험 1회 / 실행 결과 요약 (`docs/guides/experiments.md`) |
+| `make intel ARGS="…"` | Incident Intelligence 분석 CLI 실행 |
+| `make hooks` | git 훅 경로(`.githooks`) 설정 |
 | `make git-identity` | 저장소 git 신원(Neo1228)과 훅 설정. clone 후 1회 |
 | `make approve-spec` | **사용자 전용.** PROJECT.md 변경 승인 |
 

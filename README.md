@@ -9,8 +9,8 @@
 | 장애 대상 시스템 (target system) | `target-system/` | 분산 AI 채팅·에이전트 플랫폼. 서비스 5개 + 외부 LLM 제공자(llm-provider) |
 | 서비스 계약 | `contracts/` | OpenAPI, 이벤트 JSON Schema |
 | 로컬 인프라 | `infra/` | Docker Compose, PostgreSQL, Floci(AWS 에뮬레이터: SQS, SSM) |
-| 실험 | `experiments/`, `evaluation/` | 부하 생성, 장애 주입 실행기, 정답 데이터(분석 Agent 접근 금지) |
-| 장애 분석 시스템 (Incident Intelligence) | `intelligence/` | 알림 수집, 근본 원인 분석 (Phase 1부터) |
+| 실험 | `experiments/`, `evaluation/` | 부하 생성, 장애 주입 실행기, 실행 결과 요약 / 시나리오 정의, 정답 데이터, 평가기(분석 Agent 접근 금지) |
+| 장애 분석 시스템 (Incident Intelligence) | `intelligence/` | Phase 1: 실행 로그 수집, 오류 Event 지문(A1·A2) 기반 반복 판정, 과거 Incident 검색, 담당자 검토. 근본 원인 분석은 후속 Phase |
 
 ```mermaid
 flowchart LR
