@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/change-ranking-export.v1.schema.json",
+  "title": "ChangeRankingExport v1",
+  "description": "변경 후보 순위 내보내기 JSONL 1줄 = Incident 1건의 후보 변경 순위. 생산: intelligence(`rank-changes` 명령), 소비: evaluation(`--change-rankings`). 한 파일 = 순위 방식(method) 1종. 후보 = 변경 시각이 [Incident 시작 − window_seconds, Incident 시작] 안의 변경 기록(contracts/events/configuration-change.v1.schema.json). 필드 순서 = properties 순서",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "run_id",
+    "incident_id",
+    "method",
+    "incident_started_at",
+    "window_seconds",
+    "root_cause_candidate",
+    "trace_path_services",
+    "candidates",
+    "processing_ms"
+  ],
+  "properties": {
+    "run_id": {
+      "description": "Incident 소속 실험 실행 ID",
+      "type": "string",
+      "minLength": 1
+    },
+    "incident_id": {
+      "description": "Incident 식별자 (판정 내보내기 `incident_id`와 같은 값, a7 방식 Incident)",
+      "type": "string",
+      "format": "uuid"
+    },
+    "method": {
+      "description": "순위 방식. b0 = 시간 근접(변경 시각이 Incident 시작에 가까운 순), b1 = 근거 일치 등급(원인 후보 서비스 > trace 경로 서비스 > 없음), 지표 관련 단어 수, 시간 근접 순",
+      "enum": ["b0", "b1"]
+    },
+    "incident_started_at": {
+      "description": "Incident 시작 시각 = Incident 소속 첫 오류 Event 관측 시각 (ISO-8601 UTC)",
+      "type": "string",
+      "format": "date-time"
+    },
+    "window_seconds": {
+      "description": "후보 구간 길이(초)",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "root_cause_candidate": {
+      "description": "Incident 원인 후보(a7 판정 근거, 판정 내보내기 `root_cause_candidate`와 같은 형식). 없으면 null",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["service", "operation", "error_type"],
+      "properties": {
+        "service": {"type": "string", "minLength": 1},
+        "operation": {"type": "string", "minLength": 1},
+        "error_type": {"type": "string", "minLength": 1}
+      }
+    },
+    "trace_path_services": {
+      "description": "Incident 소속 Event 근거의 엣지 → 원인 후보 span 경로 서비스 합집합 (이름 오름차순)",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "candidates": {
+      "description": "후보 변경 순위 (rank 오름차순, 1부터). 후보 없으면 빈 배열",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rank",
+          "kind",
+          "target_service",
+          "key",
+          "version",
+          "previous_value",
+          "new_value",
+          "changed_at",
+          "lead_seconds",
+          "match",
+          "matched_terms"
+        ],
+        "properties": {
+          "rank": {"type": "integer", "minimum": 1},
+          "kind": {"description": "변경 종류 (변경 기록 계약 `kind`)", "type": "string"},
+          "target_service": {"type": "string"},
+          "key": {"type": "string"},
+          "version": {"type": ["integer", "null"], "minimum": 1},
+          "previous_value": {"type": ["string", "null"]},
+          "new_value": {"type": "string"},
+          "changed_at": {"type": "string", "format": "date-time"},
+          "lead_seconds": {
+            "description": "Incident 시작 − 변경 시각(초, 0 이상)",
+            "type": "number",
+            "minimum": 0
+          },
+          "match": {
+            "description": "근거 일치 등급: ROOT_CAUSE_SERVICE = 변경 대상 = 원인 후보 서비스, TRACE_PATH_SERVICE = 변경 대상이 trace 경로 서비스, NONE = 불일치. b0는 순위에 미사용(기록만)",
+            "enum": ["ROOT_CAUSE_SERVICE", "TRACE_PATH_SERVICE", "NONE"]
+          },
+          "matched_terms": {
+            "description": "변경 항목 단어 ∩ 변경 대상 서비스의 지표 근거 단어(신호 종류·지표 이름). b1은 같은 일치 등급 안에서 단어 수 내림차순 정렬, b0는 기록만",
+            "type": "array",
+            "items": {"type": "string"}
+          }
+        }
+      }
+    },
+    "processing_ms": {
+      "description": "Incident 1건 순위 산정 처리 시간(밀리초, 후보 조회 포함)",
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "examples": [
+    {
+      "run_id": "r-20261129-1a2b",
+      "incident_id": "6f1d2c3b-8a9e-4b7c-9d0e-1a2b3c4d5e6f",
+      "method": "b1",
+      "incident_started_at": "2026-11-29T03:01:04.218000+00:00",
+      "window_seconds": 300,
+      "root_cause_candidate": {"service": "usage-service", "operation": "POST /v1/quota-reservations", "error_type": "timeout"},
+      "trace_path_services": ["agent-orchestrator", "chat-api", "usage-service"],
+      "candidates": [
+        {
+          "rank": 1,
+          "kind": "ssm-parameter",
+          "target_service": "usage-service",
+          "key": "/aiops/target/usage-service/db-max-pool-size",
+          "version": 26,
+          "previous_value": "10",
+          "new_value": "2",
+          "changed_at": "2026-11-29T03:01:00.512000+00:00",
+          "lead_seconds": 3.706,
+          "match": "ROOT_CAUSE_SERVICE",
+          "matched_terms": ["pool"]
+        },
+        {
+          "rank": 2,
+          "kind": "ssm-parameter",
+          "target_service": "llm-gateway",
+          "key": "/aiops/target/llm-gateway/llm-provider-read-timeout",
+          "version": 2,
+          "previous_value": "10s",
+          "new_value": "11s",
+          "changed_at": "2026-11-29T03:01:01.020000+00:00",
+          "lead_seconds": 3.198,
+          "match": "NONE",
+          "matched_terms": []
+        }
+      ],
+      "processing_ms": 0.412
+    }
+  ]
+}

@@ -14,6 +14,8 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 | `http/tool-runtime.openapi.yaml` | OpenAPI 3.1 | tool-runtime | 툴 목록, 툴 실행 |
 | `events/model-usage-recorded.v1.schema.json` | JSON Schema 2020-12 | llm-gateway | `ModelUsageRecorded` v1 |
 | `events/judgment-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 판정 내보내기 JSONL 1줄(오류 Event 1건). a7 줄은 선택 필드 `root_cause_candidate`·`evidence_ref` 추가(필드 추가 = 같은 버전). 소비: evaluation. 생산자·소비자 각각 필드·형식 시험 (`intelligence/tests/test_judgment_export_contract.py`, `evaluation/tests/test_judgment_contract.py`) |
+| `events/configuration-change.v1.schema.json` | JSON Schema 2020-12 | 실험 실행기, intelligence | 설정 변경 기록 1줄(변경 시각·대상 서비스·종류·항목·이전/이후 값·버전·행위자). 생산: 실행별 `changes.jsonl`(실행기의 모든 SSM 변경), intelligence SSM 이력 정규화. 소비: intelligence `collect-changes`. 원인 여부 미기록. 시험: `experiments/tests/test_configuration_changes.py`, `intelligence/tests/test_change_tracking.py` |
+| `events/change-ranking-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 변경 후보 순위 내보내기 JSONL 1줄(Incident 1건의 후보 변경 순위). 소비: evaluation `--change-rankings`. 생산자·소비자 시험 (`intelligence/tests/test_change_tracking.py`, `evaluation/tests/test_change_rankings.py`) |
 | `fixtures/iso8601-timestamps.json` | 시험 벡터 | 공통 | ISO-8601 시각 해석 규칙(`Z`, 나노초 절삭, 시간대 없는 값 = UTC). intelligence·evaluation·experiments 각 파서가 같은 벡터를 시험 |
 
 - 계약 범위 밖: 외부 LLM 제공자 API(`target-system/external/llm-provider`). 외부 형식(OpenAI Chat Completions 호환 형태) 그대로 사용, llm-gateway가 내부 계약으로 변환

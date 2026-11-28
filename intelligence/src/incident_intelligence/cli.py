@@ -6,6 +6,8 @@ python -m incident_intelligence classify --method <a1|a2|a2-location|a4|a7> [--r
 python -m incident_intelligence export --method <method> --out <path.jsonl>
 python -m incident_intelligence review list --method <method> [--decision NEW|REPEAT] [--pending]
 python -m incident_intelligence review decide <judgment_id> [--outcome confirmed|rejected --reason TEXT]
+python -m incident_intelligence collect-changes [--runs-dir experiments/runs --run-id <run_id>] [--ssm-endpoint-url URL]
+python -m incident_intelligence rank-changes --method <b0|b1> [--window-seconds 300] --out <path.jsonl>
 """
 
 import argparse
@@ -20,6 +22,19 @@ from uuid import UUID
 
 import psycopg
 
+from incident_intelligence.change_tracking.adapters.postgres_change_repository import PostgresChangeRepository
+from incident_intelligence.change_tracking.adapters.run_change_log import RunChangeLogReader
+from incident_intelligence.change_tracking.adapters.ssm_parameter_history import (
+    DEFAULT_PATH,
+    SsmParameterHistoryReader,
+)
+from incident_intelligence.change_tracking.application.collect_changes import CollectChanges
+from incident_intelligence.change_tracking.application.rank_changes import (
+    DEFAULT_WINDOW_SECONDS,
+    RankChanges,
+    export_record,
+)
+from incident_intelligence.change_tracking.domain.ranking import ChangeRankingMethod
 from incident_intelligence.correlation.adapters.postgres_incident_repository import PostgresIncidentRepository
 from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
 from incident_intelligence.correlation.application.classify_events import (
@@ -90,6 +105,27 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--method", choices=METHODS, required=True)
     export.add_argument("--out", type=Path, required=True)
 
+    changes = commands.add_parser(
+        "collect-changes",
+        help="변경 기록 수집: 실행별 changes.jsonl, SSM 파라미터 이력 (같은 변경 1건 저장, 멱등)",
+    )
+    changes.add_argument("--runs-dir", type=Path)
+    changes.add_argument("--run-id", dest="run_ids", action="extend", nargs="+", default=[])
+    changes.add_argument(
+        "--ssm-endpoint-url", help="SSM 이력 수집 주소 (예: http://127.0.0.1:4566, 로컬 Floci)"
+    )
+    changes.add_argument("--ssm-path", default=DEFAULT_PATH, help=f"SSM 이력 수집 경로 (기본 {DEFAULT_PATH})")
+
+    rank = commands.add_parser("rank-changes", help="a7 Incident별 후보 변경 순위 JSONL 내보내기")
+    rank.add_argument("--method", choices=[m.value for m in ChangeRankingMethod], required=True)
+    rank.add_argument(
+        "--window-seconds",
+        type=float,
+        default=DEFAULT_WINDOW_SECONDS,
+        help=f"후보 구간 [Incident 시작 − W, Incident 시작] 길이 (기본 {DEFAULT_WINDOW_SECONDS:g})",
+    )
+    rank.add_argument("--out", type=Path, required=True)
+
     review = commands.add_parser("review", help="담당자 검토")
     review_commands = review.add_subparsers(dest="review_command", required=True)
     listing = review_commands.add_parser("list", help="NEW·REPEAT 판정 목록과 검토 결과")
@@ -121,6 +157,9 @@ def main(argv: list[str] | None = None, stdin: TextIO | None = None, stdout: Tex
     except psycopg.OperationalError as error:
         print(f"error: PostgreSQL 연결 실패 ({error})", file=sys.stderr)
         return 3
+    except ConnectionError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 3
 
 
 def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: TextIO, out: TextIO) -> int:
@@ -137,7 +176,62 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _export(args, connection, out)
         case "review":
             return _review(args, connection, stdin, out)
+        case "collect-changes":
+            return _collect_changes(args, connection, out)
+        case "rank-changes":
+            return _rank_changes(args, connection, out)
     raise AssertionError(args.command)
+
+
+def _collect_changes(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    if args.run_ids and args.runs_dir is None:
+        raise ValueError("--run-id에는 --runs-dir 필요")
+    if not args.run_ids and not args.ssm_endpoint_url:
+        raise ValueError("--run-id 또는 --ssm-endpoint-url 중 하나 이상 필요")
+    use_case = CollectChanges(PostgresChangeRepository(connection), connection.transaction)
+    if args.run_ids:
+        reader = RunChangeLogReader(args.runs_dir)
+        for run_id in args.run_ids:
+            changes = reader.read_changes(run_id)
+            if changes is None:
+                print(f"{run_id}: changes=absent", file=out)
+                continue
+            report = use_case.execute(changes)
+            print(
+                f"{run_id}: changes={report.read} inserted={report.inserted} duplicates={report.duplicates}",
+                file=out,
+            )
+    if args.ssm_endpoint_url:
+        report = use_case.execute(
+            SsmParameterHistoryReader(args.ssm_endpoint_url, args.ssm_path).read_changes()
+        )
+        print(
+            f"ssm-history {args.ssm_path}: versions={report.read} inserted={report.inserted} "
+            f"duplicates={report.duplicates}",
+            file=out,
+        )
+    return 0
+
+
+def _rank_changes(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    method = ChangeRankingMethod(args.method)
+    use_case = RankChanges(
+        PostgresJudgmentRepository(connection),
+        PostgresEvidenceRepository(connection),
+        PostgresChangeRepository(connection),
+    )
+    rankings = use_case.execute(method, args.window_seconds)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    with args.out.open("w", encoding="utf-8") as handle:
+        for ranking in rankings:
+            handle.write(json.dumps(export_record(ranking), ensure_ascii=False) + "\n")
+    with_candidates = sum(1 for ranking in rankings if ranking.candidates)
+    print(
+        f"{method}: incidents={len(rankings)} with_candidates={with_candidates} "
+        f"window_seconds={args.window_seconds:g} → {args.out}",
+        file=out,
+    )
+    return 0
 
 
 def _ingest(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
