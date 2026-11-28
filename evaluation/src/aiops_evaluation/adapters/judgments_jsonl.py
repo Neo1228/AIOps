@@ -1,4 +1,7 @@
-"""분석 결과 내보내기 JSONL 읽기 (Phase 1 공유 계약: contracts/events/judgment-export.v1.schema.json)."""
+"""분석 결과 내보내기 JSONL 읽기 (공유 계약: contracts/events/judgment-export.v1.schema.json).
+
+선택 필드(`OPTIONAL_FIELDS`, a7 근거)는 채점 미사용이라 읽지 않음. 필수 필드만 있는 Phase 1 줄과 호환.
+"""
 
 from __future__ import annotations
 
@@ -26,6 +29,7 @@ REQUIRED_FIELDS = (
     "processing_ms",
     "llm_tokens",
 )
+OPTIONAL_FIELDS = ("root_cause_candidate", "evidence_ref")
 
 
 def parse_judgment(record: dict[str, Any]) -> Judgment:

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://aiops.local/contracts/events/judgment-export.v1.schema.json",
   "title": "JudgmentExport v1",
-  "description": "판정 내보내기 JSONL 1줄 = 오류 Event 1건의 판정 (Phase 1 공유 계약). 생산: intelligence(`export` 명령), 소비: evaluation(`--judgments`). 분석 시스템과 평가기의 유일한 연결점 (AGENTS.md R4, docs/guides/evaluation.md §1). 한 파일 = 방식(method) 1종. 필드 순서 = properties 순서",
+  "description": "판정 내보내기 JSONL 1줄 = 오류 Event 1건의 판정 (Phase 1부터 공유 계약). 생산: intelligence(`export` 명령), 소비: evaluation(`--judgments`). 분석 시스템과 평가기의 유일한 연결점 (AGENTS.md R4, docs/guides/evaluation.md §1). 한 파일 = 방식(method) 1종. 필드 순서 = properties 순서. 선택 필드(`root_cause_candidate`, `evidence_ref`)는 근거 사용 방식(a7) 줄에만 기록, 소비자는 채점에 미사용",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -55,20 +55,20 @@
     },
     "method": {
       "description": "지문 방식 (docs/guides/evaluation.md, intelligence/README.md)",
-      "enum": ["a1", "a2", "a2-location"]
+      "enum": ["a1", "a2", "a2-location", "a7"]
     },
     "fingerprint": {
       "description": "정규화 지문",
       "type": "string"
     },
     "incident_id": {
-      "description": "소속 Incident. IGNORED이면 null",
+      "description": "소속 Incident. IGNORED·DEFERRED이면 null",
       "type": ["string", "null"],
       "format": "uuid"
     },
     "decision": {
-      "description": "판정. 소비자는 모르는 값을 판단 보류로 집계 (Coverage 분모)",
-      "enum": ["NEW", "REPEAT", "ATTACHED", "IGNORED"]
+      "description": "판정. DEFERRED = 원인 후보 근거 부족으로 판단 보류(Incident 미생성, a7). 소비자는 NEW·REPEAT·ATTACHED·IGNORED 밖의 값을 판단 보류로 집계 (Coverage 분모)",
+      "enum": ["NEW", "REPEAT", "ATTACHED", "IGNORED", "DEFERRED"]
     },
     "repeat_of": {
       "description": "REPEAT 연결 대상 과거 Incident. 그 밖 판정은 null",
@@ -84,6 +84,45 @@
       "description": "판정에 쓴 LLM 토큰 수 (Phase 1 = 0)",
       "type": "integer",
       "minimum": 0
+    },
+    "root_cause_candidate": {
+      "description": "선택 필드. 원인 후보(서비스·정규화 연산·오류 유형): trace 근거 우선, 없으면 지표 근거. 근거 없으면 null",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["service", "operation", "error_type"],
+      "properties": {
+        "service": {
+          "description": "원인 후보 서비스 (span의 service.name 또는 호출 대상 이름)",
+          "type": "string",
+          "minLength": 1
+        },
+        "operation": {
+          "description": "정규화 연산 (`<method> <http.route>`, `rpc.service/rpc.method`, `db.query.summary`, `gen_ai.operation.name`, 지표 연산 라벨)",
+          "type": "string",
+          "minLength": 1
+        },
+        "error_type": {
+          "description": "오류 유형 (`timeout`, `http_<code>`, 예외 클래스 단순 이름, `saturation`, `latency`)",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidence_ref": {
+      "description": "선택 필드. 판정 근거 위치. TRACE = 실행별 traces.jsonl.gz의 trace_id와 엣지 → 원인 후보 span id 경로, METRIC = 지표 신호(`<스냅샷 파일> <시계열> <값>`), NONE = 근거 없음",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "trace_id", "span_ids", "metric_signals", "reason"],
+      "properties": {
+        "kind": {"enum": ["TRACE", "METRIC", "NONE"]},
+        "trace_id": {"type": ["string", "null"]},
+        "span_ids": {"type": "array", "items": {"type": "string"}},
+        "metric_signals": {"type": "array", "items": {"type": "string"}},
+        "reason": {
+          "description": "trace·지표 근거 부재 사유 (예: `trace_not_found; no_metric_signal`). TRACE이면 null",
+          "type": ["string", "null"]
+        }
+      }
     }
   },
   "allOf": [
@@ -94,6 +133,10 @@
     {
       "if": {"properties": {"decision": {"enum": ["NEW", "REPEAT", "ATTACHED"]}}},
       "then": {"properties": {"incident_id": {"type": "string"}}}
+    },
+    {
+      "if": {"properties": {"decision": {"const": "DEFERRED"}}},
+      "then": {"properties": {"incident_id": {"type": "null"}, "root_cause_candidate": {"type": "null"}}}
     }
   ],
   "examples": [
@@ -112,6 +155,54 @@
       "repeat_of": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
       "processing_ms": 0.061,
       "llm_tokens": 0
+    },
+    {
+      "event_id": "5c2e9b7a-1d4f-4e3a-8b6c-0f9e8d7c6b5a",
+      "run_id": "r-20261127-ee5a",
+      "source": "load.jsonl:57",
+      "observed_at": "2026-11-27T05:12:40.105000+00:00",
+      "service": "load-generator",
+      "error_code": "UPSTREAM_TIMEOUT",
+      "category": "SYSTEM_FAILURE",
+      "method": "a7",
+      "fingerprint": "UPSTREAM_TIMEOUT | http_response status=<num> | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "6f1d2c3b-8a9e-4b7c-9d0e-1a2b3c4d5e6f",
+      "decision": "ATTACHED",
+      "repeat_of": null,
+      "processing_ms": 0.412,
+      "llm_tokens": 0,
+      "root_cause_candidate": {"service": "llm-provider", "operation": "POST /v1/chat/completions", "error_type": "timeout"},
+      "evidence_ref": {
+        "kind": "TRACE",
+        "trace_id": "0971d5eace0748ccf10549bde9f74173",
+        "span_ids": ["9a1b2c3d4e5f6071", "8b2c3d4e5f607182"],
+        "metric_signals": [],
+        "reason": null
+      }
+    },
+    {
+      "event_id": "7d3f0c8b-2e5a-4f4b-9c7d-1a0f9e8d7c6b",
+      "run_id": "r-20261127-ee5a",
+      "source": "logs/chat-api.log:415",
+      "observed_at": "2026-11-27T05:12:43.002000+00:00",
+      "service": "chat-api",
+      "error_code": "UPSTREAM_TIMEOUT",
+      "category": "SYSTEM_FAILURE",
+      "method": "a7",
+      "fingerprint": "UPSTREAM_TIMEOUT | assistant_message_outcome_unknown duration_ms=<num> | root_cause=none",
+      "incident_id": null,
+      "decision": "DEFERRED",
+      "repeat_of": null,
+      "processing_ms": 0.087,
+      "llm_tokens": 0,
+      "root_cause_candidate": null,
+      "evidence_ref": {
+        "kind": "NONE",
+        "trace_id": null,
+        "span_ids": [],
+        "metric_signals": [],
+        "reason": "trace_file_absent; no_metric_signal"
+      }
     }
   ]
 }

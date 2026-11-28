@@ -8,7 +8,7 @@ from enum import StrEnum
 
 
 class Decision(StrEnum):
-    """계약의 판정 값. 그 밖의 값은 판단 보류로 집계 (Coverage)."""
+    """결정 판정 값. 그 밖의 값(계약의 DEFERRED 포함)은 판단 보류로 집계 (Coverage)."""
 
     NEW = "NEW"
     REPEAT = "REPEAT"

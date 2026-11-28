@@ -1,7 +1,7 @@
 """판정 내보내기 계약(contracts/events/judgment-export.v1.schema.json) 소비자 측 검사.
 
 jsonschema 의존 없이 계약 파일이 쓰는 키워드만 검사 (type, enum, const, required, properties,
-additionalProperties, minimum, minLength, format date-time·uuid, allOf, if/then).
+additionalProperties, items, minimum, minLength, format date-time·uuid, allOf, if/then).
 """
 
 from __future__ import annotations
@@ -14,7 +14,9 @@ from uuid import UUID
 
 import pytest
 
-from aiops_evaluation.adapters.judgments_jsonl import REQUIRED_FIELDS, parse_judgment
+from aiops_evaluation.adapters.judgments_jsonl import OPTIONAL_FIELDS, REQUIRED_FIELDS, parse_judgment
+from aiops_evaluation.domain.metrics import LabelledEvent, coverage
+from aiops_evaluation.domain.split import Split
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "contracts/events/judgment-export.v1.schema.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
@@ -65,6 +67,9 @@ def schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[s
         errors.append(f"{path}: {value!r} < minimum")
     if "minLength" in schema and isinstance(value, str) and len(value) < schema["minLength"]:
         errors.append(f"{path}: shorter than minLength")
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            errors += schema_errors(item, schema["items"], f"{path}[{index}]")
     if isinstance(value, dict):
         errors += [f"{path}: missing {name}" for name in schema.get("required", []) if name not in value]
         properties = schema.get("properties", {})
@@ -93,7 +98,31 @@ def test_contract_example_line_is_valid_and_parses() -> None:
 
 
 def test_reader_required_fields_match_contract_in_order() -> None:
-    assert list(REQUIRED_FIELDS) == SCHEMA["required"] == list(SCHEMA["properties"])
+    assert list(REQUIRED_FIELDS) == SCHEMA["required"]
+    assert [*REQUIRED_FIELDS, *OPTIONAL_FIELDS] == list(SCHEMA["properties"])
+
+
+@pytest.mark.parametrize("example", SCHEMA["examples"])
+def test_contract_examples_are_valid_and_parse(example: dict[str, Any]) -> None:
+    assert schema_errors(example, SCHEMA) == []
+
+    judgment = parse_judgment(json.loads(json.dumps(example)))
+
+    assert (judgment.method, judgment.decision) == (example["method"], example["decision"])
+
+
+def test_deferred_contract_line_counts_as_deferred_in_coverage() -> None:
+    events = [
+        LabelledEvent(
+            parse_judgment(example), "NOISE", Split.TRAIN, datetime.fromisoformat(example["observed_at"])
+        )
+        for example in SCHEMA["examples"]
+    ]
+
+    score = coverage(events)
+
+    assert (score.decided, score.total) == (2, 3)
+    assert score.deferred_decisions == {"DEFERRED": 1}
 
 
 @pytest.mark.parametrize(
@@ -103,6 +132,8 @@ def test_reader_required_fields_match_contract_in_order() -> None:
         ({"decision": "REPEAT", "repeat_of": None}, "repeat_of"),
         ({"observed_at": "2026-11-27T05:12:41"}, "observed_at"),
         ({"extra": 1}, "unexpected extra"),
+        ({"method": "a7", "root_cause_candidate": {"service": "s"}}, "missing operation"),
+        ({"decision": "DEFERRED", "repeat_of": None}, "incident_id"),
     ],
 )
 def test_contract_check_rejects_invalid_lines(change: dict[str, Any], expected: str) -> None:
