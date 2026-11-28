@@ -32,7 +32,7 @@ class DbMaxPoolSizeRefresherTests {
     private final InMemorySsmClient ssm = new InMemorySsmClient();
     private final HikariConfig hikari = fixedSizePool(10);
     private final DbMaxPoolSizeRefresher refresher =
-            new DbMaxPoolSizeRefresher(new SsmParameterStore(ssm), PARAMETER, new DbConnectionPool(hikari));
+            new DbMaxPoolSizeRefresher(new SsmParameterStore(ssm), PARAMETER, new DbConnectionPool(hikari, () -> {}));
     private final Logger logger = (Logger) LoggerFactory.getLogger(DbMaxPoolSizeRefresher.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
 

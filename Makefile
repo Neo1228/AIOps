@@ -186,7 +186,10 @@ test-integration: ## DB 통합 테스트(Gradle integrationTest + integration �
 
 ##@ 로컬 환경
 
-up: ## 로컬 실험 환경 시작(infra/compose.yaml)
+up: ## 로컬 실험 환경 시작(infra/compose.yaml). 주 작업 사본 한정(연결 worktree는 ALLOW_WORKTREE_UP=1)
+	@# bind mount(infra/otel/output 등)가 실행한 사본 경로에 고정 → worktree 삭제 시 Collector trace 유실 (r-20261128-ef77 외 3회)
+	@if [ "$$(git rev-parse --git-common-dir)" != "$$(git rev-parse --git-dir)" ] && [ -z "$(ALLOW_WORKTREE_UP)" ]; then \
+	  echo "실패: 연결 worktree에서 make up 금지 — bind mount가 이 사본 경로에 고정, 사본 삭제 시 trace 유실. 주 작업 사본에서 실행 또는 ALLOW_WORKTREE_UP=1" >&2; exit 2; fi
 	$(COMPOSE) up -d --build --wait
 
 down: ## 로컬 실험 환경 종료(볼륨 유지)

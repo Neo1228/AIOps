@@ -8,10 +8,12 @@ import aiops.target.usage.fault.DbConnectionHold;
 import aiops.target.usage.fault.FaultInjectionConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
+import java.sql.SQLTransientConnectionException;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,6 +56,9 @@ class DbMaxPoolSizeRefreshIntegrationTests {
 
     @Autowired
     MeterRegistry meterRegistry;
+
+    @Autowired
+    DataSource dataSource;
 
     private SsmClient ssm;
     private String parameterName;
@@ -111,7 +116,12 @@ class DbMaxPoolSizeRefreshIntegrationTests {
         assertThatThrownBy(() -> hold.holdConnections(3, Duration.ofSeconds(30)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("connections must be within 1..2");
+        // 축소 실효: 상한 초과 유휴 커넥션 축출 → 열린 커넥션 수 ≤ 새 상한, 전부 점유 시 추가 대여 timeout
+        assertThat(eventually(() -> totalConnectionsGauge() <= 2, Duration.ofSeconds(5)))
+                .isTrue();
         assertThat(hold.holdConnections(2, Duration.ofSeconds(30)).count()).isEqualTo(2);
+        assertThatThrownBy(() -> dataSource.getConnection().close())
+                .isInstanceOf(SQLTransientConnectionException.class);
     }
 
     private void putParameter(String value) {
@@ -122,6 +132,14 @@ class DbMaxPoolSizeRefreshIntegrationTests {
     private double maxConnectionsGauge() {
         return meterRegistry
                 .get("hikaricp.connections.max")
+                .tag("pool", "usage-db")
+                .gauge()
+                .value();
+    }
+
+    private double totalConnectionsGauge() {
+        return meterRegistry
+                .get("hikaricp.connections")
                 .tag("pool", "usage-db")
                 .gauge()
                 .value();
