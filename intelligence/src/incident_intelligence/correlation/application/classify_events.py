@@ -5,7 +5,7 @@
 | 조건 | 판정 | Incident |
 | --- | --- | --- |
 | 정책 거절(category POLICY_REJECTION) | IGNORED | 미생성 |
-| 근거 사용 방식(a7)에서 원인 후보 없음 (Event 근거 NONE·미수집) | DEFERRED (판단 보류) | 미생성 |
+| 근거 사용 방식(a7)에서 원인 후보 없음 (Event 근거 NONE·미수집, Incident 단위 근거 충돌) | DEFERRED (판단 보류) | 미생성 |
 | 같은 run의 진행 중 Incident와 같은 지문 | ATTACHED | 기존 Incident |
 | 종료된 과거 Incident와 같은 지문 | REPEAT | 새 Incident + repeat_of |
 | 그 밖 | NEW | 새 Incident |
@@ -15,7 +15,8 @@ a4: 실행 안 묶기는 a2 지문과 같고, Incident 생성 판정(NEW·REPEAT
 Incident 시간 범위 = 실행 안 첫~마지막 Event). Incident 문서(`incident_document`)로 종료된 과거 Incident 전문 검색,
 1순위 점수 ≥ `text_min_score`이면 REPEAT(연결 대상 = 1순위), 아니면 NEW. 처리 시간: Incident 생성 판정에 문서 구성·검색 시간.
 a7: 판정 전 `collect-evidence`로 Event 근거 수집 필수(미수집 run이 있으면 EvidenceNotCollectedError).
-처리 시간 = 판정 시간 + Event 근거 수집 시간(evidence processing_ms).
+지문의 원인 후보 = 실행 전체 근거로 정한 Incident 단위 후보(`incident_root_cause`, 규칙 판 `ROOT_CAUSE_RULE`, 2차 증상 배제).
+처리 시간 = 판정 시간 + Event 근거 수집 시간(evidence processing_ms) + 실행 단위 후보 선택 시간 균등 분배.
 """
 
 import time
@@ -34,6 +35,12 @@ from incident_intelligence.correlation.application.ports import (
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod, fingerprint
 from incident_intelligence.correlation.domain.incident import Incident, IncidentStatus
 from incident_intelligence.correlation.domain.incident_document import incident_document
+from incident_intelligence.correlation.domain.incident_root_cause import (
+    ROOT_CAUSE_RULE,
+    CandidateSelection,
+    IncidentRootCause,
+    incident_root_cause,
+)
 from incident_intelligence.correlation.domain.judgment import (
     Decision,
     EvidenceRef,
@@ -41,7 +48,7 @@ from incident_intelligence.correlation.domain.judgment import (
     JudgmentEvidence,
 )
 from incident_intelligence.evidence.application.ports import EvidenceRepository
-from incident_intelligence.evidence.domain.evidence import EventEvidence
+from incident_intelligence.evidence.domain.evidence import EventEvidence, RootCauseCandidate
 from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import ErrorCategory, Event, ObservationRun
 
@@ -130,11 +137,22 @@ class ClassifyEvents:
     ) -> None:
         open_incidents: dict[str, Incident] = {}
         last_observed: datetime | None = None
+        events = self._events.list_events(run.run_id)
         evidences = self._evidence.list_run(run.run_id) if method.uses_evidence and self._evidence else {}
-        for event in self._events.list_events(run.run_id):
+        root: IncidentRootCause | None = None
+        shared_ms = 0.0
+        if method.uses_evidence:
+            selecting = self._timer()
+            root = incident_root_cause(
+                (event.observed_at, evidences[event.event_id])
+                for event in events
+                if event.category is not ErrorCategory.POLICY_REJECTION and event.event_id in evidences
+            )
+            shared_ms = (self._timer() - selecting) * 1000.0 / len(events) if events else 0.0
+        for event in events:
             started = self._timer()
             evidence = evidences.get(event.event_id) if method.uses_evidence else None
-            judgment = self._judge(method, event, open_incidents, started, evidence)
+            judgment = self._judge(method, event, open_incidents, started, evidence, root, shared_ms)
             self._judgments.add(judgment)
             report.decisions[judgment.decision] += 1
             last_observed = event.observed_at
@@ -258,13 +276,19 @@ class ClassifyEvents:
         open_incidents: dict[str, Incident],
         started: float,
         evidence: EventEvidence | None = None,
+        root: IncidentRootCause | None = None,
+        shared_ms: float = 0.0,
     ) -> Judgment:
         summary: JudgmentEvidence | None = None
         evidence_ms = 0.0
         if method.uses_evidence:
-            candidate = evidence.candidate if evidence is not None else None
-            summary = JudgmentEvidence(candidate, EvidenceRef.of(evidence))
-            evidence_ms = evidence.processing_ms if evidence is not None else 0.0
+            own = evidence.candidate if evidence is not None else None
+            candidate: RootCauseCandidate | None = own
+            selection: CandidateSelection | None = None
+            if root is not None and event.category is not ErrorCategory.POLICY_REJECTION:
+                candidate, selection = root.resolve(evidence)
+            summary = JudgmentEvidence(candidate, EvidenceRef.of(evidence), own, selection, ROOT_CAUSE_RULE)
+            evidence_ms = (evidence.processing_ms if evidence is not None else 0.0) + shared_ms
         value = fingerprint(event, method, summary.candidate if summary else None)
         incident_id: UUID | None = None
         repeat_of: UUID | None = None

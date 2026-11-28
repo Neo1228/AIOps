@@ -86,7 +86,7 @@
       "minimum": 0
     },
     "root_cause_candidate": {
-      "description": "선택 필드. 원인 후보(서비스·정규화 연산·오류 유형): trace 근거 우선, 없으면 지표 근거. 근거 없으면 null",
+      "description": "선택 필드. 지문에 쓴 원인 후보(서비스·정규화 연산·오류 유형): Event 근거 후보(trace 우선, 없으면 지표)를 실행 안 전체 근거로 다시 고른 Incident 단위 후보(2차 증상이면 주 원인 후보, `evidence_ref`는 Event 근거 위치 유지). 근거 없음·근거 충돌이면 null",
       "type": ["object", "null"],
       "additionalProperties": false,
       "required": ["service", "operation", "error_type"],

@@ -81,7 +81,9 @@ def _runs_with_traces(tmp_path):
     return runs
 
 
-def test_cli_classifies_a7_with_collected_evidence_and_exports_evidence_fields(scoped_url, tmp_path, capsys):
+def test_cli_classifies_a7_with_collected_evidence_and_exports_evidence_fields(
+    scoped_url, schema, tmp_path, capsys
+):
     runs = _runs_with_traces(tmp_path)
     assert run(["ingest", "--runs-dir", str(runs), "--run-id", "r-fixture-a", "r-fixture-b"])[0] == 0
 
@@ -99,7 +101,8 @@ def test_cli_classifies_a7_with_collected_evidence_and_exports_evidence_fields(s
     ]
     code, classified = run(["classify", "--method", "a7"])
     assert code == 0
-    assert classified == "a7: runs=2 incidents=8 NEW=6 REPEAT=2 ATTACHED=0 IGNORED=1 DEFERRED=2\n"
+    # r-fixture-b: 지연 trace 1개와 풀 timeout trace 1개(같은 등급·같은 지지) → 풀 trace Event 2건 근거 충돌 보류
+    assert classified == "a7: runs=2 incidents=6 NEW=4 REPEAT=2 ATTACHED=0 IGNORED=1 DEFERRED=4\n"
 
     out = tmp_path / "a7.jsonl"
     assert run(["export", "--method", "a7", "--out", str(out)])[0] == 0
@@ -110,12 +113,35 @@ def test_cli_classifies_a7_with_collected_evidence_and_exports_evidence_fields(s
         for record in records
         if record["source"] == "load.jsonl:3" and record["run_id"] == "r-fixture-b"
     )
-    assert traced["root_cause_candidate"] == {
+    assert traced["decision"] == "DEFERRED"
+    assert traced["root_cause_candidate"] is None
+    assert traced["evidence_ref"]["kind"] == "TRACE"
+    assert traced["evidence_ref"]["trace_id"] == "e69b0a83e6f93594d8cbbd7f4a0b050b"
+    with connect(schema=schema) as connection:
+        row = connection.execute(
+            "SELECT j.evidence FROM judgment j JOIN event e ON e.event_id = j.event_id "
+            "WHERE j.method = 'a7' AND e.run_id = 'r-fixture-b' AND e.source = 'load.jsonl:3'"
+        ).fetchone()
+    assert row is not None
+    assert row[0]["rule"] == "a7-v2"
+    assert row[0]["selection"] == "CONFLICT"
+    assert row[0]["candidate"] is None
+    assert row[0]["event_candidate"] == {
         "service": "usage-service",
         "operation": "POST /v1/quota-reservations",
         "error_type": "http_500",
     }
-    assert traced["evidence_ref"]["trace_id"] == "e69b0a83e6f93594d8cbbd7f4a0b050b"
+    provider = next(
+        record
+        for record in records
+        if record["run_id"] == "r-fixture-b"
+        and record["evidence_ref"]["trace_id"] == "0971d5eace0748ccf10549bde9f74173"
+    )
+    assert provider["root_cause_candidate"] == {
+        "service": "llm-provider",
+        "operation": "POST /v1/chat/completions",
+        "error_type": "timeout",
+    }
     deferred = [record for record in records if record["decision"] == "DEFERRED"]
     assert all(
         record["incident_id"] is None and record["root_cause_candidate"] is None for record in deferred

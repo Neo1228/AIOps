@@ -1,4 +1,4 @@
-"""V0004: Event 근거 저장, a7 판정·판단 보류(DEFERRED) 저장 제약."""
+"""V0004: Event 근거 저장, a7 판정·판단 보류(DEFERRED) 저장 제약, 판정 근거 요약(규칙 판) 왕복."""
 
 from datetime import timedelta
 from uuid import uuid4
@@ -7,6 +7,15 @@ import psycopg
 import pytest
 from factories import T0, ingest_fixture_runs
 
+from incident_intelligence.correlation.adapters.postgres_judgment_repository import PostgresJudgmentRepository
+from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
+from incident_intelligence.correlation.domain.incident_root_cause import ROOT_CAUSE_RULE, CandidateSelection
+from incident_intelligence.correlation.domain.judgment import (
+    Decision,
+    EvidenceRef,
+    Judgment,
+    JudgmentEvidence,
+)
 from incident_intelligence.evidence.adapters.postgres_evidence_repository import PostgresEvidenceRepository
 from incident_intelligence.evidence.domain.evidence import (
     EventEvidence,
@@ -88,3 +97,46 @@ def test_judgment_accepts_a7_deferred_without_incident_and_rejects_deferred_with
     )
     with pytest.raises(psycopg.errors.CheckViolation):
         connection.execute(insert, (uuid4(), second.event_id, incident, T0))
+
+
+def test_judgment_evidence_round_trips_incident_root_cause_selection_and_rule(connection):
+    first, second, *_ = _events(connection)
+    judgments = PostgresJudgmentRepository(connection)
+    provider = RootCauseCandidate("llm-provider", "POST /v1/chat/completions", "timeout")
+    conflict = JudgmentEvidence(
+        None,
+        EvidenceRef(EvidenceKind.TRACE, "0971d5eace0748ccf10549bde9f74173", ("aa00000000000001",)),
+        event_candidate=provider,
+        selection=CandidateSelection.CONFLICT,
+        rule=ROOT_CAUSE_RULE,
+    )
+    legacy = JudgmentEvidence(provider, EvidenceRef(EvidenceKind.TRACE, "0971d5eace0748ccf10549bde9f74173"))
+    connection.execute(
+        "INSERT INTO incident (incident_id, method, fingerprint, run_id, status, detected_at) "
+        "VALUES (%s, 'a7', 'f', 'r-fixture-b', 'DETECTED', %s)",
+        (incident := uuid4(), T0),
+    )
+    for event, decision, incident_id, evidence in (
+        (first, Decision.DEFERRED, None, conflict),
+        (second, Decision.NEW, incident, legacy),
+    ):
+        judgments.add(
+            Judgment(
+                uuid4(),
+                event.event_id,
+                FingerprintMethod.A7,
+                "f",
+                decision,
+                incident_id,
+                None,
+                0.0,
+                T0,
+                evidence=evidence,
+            )
+        )
+
+    stored = {
+        judged.event_id: judged.evidence for judged in judgments.list_judged_events(FingerprintMethod.A7)
+    }
+
+    assert stored == {first.event_id: conflict, second.event_id: legacy}  # 규칙 판 기록 없음 = v1 판정
