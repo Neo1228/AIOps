@@ -1,13 +1,13 @@
 # infra: target 로컬 실험 환경
 
-장애 대상 시스템(target)의 Docker Compose 구성, Floci(AWS 에뮬레이터) 초기화 스크립트, PostgreSQL 초기화 SQL. 근거: `docs/architecture/target-system.md`, ADR-0002.
+장애 대상 시스템(target)의 Docker Compose 구성, Floci(AWS 에뮬레이터) 초기화 스크립트, PostgreSQL 초기화 SQL, 분석 시스템 저장소(`intelligence-db`, 대상과 별도 컨테이너). 근거: `docs/architecture/target-system.md`, ADR-0002, ADR-0013.
 
 ## 파일
 
 | 경로 | 내용 |
 |---|---|
-| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL, Floci, llm-provider, Spring Boot 서비스 5개, 관측(OTel Collector, Prometheus, Grafana) |
-| `postgres/init/01-databases.sql` | 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행 |
+| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL(대상), Floci, llm-provider, Spring Boot 서비스 5개, 관측(OTel Collector, Prometheus, Grafana), 분석 DB(`intelligence-db`) |
+| `postgres/init/01-databases.sql` | 대상 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행. 분석 DB 미포함 |
 | `aws/init/ready.d/01-aiops-target-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
 | `otel/collector.yaml` | OTel Collector: OTLP 수신 → `otel/output/traces.jsonl`(file exporter) + `debug` exporter, 자체 지표 :8888 (ADR-0005) |
 | `otel/output/` | trace 출력 디렉터리 (gitignore, `.gitkeep`만 추적) |
@@ -19,6 +19,7 @@
 | 서비스 | 호스트 포트 | 헬스체크 | 의존 |
 |---|---|---|---|
 | `postgres` | 127.0.0.1:5432 | `pg_isready` (TCP) | — |
+| `intelligence-db` | 127.0.0.1:5433 | `pg_isready` (TCP) | — (대상 서비스 의존 0건) |
 | `floci` | 127.0.0.1:4566 | 초기화 결과 큐·파라미터 조회 | — |
 | `llm-provider` | 127.0.0.1:8090 | `GET /health` (프로세스 생존 기준, Ollama 상태 무관) | 호스트 Ollama (compose 외부) |
 | `chat-api` | 127.0.0.1:8080 | `GET /actuator/health` | postgres, floci, agent-orchestrator |
@@ -189,6 +190,27 @@ curl -s -X POST localhost:8081/v1/agent-runs -H 'Content-Type: application/json'
 
 - 소량 한도 워크스페이스(`...0002`, 1,000 토큰)는 두 에이전트 모두 예약 토큰 초과 → `429 QUOTA_EXCEEDED`(Run `REJECTED`)
 - DB 통합 테스트: `make test-integration`. 테스트는 무작위 워크스페이스의 Run만 생성 후 삭제, 시드 행 미변경
+
+## 분석 DB (`intelligence-db`)
+
+Incident Intelligence 저장소(ADR-0013). 대상 `postgres`와 다른 컨테이너·볼륨(`intelligence-db-data`), 같은 이미지 `postgres:17` (ROADMAP P3-00).
+
+| 항목 | 값 |
+| --- | --- |
+| 분리 근거 | 공유 PostgreSQL에서 분석 작업과 실험 실행 시간 중첩 → 원인 미상 504 구간 무효 실행 14회 (EXP-0008 2회차). 분석 부하의 대상 DB 교란 가능성 제거 |
+| 주소 | `postgresql://intelligence:intelligence@localhost:5433/intelligence` (`INTELLIGENCE_DATABASE_URL` 기본값) |
+| 사용자 | 이미지 초기화 변수(`POSTGRES_USER`·`POSTGRES_DB`)로 `intelligence` 사용자·DB 생성. 로컬 실험 전용 고정 비밀번호 |
+| 단독 기동 | `make intel-db` (대상 시스템 미기동 상태의 분석·Python 통합 테스트) |
+| 초기화 | `docker compose -f infra/compose.yaml rm -sf intelligence-db && docker volume rm aip_intelligence-db-data` (대상 볼륨 무관) |
+
+기존 환경 전환(대상 `postgres`의 `intelligence` DB 사용 이력 존재 시, 1회):
+
+| 순서 | 명령 | 비고 |
+| --- | --- | --- |
+| 1 | `make up` | `intelligence-db` 생성(빈 DB). 대상 볼륨의 기존 `intelligence` DB 유지(init SQL은 볼륨 최초 생성 시만 실행) |
+| 2 | `docker compose -f infra/compose.yaml exec -T postgres pg_dump -U postgres -d intelligence -Fc \| docker compose -f infra/compose.yaml exec -T intelligence-db pg_restore -U intelligence -d intelligence --no-owner --no-privileges` | 전체 스키마 이전(검토 기록 포함). 대안: 빈 DB에 `make intel ARGS="ingest …"`부터 재실행(실행 산출물 기반 재현 가능, 담당자 검토 기록은 재입력) |
+| 3 | `docker compose -f infra/compose.yaml exec <서비스> psql -U <사용자> -d intelligence -c 'ANALYZE' -c 'SELECT schemaname, relname, n_live_tup FROM pg_stat_user_tables ORDER BY 1, 2'` | `postgres`(사용자 `postgres`)·`intelligence-db`(사용자 `intelligence`) 결과의 행 수 일치 확인 |
+| 4 | (선택) `docker compose -f infra/compose.yaml exec postgres psql -U postgres -c 'DROP DATABASE intelligence' -c 'DROP USER intelligence'` | 확인 후 대상 DB에서 제거. 새 볼륨에는 미생성 |
 
 ## 관측 (OTel Collector, Prometheus, Grafana)
 

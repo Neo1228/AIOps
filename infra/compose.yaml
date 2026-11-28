@@ -11,7 +11,7 @@
 # | 1 | x-java-service 앵커 병합 + build(context ../target-system, dockerfile services/<svc>/Dockerfile), ports, environment 지정 |
 # | 2 | 헬스체크 test의 포트 수정 |
 # | 3 | 호출하는 서비스 environment에 <SERVICE>_BASE_URL 추가, depends_on 추가 |
-# | 4 | DB 필요 시 postgres/init/01-databases.sql에 DB·사용자 추가 |
+# | 4 | DB 필요 시 postgres/init/01-databases.sql에 DB·사용자 추가 (분석 시스템 DB는 intelligence-db, 대상 postgres 사용 금지) |
 name: aip
 
 x-aws-env: &aws-env
@@ -51,6 +51,25 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d postgres"]
       # -h 127.0.0.1: init SQL 실행용 임시 서버(유닉스 소켓 전용) 구간을 준비 완료로 오판 방지
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Incident Intelligence 저장소 (target 밖 분석 시스템, ADR-0013). 대상 postgres와 별도 컨테이너·볼륨 (ROADMAP P3-00)
+  # 분리 근거: 공유 PostgreSQL의 분석 작업과 실험 실행 시간 중첩 → 원인 미상 무효 실행 14회 (EXP-0008)
+  # 대상 서비스 depends_on 없음: 분석 DB 상태와 실험 대상 기동 무관
+  intelligence-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: intelligence
+      POSTGRES_PASSWORD: intelligence
+      POSTGRES_DB: intelligence
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - intelligence-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U intelligence -d intelligence"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -268,4 +287,5 @@ services:
 
 volumes:
   postgres-data:
+  intelligence-db-data:
   prometheus-data:

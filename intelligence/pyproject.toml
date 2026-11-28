@@ -26,10 +26,10 @@ module-name = "incident_intelligence"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-# DB 통합 테스트는 make test-integration 전용 (Compose PostgreSQL 필요)
+# DB 통합 테스트는 make test-integration 전용 (Compose intelligence-db 필요)
 addopts = "-m 'not integration'"
 markers = [
-    "integration: Compose PostgreSQL(localhost:5432, intelligence DB) 필요. 미연결 시 실패",
+    "integration: Compose intelligence-db(localhost:5433) 필요. 미연결 시 실패",
 ]
 
 [tool.ruff]

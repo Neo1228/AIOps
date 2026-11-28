@@ -6,7 +6,7 @@
 | --- | --- |
 | 패키지 구조 | `docs/guides/design-conventions.md` §9 |
 | 도메인 용어 | `docs/PROJECT.md` §5 (Event, Alert, Incident, Evidence, Hypothesis, Investigation …) |
-| 저장소·마이그레이션 | ADR-0013 (PostgreSQL `intelligence` DB, `V<번호>__<설명>.sql`) |
+| 저장소·마이그레이션 | ADR-0013 (PostgreSQL `intelligence` DB, `V<번호>__<설명>.sql`). 대상 시스템 PostgreSQL과 별도 컨테이너 `intelligence-db` (ROADMAP P3-00, `infra/README.md` 분석 DB 절) |
 | 금지 | `evaluation/` 참조 (R4), 규칙으로 풀리는 판단의 LLM 위임 (R5) |
 
 ## 구조
@@ -34,7 +34,7 @@ make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록
 ```
 
-- DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5432/intelligence`)
+- DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5433/intelligence`, Compose `intelligence-db`). 선행: `make up` 또는 `make intel-db`(분석 DB 단독 기동)
 - 모든 명령은 시작 시 미적용 마이그레이션 적용
 - 내보내기 형식: 공유 계약 `contracts/events/judgment-export.v1.schema.json`(한 줄 = 오류 Event 1건, `event_id`·`decision`·`repeat_of`·`processing_ms`·`llm_tokens` …). a7 줄만 선택 필드 `root_cause_candidate`·`evidence_ref`, a4 줄만 `match_score` 추가
 - `collect-evidence` 이후 Event 근거를 다시 수집하면 `classify --method a7 --reset`으로 재판정 (판정은 판정 시점 근거 요약을 `judgment.evidence`에 보관)
@@ -134,4 +134,4 @@ stateDiagram-v2
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
 | 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review}.py`, 객체 생성 `tests/factories.py` |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터, CLI 전체 흐름. 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터, CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |
