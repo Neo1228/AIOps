@@ -1,6 +1,8 @@
 """실행 결과 요약 CLI (평가 영역 도구).
 
-uv run --project experiments python -m aiops_experiments.analysis r-20261127-1c5e [r-... ...]
+uv run --project experiments python -m aiops_experiments.analysis r-20261127-1c5e [r-... ...] [--traces <전역 파일>]
+
+단계별 엣지 오류 trace의 가장 깊은 오류 span 집계: 실행별 `traces.jsonl.gz` 우선, 없으면 `--traces` 전역 파일.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ def main(argv: list[str] | None = None) -> int:
         "--traces",
         type=Path,
         default=None,
-        help="OTel file exporter 출력(예: infra/otel/output/traces.jsonl). 단계별 엣지 오류 trace의 가장 깊은 오류 span 집계",
+        help="실행별 traces.jsonl.gz가 없는 실행의 대체 입력: OTel file exporter 전역 출력(예: infra/otel/output/traces.jsonl)",
     )
     args = parser.parse_args(argv)
 
@@ -45,8 +47,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"p50={phase.p50_ms} p95={phase.p95_ms} errors={phase.error_codes}"
             )
         print(f"  recovery_seconds={summary.recovery_seconds}")
-        if args.traces is not None:
-            for phase in summarize_run_traces(summary.run_id, args.root, args.traces):
+        traces = summarize_run_traces(summary.run_id, args.root, args.traces)
+        if traces is not None:
+            print(f"  trace source={traces.source}")
+            for phase in traces.phases:
                 print(
                     f"  trace {phase.phase:<9} edge={phase.edge_traces:<4} status={phase.edge_status} "
                     f"cause={phase.deepest_error_location}"

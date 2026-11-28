@@ -215,7 +215,7 @@ exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<
 	@test -n "$(SCENARIO)" || { echo "SCENARIO 필요: make exp-run SCENARIO=evaluation/scenarios/<파일>.toml" >&2; exit 2; }
 	$(EXP).runner --scenario $(SCENARIO) $(if $(PHASE_SECONDS),--phase-seconds $(PHASE_SECONDS)) $(if $(RPS),--rps $(RPS))
 
-exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복 시간, TRACES=infra/otel/output/traces.jsonl 시 원인 span 집계). RUNS="r-… r-…"
+exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복 시간, 원인 span 집계: 실행별 traces.jsonl.gz 우선, 없으면 TRACES=infra/otel/output/traces.jsonl). RUNS="r-… r-…"
 	@test -n "$(RUNS)" || { echo "RUNS 필요: make exp-summary RUNS=\"r-YYYYMMDD-xxxx …\"" >&2; exit 2; }
 	$(EXP).analysis $(RUNS) $(if $(TRACES),--traces $(TRACES))
 

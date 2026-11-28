@@ -1,6 +1,8 @@
 # OpenTelemetry Collector: trace 수신 → jsonl 파일 + 콘솔(debug). 근거: ADR-0005 (trace 저장 L0), ADR-0011
 # - 수신: OTLP gRPC 4317, HTTP 4318
-# - 저장: /output/traces.jsonl (호스트 infra/otel/output/, gitignore). 실행별 보관은 실험 실행기가 experiments/runs/<run_id>/로 복사
+# - 저장: /output/traces.jsonl (호스트 infra/otel/output/, gitignore). 누적·회전 파일이며 실행별 보관소 아님
+# - 실행별 보관: 실험 실행기가 실행 종료 시 실행 구간 span만 experiments/runs/<run_id>/traces.jsonl.gz로 추출 (ADR-0014).
+#   기존 실행 보충: experiments/tools/extract_run_traces.py (회전으로 삭제되기 전 실행 한정)
 # - 지표: 서비스 지표는 Prometheus가 /actuator/prometheus 직접 scrape. 이 Collector는 trace 전용
 # - 자체 지표(:8888): exporter 전송 실패·큐 적재 실패 span 수 → trace 일부 유실과 실제 증상 구분 근거 (ADR-0005 요구사항)
 receivers:
@@ -35,7 +37,8 @@ exporters:
   file/traces:
     path: /output/traces.jsonl
     format: json
-    # 실험 1회 분량 기준 상한. 초과 시 traces-<시각>.jsonl로 회전
+    # 파일당 상한. 초과 시 traces-<시각>.jsonl로 회전, 백업 3개 초과분 삭제 → 보관 상한 약 1 GB
+    # (실측 약 5.9 MB/실행 기준 약 170회분, ADR-0014). 실행별 traces.jsonl.gz 추출 전 삭제된 구간은 복구 불가
     rotation:
       max_megabytes: 256
       max_backups: 3
