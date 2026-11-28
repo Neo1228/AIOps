@@ -58,7 +58,7 @@
 | S03↔S06 연결 감소 | 전체 충족(26 → 15), unseen 미충족(12 → 15) |
 | 반복 묶음 False Merge 감소 | a7 충족(0.50 → 0.35), a4 미충족 |
 | Recall 기준선 이상 | a7 0.826 ≥ 0.813 충족 |
-| 판정 | **부분 충족 — Phase 2 미완료.** 후속: 2차 증상 배제(후보 여러 개·시간 선후), unseen 표본 확대 |
+| 판정 | 이 시점 부분 충족 → P2-06 후 충족 (아래 갱신 절) |
 
 ## P2-06 설계: Incident 단위 원인 후보 (a7 규칙 판 `a7-v2`)
 
@@ -96,6 +96,25 @@ make intel ARGS="export --method a7 --out /tmp/a7.jsonl"
 uv run --project evaluation python -m aiops_evaluation --judgments /tmp/a7.jsonl --split train --score-runs train-runs.txt
 uv run --project intelligence python experiments/tools/a7_rule_variants.py majority classify --method a7 --reset   # 변형
 ```
+
+## 갱신 (2026-11-29): a7-v2 신규 실행 검증과 Phase 2 완료
+
+- 규칙 a7-v2(P2-06 설계 절) 고정 후, 다른 작업 없이 eval 8개 조건 × 2회 신규 실행 16회 (r-20261128-d9b7, d107, c170, 35ff, 62b0, 78a6, 8629, 5d62, 108f, 2946, 3206, db2d, 066d, dc31, e6cf, 5d89). 16회 모두 완료·정리 확인, 실행 간 대기 게이지 조건 충족
+- 신규 실행 중 채점 14회(오류 Event 0건 2회: S03 점유 8개 조건)
+
+| 범위 | 방식 | Precision | Recall | 반복 묶음 False Merge | S03↔S06 연결 |
+| --- | --- | --- | --- | --- | --- |
+| 신규 14회 | a2 | 0.825 | 0.825 | 0.50 (7/14) | 10 |
+| 신규 14회 | a4 | 1.000 | 1.000 | 0.67 (2/3) | 0 |
+| 신규 14회 | a7-v2 | 1.000 | 0.987 | 0.00 (0/24) | 0 |
+| eval 41회 | a2 / a4 / a7-v2 | 0.731 / 0.859 / 0.916 | 0.743 / 0.863 / 0.873 | 0.52 / 0.67 / 0.065 | 30 / 13 / 0 |
+| 전체 67회 | a2 / a4 / a7-v2 | 0.794 / 0.884 / 0.936 | 0.815 / 0.893 / 0.899 | 0.50 / 0.67 / 0.083 | 36 / 20 / 0 |
+
+- 완료 조건: S03↔S06 연결 감소(10 → 0), 반복 묶음 False Merge 감소(0.50 → 0.00), Recall 기준선 이상(0.825 → 0.987) → **충족, Phase 2 완료**
+- a4: 신규 실행에서 Precision·Recall 1.0이나 반복 묶음 혼합 2/3, 전체 연결 20건 → 원인 분리는 a7-v2가 안정
+- 비용: a7-v2 Event당 p95 약 14 ms(근거 수집 포함), a2·a4 0.02 ms 미만. LLM 토큰 0
+
+재현: 위 재현 명령에 `--score-runs <신규 16회 run_id 파일>`, 무효 실행 목록 `evaluation/invalidated-runs.toml`
 
 ## 한계와 위협 요인
 
