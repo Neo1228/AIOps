@@ -13,6 +13,7 @@ globs: ["docs/**/*.md", "**/*.md"]
 | 세션 인계 | `docs/STATUS.md` 인계 메모 한정 |
 | 수치 | 원시 데이터 경로와 재현 명령 병기. 미측정 값은 "가정"·"목표" (R3) |
 | 형식 | 표 우선, 장황한 서술 제거 |
+| 분량·배치 | 새 문서보다 기존 문서 절 추가 우선. 같은 질문의 추가 실행은 기존 보고서 갱신 절. 사소한 변경마다 별도 문서·PR 금지 (AGENTS.md §3) |
 | 원본 기획서 | `docs/PROJECT.md` 수정 금지. 다른 결정은 ADR (R7) |
 | ADR | `docs/decisions/TEMPLATE.md` 형식, 게이트 기술은 `tech` front matter |
 | 상태 다이어그램 | 새 상태 머신은 `docs/architecture/target-system.md` §5에 `stateDiagram` |
