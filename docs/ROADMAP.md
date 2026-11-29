@@ -284,7 +284,7 @@ flowchart LR
 
 ---
 
-## Phase 6 — 운영 경험 축적 (C) ← **현재 Phase**
+## Phase 6 — 운영 경험 축적 (C, #128, 완료 EXP-0012)
 
 | 항목 | 내용 |
 | --- | --- |
@@ -305,14 +305,14 @@ flowchart LR
 
 ### 작업
 
-- [ ] **P6-01 지식 저장소와 승인**: Episodic(과거 Incident·원인·근거 요약), Procedural(유효 조사 순서), 실패 가설·반박 근거, 버전·승인 상태, 승인된 항목만 조회
-- [ ] **P6-02 경험 추출**: train Investigation 기록에서 자동 후보 생성(정답 대조는 평가기 측에서만 승인 근거로 사용, 분석 코드는 정답 미참조)
-- [ ] **P6-03 Planner 지식 주입 모드**: `--knowledge none|episodes|strategies|strategies+refutations`
-- [ ] **P6-04 비교 측정과 보고서**: 같은 eval Incident 5건, 비교군 4칸
+- [x] **P6-01 지식 저장소와 승인**: Episodic(과거 Incident·원인·근거 요약), Procedural(유효 조사 순서), 실패 가설·반박 근거, 버전·승인 상태, 승인된 항목만 조회
+- [x] **P6-02 경험 추출**: train Investigation 기록에서 자동 후보 생성(정답 대조는 평가기 측에서만 승인 근거로 사용, 분석 코드는 정답 미참조)
+- [x] **P6-03 Planner 지식 주입 모드**: `--knowledge none|episodes|strategies|strategies+refutations`
+- [x] **P6-04 비교 측정과 보고서**: 같은 eval Incident 5건, 비교군 4칸
 
 ### Phase 6 완료 조건 (PROJECT.md §17)
 
-- [ ] 학습 미사용 Incident에서 Baseline 대비 정확도·도구 호출·토큰 변화 정량 제시 (개선 또는 무효과 모두 보고, 정답 재생과 전략 개선 구분)
+- [x] (EXP-0012: 학습한 원인 strategies 도구 호출 4.0 → 1.7·토큰 −26%·정확도 동일, 학습하지 않은 원인 전이 0건) 학습 미사용 Incident에서 Baseline 대비 정확도·도구 호출·토큰 변화 정량 제시 (개선 또는 무효과 모두 보고, 정답 재생과 전략 개선 구분)
 
 ---
 

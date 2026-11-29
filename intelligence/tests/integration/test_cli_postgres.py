@@ -179,7 +179,7 @@ def test_cli_alert_worker_processes_queue_and_reports_status(scoped_url, schema)
         count = connection.execute("SELECT count(*) FROM alert").fetchone()[0]
         connection.execute(
             "INSERT INTO alert_group_job (group_key, status, alert_count, available_at, created_at, updated_at) "
-            "VALUES ('g1', 'PENDING', %s, now(), now(), now())",
+            "VALUES ('g1', 'PENDING', %s, now() - interval '1 second', now(), now())",  # 컨테이너 DB 시계가 호스트보다 앞서는 경우 대비
             (count,),
         )
     code, out = run(
@@ -189,7 +189,7 @@ def test_cli_alert_worker_processes_queue_and_reports_status(scoped_url, schema)
     lines = out.splitlines()
     assert lines[0] == "ready w1"
     summary = json.loads(lines[-1])
-    assert summary["outcomes"]["DONE"] == 1
+    assert summary["outcomes"].get("DONE") == 1, summary
     code, status = run(["alerts", "status"])
     assert json.loads(status) == {"jobs": {"DONE": 1}, "backlog": 0, "dead_letters": 0}
     assert run(["alerts", "reprocess-dlq"]) == (0, "reprocessed 0 dead-letter group job(s)\n")
