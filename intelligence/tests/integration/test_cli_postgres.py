@@ -4,6 +4,7 @@ import io
 import json
 import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from factories import FIXTURE_RUNS
@@ -24,6 +25,11 @@ def scoped_url(schema, monkeypatch):
     return url
 
 
+MIGRATIONS_DIR = (
+    Path(__file__).resolve().parents[2] / "src" / "incident_intelligence" / "persistence" / "migrations"
+)
+
+
 def run(argv: list[str], stdin: str = "") -> tuple[int, str]:
     out = io.StringIO()
     code = cli.main(argv, stdin=io.StringIO(stdin), stdout=out)
@@ -33,18 +39,11 @@ def run(argv: list[str], stdin: str = "") -> tuple[int, str]:
 def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, tmp_path, capsys):
     code, migrated = run(["migrate"])
     assert code == 0
-    assert [line.split()[1] for line in migrated.splitlines()] == [
-        "V1",
-        "V2",
-        "V3",
-        "V4",
-        "V5",
-        "V6",
-        "V7",
-        "V8",
-        "V9",
-        "V10",
-    ]
+    # 기대 목록 = 패키지에 포함된 마이그레이션 파일 (새 버전 추가 시 하드코딩 갱신 누락 방지)
+    expected = sorted(
+        (f"V{int(path.name[1:5])}" for path in MIGRATIONS_DIR.glob("V*.sql")), key=lambda v: int(v[1:])
+    )
+    assert [line.split()[1] for line in migrated.splitlines()] == expected
     assert run(["migrate"]) == (0, "")
 
     ingest_args = ["ingest", "--runs-dir", str(FIXTURE_RUNS), "--run-id", "r-fixture-a", "r-fixture-b"]
