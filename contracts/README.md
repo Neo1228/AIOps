@@ -1,4 +1,4 @@
-# contracts: target 서비스 계약
+# contracts: 서비스 API·이벤트·내보내기 계약
 
 target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 우선 (계약 우선). 근거: `docs/guides/design-conventions.md` §5, `docs/architecture/target-system.md` §2.
 
@@ -18,7 +18,7 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 | `events/change-ranking-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 변경 후보 순위 내보내기 JSONL 1줄(Incident 1건의 후보 변경 순위). 소비: evaluation `--change-rankings`. 생산자·소비자 시험 (`intelligence/tests/test_change_tracking.py`, `evaluation/tests/test_change_rankings.py`) |
 | `events/investigation-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | Investigation 내보내기 JSONL 1줄(a7 Incident 1건의 분석 실행: 상태, 원인 서비스·메커니즘, 인용 근거 ID, 조회 실패·누락 근거·미검증 가설, 분석 측 장애 주입 기록, lease 복구, 토큰·시간). 선택 필드 `knowledge_mode`·`knowledge_items`(Phase 6 운영 지식 주입, 필드 추가 = 같은 버전). 소비: evaluation `--investigations`. 생산자·소비자 시험 (`intelligence/tests/test_investigation_agent.py`·`test_knowledge.py`, `evaluation/tests/test_investigations.py`) |
 | `events/knowledge-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 운영 지식 내보내기 JSONL 1줄(지식 버전 1건: 종류, 버전, 상태, 서명, 주장 서비스, 내용, 출처 Investigation별 확정 원인). 소비: evaluation `--knowledge-candidates`(검토 대역). 생산자·소비자 시험 (`intelligence/tests/test_knowledge.py`, `evaluation/tests/test_knowledge_review.py`) |
-| `events/knowledge-review.v1.schema.json` | JSON Schema 2020-12 | evaluation(검토 대역)·담당자 | 지식 검토 결정 JSONL 1줄(승인·기각, 검토 버전, 사유). 소비: intelligence `knowledge review --decisions`. 대조 원본 미포함. 생산자·소비자 시험 (`evaluation/tests/test_knowledge_review.py`, `intelligence/tests/test_knowledge.py`) |
+| `events/knowledge-review.v1.schema.json` | JSON Schema 2020-12 | evaluation(자동 검토)·담당자 | 지식 검토 결정 JSONL 1줄(승인·기각, 검토 버전, 사유). 소비: intelligence `knowledge review --decisions`. 대조 원본 미포함. 생산자·소비자 시험 (`evaluation/tests/test_knowledge_review.py`, `intelligence/tests/test_knowledge.py`) |
 | `fixtures/iso8601-timestamps.json` | 시험 벡터 | 공통 | ISO-8601 시각 해석 규칙(`Z`, 나노초 절삭, 시간대 없는 값 = UTC). intelligence·evaluation·experiments 각 파서가 같은 벡터를 시험 |
 
 - 계약 범위 밖: 외부 LLM 제공자 API(`target-system/external/llm-provider`). 외부 형식(OpenAI Chat Completions 호환 형태) 그대로 사용, llm-gateway가 내부 계약으로 변환

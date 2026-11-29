@@ -3,8 +3,8 @@
 장애 대응 업무를 AI 네이티브로 재설계해 사람 개입을 최소화하는 운영 자동화 프로젝트 (AX: AI Transformation 관점).
 
 - 목표: 장애 **감지 → 분류 → 원인 분석 → 검증 → 조치 → 보고·학습**을 자동으로 진행하고, 사람은 승인과 예외 처리만 담당
-- 성과 기준: 모델 성능이 아니라 업무 흐름 변화. 장애당 사람 개입 횟수, 자동 처리율, 감지 시간(MTTD), 복구 시간(MTTR), 잘못된 자동 조치 비율
-- 방식: 규칙·통계 기반 자동화부터 적용하고, 측정으로 이득이 확인될 때만 LLM·새 기술 확대
+- 성과 기준: 모델 성능이 아니라 업무 흐름 변화. 1차 지표는 장애당 사람 개입 횟수, 자동 처리율, MTTD, 원인 확정 시간, MTTR, 잘못된 자동 조치 비율, 사람 호출 정밀도 ([ROADMAP §방향](docs/ROADMAP.md))
+- 방식: 규칙·통계 기반 자동화부터 적용, LLM·새 기술은 측정으로 효과가 확인된 경우에만 확대
 - 검증: 직접 만든 분산 AI 서비스(테스트베드)에 장애를 주입해 자동화가 실제로 사람 개입을 줄이는지 측정
 - 방향 결정 근거: [ADR-0015](docs/decisions/0015-ax-operations-direction.md)
 
@@ -13,9 +13,9 @@
 | 영역 | 위치 | 역할 |
 | --- | --- | --- |
 | 테스트베드: 대상 시스템 (target system) | `target-system/` | 자동화 검증용 분산 AI 채팅·에이전트 서비스. 서비스 5개 + LLM 제공자 프록시 |
-| 운영 자동화 시스템 (Incident Intelligence) | `intelligence/` | 알림 수집·중복 제거·그룹화(큐), 근거 기반 원인 판정, 변경 추적, 분석 Agent(안전장치), 운영 지식. 감지·조치 자동화는 Phase 7·8 |
+| 운영 자동화 시스템 (Incident Intelligence) | `intelligence/` | 상시 감지(Phase 7), 알림 수집·중복 제거·그룹화(큐), 근거 기반 원인 판정, 변경 추적, 분석 Agent(안전장치), 운영 지식, 자동 조치(Phase 8) |
 | 테스트베드: 장애 주입 | `experiments/` | 부하 생성, 장애 주입 실행기, 반복 실행, 결과 요약 |
-| 평가 | `evaluation/` | 장애 시나리오 정의, 정답 데이터, 평가기 (자동화 시스템의 접근 금지) |
+| 평가 | `evaluation/` | 장애 시나리오 정의, 정답 데이터, 평가기 (운영 자동화 시스템 접근 금지) |
 | 계약 | `contracts/` | 서비스 API(OpenAPI), 이벤트·내보내기 JSON Schema |
 | 로컬 인프라 | `infra/` | Docker Compose, PostgreSQL, Floci(SQS·SSM), OpenTelemetry Collector, Prometheus, Grafana |
 
@@ -33,12 +33,14 @@ flowchart LR
     target --> obs[(로그·지표·trace)]
     obs --> intel[운영 자동화<br/>감지·분류·분석·조치]
     intel -->|L2 승인·예외만| human((사람))
-    intel -.-> eval[평가기<br/>정답 대조]
+    intel -->|판정 내보내기| export[(판정 JSONL)]
+    exp -->|주입 기록| eval[평가기<br/>정답 대조<br/>자동화 시스템 접근 금지]
+    export --> eval
 ```
 
 ## 진행 결과
 
-자동화 구성 요소별 검증 결과. 감지·조치 자동화와 사람 개입 지표는 Phase 7~9 ([ROADMAP](docs/ROADMAP.md)).
+자동화 구성 요소별 검증 결과. Phase 9(장애 전체 흐름의 사람 개입 지표)는 미측정 ([ROADMAP](docs/ROADMAP.md)).
 
 | Phase | 자동화 구성 요소 | 핵심 결과 | 보고서 |
 | --- | --- | --- | --- |
@@ -49,6 +51,8 @@ flowchart LR
 | 4 | 분석 Agent 안전장치 | 근거 누락 시 잘못된 확정 1.00 → 0.00, 강제 종료 복구 | EXP-0010 |
 | 5 | 분류: 대량 알림 처리 | PostgreSQL 큐로 2,000건/초 유실 0·그룹당 분석 1회 | EXP-0011 |
 | 6 | 학습: 운영 경험 재사용 | 조사 전략 재사용으로 도구 호출 4.0 → 1.7 (학습한 원인 한정) | EXP-0012 |
+| 7 | 감지: 상시 감시 | 사람 명령 0건으로 장애 감지, MTTD 46.8 s, 사람 호출 3·자동 종료 7 | EXP-0013 |
+| 8 | 조치: 자율도별 자동 조치 | S03 반복 서명 L3 자동 조치로 사람 개입 0·MTTR 92 s, S06 오조치 0(사람 호출) | EXP-0014 |
 
 현재 Phase와 다음 작업: [`docs/STATUS.md`](docs/STATUS.md)
 

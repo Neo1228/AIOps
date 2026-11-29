@@ -174,7 +174,7 @@ test-py: ## Python 테스트(pytest). tests/가 있는 pyproject.toml 프로젝�
 	  (cd "$$dir" && uv run --locked pytest -q) || rc=1; \
 	done; exit $$rc
 
-test-integration: ## DB 통합 테스트(Gradle integrationTest: Compose postgres + integration 마커 선언 Python 프로젝트 pytest -m integration: Compose intelligence-db). 선행: make up. make check 제외
+test-integration: ## DB 통합 테스트. Java: Gradle integrationTest(Compose postgres), Python: pytest -m integration(Compose intelligence-db). 선행 make up, make check 제외
 	@echo "==> test-integration: gradlew integrationTest — $(TARGET_SYSTEM) (Compose postgres localhost:5432 필요)"
 	@$(GRADLE) integrationTest
 	@dirs=$$($(PY_INTEGRATION_PROJECTS)); \
@@ -186,10 +186,10 @@ test-integration: ## DB 통합 테스트(Gradle integrationTest: Compose postgre
 
 ##@ 로컬 환경
 
-up: ## 로컬 실험 환경 시작(infra/compose.yaml). 주 작업 사본 한정(연결 worktree는 ALLOW_WORKTREE_UP=1)
+up: ## 로컬 실험 환경 시작(infra/compose.yaml). 주 작업 사본 한정(추가 git worktree는 ALLOW_WORKTREE_UP=1)
 	@# bind mount(infra/otel/output 등)가 실행한 사본 경로에 고정 → worktree 삭제 시 Collector trace 유실 (r-20261128-ef77 외 3회)
 	@if [ "$$(git rev-parse --git-common-dir)" != "$$(git rev-parse --git-dir)" ] && [ -z "$(ALLOW_WORKTREE_UP)" ]; then \
-	  echo "실패: 연결 worktree에서 make up 금지 — bind mount가 이 사본 경로에 고정, 사본 삭제 시 trace 유실. 주 작업 사본에서 실행 또는 ALLOW_WORKTREE_UP=1" >&2; exit 2; fi
+	  echo "실패: 추가 git worktree에서 make up 금지 — bind mount가 이 사본 경로에 고정, 사본 삭제 시 trace 유실. 주 작업 사본에서 실행 또는 ALLOW_WORKTREE_UP=1" >&2; exit 2; fi
 	$(COMPOSE) up -d --build --wait
 
 down: ## 로컬 실험 환경 종료(볼륨 유지)
@@ -198,7 +198,7 @@ down: ## 로컬 실험 환경 종료(볼륨 유지)
 logs: ## 로컬 실험 환경 로그
 	$(COMPOSE) logs -f --tail=100
 
-llm-up: ## 호스트 Ollama 기동(실험 시에만, ADR-0003)
+llm-up: ## 호스트 Ollama 기동(포트 11435, 실험 시에만, ADR-0003)
 	@tools/ollama.sh start
 
 llm-down: ## 호스트 Ollama 종료
@@ -222,22 +222,22 @@ exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복
 	@test -n "$(RUNS)" || { echo "RUNS 필요: make exp-summary RUNS=\"r-YYYYMMDD-xxxx …\"" >&2; exit 2; }
 	$(EXP).analysis $(RUNS) $(if $(TRACES),--traces $(TRACES))
 
-eval: ## 평가기 실행(판정 JSONL vs 정답). JUDGMENTS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+eval: ## 평가기 실행(판정 JSONL과 정답 비교). JUDGMENTS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
 	@test -n "$(JUDGMENTS)" || { echo "JUDGMENTS 필요: make eval JUDGMENTS=/tmp/judgments-a2.jsonl SPLIT=eval" >&2; exit 2; }
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --judgments $(JUDGMENTS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
-eval-changes: ## 변경 추적 평가(변경 후보 순위 JSONL vs 정답 원인 변경, Top-1·Top-3). RANKINGS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+eval-changes: ## 변경 추적 평가(변경 후보 순위 JSONL과 정답 원인 변경 비교, Top-1·Top-3). RANKINGS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
 	@test -n "$(RANKINGS)" || { echo "RANKINGS 필요: make eval-changes RANKINGS=/tmp/rankings-b1.jsonl SPLIT=train" >&2; exit 2; }
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --change-rankings $(RANKINGS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
-eval-investigations: ## Investigation 평가(결과 JSONL vs 정답 원인 서비스: 정확도, 잘못된 확정·공개·보류 비율, 복구, 토큰). INVESTIGATIONS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+eval-investigations: ## Investigation 평가(결과 JSONL과 정답 원인 서비스 비교: 정확도, 잘못된 확정·공개·보류 비율, 복구, 토큰). INVESTIGATIONS=<jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
 	@test -n "$(INVESTIGATIONS)" || { echo "INVESTIGATIONS 필요: make eval-investigations INVESTIGATIONS=/tmp/investigations.jsonl SPLIT=train" >&2; exit 2; }
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --investigations $(INVESTIGATIONS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
 
-eval-knowledge: ## 지식 검토 대역(지식 후보 JSONL의 학습 분리 출처만 정답 대조 → 승인·기각 결정 JSONL). KNOWLEDGE=<jsonl> DECISIONS=<jsonl> [OUT=<보고.json>]
+eval-knowledge: ## 지식 자동 검토, 사람 검토 대체(지식 후보 JSONL의 학습 분리 출처만 정답 대조 → 승인·기각 결정 JSONL). KNOWLEDGE=<jsonl> DECISIONS=<jsonl> [OUT=<보고.json>]
 	@test -n "$(KNOWLEDGE)" -a -n "$(DECISIONS)" || { echo "KNOWLEDGE·DECISIONS 필요: make eval-knowledge KNOWLEDGE=/tmp/knowledge.jsonl DECISIONS=/tmp/knowledge-decisions.jsonl" >&2; exit 2; }
 	uv run --project evaluation --locked python -m aiops_evaluation --knowledge-candidates $(KNOWLEDGE) --decisions-out $(DECISIONS) $(if $(OUT),--out $(OUT))
 
@@ -249,7 +249,7 @@ intel: ## 분석 CLI 실행. ARGS="ingest --runs-dir experiments/runs --run-id r
 	@test -n "$(ARGS)" || { echo "ARGS 필요: make intel ARGS=\"classify --method a2\"" >&2; exit 2; }
 	$(INTEL) $(ARGS)
 
-intel-db: ## 분석 DB(intelligence-db)만 기동. 대상 시스템 미기동 상태의 분석·Python 통합 테스트용(bind mount 없음 → 연결 worktree 허용)
+intel-db: ## 분석 DB(intelligence-db)만 기동. 대상 시스템 미기동 상태의 분석·Python 통합 테스트용(bind mount 없음 → 추가 git worktree 허용)
 	$(COMPOSE) up -d --wait intelligence-db
 
 ##@ 저장소 설정

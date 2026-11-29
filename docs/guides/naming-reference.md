@@ -124,7 +124,7 @@
 | `qwen2.5:1.5b`, `qwen2.5:3b` | upstream model: LiteLLM `litellm_params.model`, Envoy AI Gateway `modelNameOverride`("Name of the model in the backend") | <https://github.com/envoyproxy/ai-gateway/blob/main/api/v1alpha1/ai_gateway_route.go> | 채택 (용어 "업스트림 모델") | 별칭 → 업스트림 모델 대응 = 모델 매핑 |
 | 모델 별칭 매핑 (llm-provider) | LiteLLM `model_list`(`model_name` → `litellm_params.model`), Envoy `modelNameOverride` | <https://docs.litellm.ai/docs/proxy/configs> | 채택 (용어 "모델 매핑", 설정 키 `model_aliases`) | 별칭·업스트림 모델 쌍 한 곳 관리 |
 | 업스트림 (Ollama) | upstream: Envoy upstream host·cluster, RFC 9110 504 "upstream server" | <https://www.rfc-editor.org/rfc/rfc9110#section-15.6.5> | 채택 | llm-provider 기준 Ollama = 업스트림 |
-| Ollama 엔드포인트 | OpenAI 호환 `/v1/chat/completions`, base URL `http://localhost:11434/v1/` | <https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx> | 채택 | llm-provider 전달 대상 |
+| Ollama 엔드포인트 | OpenAI 호환 `/v1/chat/completions`, base URL `http://localhost:11434/v1/`(Ollama 기본 포트, 이 프로젝트는 11435) | <https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx> | 채택 | llm-provider 전달 대상 |
 | 모델 배포 선택 | routing: LiteLLM Router, Envoy `AIGatewayRoute`·`AIServiceBackend` | <https://aigateway.envoyproxy.io/docs/concepts/resources> | 유지 (용어 "라우팅"), `Route` 타입 미채택 | 단일 배포라 경로 규칙 불필요 |
 | fallback, virtual key, budget | LiteLLM·Portkey·Cloudflare 기능 이름. Portkey Virtual Keys는 Deprecated (Model Catalog로 이전) | <https://portkey.ai/docs/product/ai-gateway> | 미채택 (도입 시 LiteLLM 용어) | Phase 0 범위 밖 |
 | `/v1/model-invocations` | 게이트웨이 대부분 OpenAI 호환 `/v1/chat/completions` 노출 | <https://docs.litellm.ai/docs/simple_proxy> | 유지 | `run_id`·`reservation_id` 같은 도메인 메타데이터 필수. Bedrock `InvokeModel` 선례 |

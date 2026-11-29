@@ -202,7 +202,7 @@ stateDiagram-v2
 | `OUTCOME_UNKNOWN` | 모델 호출 timeout·응답 유실. 쿼터 예약 유지(대사 대상), 재시도 미실행. 원인 코드를 `error`에 기록. 모델 호출 결과 조회 API 부재로 대사기(`AgentRunReconciler`)가 진입 후 2분 경과 Run을 `FAILED`(`OUTCOME_UNRESOLVED`)로 종료하고 예약 해제. 같은 키 재요청은 `504 OUTCOME_UNRESOLVED` (ADR-0008) |
 | `max_steps` | MODEL_CALL + TOOL_CALL 합계. 새 스텝 시작 전 한도 도달 시 `INCOMPLETE` |
 | 보상 순서 | 종료 상태 저장(조건부 갱신) 후 확정·해제 호출. 동시 취소와 경합 시 종료 전이 하나만 성공 (ADR-0008) |
-| 보상 실패 | `compensation_pending=true` 플래그 대신 별도 상태 `COMPENSATION_FAILED` 추가로 확장 (boolean 플래그 금지, design-conventions §4). Phase 0 현재: 로그 기록, 예약은 usage-service 만료 처리 |
+| 보상 실패 | `compensation_pending=true` 플래그 대신 별도 상태 `COMPENSATION_FAILED` 추가로 확장 (boolean 플래그 금지, design-conventions §4). Phase 0 기준: 로그 기록, 예약은 usage-service 만료 처리 |
 
 ### AgentStep (agent-orchestrator)
 

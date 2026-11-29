@@ -1,13 +1,13 @@
 # AGENTS.md — AI 에이전트 운영 규칙
 
-AIOps 저장소: 장애 대응 업무(감지 → 분류 → 원인 분석 → 검증 → 조치 → 학습)를 AI 네이티브로 재설계해 사람 개입을 최소화하는 운영 자동화 프로젝트 (AX 관점, ADR-0015). 성과 기준은 사람 개입 횟수·자동 처리율·MTTD·MTTR. 장애 주입은 검증용 테스트베드. 단순한 자동화의 한계를 측정한 뒤 근거 있는 기술만 도입, 산출물은 **측정과 결정 기록**.
+AIOps 저장소: 장애 대응 업무(감지 → 분류 → 원인 분석 → 검증 → 조치 → 학습)를 AI 네이티브로 재설계해 사람 개입을 최소화하는 운영 자동화 프로젝트 (AX 관점, ADR-0015). 1차 지표는 장애당 사람 개입 횟수·자동 처리율·MTTD·원인 확정 시간·MTTR·잘못된 자동 조치 비율·사람 호출 정밀도(`docs/ROADMAP.md` §방향). 장애 주입은 검증용 테스트베드. 단순한 자동화의 한계를 측정한 뒤 근거 있는 기술만 도입, 산출물은 측정 결과와 결정 기록.
 
 | 용어 | 범위 |
 | --- | --- |
 | **AIOps** | 프로젝트 전체 (이 저장소) |
 | **대상 시스템 (target system)** | 자동화 검증용 테스트베드: 분산 AI 채팅·에이전트 서비스 (`target-system/`) |
 | **Incident Intelligence** | 운영 자동화 시스템 (`intelligence/`, 패키지 `incident_intelligence`) |
-| 원본 기획서 | `docs/PROJECT.md`(수정 금지). 방향 차이는 ADR-0015 우선 |
+| 원본 기획서 | `docs/PROJECT.md`(수정 금지). 기획서와 방향이 다를 때는 ADR-0015 기준 |
 
 ## 0. 세션 시작 순서
 
@@ -46,7 +46,7 @@ AIOps 저장소: 장애 대응 업무(감지 → 분류 → 원인 분석 → �
 | R7 | **`docs/PROJECT.md` 수정 금지.** 변경은 사용자 승인 후 `make approve-spec`으로 체크섬 갱신 | `make lint-guardrails`, hook |
 | R8 | **검증 약화 금지.** 실패 테스트 삭제, assert 완화, 완료 조건 변경, guardrail 우회(`--no-verify` 포함) 금지. 실패 시 원인 보고 | 리뷰, hook |
 | R9 | **실패와 누락 은폐 금지.** 미실행 검사, 재현 실패, 부분 결과를 그대로 보고 (PROJECT.md §15 원칙을 개발 과정에도 동일 적용) | 리뷰 |
-| R10 | **파괴적 명령은 사용자 승인 필수.** `git push --force`, `git reset --hard`, `docker system/volume prune`, 실험 결과 삭제, 저장소 밖 파일 수정 | `.omp/config.yml`, hook |
+| R10 | **파괴적 명령은 사용자 승인 필수.** `git push --force`, `git reset --hard`, `docker system/volume prune`, 실험 결과 삭제, 저장소 밖 파일 수정 | hook(로컬 하네스, 저장소 미포함) |
 | R11 | **GitHub 작업은 `Neo1228` 계정만 사용.** 커밋 작성자 `Neo1228 <162654709+Neo1228@users.noreply.github.com>`. 다른 계정 전환·토큰 사용 금지 | hook, `tools/git-identity.sh` |
 | R12 | **문서는 결정과 근거만 기록.** 대화 경위 기록 금지. 한국어 문서는 korean-noun-style(명사 종결 개조식) 준수 | `make lint-docs` |
 | R13 | **단계적 기술 도입.** 고도화 기술은 하위·대체 기술의 합리적 시나리오 검토 → 한계 측정 → 한 단계씩 상향. 기준: `docs/guides/tech-adoption.md` 기술 단계표. ADR에 `## 단계 검토`(현재 단계, 하위·대체 기술과 검토한 대안, 상향 조건) 필수 | `make lint-guardrails`(ADR 절), 리뷰 |
@@ -96,7 +96,7 @@ target-system/              target: Gradle 멀티 프로젝트 (services/, libs/
 infra/                      Docker Compose, Floci(AWS 에뮬레이터) init, DB init
 experiments/                실험 실행기, 부하 생성기, 실행 산출물(runs/, git 제외)
 evaluation/                 [분석 Agent 접근 금지] 시나리오 정의, 주입 조건, 정답 (R4)
-intelligence/               장애 분석 시스템 Incident Intelligence (Phase 1부터)
+intelligence/               운영 자동화 시스템 Incident Intelligence (감지·분류·분석·조치)
 tools/                      guardrails, git-identity, korean-noun-style 검사기
 ```
 

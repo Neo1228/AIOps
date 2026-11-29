@@ -51,7 +51,7 @@ flowchart LR
 ### 기반
 
 - [x] **P0-01 저장소 골격, 가드레일, 하네스**
-  - 완료 조건: `make check` 통과. AGENTS.md, `.omp/` 하네스, ADR·실험 템플릿, guardrails, 품질 게이트, git 신원 검사 구비
+  - 완료 조건: `make check` 통과. AGENTS.md, 에이전트 하네스(로컬 전용, 저장소 미포함), ADR·실험 템플릿, guardrails, 품질 게이트, git 신원 검사 구비
 - [x] **P0-02 서비스 계약 확정** (`contracts/`)
   - 완료 조건: 5개 서비스 OpenAPI와 `ModelUsageRecorded` 스키마의 lint 통과, `naming-reference.md` 용어와 일치
 - [x] **P0-03 외부 LLM 제공자(llm-provider)** (`target-system/external/llm-provider/`)
@@ -163,7 +163,7 @@ flowchart LR
 | --- | --- |
 | 목표 | 동일 증상의 서로 다른 원인 구분 (PROJECT.md §6) |
 | 기준선 | EXP-0007 A2: 전체 Precision 0.819·Recall 0.795, 묶음 False Merge 0.25, 서로 다른 원인 연결(S03↔S06) 16건 |
-| 비교 방식 | a4: 전 서비스 로그 전문 검색(PostgreSQL, A3~A4 하단), a7: trace·지표 근거 규칙. LLM 미사용 (R13) |
+| 비교 방식 | a4: 전 서비스 로그 전문 검색(PostgreSQL, A3~A4 하단), a7: trace·지표 근거 규칙. LLM 미사용 (R5) |
 | 계획 변경 | 초기 계획의 "A4~A6 생략"은 엣지 지문만 본 가정. 전 서비스 로그 BM25 측정에서 S03/S06 1순위 원인 일치 174/175 → a4를 비교 대상으로 추가 (EXP-0008) |
 
 ```mermaid
@@ -243,7 +243,7 @@ flowchart LR
 | Jaeger·Tempo (게이트) | 실행별 trace 적재 0.06 s, 근거 수집 56회 35 s | 보류 (ADR-0014 상향 조건 미충족) | ADR-0014 조건 |
 | BM25 엔진·pgvector | a4 PostgreSQL 전문 검색으로 신규 14회 Precision·Recall 1.0 | 보류 | 텍스트 검색이 주 방식이 되고 `ts_rank_cd` 희귀도 부재로 오판 측정 시 |
 | Kafka·Redis (게이트) | E2 2,000/s 유실 0, 클레임 p95 ≤ 7.2 ms, DB CPU 최대 90% (EXP-0011) | 미도입 | Kafka: 독립 소비자 2개 이상 또는 지속 2,000/s 초과 또는 수신 p95 100 ms·클레임 p95 50 ms 초과. Redis: DB CPU 지속 560% 이상 또는 `SELECT 1` p95 20 ms 초과 |
-| Kubernetes (게이트) | 단일 호스트 Compose | Phase 8 | Phase 8 Compose 한계 측정 |
+| Kubernetes (게이트) | 단일 호스트 Compose, Phase 8(EXP-0014)까지 Compose로 측정 완료 | 미도입 | Compose 한계 측정 시 |
 
 ---
 
@@ -355,7 +355,7 @@ flowchart LR
 | 항목 | 내용 |
 | --- | --- |
 | 목표 | 사람 명령 없이 장애 감지 → 알림 큐 → 근거 판정까지 자동 진행 (ADR-0015) |
-| 기준선 | 현재 수동 절차: 실행마다 사람이 run_id 지정 후 ingest·collect-evidence·classify 명령 (사람 명령 수·소요 시간 측정) |
+| 기준선 | 자동화 이전 수동 절차: 실행마다 사람이 run_id 지정 후 ingest·collect-evidence·classify 명령 (사람 명령 수·소요 시간 측정) |
 | 방식 | 규칙·통계 기반, LLM 0건. 상시 실행 감시자(`watch`)가 지표(Prometheus)·로그·trace를 주기 조회 → 이상 감지 → Phase 5 알림 큐 → Worker가 a7-v2 판정 → Incident 생성·사람 호출 여부 결정 |
 | 측정 | MTTD(장애 주입 → Incident 생성), 오탐(장애 없는 구간의 Incident), 미탐, 사람 명령 수 |
 
@@ -427,8 +427,8 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | 9 | 사람 개입 최소화 통합 평가 | 테스트베드 장애에서 장애당 사람 개입 횟수·자동 처리율·MTTR을 수동 기준선 대비 정량 제시 | Phase 7·8 이전 수동 대응 |
 
-- 인프라 고도화(원래 Phase 8): 측정 근거 기반으로 각 Phase 안에서 판단 (기술 게이트 표 상향 조건)
-- 장애 재현 검증(원래 Phase 7 D): 검증 단계의 선택 기능으로 Phase 8에서 필요 시 포함
+- 인프라 고도화(초기 계획의 Phase 8 항목, 현 Phase 8은 조치 자동화): 측정 근거 기반으로 각 Phase 안에서 판단 (기술 게이트 표 상향 조건)
+- 장애 재현 검증(초기 계획의 Phase 7 D 항목): 검증 단계의 선택 기능으로 Phase 9 측정에 필요 시 포함
 
 ---
 
@@ -449,12 +449,12 @@ stateDiagram-v2
 | Java 계측: OpenTelemetry Java agent 자동 계측 + 수동 GenAI·SQS span | 채택 | ADR-0011 | agent의 messaging semconv 새 이름 기본 지원 시(수동 SQS span 제거), agent 기동 지연·메모리의 실험 지표 영향 측정 시 |
 | intelligence 저장: PostgreSQL `intelligence` DB(psycopg), 자체 SQL 마이그레이션 실행기 | 채택 | ADR-0013 | 마이그레이션 파일 20개 초과·backfill·분기 병합 필요 시(Alembic), P1-08 Recall@k·False Merge Rate 한계 확인 시(검색 L1) |
 | Testcontainers | 게이트 (ADR-0004 미도입) | — | CI의 Compose 기동 불가 또는 테스트 간 DB 상태 간섭 확인 시 |
-| Kafka, Redis | 게이트 | — | Phase 5 (E2 DB 큐 한계 측정 후) |
-| Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 (PostgreSQL 검색 기준선 측정 후) |
-| Neo4j | 게이트 | — | Phase 2 (Recursive CTE·BFS 기준선 측정 후) |
-| LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 1 이후 |
+| Kafka, Redis | 게이트 | — | Phase 5 완료(EXP-0011): 상향 조건 미충족. 조건은 §인프라 고도화 검토 표 |
+| Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 완료(EXP-0008): PostgreSQL 전문 검색으로 보류. 조건은 §인프라 고도화 검토 표 |
+| Neo4j | 게이트 | — | Recursive CTE·BFS 기준선의 한계 측정 시 |
+| LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 4 완료(EXP-0010): PostgreSQL 실행 상태로 운영(§11.2 기준 미충족). 해당 기준 충족 시 |
 | Temporal | 게이트 | — | Agent Run 사가의 재개·타이머 한계 측정 후 |
 | Langfuse, DeepEval | 게이트 | — | 자체 기록·평가 방식의 한계 확인 후 |
-| Toxiproxy, Chaos Mesh | 게이트 | — | Phase 7 (llm-provider 장애 주입으로 재현 불가한 장애 확인 후) |
+| Toxiproxy, Chaos Mesh | 게이트 | — | llm-provider 장애 주입으로 재현 불가한 장애 확인 시 (Phase 7·8은 기존 주입으로 측정) |
 | k6 | 게이트 | — | 간단한 부하 스크립트의 한계 확인 후 |
-| Kubernetes, Helm, Debezium, Terraform, Argo CD | 게이트 | — | Phase 8 |
+| Kubernetes, Helm, Debezium, Terraform, Argo CD | 게이트 | — | Phase 8 완료(EXP-0014): 미도입. 단일 호스트 Compose 한계 측정 시 |

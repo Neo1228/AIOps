@@ -209,9 +209,9 @@ make eval-investigations INVESTIGATIONS=<결과.jsonl> SPLIT=all|train|eval [OUT
 - 근거 손실 판정은 주입기 기록 사용(Agent 출력과 무관, safe·a0 공통 규칙) → a0의 미기록이 공개율 0으로 측정
 - 계약 검사: 생산자 `intelligence/tests/test_investigation_agent.py`, 소비자 `evaluation/tests/test_investigations.py`
 
-### 7.1 지식 검토 대역 (Phase 6)
+### 7.1 지식 자동 검토 (Phase 6)
 
-PROJECT.md §8.3 "담당자 검토 → 검증 통과 지식만 활성"의 측정용 대역. 담당자 검토(`knowledge review <id>`)와 같은 기록 경로, 결정 근거만 차이.
+PROJECT.md §8.3 "담당자 검토 → 검증 통과 지식만 활성"을 측정에서 대신하는 자동 검토. 담당자 검토(`knowledge review <id>`)와 같은 기록 경로, 결정 근거만 차이.
 
 | 항목 | 결정 |
 | --- | --- |
@@ -229,7 +229,7 @@ uv run --project evaluation python -m aiops_evaluation \
 make eval-knowledge KNOWLEDGE=<지식.jsonl> DECISIONS=<결정.jsonl> [OUT=<보고.json>]
 ```
 
-- 대역 선택 근거: 사람 검토는 재현 불가·측정 시간 증가, 분석 코드의 정답 참조는 R4 위반 → 평가기가 학습 분리 출처만 대조해 결정 파일 생성, 분석 코드의 입력은 결정만
+- 자동 검토 선택 근거: 사람 검토는 재현 불가·측정 시간 증가, 분석 코드의 정답 참조는 R4 위반 → 평가기가 학습 분리 출처만 대조해 결정 파일 생성, 분석 코드의 입력은 결정만
 - 한계: 출처 원인 일치만 검사(전략의 효율·조건 적합성 미검사). 학습 분리 실행이 평가 분리와 같은 장애 메커니즘 계열이면 EPISODE 주입 = 정답 재생 가능성 → `followed_episode`로 분리 보고
 - 계약 검사: 생산자·소비자 `intelligence/tests/test_knowledge.py`, `evaluation/tests/test_knowledge_review.py`
 
@@ -240,6 +240,6 @@ make eval-knowledge KNOWLEDGE=<지식.jsonl> DECISIONS=<결정.jsonl> [OUT=<보�
 | 시간 구간 기반 라벨 | 주입과 무관한 동시 오류의 원인 라벨 부여, 유예 밖 지연 오류의 NOISE 처리 | 요청 단위(`request_id`·trace) 정답 연결 필요 시 |
 | 원인 = 시나리오 ID | 같은 시나리오 안 원인 위치 차이(서비스·메커니즘 조합) 미구분 | S12(원인 2개 동시) 도입 시 |
 | 정책 거절 = 시나리오 단위 | 정책 시나리오 정답 구간 안 시스템 장애 Event의 POLICY 처리 | 정책·장애 동시 주입 실험 도입 시 |
-| Recall@K, MRR, RCA Top-1 미측정 | 후보 순위 출력 없는 Phase 1 판정 형식 | 검색 순위 출력 도입(Phase 2) |
+| Recall@K, MRR, RCA Top-1 미측정 | 후보 순위 출력 없는 Phase 1 판정 형식 | 반복 판정의 검색 순위 출력 도입 시 (변경 순위 Top-1·Top-3은 Phase 3 측정, EXP-0009) |
 | S10 원인 라벨 = `S10` | 반복 판정 평가(§3)에서 S10 실행의 풀 고갈 증상이 S03과 다른 원인으로 채점 (증상 경로는 같은 Hikari 풀 고갈) | S10 실행을 반복 판정 평가에 포함하는 시점 |
 | 변경 추적 정답 = 실행당 원인 변경 1건 | 원인 변경 2건 이상·배포 변경 조합 미평가 | S09(배포 변경) 도입 시 |
