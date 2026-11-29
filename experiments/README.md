@@ -7,7 +7,7 @@
 | `src/aiops_experiments/loadgen/` | 고정 RPS·시드·시간 부하 생성기 (열린 루프) | P0-12 |
 | `src/aiops_experiments/runner/` | baseline → inject → hold → remove → recover 실행기 | P0-13 |
 | `src/aiops_experiments/analysis/` | 실행 결과 요약: 단계별 성공률·오류·지연, 회복 시간, 원인 span 집계 (`make exp-summary`). 정답 파일을 읽는 평가 도구 | P0-16, P0-17 |
-| `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`: `analysis/traces.py` 파서 위의 얇은 CLI), 기존 실행 trace 보충 추출(`extract_run_traces.py`, ADR-0014) | P0-11, P1-07 |
+| `tools/` | 반복 실행(`run_batch.sh`), trace span 트리 확인(`trace_check.py`: `analysis/traces.py` 파서 위의 얇은 CLI), 기존 실행 trace 보충 추출(`extract_run_traces.py`, ADR-0014), 알림 폭증 재생·E1/E2 처리 측정(`alert_burst.py`: intelligence 패키지 사용, 정답 미사용, EXP-0011) | P0-11, P1-07, P5-01 |
 | `tests/` | pytest (`make test-py`) | — |
 | `benchmarks/` | llm-provider 기준 측정 스크립트 (ADR-0003) | P0-03 |
 | `runs/<run_id>/` | 관측 데이터(부하 결과, 로그, 지표 스냅숏 `.prom.gz`, 실행별 trace `traces.jsonl.gz`, `run_batch.sh` 실행의 자원 표본 `resources.jsonl`). git 제외 (ADR-0014) | — |
