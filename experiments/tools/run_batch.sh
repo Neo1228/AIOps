@@ -125,6 +125,13 @@ host_load_avg() {
 
 # 자원 표본 JSON 1줄: point(start|end), at(조회 시작 UTC), host_load_avg, host_cpus, containers(docker stats `{{json .}}` 원문 배열)
 # 대상: Compose 프로젝트 aiops 실행 중 컨테이너(이름 aiops-<서비스>-<n>). docker stats --no-stream 1회 약 2초
+# Docker VM 가용 메모리(MiB): 컨테이너 안 /proc/meminfo MemAvailable. 조회 실패 시 null
+vm_free_mib() {
+  local kb
+  kb="$(docker run --rm alpine:3 awk '/MemAvailable/ {print $2}' /proc/meminfo 2>/dev/null)" || kb=""
+  case "$kb" in '' | *[!0-9]*) echo null ;; *) echo $((kb / 1024)) ;; esac
+}
+
 resource_sample() {
   local at names containers="" error="" cpus
   at="$(utc_now)"
@@ -142,10 +149,15 @@ resource_sample() {
       error="docker stats failed"
     fi
   fi
-  local owner
+  local owner states=""
   owner="$(tools/ollama.sh owner 2>/dev/null || true)"
-  printf '{"point":"%s","at":"%s","host_load_avg":%s,"host_cpus":%s,"ollama_pid":%s,"containers":[%s]%s}\n' \
-    "$1" "$at" "$(host_load_avg)" "$cpus" "${owner:-null}" "$containers" "${error:+,\"error\":\"$error\"}"
+  # 컨테이너 재시작·OOM 종료 여부: 실행 도중 소멸을 실행 직후 판별 (실측: usage-service OOMKilled)
+  if [ -n "$names" ]; then
+    # shellcheck disable=SC2086
+    states="$(docker inspect --format '{"name":"{{.Name}}","restart_count":{{.RestartCount}},"oom_killed":{{.State.OOMKilled}},"started_at":"{{.State.StartedAt}}"}' $names 2>/dev/null | paste -s -d, -)" || states=""
+  fi
+  printf '{"point":"%s","at":"%s","host_load_avg":%s,"host_cpus":%s,"ollama_pid":%s,"vm_free_mib":%s,"container_states":[%s],"containers":[%s]%s}\n' \
+    "$1" "$at" "$(host_load_avg)" "$cpus" "${owner:-null}" "$(vm_free_mib)" "$states" "$containers" "${error:+,\"error\":\"$error\"}"
 }
 
 # LLM 상류 가용성: llm-provider /health/upstream 200 + 공용 pidfile 소유 Ollama pid 기록(ollama_owner)
@@ -234,6 +246,11 @@ for ((rep = 1; rep <= repeats; rep++)); do
   for scenario in "$@"; do
     count=$((count + 1))
     echo "[$count/$total] repeat=$rep scenario=$scenario" >&2
+    free_mib="$(vm_free_mib)"
+    if [ "$free_mib" != null ] && [ "$free_mib" -lt "${MIN_VM_FREE_MIB:-1024}" ]; then
+      echo "stopping batch: Docker VM available memory ${free_mib} MiB < ${MIN_VM_FREE_MIB:-1024} MiB (OOM risk)" >&2
+      exit 4
+    fi
     llm_available || {
       echo "stopping batch: LLM upstream unavailable before run (llm-provider /health/upstream, ollama owner ${ollama_owner:-none})" >&2
       exit 4
