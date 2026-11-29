@@ -539,3 +539,12 @@ def test_trace_tail_reads_increments_partial_lines_and_rotation(tmp_path: Path):
     path.write_text(json.dumps(document("chat-api", later)) + "\n")
     assert [spans[0].trace_id for spans in tail.traces_between(*window)] == ["e" * 32, "f" * 32]
     assert TraceFileTail(tmp_path / "absent.jsonl").traces_between(*window) is None
+
+
+def test_watch_ignores_history_anomalies_older_than_startup_grace():
+    monitoring = InMemoryMonitoring(InMemoryAlertRepository())
+    metrics = FakeMetrics({Signal.POOL_PENDING: [0, 0, 0, 0, 0, 4, 4] + [0] * 13})
+    now = T0 + STEP * 19  # onset(T0 + 5 step)이 기동 grace(2분) 이전
+    watch = make_watch(metrics, monitoring, now)
+    assert watch.tick() == []
+    assert monitoring.alerts.alerts == [] or len(monitoring.alerts.alerts) == 0
