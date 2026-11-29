@@ -271,6 +271,20 @@ class GroundTruthIsolationTest(RepoTestCase):
         self.assertNotIn("R4", self.rules())
 
 
+class FaultChannelIsolationTest(RepoTestCase):
+    def test_intelligence_calling_fault_admin_api_fails(self) -> None:
+        self.write("intelligence/runbooks/x.toml", 'action = { path = "/admin/faults" }\n')
+        self.assertIn("R4", self.rules())
+
+    def test_intelligence_test_code_is_scanned(self) -> None:
+        self.write("intelligence/tests/test_x.py", 'URL = "http://svc/admin/faults"\n')
+        self.assertIn("R4", self.rules())
+
+    def test_intelligence_docs_may_mention_channel(self) -> None:
+        self.write("intelligence/README.md", "`/admin/faults` 호출 금지\n")
+        self.assertNotIn("R4", self.rules())
+
+
 class ScenarioLeakTest(RepoTestCase):
     def test_scenario_id_in_target_system_fails(self) -> None:
         self.write("target-system/app/src/Fault.java", 'log.info("S03 injected");\n')

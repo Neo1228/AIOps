@@ -50,14 +50,14 @@ CATALOG = parse_catalog(
                 "rollback": {"kind": "ssm-restore", "parameter": "/p"},
             },
             {
-                "name": "release-hold",
+                "name": "drain-connections",
                 "service": "usage-service",
                 "signals": ["POOL_PENDING", "TIMEOUT"],
                 "autonomy": "L3",
                 "blast_radius": "service",
                 "reversible": True,
                 "verify_seconds": 60,
-                "action": {"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/admin/hold"},
+                "action": {"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/ops/drain"},
             },
         ],
     }
@@ -255,8 +255,8 @@ def test_repeat_signature_auto_remediates_and_verifies_without_human():
     loop, notices = make(store, runner, probe, clock)
     loop.run()
     (item,) = store.items.values()
-    assert (item.runbook, item.level, item.state) == ("release-hold", Level.L3, State.EXECUTING)
-    assert runner.calls == ["DELETE svc/admin/hold"]  # 적용 조건 미충족 runbook(설정 정상) 건너뜀
+    assert (item.runbook, item.level, item.state) == ("drain-connections", Level.L3, State.EXECUTING)
+    assert runner.calls == ["DELETE svc/ops/drain"]  # 적용 조건 미충족 runbook(설정 정상) 건너뜀
     clock.advance(15)
     loop.run()
     assert store.items[item.remediation_id].state is State.EXECUTING  # 신호 아직 이상
@@ -295,7 +295,7 @@ def test_new_signature_waits_for_approval_then_executes():
     loop.run()
     loop.run()
     assert store.items[item.remediation_id].state is State.VERIFIED
-    assert runner.calls == ["DELETE svc/admin/hold"]
+    assert runner.calls == ["DELETE svc/ops/drain"]
 
 
 def test_approval_timeout_pages_and_late_approval_is_refused():
@@ -390,19 +390,26 @@ def test_insufficient_evidence_caps_at_l1_even_with_runbook():
     loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), Clock())
     loop.run()
     (item,) = store.items.values()
-    assert (item.runbook, item.level, item.reason) == ("release-hold", Level.L1, Reason.INSUFFICIENT_EVIDENCE)
+    assert (item.runbook, item.level, item.reason) == (
+        "drain-connections",
+        Level.L1,
+        Reason.INSUFFICIENT_EVIDENCE,
+    )
     assert item.state is State.PAGED
 
 
 # --- 목록·대상 호출 어댑터 ---
 
 
-def test_testbed_catalog_loads_and_orders_conditional_runbook_first():
+def test_testbed_catalog_uses_operational_means_only():
     catalog = load_catalog(DEFAULT_CATALOG)
-    names = [runbook.name for runbook in catalog.candidates("usage-service", {"POOL_PENDING"})]
-    assert names == ["restore-db-pool-size", "release-db-connection-hold"]
-    assert [r.name for r in catalog.candidates("llm-provider", {"TIMEOUT"})] == ["remove-provider-latency"]
-    assert catalog.candidates("chat-api", {"TIMEOUT"}) == []
+    (runbook,) = catalog.candidates("usage-service", {"POOL_PENDING"})
+    assert runbook.name == "raise-db-pool-size" and runbook.autonomy is Level.L3
+    assert runbook.action.kind is StepKind.SSM_PUT and runbook.rollback is not None
+    assert catalog.candidates("llm-provider", {"TIMEOUT"}) == []  # 운영 수단 없음 → 사람 호출
+    assert all(
+        step.kind is not StepKind.HTTP for r in catalog.runbooks for step in (r.action, r.rollback) if step
+    )
 
 
 class FakeResponse(io.BytesIO):
@@ -431,8 +438,8 @@ def test_target_actions_http_and_ssm_put_restore():
         return FakeResponse()
 
     actions = TargetActions({"svc": "http://svc/", "ssm": "http://ssm"}, opener=opener)
-    http = actions.run(Step(StepKind.HTTP, endpoint="svc", method="DELETE", path="/admin/hold"), {})
-    assert http.ok and requests[0][:2] == ("DELETE", "http://svc/admin/hold")
+    http = actions.run(Step(StepKind.HTTP, endpoint="svc", method="DELETE", path="/ops/drain"), {})
+    assert http.ok and requests[0][:2] == ("DELETE", "http://svc/ops/drain")
     put = actions.run(Step(StepKind.SSM_PUT, parameter="/p", value="10"), {})
     assert put.ok and put.saved == {"previous:/p": "3"} and store["/p"] == "10"
     assert actions.check(Check("/p", "10")) is False

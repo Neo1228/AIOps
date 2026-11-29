@@ -233,12 +233,12 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 
 | 단계 | 규칙 |
 | --- | --- |
-| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값) 선택. 조치·되돌림 = 대상 시스템 기존 관리 인터페이스(HTTP 관리 API, SSM 파라미터), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
+| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값) 선택. 조치·되돌림 = 대상 시스템 운영 수단(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
 | 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서비스 지지 알림 ≥ 2·과반) + 반복 서명 = L3, 충분 + 새 서명 = L2, 부족 = L1. runbook 없음 = L1 |
 | 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
 | 승인 게이트 | `remediation approve <id>`·`remediation reject <id>` (`--actor`) (승인·거절 = 사람 개입 1건). 거절 → PAGED(추가 호출 없음) |
 
-- 테스트베드 한정: 관리 API 장애 해제 호출(`DELETE /admin/faults…`)= 실제 운영 조치(재시작·확장·변경 되돌림)의 대용. 조치 이름은 메커니즘(연결 점유 해제, 풀 크기 복원, 제공자 지연 해제), 원인 라벨 미사용(R4)
+- 조치 수단 = 대상 시스템 운영 수단만: usage-service DB 커넥션 풀 최대 크기 SSM 상향(`raise-db-pool-size`, 실행 중 반영, 조치 전 값 복원 = 되돌림). 장애 주입 관리 API(`/admin/…`) 참조 금지(`make lint-guardrails` R4). 운영 수단 없는 원인(llm-provider 지연: 호출 측 timeout은 재기동 필요, 요청 제한 없음) = runbook 없음 → L1 호출. 조치 이름은 메커니즘, 원인 라벨 미사용
 - 한계: 공통 진입 서비스가 trace 경로에 늘 포함 → 같은 시간대 서로 다른 장애의 1건 병합 가능성(확인 실패 → 호출로 노출). 확인 대상은 계획 시점 신호만(이후 2차 증상 제외). 조치 후 Worker 비정상 종료 시 조치 재실행 없음(최대 1회), 확인 단계부터 재개
 - 측정: `experiments/tools/remediation_trial.py` (사람 개입·자동 처리율·MTTR·잘못된 자동 조치, 정답은 평가기 측만 읽음). 결과: `docs/experiments/0014-phase8-auto-remediation.md`
 

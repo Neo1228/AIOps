@@ -73,7 +73,7 @@ def test_fault_handoff_approval_execution_and_audit(connection):
     assert decisions[0].signature == "usage-service POST /v1/quota-reservations"
     loop.run()
     (item,) = repository.listing()
-    assert (item.state, item.level, item.runbook) == (State.AWAITING_APPROVAL, Level.L2, "release-hold")
+    assert (item.state, item.level, item.runbook) == (State.AWAITING_APPROVAL, Level.L2, "drain-connections")
     assert {(t.signal, t.service) for t in item.targets} == {
         ("POOL_PENDING", "usage-service"),
         ("POOL_TIMEOUT", "usage-service"),
@@ -82,7 +82,7 @@ def test_fault_handoff_approval_execution_and_audit(connection):
     loop.run()
     loop.run()
     assert repository.get(item.remediation_id).state is State.VERIFIED
-    assert loop.run() == [] and runner.calls == ["DELETE svc/admin/hold"]
+    assert loop.run() == [] and runner.calls == ["DELETE svc/ops/drain"]
 
     # 같은 서명 반복 (다른 시간대) → L3 자율 조치, 사람 개입 0
     detect_and_work(connection, 40)

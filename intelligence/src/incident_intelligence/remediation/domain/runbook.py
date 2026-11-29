@@ -5,12 +5,12 @@
 | 일치 | 장애 원인 서비스 = `service` 이고 장애 감지 신호 중 1개 이상 ∈ `signals` |
 | 적용 조건 | `check` 있으면 조치 전 확인 (예: SSM 파라미터 값 ≠ 기준값). 미충족·확인 실패 = 다음 runbook |
 | 선택 | 목록 순서 첫 일치 runbook. 없음 = 사람 호출 (L1) |
-| 조치 | 대상 시스템의 기존 관리 인터페이스 호출 1건 (HTTP 관리 API, SSM 파라미터) |
+| 조치 | 대상 시스템 운영 수단 호출 1건 (SSM 파라미터, HTTP 운영 API) |
 | 되돌림 | 확인 실패 시 실행. `ssm-restore` = 조치 전 값 복원. 없음 = 사람 호출만 |
 | 확인 | 조치 후 `verify_seconds` 안에 장애 감지 신호 전부 감지 임계 미만 |
 | 자율도 | `autonomy` = 이 runbook의 최대 등급 (정책 `policy.autonomy`가 근거 신뢰도 상한과 비교) |
 
-조치 이름 = 메커니즘 (연결 점유 해제, 풀 크기 복원, 제공자 지연 해제). 장애 원인 라벨·실험 식별자 미사용 (R4).
+조치 이름 = 메커니즘 (예: 풀 크기 상향). 장애 원인 라벨·실험 식별자 미사용, 장애 주입 관리 API 호출 금지 (R4, make lint-guardrails).
 """
 
 from collections.abc import Iterable, Mapping
@@ -84,7 +84,7 @@ class Runbook:
     action: Step
     autonomy: Level
     blast_radius: str  # 영향 범위 (예: service = 서비스 1개, instance = 인스턴스 1개)
-    reversible: bool  # 조치 되돌림 가능 여부 (되돌림 단계 또는 상태 변경 없는 해제)
+    reversible: bool  # 조치 되돌림 가능 여부
     verify_seconds: float
     rollback: Step | None = None
     check: Check | None = None
