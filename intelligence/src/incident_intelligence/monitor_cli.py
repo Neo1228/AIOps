@@ -53,18 +53,16 @@ DEFAULT_SETTINGS = DetectionSettings()
 
 
 def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    monitor = commands.add_parser(
-        "monitor", help="감지·분류 자동화 (Phase 7): 상시 감시자, 분석 Worker, 결과 내보내기"
-    )
+    monitor = commands.add_parser("monitor", help="감지·분류 자동화: 상시 감시자, 분석 Worker, 결과 내보내기")
     monitor_commands = monitor.add_subparsers(dest="monitor_command", required=True)
     watch = monitor_commands.add_parser(
-        "watch", help="Prometheus 주기 조회 → 이상 감지 → 알림 큐 (Phase 5 E2)"
+        "watch", help="Prometheus 주기 조회 → 이상 감지 → 알림 큐(PostgreSQL)"
     )
     watch.add_argument("--prometheus-url", default=DEFAULT_PROMETHEUS_URL)
     watch.add_argument("--step-seconds", type=float, default=15.0, help="평가 간격 (Prometheus scrape 간격)")
     watch.add_argument("--range-seconds", type=int, default=60, help="표본 집계 구간")
     watch.add_argument("--delay-seconds", type=float, default=5.0, help="평가 시각 지연 (scrape 반영 여유)")
-    watch.add_argument("--history-seconds", type=float, default=300.0, help="시작 시 기준 학습 구간")
+    watch.add_argument("--history-seconds", type=float, default=300.0, help="시작 시 기준선 산정 구간(초)")
     watch.add_argument("--min-windows", type=int, default=DEFAULT_SETTINGS.min_windows)
     watch.add_argument("--clear-windows", type=int, default=DEFAULT_SETTINGS.clear_windows)
     watch.add_argument("--baseline-windows", type=int, default=DEFAULT_SETTINGS.baseline_windows)
@@ -77,7 +75,7 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
         help="감시 신호 한정 (반복 지정, 기본 전부)",
     )
     work = monitor_commands.add_parser(
-        "work", help="알림 그룹 Worker + 실시간 trace 근거 + a7 판정 + 자동 분류·사람 호출"
+        "work", help="알림 그룹 Worker + 실시간 trace 근거 + 근거 기반 판정(a7) + 자동 분류·사람 호출"
     )
     work.add_argument("--owner", default="monitor-worker", help="lease 소유자 ID")
     work.add_argument("--trace-file", type=Path, default=DEFAULT_TRACE_FILE)
@@ -88,12 +86,12 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     work.add_argument("--triage-interval", type=float, default=5.0, help="분석 없어도 분류 재확인 간격")
     work.add_argument("--page-log", type=Path, help="사람 호출·승인 요청 JSONL 추가 기록")
     work.add_argument(
-        "--settle-seconds", type=float, default=10.0, help="새 장애 결정 전 동시 감지 Incident 대기 (P8-01)"
+        "--settle-seconds", type=float, default=10.0, help="새 장애 결정 전 동시 감지 Incident 대기"
     )
     work.add_argument(
-        "--correlation-window-seconds", type=float, default=60.0, help="장애 상관 시간 겹침 범위 (P8-01)"
+        "--correlation-window-seconds", type=float, default=60.0, help="장애 상관 시간 겹침 범위"
     )
-    work.add_argument("--runbooks", type=Path, help="runbook 목록 TOML. 지정 시 조치 자동화 (P8-02)")
+    work.add_argument("--runbooks", type=Path, help="runbook 목록 TOML. 지정 시 조치 자동화")
     work.add_argument("--prometheus-url", default=DEFAULT_PROMETHEUS_URL, help="조치 확인 신호 조회")
     work.add_argument("--verify-range-seconds", type=int, default=30, help="조치 확인 신호 집계 구간")
     work.add_argument(
@@ -102,7 +100,7 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     work.add_argument(
         "--evidence-window-seconds", type=float, default=60.0, help="근거 부족 장애의 조치 계획 보류 상한"
     )
-    export = monitor_commands.add_parser("export", help="감지 알림·Incident·분류 결정 JSON (P7-03 측정 입력)")
+    export = monitor_commands.add_parser("export", help="감지 알림·Incident·분류 결정 JSON (측정 입력)")
     export.add_argument("--out", type=Path, required=True)
 
 

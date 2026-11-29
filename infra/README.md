@@ -78,7 +78,7 @@
 |---|---|---|
 | Ollama 미실행 | `/v1/chat/completions` 502 `upstream_unavailable`, `/health/upstream` 503 `DOWN` | 502·503 `UPSTREAM_UNAVAILABLE` |
 | 모델 미설치 | Ollama 404 오류 본문 그대로 전달, `/health/upstream` 503 + `missing_models` | `UPSTREAM_UNAVAILABLE` (llm-gateway 변환 기준) |
-| Ollama 응답 지연 60초 초과 | 504 `upstream_timeout` | llm-gateway timeout(10초)이 먼저 발생, 504 `UPSTREAM_TIMEOUT` |
+| Ollama 응답 지연 9초 초과 (`LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS`) | 504 `upstream_timeout` | llm-provider 9초 상한이 llm-gateway read timeout(10초)보다 먼저 발생, 504 `UPSTREAM_TIMEOUT` |
 
 - `/health`는 Ollama 상태와 무관하게 UP → compose 기동 자체는 성공
 

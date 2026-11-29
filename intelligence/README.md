@@ -1,6 +1,6 @@
 # intelligence — Incident Intelligence
 
-장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치). Phase 4 범위: Investigation Agent(Context Builder → 조회 도구 → Planner(LLM) → 근거 검증 → 결정)의 실행 상태·lease 복구, 분석 측 장애 주입, 기준선 A0. Phase 6 범위: 운영 지식(Episodic·Procedural·기각 가설) 추출·버전·승인, 승인된 지식의 Planner 주입.
+운영 자동화 시스템(감지 → 분류 → 원인 분석 → 조치 → 학습). Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치). Phase 4 범위: Investigation Agent(Context Builder → 조회 도구 → Planner(LLM) → 근거 검증 → 결정)의 실행 상태·lease 복구, 분석 측 장애 주입, 기준선 A0. Phase 5 범위: 알림 수집·중복 제거·그룹화 PostgreSQL 큐. Phase 6 범위: 운영 지식(Episodic·Procedural·기각 가설) 추출·버전·승인, 승인된 지식의 Planner 주입. Phase 7 범위: 상시 감시자(`monitor`)의 감지·근거 판정·사람 호출 결정. Phase 8 범위: runbook 기반 자율도별 조치·확인·원복(`remediation`).
 
 | 항목 | 기준 |
 | --- | --- |
@@ -79,7 +79,7 @@ make intel ARGS="remediation export --out /tmp/remediation.json"   # 조치·상
 | 조건 | 판정 | Incident |
 | --- | --- | --- |
 | 정책 거절 | IGNORED | 미생성 |
-| a7: 원인 후보 부재 (Event 근거 NONE·미수집) 또는 Incident 단위 근거 충돌(CONFLICT) | DEFERRED (판단 보류) | 미생성 |
+| a7: 원인 후보 부재 (Event 근거 NONE·미수집) 또는 Incident 단위 근거 충돌(CONFLICT) | DEFERRED (판단 보류) | 미생성 (상시 감시 경로의 사람 호출은 그룹 단위 PAGE(`DEFERRED`), 아래 감지·분류 자동화 절) |
 | a4: 같은 run의 a2 지문 묶음 첫 Event, 과거 Incident 문서 점수 1순위 ≥ 임계값 | REPEAT (연결 대상 = 1순위) | 새 Incident |
 | 같은 run의 진행 중 Incident와 같은 지문 | ATTACHED | 기존 Incident |
 | 종료된 과거 Incident와 같은 지문 | REPEAT | 새 Incident + `repeat_of` |
@@ -178,7 +178,7 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 - JSON Schema 검증: 표준 라이브러리 부분 구현(`investigation/domain/json_schema.py`, 사용 키워드만, 지원 밖 키워드 = 오류). 새 의존성 0건
 - 응답 상한 `max_tokens` 1200 (600은 근거 되풀이 출력 중 절단, 실측 live run 2). 프롬프트: 출력은 가설·계획만(Context·근거 반복 금지), 피해자(하위 호출 실패로만 느리거나 오류인 서비스)·원인(같은 trace에서 더 깊은 오류 서비스 없음) 판정 규칙, 규칙 기반 후보(`use_as_default`) = 기본 가설, 근거의 `caller_symptom` 표시
 - 방식(`--mode`): 세 방식 모두 같은 프롬프트·맥락(규칙 기반 후보 기본값·조회 실패 표시 포함, 비교 교란 제거). `safe` = 안전장치 전부 + 규칙 기반 후보, `safe-nocand` = 안전장치 전부, 규칙 기반 후보만 프롬프트·검증에서 제외(후보 효과 분리 ablation), `a0` = 안전장치(스키마 검증·재요청, 근거 ID·원인 검증, 판단 보류, 조회 실패 공개)만 해제
-- 가정값: 상충 확신도 차 0.2, 라운드 상한 3, 재요청 2회, 도구 시도 2회 (P4-04 측정 전 설계값)
+- 초기값(P4-04 측정 전 설계값): 상충 확신도 차 0.2, 라운드 상한 3, 재요청 2회, 도구 시도 2회
 
 ### 분석 측 장애 주입 (P4-03)
 
@@ -239,7 +239,7 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
 | 승인 게이트 | `remediation approve <id>`·`remediation reject <id>` (`--actor`) (승인·거절 = 사람 개입 1건). 거절 → PAGED(추가 호출 없음) |
 
-- 조치 수단 = 대상 시스템 운영 수단만: usage-service DB 커넥션 풀 최대 크기 SSM 상향(`raise-db-pool-size`, 실행 중 반영, 조치 전 값 복원 = 되돌림). 장애 주입 관리 API(`/admin/…`) 참조 금지(`make lint-guardrails` R4). 운영 수단 없는 원인(llm-provider 지연: 호출 측 timeout은 재기동 필요, 요청 제한 없음) = runbook 없음 → L1 호출. 조치 이름은 메커니즘, 원인 라벨 미사용
+- 조치 구현 방식 = 대상 시스템 운영 기능만: usage-service DB 커넥션 풀 최대 크기 SSM 상향(`raise-db-pool-size`, 실행 중 반영, 조치 전 값 복원 = 되돌림). 장애 주입 관리 API(`/admin/…`) 참조 금지(`make lint-guardrails` R4). 운영 기능 없는 원인(llm-provider 지연: 호출 측 timeout은 재기동 필요, 요청 제한 없음) = runbook 없음 → L1 호출. 조치 이름은 메커니즘, 원인 라벨 미사용
 - 한계: 공통 진입 서비스가 trace 경로에 늘 포함 → 같은 시간대 서로 다른 장애의 1건 병합 가능성(확인 실패 → 호출로 노출). 확인 대상은 계획 시점 신호만(이후 2차 증상 제외). 조치 후 Worker 비정상 종료 시 조치 재실행 없음(최대 1회), 확인 단계부터 재개
 - 측정: `experiments/tools/remediation_trial.py` (사람 개입·자동 처리율·MTTR·잘못된 자동 조치, 정답은 평가기 측만 읽음). 결과: `docs/experiments/0014-phase8-auto-remediation.md`
 
@@ -259,8 +259,8 @@ PROJECT.md §8.2·§8.3 메모리 구분 중 Episodic·Procedural과 실패 가�
 | 서명 | a2 지문(a7 지문의 원인 후보 부분 제외) + a7-v2 규칙 기반 원인 후보(서비스·연산·오류 유형). 단어 = 소문자 영숫자 2자 이상, HTTP 메서드·경로 버전(`v1`)·정규화 자리표시 제외 |
 | 버전 | 키 = 서명 + 종류별 주장(EPISODE 원인 서비스, STRATEGY 도구 순서, REFUTATION 기각 서비스·사유). 같은 내용 = 출처 Investigation 추가(CANDIDATE만), 다른 내용 = 새 버전 |
 | 상태 | CANDIDATE → APPROVED·REJECTED, APPROVED → REJECTED(철회). 조건부 UPDATE(상태·버전) + `knowledge_review` 기록 |
-| 승인 | 담당자 1건 검토 또는 결정 파일 일괄 적용(같은 유스케이스·기록). Phase 6 측정의 검토 대역 = 평가기가 학습 분리(train) 출처 Investigation만 정답과 대조해 만든 결정 파일(`make eval-knowledge`). 분석 코드의 입력은 결정·사유만 (R4) |
-| 조회 | (종류, 키)별 최신 APPROVED 버전 중 오류 유형 같음 + 연산 단어 1개 이상 공유. 점수 = 연산 단어 Jaccard + 지문 단어 Jaccard, 종류별 상한 EPISODE 3·STRATEGY 1·REFUTATION 3 (가정값). PostgreSQL 배열 연산(`&&`, `INTERSECT`·`UNION`), 메모리 대역과 같은 결과(통합 테스트) |
+| 승인 | 담당자 1건 검토 또는 결정 파일 일괄 적용(같은 유스케이스·기록). Phase 6 측정에서는 사람 검토 대신 평가기가 학습 분리(train) 출처 Investigation만 정답과 대조해 만든 결정 파일 사용(`make eval-knowledge`). 분석 코드의 입력은 결정·사유만 (R4) |
+| 조회 | (종류, 키)별 최신 APPROVED 버전 중 오류 유형 같음 + 연산 단어 1개 이상 공유. 점수 = 연산 단어 Jaccard + 지문 단어 Jaccard, 종류별 상한 EPISODE 3·STRATEGY 1·REFUTATION 3 (초기값). PostgreSQL 배열 연산(`&&`, `INTERSECT`·`UNION`), 인메모리 테스트 대역과 같은 결과(통합 테스트) |
 | 주입 (`investigate --knowledge`) | none = Phase 4 safe와 같은 프롬프트·첫 계획. episodes = EPISODE, strategies = STRATEGY, strategies+refutations = STRATEGY + REFUTATION. 지식 있을 때만 `knowledge` 입력·사용 규칙(근거 아님, 인용 불가) 추가, 지식 ID는 프롬프트 제외. 주입 지식 ID·버전·서비스는 CONTEXT 단계와 결정 `knowledge_items`, 방식은 설정 `knowledge` |
 
 - strategies에 EPISODE 미포함 근거: PROJECT.md §8.4 "과거 사례의 정답을 그대로 불러오는 것은 조사 전략의 개선과 구분" → 전략 효과와 정답 재생 효과 분리 측정. 평가기는 주입 EPISODE 서비스와 확정 원인 일치 여부(`followed_episode`)로 정답 재생 구분
@@ -269,7 +269,7 @@ PROJECT.md §8.2·§8.3 메모리 구분 중 Episodic·Procedural과 실패 가�
 
 ## Incident 상태
 
-업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 2 이후)는 별개 (PROJECT.md §5.1).
+업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 4 이후)는 별개 (PROJECT.md §5.1).
 
 ```mermaid
 stateDiagram-v2
@@ -293,4 +293,4 @@ stateDiagram-v2
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
 | 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation,knowledge}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함; alert_processing: 롤백 가능한 알림·큐 저장소 `tests/in_memory_alert_processing.py`), 객체 생성 `tests/factories.py` |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구, V0009 알림 멱등·`SKIP LOCKED` 동시 획득·lease 복구·저장 실패 롤백·DLQ 포함, V0010 지식 버전·조건부 검토·유사도 조회의 메모리 대역 일치), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구, V0009 알림 멱등·`SKIP LOCKED` 동시 획득·lease 복구·저장 실패 롤백·DLQ 포함, V0010 지식 버전·조건부 검토·유사도 조회의 인메모리 테스트 대역 일치), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |

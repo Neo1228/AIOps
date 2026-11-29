@@ -26,7 +26,7 @@ from incident_intelligence.remediation.domain.remediation import State
 
 
 def add_remediation_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    remediation = commands.add_parser("remediation", help="조치 자동화 승인 게이트 (Phase 8)")
+    remediation = commands.add_parser("remediation", help="조치 자동화 승인 게이트")
     sub = remediation.add_subparsers(dest="remediation_command", required=True)
     listing = sub.add_parser("list", help="조치 목록 (상태·등급·runbook)")
     listing.add_argument("--state", choices=[state.value for state in State])
@@ -35,7 +35,7 @@ def add_remediation_parser(commands: "argparse._SubParsersAction[argparse.Argume
         decide.add_argument("remediation_id", type=UUID)
         decide.add_argument("--actor", default=getpass.getuser(), help="승인자 (감사 기록)")
         decide.add_argument("--note", default="")
-    export = sub.add_parser("export", help="조치·상태 전이 JSON (P8-03 측정 입력)")
+    export = sub.add_parser("export", help="조치·상태 전이 JSON (측정 입력)")
     export.add_argument("--out", type=Path, required=True)
 
 

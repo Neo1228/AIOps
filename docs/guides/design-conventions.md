@@ -250,7 +250,7 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | --- | --- |
 | timeout 명시 | 모든 HTTP 클라이언트에 connect/read timeout 설정. 기본값 의존 금지 |
 | timeout 예산 | 하위 timeout 합 < 상위 timeout (deadline 전파). Run 안 예약·모델·툴 호출은 남은 deadline(`remaining()`)으로 제한, 정산 호출(capture·release)은 deadline 밖 고정 timeout(usage-service read 2s) 적용. 최악 Run 시간 = Run timeout + 정산 timeout (20s + 2s = 22s) < chat-api read timeout(25s). 값은 SSM 파라미터(`/aiops/target/<service>/<key>`) |
-| 재시도 | 멱등 호출만. 최대 2회, 지수 백오프 + 지터. 모델 호출은 Phase 0 재시도 금지 (중복 과금 방지) |
+| 재시도 | 멱등 호출만. 최대 2회, 지수 백오프 + 지터. 모델 호출은 재시도 금지 (중복 과금 방지) |
 | 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리 |
 | 표준 헤더 | `traceparent`, `baggage`(workspace_id), `Idempotency-Key`, `X-Request-Id` |
 | 트랜잭션 | DB 트랜잭션 안 원격 호출 금지 |
@@ -344,7 +344,7 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 | 구조 | 패키지 의존, 금지 이름 | ArchUnit (`libs/arch-rules`) |
 | 계약 | 상태·역할 enum, 오류 코드와 `contracts/` 정의 일치 | 서비스별 `ContractConformanceTests` + `libs/contract-test`(`ContractSchemas`, `ContractEnumAssertions`). `make test-java` 포함 |
 
-## 9. Incident Intelligence (Phase 1부터)
+## 9. Incident Intelligence (`intelligence/`, 운영 자동화 시스템)
 
 `intelligence/`의 Python 패키지 `incident_intelligence`: 기획서 생명주기 단계 = 기능 패키지.
 

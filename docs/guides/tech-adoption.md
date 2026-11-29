@@ -39,8 +39,8 @@
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
 | L0 | 동기 HTTP | llm-gateway → usage-service 사용량 기록 동기 호출 | usage-service 지연의 모델 호출 p95 전파, usage 장애 시 모델 호출 실패율 |
-| L1 | DB 작업 테이블 (`SKIP LOCKED` 폴링) | Incident Intelligence 단일 프로세스의 알림 처리 큐 (Phase 5 E2) | 폴링 지연, 큐 테이블 DB 부하, 서비스 간 DB 공유 필요 여부(서비스별 DB 원칙 충돌) |
-| L2 **현재** | SQS (ADR-0002) | 사용량 이벤트 단일 소비자, 중복 전달·DLQ 재현 | 같은 이벤트의 독립 소비자 2개 이상 필요 |
+| L1 **현재(Incident Intelligence)** | DB 작업 테이블 (`SKIP LOCKED` 폴링) | Incident Intelligence 단일 프로세스의 알림 처리 큐 (Phase 5, EXP-0011) | 폴링 지연, 큐 테이블 DB 부하, 서비스 간 DB 공유 필요 여부(서비스별 DB 원칙 충돌) |
+| L2 **현재(대상 시스템)** | SQS (ADR-0002) | 사용량 이벤트 단일 소비자, 중복 전달·DLQ 재현 | 같은 이벤트의 독립 소비자 2개 이상 필요 |
 | L3 | SNS + SQS fan-out | 사용량 이벤트의 usage-service·감사 기록 동시 소비 | 이벤트 재생(replay) 요구, 키 단위 순서 보장, 보존 기간·처리량 한계 측정값 |
 | L4 | Kafka / Kinesis | 알림 폭증 시 재생·다수 소비자 그룹 (Phase 5) | — |
 
@@ -65,8 +65,8 @@
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
-| L0 **현재** | SQL `LIKE` / 메시지 정규화 | 과거 장애 정확 일치·정규화 일치 (A1, A2, Phase 1) | Recall@k, False Merge Rate |
-| L1 | PostgreSQL FTS | 오류 메시지 낱말 검색 | 순위 품질(Precision@k), 형태 변형 질의 실패율 |
+| L0 | SQL `LIKE` / 메시지 정규화 | 과거 장애 정확 일치·정규화 일치 (A1, A2, Phase 1) | Recall@k, False Merge Rate |
+| L1 **현재** | PostgreSQL FTS | 오류 메시지 낱말 검색, 서비스 로그 문서 전문 검색 (a4, Phase 2, EXP-0008) | 순위 품질(Precision@k), 형태 변형 질의 실패율 |
 | L2 | BM25 엔진 | 로그 단위 대량 문서 순위 검색 | 같은 원인·다른 표현 장애의 Recall@k |
 | L3 | pgvector | 의미 유사 장애 검색 | 키워드 일치 질의의 정밀도 저하 |
 | L4 | Hybrid (BM25 + 벡터) | 키워드·의미 결합 검색 | 벡터 건수·질의 지연 p95의 PostgreSQL 한계 |
@@ -144,7 +144,7 @@
 | L2 | LangGraph | 분기·재개 포함 조사 그래프 (Phase 4) | 역할 분리 시 정확도 향상 측정값 (PROJECT.md §11.3) |
 | L3 | Multi-Agent | 역할별 Agent 협업 | — |
 
-현재: 미착수 (Phase 1부터, L0 시작).
+현재: L0 (Single-Agent + 순차 도구 호출, Phase 4 Investigation Agent, EXP-0010).
 
 ### 평가·관측 (LLM)
 

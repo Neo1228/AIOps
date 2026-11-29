@@ -149,7 +149,10 @@ METHODS = [method.value for method in FingerprintMethod]
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="incident_intelligence", description="Incident Intelligence")
+    parser = argparse.ArgumentParser(
+        prog="incident_intelligence",
+        description="Incident Intelligence: 장애 대응 운영 자동화 (감지·분류·분석·조치)",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("migrate", help="미적용 스키마 마이그레이션 적용")
@@ -176,7 +179,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"a4 REPEAT 최소 전문 검색 점수 (기본 {DEFAULT_TEXT_MIN_SCORE}, 임계값 실험용)",
     )
 
-    export = commands.add_parser("export", help="판정 JSONL 내보내기 (Phase 1 공유 계약)")
+    export = commands.add_parser("export", help="판정 JSONL 내보내기 (평가기 공유 계약)")
     export.add_argument("--method", choices=METHODS, required=True)
     export.add_argument("--out", type=Path, required=True)
 
@@ -191,7 +194,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     changes.add_argument("--ssm-path", default=DEFAULT_PATH, help=f"SSM 이력 수집 경로 (기본 {DEFAULT_PATH})")
 
-    rank = commands.add_parser("rank-changes", help="a7 Incident별 후보 변경 순위 JSONL 내보내기")
+    rank = commands.add_parser(
+        "rank-changes", help="근거 기반 판정(a7) Incident별 후보 변경 순위 JSONL 내보내기"
+    )
     rank.add_argument("--method", choices=[m.value for m in ChangeRankingMethod], required=True)
     rank.add_argument(
         "--window-seconds",
@@ -203,12 +208,16 @@ def build_parser() -> argparse.ArgumentParser:
 
     investigate = commands.add_parser(
         "investigate",
-        help="a7 Incident별 Investigation 생성·실행 (Context → 도구 → Planner(LLM) → 근거 검증 → 결정)",
+        help="근거 기반 판정(a7) Incident별 Investigation 생성·실행 (Context → 도구 → Planner(LLM) → 근거 검증 → 결정)",
     )
     target = investigate.add_mutually_exclusive_group(required=True)
     target.add_argument("--incident", dest="incident_ids", type=UUID, action="extend", nargs="+")
     target.add_argument(
-        "--run", dest="investigate_run_ids", action="extend", nargs="+", help="실행의 a7 Incident 전부"
+        "--run",
+        dest="investigate_run_ids",
+        action="extend",
+        nargs="+",
+        help="실행의 근거 기반 판정(a7) Incident 전부",
     )
     investigate.add_argument(
         "--per-run", type=int, help="--run: 실행마다 시작 시각이 이른 Incident N건만 (LLM 시간 예산 제한)"
@@ -248,7 +257,7 @@ def build_parser() -> argparse.ArgumentParser:
     show = investigation_commands.add_parser("show", help="Investigation 1건의 상태 이력과 단계 기록")
     show.add_argument("investigation_id", type=UUID)
 
-    knowledge = commands.add_parser("knowledge", help="운영 지식 (Phase 6): 추출, 조회, 내보내기, 승인·기각")
+    knowledge = commands.add_parser("knowledge", help="운영 지식: 추출, 조회, 내보내기, 승인·기각")
     knowledge_commands = knowledge.add_subparsers(dest="knowledge_command", required=True)
     extract = knowledge_commands.add_parser(
         "extract", help="label 묶음 Investigation 기록 → 지식 후보(CANDIDATE) 저장 (재실행 멱등)"
@@ -270,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     review_knowledge.add_argument("--reason")
     review_knowledge.add_argument("--reviewer", default=getpass.getuser())
 
-    alerts = commands.add_parser("alerts", help="알림 그룹 작업 큐 (Phase 5 E2): Worker, DLQ 재처리, 상태")
+    alerts = commands.add_parser("alerts", help="알림 그룹 작업 큐(PostgreSQL): Worker, DLQ 재처리, 상태")
     alert_commands = alerts.add_subparsers(dest="alerts_command", required=True)
     work = alert_commands.add_parser(
         "work", help="그룹 작업 Worker. SIGTERM·SIGINT 시 현재 작업 완료 후 종료, 종료 시 통계 JSON 1줄"
