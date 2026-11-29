@@ -10,11 +10,11 @@ RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon --console=plain :services:llm-gateway:bootJar :services:llm-gateway:otelAgentJar
 
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 10001 --no-create-home aip
+RUN useradd --system --uid 10001 --no-create-home aiops
 WORKDIR /app
 COPY --from=build /workspace/services/llm-gateway/build/libs/app.jar app.jar
 # OpenTelemetry Java agent (ADR-0011). 설정: OTEL_* 환경 변수 (infra/compose.yaml)
 COPY --from=build /workspace/services/llm-gateway/build/otel/opentelemetry-javaagent.jar opentelemetry-javaagent.jar
-USER aip
+USER aiops
 EXPOSE 8082
 ENTRYPOINT ["java", "-javaagent:/app/opentelemetry-javaagent.jar", "-jar", "/app/app.jar"]

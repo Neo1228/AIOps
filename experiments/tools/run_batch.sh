@@ -23,7 +23,7 @@
 #   대기 결과: drained(게이지 0), timeout(상한 도달, 게이지 값 병기), fallback(게이지 조회 불가 → 고정 대기),
 #              last(마지막 실행, 대기 없음), stopped(중단 조건), interrupted(대기 중 신호)
 #   run_id "-": 실행 디렉터리 할당 전 실패(runs_before·runs_after 차이로 확인)
-# 자원 표본(ROADMAP P3-00): 실행마다 시작 직전·종료 직후 aip-* 컨테이너 `docker stats --no-stream` + 호스트 load average를
+# 자원 표본(ROADMAP P3-00): 실행마다 시작 직전·종료 직후 aiops-* 컨테이너 `docker stats --no-stream` + 호스트 load average를
 #   실행 디렉터리 resources.jsonl에 2줄 기록. 관측 데이터: 시각·지점(start|end)·수치만, 시나리오 정보 미기록 (AGENTS.md R4).
 #   docker 조회 실패 시 error 필드 기록 후 계속. run_id 미할당 실행은 미기록
 # 중단 조건: 종료 코드 2(시나리오 거부), 3(주입 해제 미확인), 130(신호), 실행 후 주입 잔존. 종료 코드 1은 기록 후 계속
@@ -124,16 +124,16 @@ host_load_avg() {
 }
 
 # 자원 표본 JSON 1줄: point(start|end), at(조회 시작 UTC), host_load_avg, host_cpus, containers(docker stats `{{json .}}` 원문 배열)
-# 대상: Compose 프로젝트 aip 실행 중 컨테이너(이름 aip-<서비스>-<n>). docker stats --no-stream 1회 약 2초
+# 대상: Compose 프로젝트 aiops 실행 중 컨테이너(이름 aiops-<서비스>-<n>). docker stats --no-stream 1회 약 2초
 resource_sample() {
   local at names containers="" error="" cpus
   at="$(utc_now)"
   cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null)" || cpus=""
   case "$cpus" in '' | *[!0-9]*) cpus=null ;; esac
-  if ! names="$(docker ps --filter label=com.docker.compose.project=aip --format '{{.Names}}' 2>/dev/null)"; then
+  if ! names="$(docker ps --filter label=com.docker.compose.project=aiops --format '{{.Names}}' 2>/dev/null)"; then
     error="docker ps failed"
   elif [ -z "$names" ]; then
-    error="no running aip containers"
+    error="no running aiops containers"
   else
     # 컨테이너 이름: 공백·glob 문자 없음(Compose 규칙) → 단어 분리 의도
     # shellcheck disable=SC2086

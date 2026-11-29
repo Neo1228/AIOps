@@ -200,7 +200,7 @@
 | 우리 현재 이름 | 업계 용어 | 출처(URL) | 권고 | 근거 |
 | --- | --- | --- | --- | --- |
 | Spring 설정 `aiops.target.<service>.*` | 정규형 kebab-case, `@ConfigurationProperties(prefix=…)` | <https://docs.spring.io/spring-boot/reference/features/external-config.html> | 유지, 키는 kebab-case (`aiops.target.llm-gateway.llm-provider-read-timeout`) | 공식 정규형 |
-| Micrometer `aip.<영역>.<명사>` | 소문자 + 점 구분 | <https://docs.micrometer.io/micrometer/reference/concepts/naming.html> | 유지 (GenAI 지표는 §2.3 OTel 이름 우선) | 공식 규칙 |
+| Micrometer `aiops.<영역>.<명사>` | 소문자 + 점 구분 | <https://docs.micrometer.io/micrometer/reference/concepts/naming.html> | 유지 (GenAI 지표는 §2.3 OTel 이름 우선) | 공식 규칙 |
 | Prometheus 변환 이름 | counter `_total`, 기본 단위 `_seconds`·`_bytes` | <https://prometheus.io/docs/practices/naming/> | 유지, 시간 지표 단위 초 | 공식 규칙. OTel 이름에는 `total` 금지 |
 | Python 모듈·함수 | PEP 8 소문자 + 밑줄 | <https://peps.python.org/pep-0008/> | 유지 (`llm_provider`) | 공식 규칙 |
 | Java 패키지 `aiops.<service>` | 소문자. 역도메인 접두사는 관례(필수 아님) | <https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html> | `aiops.<service>` 채택: 공개 배포 없는 단일 저장소, 짧은 프로젝트 이름 접두사로 충돌 회피 | JLS §6.1 |
@@ -339,7 +339,7 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | `IllegalStatusTransitionException`, `ContractEnumAssertions`, `ContractSchemas` | 유지 | 설명적 이름 |
 | `TokenQuota`, `QuotaReservation`, `ModelInvocation`, `ToolExecution`, `AgentRun`, `AgentStep` | 유지 | 계약 용어와 일치 |
 | SQS `model-usage-events`, Compose 서비스명, DB 이름 | 유지 | 인프라 식별자 변경 비용 대비 이득 미해당 |
-| Dockerfile 사용자 `aip`, Compose 프로젝트 이름 `aip` | 유지 | 인프라 식별자. 변경 시 볼륨·이미지 참조 재작업 필요 |
+| Dockerfile 사용자 `aip`, Compose 프로젝트 이름 `aip` | `aiops`로 변경 (2026-11-29) | 프로젝트 이름과 통일. 새 Compose 프로젝트는 새 볼륨 생성, 옛 `aip_*` 볼륨은 삭제 없이 잔존 |
 
 ### 인프라 적용
 
