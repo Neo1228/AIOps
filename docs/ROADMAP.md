@@ -284,6 +284,38 @@ flowchart LR
 
 ---
 
+## Phase 6 — 운영 경험 축적 (C) ← **현재 Phase**
+
+| 항목 | 내용 |
+| --- | --- |
+| 목표 | 과거 경험 재사용 시 품질·비용 변화 검증 (PROJECT.md §8, §17 Phase 06) |
+| 비교군 | Baseline(지식 0건, Phase 4 safe) · E1 과거 장애 기록 검색 · E2 검증된 조사 전략 재사용 · E3 실패 가설·반박 근거 재사용 |
+| 지표 | 원인 정확도, 도구 호출 수, 토큰, 분석 시간 (§8.4) |
+| 저장 | PostgreSQL 관계형 + JSONB (Episodic·Procedural), 승인된 지식만 활성 (§8.3) |
+| 측정 규모 | Phase 4 축소 방식: Incident 5건(학습 미사용 eval 조건), 비교군당 1칸, 장애 주입 0건 |
+
+```mermaid
+flowchart LR
+    T[train Investigation 기록] --> X[경험 추출<br/>성공 조사 순서·실패 가설]
+    X --> A{승인}
+    A -->|승인| K[(knowledge 버전)]
+    K --> P[Planner 맥락]
+    P --> E[eval Incident 5건 비교]
+```
+
+### 작업
+
+- [ ] **P6-01 지식 저장소와 승인**: Episodic(과거 Incident·원인·근거 요약), Procedural(유효 조사 순서), 실패 가설·반박 근거, 버전·승인 상태, 승인된 항목만 조회
+- [ ] **P6-02 경험 추출**: train Investigation 기록에서 자동 후보 생성(정답 대조는 평가기 측에서만 승인 근거로 사용, 분석 코드는 정답 미참조)
+- [ ] **P6-03 Planner 지식 주입 모드**: `--knowledge none|episodes|strategies|strategies+refutations`
+- [ ] **P6-04 비교 측정과 보고서**: 같은 eval Incident 5건, 비교군 4칸
+
+### Phase 6 완료 조건 (PROJECT.md §17)
+
+- [ ] 학습 미사용 Incident에서 Baseline 대비 정확도·도구 호출·토큰 변화 정량 제시 (개선 또는 무효과 모두 보고, 정답 재생과 전략 개선 구분)
+
+---
+
 ## 이후 Phase
 
 - Phase 시작 시 이 절을 Phase 0처럼 작업 단위로 분해
@@ -291,7 +323,6 @@ flowchart LR
 
 | Phase | 이름 | 완료 조건 | 시작 전 기준선 |
 | --- | --- | --- | --- |
-| 6 | 운영 경험 축적 (C) | 과거 경험 재사용 시 품질·비용 변화 검증 | 지식 없는 Baseline Agent의 정확도·도구 호출·토큰 |
 | 7 | 장애 재현 및 검증 (D) | 추론 결과의 실험 기반 지지·반박 | 재현 없는 가설의 정확도 |
 | 8 | 인프라 및 운영 고도화 | 확장과 장애 대응 효과 측정 | 현재 Compose 구성의 한계 측정 |
 | 9 | 통합 평가 | 기준선 대비 개선 효과와 남은 한계의 정량 제시 | Phase별 기준선 모음 |
