@@ -35,6 +35,23 @@
 - b1 1위가 원인 변경이 아닌 경우: 원인 후보가 `llm-provider` timeout인 Incident → trace 경로 서비스(agent-orchestrator) 변경이 1위
 - 처리 시간: Incident당 b0 0.40 ms, b1 0.49 ms
 
+## 갱신 (2026-11-29): LLM 상류 소멸 실행 제외와 재실행
+
+- 발견: S10 첫 배치 중 공용 pidfile 밖 Ollama 인스턴스 소멸 → r-20261128-5115·bf48·b4d7·4107에서 llm-provider 502 `UPSTREAM_UNAVAILABLE` 실행당 13~55건. 위 결과 표의 b1 1위 오류(원인 후보 `llm-provider` timeout 21건)의 원인
+- 조치: 4회 무효 처리, `tools/ollama.sh` 소유 확인(외부 인스턴스 기동·종료 거부, 배치 사용 중 종료 거부), `run_batch.sh` 실행 전후 LLM 상류 확인, `resources.jsonl`에 Ollama pid
+- 재실행: 조건별 3회, `SEED_BASE=200`, 소유 Ollama pid 36086 고정, 502 0건 (r-20261129-2eef, 17ee, 1f82, bbea, fecd, e376) + 첫 배치 유효 2회(e928, 2798)
+
+| 분리 | 방식 | 채점 Incident | Top-1 | Top-3 | 원인 순위 분포 |
+| --- | --- | --- | --- | --- | --- |
+| train (4회) | b0 | 69 | 0.000 | 0.667 | 3위 46, 4위 7, 5위 8, 후보 밖 8 |
+| train (4회) | b1 | 69 | 0.783 | 0.884 | 1위 54, 2위 7, 후보 밖 8 |
+| eval (4회) | b0 | 57 | 0.000 | 0.947 | 3위 54, 4위 3 |
+| eval (4회) | b1 | 57 | 0.947 | 1.000 | 1위 54, 2위 3 |
+
+- 실행 단위 Top-1 (실행의 Incident 다수결 아님, 평가기 `run_top_k`): eval b1 4/4
+- "후보 밖" 8건: Incident 시작 300 s 창 밖의 원인 변경 (창 설정 한계)
+- 판정 유지: b1 Top-3 > b0 (train 0.884 > 0.667, eval 1.000 > 0.947), Phase 3 완료 조건 충족. 첫 배치 결과 표는 LLM 소멸 실행 포함으로 대체
+
 ## 해석
 
 - b0은 Top-1 0: 무관 변경이 원인보다 장애 시작에 가깝게 놓이는 조건에서 시간 근접 단독 실패

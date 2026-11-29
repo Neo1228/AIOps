@@ -142,8 +142,16 @@ resource_sample() {
       error="docker stats failed"
     fi
   fi
-  printf '{"point":"%s","at":"%s","host_load_avg":%s,"host_cpus":%s,"containers":[%s]%s}\n' \
-    "$1" "$at" "$(host_load_avg)" "$cpus" "$containers" "${error:+,\"error\":\"$error\"}"
+  local owner
+  owner="$(tools/ollama.sh owner 2>/dev/null || true)"
+  printf '{"point":"%s","at":"%s","host_load_avg":%s,"host_cpus":%s,"ollama_pid":%s,"containers":[%s]%s}\n' \
+    "$1" "$at" "$(host_load_avg)" "$cpus" "${owner:-null}" "$containers" "${error:+,\"error\":\"$error\"}"
+}
+
+# LLM 상류 가용성: llm-provider /health/upstream 200 + 공용 pidfile 소유 Ollama pid 기록(ollama_owner)
+llm_available() {
+  ollama_owner="$(tools/ollama.sh owner 2>/dev/null || true)"
+  curl -fsS -m 5 "$provider_url/health/upstream" >/dev/null 2>&1
 }
 
 # 실행 간 대기: 최소 대기 → 게이지 0까지 조회(상한) / 게이지 조회 불가 시 고정 대기. 결과: cooldown_waited, cooldown_result
@@ -184,6 +192,7 @@ before="$(list_runs | tr '\n' ' ')"
 } >>"$log_file"
 
 finish() {
+  tools/ollama.sh release $$ || true
   local after
   after="$(list_runs | tr '\n' ' ')"
   {
@@ -213,6 +222,7 @@ interrupted() {
 }
 trap interrupted INT TERM
 
+tools/ollama.sh acquire $$
 faults_cleared || {
   echo "fault injection active before batch; refusing to start" >&2
   exit 3
@@ -224,6 +234,10 @@ for ((rep = 1; rep <= repeats; rep++)); do
   for scenario in "$@"; do
     count=$((count + 1))
     echo "[$count/$total] repeat=$rep scenario=$scenario" >&2
+    llm_available || {
+      echo "stopping batch: LLM upstream unavailable before run (llm-provider /health/upstream, ollama owner ${ollama_owner:-none})" >&2
+      exit 4
+    }
     resource_file="$(mktemp)"
     resource_sample start >"$resource_file"
     started="$(utc_now)"
@@ -238,6 +252,8 @@ for ((rep = 1; rep <= repeats; rep++)); do
     code="${PIPESTATUS[0]}"
     set -e
     resource_sample end >>"$resource_file"
+    llm_after=yes
+    llm_available || llm_after=no
     run_id="$(sed -n 's/^run_id=\([^ ]*\).*/\1/p' "$output_file" | head -n 1)"
     if [ -n "$run_id" ] && [ -d "$runs_dir/$run_id" ]; then
       cat "$resource_file" >"$runs_dir/$run_id/resources.jsonl"
@@ -248,6 +264,11 @@ for ((rep = 1; rep <= repeats; rep++)); do
     current=""
     cleared=no
     if faults_cleared && ssm_restored "$run_id"; then cleared=yes; fi
+    if [ "$llm_after" != yes ]; then
+      echo "stopping batch: LLM upstream became unavailable during run ${run_id:--} (mark run invalid)" >&2
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t0\tllm_unavailable\n' "$started" "$rep" "$scenario" "${run_id:--}" "$code" "$cleared" >>"$log_file"
+      exit 4
+    fi
     row="$(printf '%s\t%s\t%s\t%s\t%s\t%s' "$started" "$rep" "$scenario" "${run_id:--}" "$code" "$cleared")"
     case "$code" in
       2 | 3 | 130)
