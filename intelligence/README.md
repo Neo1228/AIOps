@@ -1,6 +1,6 @@
 # intelligence — Incident Intelligence
 
-장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치).
+장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치). Phase 4 범위: Investigation Agent(Context Builder → 조회 도구 → Planner(LLM) → 근거 검증 → 결정)의 실행 상태·lease 복구, 분석 측 장애 주입, 기준선 A0.
 
 | 항목 | 기준 |
 | --- | --- |
@@ -19,10 +19,11 @@
 | `retrieval` | 과거 Incident 검색 전략 구현 (포트 `IncidentMatcher`·`IncidentTextMatcher`는 `correlation/application/ports.py`) | `PostgresExactFingerprintIncidentMatcher`, `PostgresFullTextIncidentMatcher` |
 | `review` | 담당자 검토 기록과 소요 시간 | `RecordReview`, `Review` |
 | `change_tracking` | 설정 변경 기록 수집(실행별 `changes.jsonl`, SSM 파라미터 이력), a7 Incident별 후보 변경 순위·JSONL 출력 | `ChangeEvent`, `CollectChanges`, `RankChanges`, `rank_changes` |
+| `investigation` | a7 Incident별 분석 실행: 실행 상태·lease·단계 기록, Context Builder, 조회 도구·Tool Executor, Planner(LLM, JSON Schema 검증), Evidence Validator, Decision, 분석 측 장애 주입, JSONL 출력 | `Investigation`, `BuildContext`, `ToolExecutor`, `Planner`, `RunInvestigation`, `FaultProfile` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
 - 포트(Protocol): 기능마다 `<기능>/application/ports.py`
-- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking` (순환 금지, design-conventions §9)
+- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation` (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -35,6 +36,10 @@ make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록
 make intel ARGS="collect-changes --runs-dir experiments/runs --run-id <run_id> [--ssm-endpoint-url http://127.0.0.1:4566]"
 make intel ARGS="rank-changes --method b1 [--window-seconds 300] --out /tmp/rankings-b1.jsonl"  # b0 | b1, 선행: classify --method a7
+make intel ARGS="investigate --run <run_id> [...] [--per-run N] --mode safe|safe-nocand|a0 [--fault-profile intelligence/fault-profiles/<이름>.toml] [--label L] --out /tmp/investigations.jsonl"  # 선행: classify --method a7, make llm-up (호스트 Ollama 직접)
+make intel ARGS="investigations recover [--resume [--label L]]"    # lease 만료 RUNNING → PENDING, --resume: PENDING 재실행(--label: 그 묶음만)
+make intel ARGS="investigations export [--label L] --out /tmp/investigations.jsonl"
+make intel ARGS="investigations show <investigation_id>"  # 상태 이력·단계 기록
 ```
 
 - DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5433/intelligence`, Compose `intelligence-db`). 선행: `make up` 또는 `make intel-db`(분석 DB 단독 기동)
@@ -127,6 +132,50 @@ PROJECT.md §6.2 A4(텍스트 검색)의 최하단 단계: PostgreSQL 전문 검
 - SSM 접근: 표준 라이브러리 urllib의 AWS JSON 1.1 직접 호출(새 의존성 0건, 로컬 Floci 한정 요청 서명 생략). Floci 2.5.0 이력 보존 범위가 최근 버전 일부(2026-11-29 실측: 버전 25인 `db-max-pool-size`의 반환 이력 = 버전 21~25, `MaxResults` 50에서도 5건. 재현: `curl -s -X POST http://127.0.0.1:4566/ -H 'X-Amz-Target: AmazonSSM.GetParameterHistory' -H 'Content-Type: application/x-amz-json-1.1' -d '{"Name":"/aiops/target/usage-service/db-max-pool-size","MaxResults":50}'`) → 실행마다 `changes.jsonl`과 함께 수집
 - 순위 규칙 설계·W 결정은 학습 분리 실행만 열람 (평가 기준: `docs/guides/evaluation.md` §6)
 
+## Investigation Agent (Phase 4)
+
+Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11.1, LangGraph 미도입: §11.2 기준 미충족). 실행 상태·lease·단계 기록은 PostgreSQL(V0007 `investigation`·`investigation_step`·`investigation_status_history`). Incident 업무 상태(`incident.status`)는 미변경.
+
+| 단계 | 처리 | LLM |
+| --- | --- | --- |
+| Context Builder | a7 Incident: 소속 Event 시간 범위·서비스별 수, a7-v2 원인 후보·처리 구분, Event 근거 trace_id(원인 후보 서비스 근거 우선, 최대 3)·span 경로 서비스·지표 신호, b1 후보 변경(변경 기록 있을 때) | 미사용 |
+| 첫 조사 계획 | 규칙: Context trace_id별 `trace.span_path`, `metrics.signals`, `logs.search`, `changes.candidates` | 미사용 |
+| Tool Executor | 권한 목록(아래 4종) 밖 도구·인자 스키마 위반 = REJECTED(미실행), 호출마다 시간 상한(기본 30초), timeout·오류는 시도 2회, 데이터 부재 = NOT_FOUND(재시도 없음) | 미사용 |
+| Planner | 가설 `{service, mechanism, confidence, evidence_ids}`·추가 계획 `{tool, args}` JSON. safe·safe-nocand: JSON Schema 검증 + 위반 사유를 붙인 재요청 최대 2회, a0: 첫 응답 관대한 파싱(`hypotheses` 배열 완결 항목(가설 항목의 `services` 포함)·코드 울타리·감싼 객체·`service` 문자열, 근거 되풀이 = 사용 불가) | 사용 |
+| Evidence Validator | 가설별 (순서대로): 알려진 서비스(Context·근거에 나온 이름, 아니면 `unknown_service`), 인용 근거 ID 전부 이번 실행 도구 결과에 존재, 가설 서비스를 가리키는 이상 근거 ≥ 1건, 원인 위치(가설 서비스가 trace 경로에 있고 그 trace 원인 귀속이 다른 서비스이며 자기 귀속 trace 없음 = 피해자 `downstream_attributed`), 강한 근거(trace 귀속·오류 span·지표 신호, 클라이언트 timeout 지표 = 호출 측 증상 제외) ≥ 1건. 판정: a7-v2 후보(PRIMARY·SECONDARY_SYMPTOM)가 강한 근거 ≥ 1건·원인 위치 통과면 후보 서비스 가설로 상충 해소, 1순위가 후보와 다르고 후보 가설이 확신도 차 0.2 밖·부재면 `candidate_conflict`. 후보 불성립이면 다른 서비스 검증 가설과 확신도 차 < 0.2 = 상충 | 미사용 |
+| Decision | 검증 통과 = COMPLETED, 불통과 + 라운드 남음 = 계획 도구 실행 후 피드백 재계획(라운드 상한 3), 상한 도달 = DEFERRED, LLM 불가·형식 오류 반복 = FAILED(`planner_output_invalid`). a0: 가설 추출 불가 = FAILED `llm_output_unusable` (규칙 기반 후보로 대체하지 않음, 대체는 안전장치) | 미사용 |
+
+| 도구 | 원본 (읽기 전용) | 근거 ID |
+| --- | --- | --- |
+| `logs.search` | 저장된 오류 Event (서비스·trace_id·시간 여유 필터, 서비스·오류 코드·메시지 묶음) | `log-<해시>` (원본 줄 위치) |
+| `trace.span_path` | 실행 산출물 `traces.jsonl.gz` (a7 규칙 `find_root_cause`) | `span-<해시>` (trace_id/span_id), `trace-<해시>` (원인 귀속) |
+| `metrics.signals` | 실행 산출물 `metrics/` (Incident 시간 범위 ± 여유 구간의 지표 신호) | `metric-<해시>` (스냅샷 파일·신호·시계열) |
+| `changes.candidates` | 저장된 변경 기록 (b1 순위) | `change-<해시>` (change_id) |
+
+- 근거 ID = 종류 + 원본 위치 sha1 앞 10자리 → 재시도·복구 재실행·방식과 무관하게 같은 데이터 = 같은 ID. Context 값은 인용 불가(인용 근거 = 도구 결과만)
+- 결과 기록(`investigation.decision`, 계약 `contracts/events/investigation-export.v1.schema.json`): 원인(서비스·메커니즘), 인용 근거 ID, `lookup_failures`(재시도 후에도 실패·거부), `missing_evidence`(데이터 부재 포함), `unverified_hypotheses`, 주입 기록, 라운드·LLM 호출·토큰·도구 호출·시간. a0는 조회 실패·누락·미검증 미기록
+- lease: 획득 시 TTL(기본 120초), 단계 기록마다 갱신. 갱신·종료 기록은 같은 소유자·만료 전만 성공(조건부 UPDATE) → 만료 뒤 늦은 기록 차단. `investigations recover`가 만료 RUNNING을 PENDING으로 되돌리고 `--resume`이 재실행(시도 번호 + 1, 단계 기록은 시도별 보존). `--label L`로 재실행 대상을 같은 묶음 PENDING으로 한정
+- LLM: 호스트 Ollama OpenAI 호환 API(`http://127.0.0.1:11434/v1`, `qwen2.5:3b`) 직접 호출. 대상 시스템 llm-provider 경유 금지: 장애 주입 대상이고 상류 timeout 9 s → 실측 안전장치 모드 18건 중 13건 `llm_unavailable`(표준 라이브러리 urllib, LLM SDK 미도입), temperature 0 + seed 42 명시, `response_format=json_object`. 관측 데이터는 비신뢰 데이터로 표시, 비밀값 형태 마스킹(PROJECT.md §16)
+- JSON Schema 검증: 표준 라이브러리 부분 구현(`investigation/domain/json_schema.py`, 사용 키워드만, 지원 밖 키워드 = 오류). 새 의존성 0건
+- 응답 상한 `max_tokens` 1200 (600은 근거 되풀이 출력 중 절단, 실측 live run 2). 프롬프트: 출력은 가설·계획만(Context·근거 반복 금지), 피해자(하위 호출 실패로만 느리거나 오류인 서비스)·원인(같은 trace에서 더 깊은 오류 서비스 없음) 판정 규칙, 규칙 기반 후보(`use_as_default`) = 기본 가설, 근거의 `caller_symptom` 표시
+- 방식(`--mode`): 세 방식 모두 같은 프롬프트·맥락(규칙 기반 후보 기본값·조회 실패 표시 포함, 비교 교란 제거). `safe` = 안전장치 전부 + 규칙 기반 후보, `safe-nocand` = 안전장치 전부, 규칙 기반 후보만 프롬프트·검증에서 제외(후보 효과 분리 ablation), `a0` = 안전장치(스키마 검증·재요청, 근거 ID·원인 검증, 판단 보류, 조회 실패 공개)만 해제
+- 가정값: 상충 확신도 차 0.2, 라운드 상한 3, 재요청 2회, 도구 시도 2회 (P4-04 측정 전 설계값)
+
+### 분석 측 장애 주입 (P4-03)
+
+대상 시스템 장애 주입과 별개, 분석 실행 안에서만 동작(프로세스 종료 = 해제, 잔존 상태 없음). 설정 = TOML(`intelligence/fault-profiles/`, 형식: `investigation/domain/fault_profile.py`), Investigation에 저장 → 복구 재실행도 같은 설정.
+
+| 설정 | 주입 | 결과 기록 효과 |
+| --- | --- | --- |
+| `[tools."<도구>"]`·`[tools."*"]` `timeout_rate`·`error_rate` | 도구 시도마다 timeout·오류 | `lookup_failed`(재시도 후에도 실패), `recovered` |
+| `[trace] drop_rate` | trace별 TRACE·SPAN 근거 제거 (조회 결과 = trace 부재) | `evidence_dropped` |
+| `[llm] corrupt_rate`·`corrupt_mode` | 응답 손상: `truncate`·`prose`·`schema`·`unknown-evidence`(없는 근거 ID) | `output_corrupted` |
+| `[llm] unavailable` | 모든 LLM 호출 실패 | `call_failed` |
+| `[process] kill_after_step` | 배치(investigate 1회)의 첫 Investigation, 첫 시도 N번째 단계 기록 직후 `os._exit(137)`. 나머지 Investigation은 종료 설정 없이 저장 → 복구 재실행의 반복 종료 차단 | (프로세스 종료, 복구 뒤 `lease_recoveries`) |
+
+- 결정성: 주입 여부 = sha256(seed·Incident ID·대상·순번) → 같은 Incident·같은 호출 순서면 safe·a0 같은 주입
+- 묶음 설정: `tool-timeout`, `tool-error`(trace·지표 조회), `trace-drop`, `evidence-gap`(trace 누락 + 지표 조회 실패), `llm-malformed`, `llm-unknown-evidence`, `llm-unavailable`, `kill-after-step`
+
 ## Incident 상태
 
 업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 2 이후)는 별개 (PROJECT.md §5.1).
@@ -152,5 +201,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking}.py`, 객체 생성 `tests/factories.py` |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터, CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함), 객체 생성 `tests/factories.py` |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구 포함), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |

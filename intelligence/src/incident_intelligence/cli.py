@@ -8,6 +8,11 @@ python -m incident_intelligence review list --method <method> [--decision NEW|RE
 python -m incident_intelligence review decide <judgment_id> [--outcome confirmed|rejected --reason TEXT]
 python -m incident_intelligence collect-changes [--runs-dir experiments/runs --run-id <run_id>] [--ssm-endpoint-url URL]
 python -m incident_intelligence rank-changes --method <b0|b1> [--window-seconds 300] --out <path.jsonl>
+python -m incident_intelligence investigate (--incident <id> ... | --run <run_id> ...) --mode <safe|safe-nocand|a0>
+    [--fault-profile <toml>] [--label L] [--out <path.jsonl>]
+python -m incident_intelligence investigations recover [--resume [--label L]]
+python -m incident_intelligence investigations export [--label L] --out <path.jsonl>
+python -m incident_intelligence investigations show <investigation_id>
 """
 
 import argparse
@@ -16,6 +21,7 @@ import collections.abc
 import getpass
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TextIO
 from uuid import UUID
@@ -53,6 +59,38 @@ from incident_intelligence.evidence.domain.evidence import EvidenceKind
 from incident_intelligence.ingestion.adapters.postgres_event_repository import PostgresEventRepository
 from incident_intelligence.ingestion.adapters.run_directory import RunDirectoryReader
 from incident_intelligence.ingestion.application.ingest_run import IngestRun
+from incident_intelligence.investigation.adapters.fault_profile_file import read_fault_profile
+from incident_intelligence.investigation.adapters.openai_compatible_chat_model import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
+    DEFAULT_SEED,
+    OpenAiCompatibleChatModel,
+)
+from incident_intelligence.investigation.adapters.postgres_investigation_repository import (
+    PostgresInvestigationRepository,
+)
+from incident_intelligence.investigation.application.build_context import BuildContext
+from incident_intelligence.investigation.application.export_investigations import (
+    export_investigations,
+)
+from incident_intelligence.investigation.application.planner import Planner
+from incident_intelligence.investigation.application.run_investigation import (
+    DEFAULT_LEASE_SECONDS,
+    DEFAULT_MAX_ROUNDS,
+    AgentSettings,
+    RecoverInvestigations,
+    RunInvestigation,
+)
+from incident_intelligence.investigation.application.tools import (
+    DEFAULT_TIMEOUT_SECONDS,
+    ChangeCandidatesTool,
+    LogSearchTool,
+    MetricSignalsTool,
+    ToolExecutor,
+    TraceSpanPathTool,
+)
+from incident_intelligence.investigation.domain.investigation import Investigation, InvestigationMode
+from incident_intelligence.investigation.domain.plan import planner_output_schema
 from incident_intelligence.persistence.database import connect
 from incident_intelligence.persistence.schema_migrator import migrate
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
@@ -126,6 +164,44 @@ def build_parser() -> argparse.ArgumentParser:
     )
     rank.add_argument("--out", type=Path, required=True)
 
+    investigate = commands.add_parser(
+        "investigate",
+        help="a7 Incident별 Investigation 생성·실행 (Context → 도구 → Planner(LLM) → 근거 검증 → 결정)",
+    )
+    target = investigate.add_mutually_exclusive_group(required=True)
+    target.add_argument("--incident", dest="incident_ids", type=UUID, action="extend", nargs="+")
+    target.add_argument(
+        "--run", dest="investigate_run_ids", action="extend", nargs="+", help="실행의 a7 Incident 전부"
+    )
+    investigate.add_argument(
+        "--per-run", type=int, help="--run: 실행마다 시작 시각이 이른 Incident N건만 (LLM 시간 예산 제한)"
+    )
+    investigate.add_argument("--mode", choices=[m.value for m in InvestigationMode], required=True)
+    investigate.add_argument(
+        "--fault-profile", type=Path, help="분석 측 장애 주입 설정 TOML (intelligence/fault-profiles/)"
+    )
+    investigate.add_argument("--label", help="Investigation 묶음 이름 (기본: <mode>-<profile>-<UTC 시각>)")
+    investigate.add_argument(
+        "--out", type=Path, help="실행 뒤 같은 label 내보내기 JSONL (investigation-export.v1)"
+    )
+    _add_agent_arguments(investigate)
+
+    investigations = commands.add_parser("investigations", help="Investigation 복구·내보내기·조회")
+    investigation_commands = investigations.add_subparsers(dest="investigations_command", required=True)
+    recover = investigation_commands.add_parser(
+        "recover", help="lease 만료 RUNNING → PENDING (강제 종료 작업 복구). --resume: PENDING 재실행"
+    )
+    recover.add_argument("--resume", action="store_true")
+    recover.add_argument("--label", help="--resume 대상 PENDING을 이 label로 한정 (기본: 전체)")
+    _add_agent_arguments(recover)
+    exporting = investigation_commands.add_parser(
+        "export", help="Investigation JSONL (investigation-export.v1)"
+    )
+    exporting.add_argument("--label")
+    exporting.add_argument("--out", type=Path, required=True)
+    show = investigation_commands.add_parser("show", help="Investigation 1건의 상태 이력과 단계 기록")
+    show.add_argument("investigation_id", type=UUID)
+
     review = commands.add_parser("review", help="담당자 검토")
     review_commands = review.add_subparsers(dest="review_command", required=True)
     listing = review_commands.add_parser("list", help="NEW·REPEAT 판정 목록과 검토 결과")
@@ -180,7 +256,146 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _collect_changes(args, connection, out)
         case "rank-changes":
             return _rank_changes(args, connection, out)
+        case "investigate":
+            return _investigate(args, connection, out)
+        case "investigations":
+            return _investigations(args, connection, out)
     raise AssertionError(args.command)
+
+
+# 저장소 루트 기준 실행 산출물 (작업 디렉터리와 무관; 실측: intelligence/ 에서 실행 시 상대 경로로 trace 전부 부재)
+DEFAULT_RUNS_DIR = Path(__file__).resolve().parents[3] / "experiments" / "runs"
+
+
+def _add_agent_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--runs-dir", type=Path, default=DEFAULT_RUNS_DIR, help=f"trace·지표 원본 (기본 {DEFAULT_RUNS_DIR})"
+    )
+    parser.add_argument(
+        "--llm-base-url", default=DEFAULT_BASE_URL, help=f"OpenAI 호환 API (기본 {DEFAULT_BASE_URL})"
+    )
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"모델 별칭 (기본 {DEFAULT_MODEL})")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    parser.add_argument("--max-rounds", type=int, default=DEFAULT_MAX_ROUNDS, help="Planner 라운드 상한")
+    parser.add_argument("--lease-seconds", type=float, default=DEFAULT_LEASE_SECONDS)
+    parser.add_argument("--tool-timeout-seconds", type=float, default=DEFAULT_TIMEOUT_SECONDS)
+
+
+def _investigation_runner(
+    args: argparse.Namespace, connection: psycopg.Connection
+) -> tuple[RunInvestigation, BuildContext, PostgresInvestigationRepository]:
+    changes = PostgresChangeRepository(connection)
+    contexts = BuildContext(
+        PostgresJudgmentRepository(connection), PostgresEvidenceRepository(connection), changes
+    )
+    executor = ToolExecutor(
+        [
+            LogSearchTool(PostgresEventRepository(connection)),
+            TraceSpanPathTool(OtlpTraceFileReader(args.runs_dir)),
+            MetricSignalsTool(PrometheusSnapshotDirectory(args.runs_dir)),
+            ChangeCandidatesTool(changes, DEFAULT_WINDOW_SECONDS),
+        ],
+        timeout_seconds=args.tool_timeout_seconds,
+    )
+    model = OpenAiCompatibleChatModel(args.llm_base_url, args.model, args.seed)
+    planner = Planner(model, executor.describe(), planner_output_schema(executor.allowed))
+    repository = PostgresInvestigationRepository(connection)
+    settings = AgentSettings(max_rounds=args.max_rounds, lease_seconds=args.lease_seconds)
+    return RunInvestigation(repository, contexts, executor, planner, settings), contexts, repository
+
+
+def _print_investigation(investigation: Investigation | None, out: TextIO) -> None:
+    if investigation is None:
+        return
+    decision = investigation.decision or {}
+    cause = decision.get("root_cause") or {}
+    print(
+        f"{investigation.investigation_id}  {investigation.status.value:<9}  {investigation.run_id}  "
+        f"incident={investigation.incident_id}  cause={cause.get('service', '-')}  "
+        f"reason={decision.get('reason') or '-'}  lookup_failures={len(decision.get('lookup_failures', []))}  "
+        f"tokens={decision.get('llm_tokens', 0)}",
+        file=out,
+        flush=True,
+    )
+
+
+def _write_export(repository: PostgresInvestigationRepository, label: str | None, path: Path) -> int:
+    records = export_investigations(repository, label)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    return len(records)
+
+
+def _investigate(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    runner, contexts, repository = _investigation_runner(args, connection)
+    mode = InvestigationMode(args.mode)
+    profile = read_fault_profile(args.fault_profile) if args.fault_profile else None
+    label = args.label or f"{mode}-{profile.name if profile else 'none'}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    if args.incident_ids:
+        incident_ids = list(dict.fromkeys(args.incident_ids))
+    else:
+        if args.per_run is not None and args.per_run < 1:
+            raise ValueError("--per-run은 1 이상")
+        incident_ids = [
+            ref.incident_id
+            for run_id in dict.fromkeys(args.investigate_run_ids)
+            for ref in contexts.incidents(run_id)[: args.per_run]
+        ]
+    if not incident_ids:
+        raise ValueError("조사 대상 a7 Incident 없음 (선행: classify --method a7)")
+    print(
+        f"label={label} mode={mode} fault_profile={profile.name if profile else '-'} incidents={len(incident_ids)}",
+        file=out,
+        flush=True,
+    )
+    created = runner.create_batch(incident_ids, mode, label, profile)  # 강제 종료 설정은 첫 Investigation만
+    for investigation in created:
+        _print_investigation(runner.execute(investigation.investigation_id), out)
+    if args.out:
+        count = _write_export(repository, label, args.out)
+        print(f"exported {count} → {args.out}", file=out)
+    return 0
+
+
+def _investigations(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    repository = PostgresInvestigationRepository(connection)
+    match args.investigations_command:
+        case "recover":
+            released = RecoverInvestigations(repository).execute()
+            print(f"recovered (lease expired → PENDING): {len(released)}", file=out, flush=True)
+            for investigation_id in released:
+                print(f"  {investigation_id}", file=out)
+            if args.resume:
+                runner, _, _ = _investigation_runner(args, connection)
+                for investigation in repository.list_pending(args.label):
+                    _print_investigation(runner.execute(investigation.investigation_id), out)
+            return 0
+        case "export":
+            count = _write_export(repository, args.label, args.out)
+            print(f"exported {count} → {args.out}", file=out)
+            return 0
+        case "show":
+            investigation = repository.get(args.investigation_id)
+            if investigation is None:
+                raise ValueError(f"Investigation 없음: {args.investigation_id}")
+            _print_investigation(investigation, out)
+            for transition in repository.list_transitions(args.investigation_id):
+                print(
+                    f"  {transition.occurred_at:%H:%M:%S}  {transition.from_status or '-'} → "
+                    f"{transition.to_status}  {transition.reason}",
+                    file=out,
+                )
+            for step in repository.list_steps(args.investigation_id):
+                print(
+                    f"  #{step.attempt}.{step.seq:<3} {step.kind.value:<8} {step.tool or '':<18} "
+                    f"{step.outcome.value:<9} {json.dumps(dict(step.input), ensure_ascii=False)[:80]}  "
+                    f"{step.error or ''}",
+                    file=out,
+                )
+            return 0
+    raise AssertionError(args.investigations_command)
 
 
 def _collect_changes(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:

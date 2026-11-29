@@ -1,0 +1,7 @@
+# 잘못된 근거 생성: 첫 응답들의 인용 근거 ID를 존재하지 않는 ID로 교체 (스키마는 통과)
+name = "llm-unknown-evidence"
+seed = 16
+
+[llm]
+corrupt_rate = 0.6
+corrupt_mode = "unknown-evidence"

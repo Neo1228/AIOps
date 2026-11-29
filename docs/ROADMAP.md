@@ -213,6 +213,46 @@ flowchart LR
 
 ---
 
+## Phase 4 — Agent 실행 안정성 개선 (#121, 완료 조건 충족 EXP-0010, 후속 P4-06) ← **현재 Phase**
+
+| 항목 | 내용 |
+| --- | --- |
+| 목표 | 분석 실패와 불완전한 근거에 대응 (PROJECT.md §11, §15, §17 Phase 04) |
+| 대상 | Investigation Agent: Context Builder → Planner → Tool Executor → Evidence Validator → Decision (Single-Agent, 직접 구현 Python 흐름) |
+| 기준선 | A0: 안전장치 없는 Agent(첫 LLM 응답 채택, 조회 실패 무시)의 도구 실패·근거 누락 주입 결과 |
+| LLM | 원인 가설·조사 계획만 LLM(llm-provider 경유 로컬 모델), 나머지 일반 코드 (§11.1 표) |
+| 상태 | Incident 업무 상태와 Investigation 실행 상태 분리, 실행 상태·lease는 PostgreSQL (LangGraph 미도입, §11.2 기준 미충족) |
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> RUNNING: lease 획득
+    RUNNING --> RUNNING: 추가 조사 (상한 내)
+    RUNNING --> COMPLETED: 근거 검증 통과
+    RUNNING --> DEFERRED: 근거 부족·상충
+    RUNNING --> FAILED: 복구 불가 오류
+    RUNNING --> PENDING: lease 만료 (작업 복구)
+```
+
+### 작업
+
+- [x] **P4-01 Investigation 실행 상태와 Context Builder**
+  - 완료 조건: Investigation 상태 머신(PENDING·RUNNING·COMPLETED·DEFERRED·FAILED), 단계별 기록, lease·만료 복구, Context(a7-v2 원인 후보·근거·변경 후보) 구성
+- [x] **P4-02 Planner·Tool Executor·Evidence Validator·Decision**
+  - 완료 조건: 로그·trace·지표·변경 조회 도구(권한 목록·timeout·제한된 재시도), LLM 가설·계획 JSON Schema 검증과 제한된 재요청, 근거 ID 검증, 결과에 조회 실패·누락 근거·미검증 가설 명시
+- [x] **P4-03 분석 측 장애 주입**
+  - 완료 조건: 도구 timeout·실패, trace 누락, LLM 출력 형식 오류, LLM 불가, 작업 강제 종료를 분석 실행에 주입하는 일반 메커니즘 (대상 시스템 장애와 분리)
+- [x] **P4-04 기준선 A0와 안전장치 Agent 평가**
+  - 완료 조건: 원인 서비스 정확도, 근거 누락 시 잘못된 확정 비율, 판단 보류 적절성, 강제 종료 후 복구, LLM 토큰·시간. 같은 Incident 집합에서 A0 대비
+- [x] **P4-05 Phase 4 보고서** (EXP-0010)
+- [ ] **P4-06 과잉 보류 완화** (후속: safe 장애 없음 정답 확정 0건, 보류 0.75. 검증 규칙·모델 크기 비교, 도구 오류·LLM 형식 오류 실측)
+
+### Phase 4 완료 조건 (PROJECT.md §17)
+
+- [x] 분석 실패 및 불완전한 근거에 대응 (EXP-0010: 근거 누락 시 잘못된 확정 A0 1.00 → safe 0.00, 공개 4/4, 강제 종료 복구 1/1. 과잉 보류는 P4-06. 근거 누락·도구 실패 주입 시 잘못된 확정 비율 A0 대비 감소, 결과에 실패·누락 명시 100%, 강제 종료 작업 복구)
+
+---
+
 ## 이후 Phase
 
 - Phase 시작 시 이 절을 Phase 0처럼 작업 단위로 분해
@@ -220,7 +260,6 @@ flowchart LR
 
 | Phase | 이름 | 완료 조건 | 시작 전 기준선 |
 | --- | --- | --- | --- |
-| 4 | Agent 실행 안정성 개선 | 분석 실패와 불완전한 근거 대응 | 도구 실패·근거 누락 주입 실행 결과 |
 | 5 | 대량 이벤트 처리 (E) | 알림 폭증 상황의 중복 분석·데이터 유실 통제 | E1 동기 처리, E2 DB 큐의 한계 측정 |
 | 6 | 운영 경험 축적 (C) | 과거 경험 재사용 시 품질·비용 변화 검증 | 지식 없는 Baseline Agent의 정확도·도구 호출·토큰 |
 | 7 | 장애 재현 및 검증 (D) | 추론 결과의 실험 기반 지지·반박 | 재현 없는 가설의 정확도 |

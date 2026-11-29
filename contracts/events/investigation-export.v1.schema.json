@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/investigation-export.v1.schema.json",
+  "title": "InvestigationExport v1",
+  "description": "Investigation 내보내기 JSONL 1줄 = Investigation(a7 Incident 1건의 분석 실행) 1건. 생산: intelligence(`investigate --out`, `investigations export`), 소비: evaluation(`--investigations`). 한 파일에 여러 방식·장애 주입 설정 혼재 가능(평가기가 mode·fault_profile별 집계). 필드 순서 = properties 순서",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "investigation_id",
+    "incident_id",
+    "run_id",
+    "incident_started_at",
+    "label",
+    "mode",
+    "fault_profile",
+    "status",
+    "root_cause",
+    "confidence",
+    "reason",
+    "cited_evidence_ids",
+    "lookup_failures",
+    "missing_evidence",
+    "unverified_hypotheses",
+    "injected_faults",
+    "attempts",
+    "lease_recoveries",
+    "iterations",
+    "llm_calls",
+    "llm_tokens",
+    "tool_calls",
+    "duration_ms",
+    "model"
+  ],
+  "properties": {
+    "investigation_id": {"description": "Investigation 식별자", "type": "string", "format": "uuid"},
+    "incident_id": {
+      "description": "조사 대상 Incident (판정 내보내기 `incident_id`와 같은 값, a7 방식 Incident)",
+      "type": "string",
+      "format": "uuid"
+    },
+    "run_id": {"description": "Incident 소속 실험 실행 ID", "type": "string", "minLength": 1},
+    "incident_started_at": {
+      "description": "Incident 시작 시각 = 소속 첫 오류 Event 관측 시각 (ISO-8601 UTC)",
+      "type": "string",
+      "format": "date-time"
+    },
+    "label": {"description": "Investigation 묶음 이름 (같은 명령으로 만든 실행 묶음)", "type": "string", "minLength": 1},
+    "mode": {
+      "description": "safe = 안전장치 Agent(스키마 검증·제한된 재요청·근거 검증·판단 보류) + 규칙 기반 후보, safe-nocand = safe에서 규칙 기반 후보만 제외(ablation), a0 = 기준선(첫 LLM 응답 채택, 조회 실패 무시, 근거 미검증, 판단 보류 없음). 세 방식 프롬프트·맥락 같음(safe-nocand만 후보 제외)",
+      "enum": ["safe", "safe-nocand", "a0"]
+    },
+    "fault_profile": {
+      "description": "분석 측 장애 주입 설정 이름. 주입 없음 = null",
+      "type": ["string", "null"]
+    },
+    "status": {
+      "description": "Investigation 실행 상태. PENDING·RUNNING = 미종료(강제 종료 뒤 미복구 포함)",
+      "enum": ["PENDING", "RUNNING", "COMPLETED", "DEFERRED", "FAILED"]
+    },
+    "root_cause": {
+      "description": "확정 원인 (COMPLETED만, 그 밖 null)",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["service", "mechanism"],
+      "properties": {
+        "service": {"type": "string", "minLength": 1},
+        "mechanism": {"type": "string"}
+      }
+    },
+    "confidence": {"description": "확정 가설의 LLM 확신도 0~1 (COMPLETED만)", "type": ["number", "null"]},
+    "reason": {
+      "description": "DEFERRED·FAILED 사유 (insufficient_evidence, conflicting_hypotheses, candidate_conflict, no_hypothesis, llm_unavailable, planner_output_invalid(safe), llm_output_unusable(a0), context_unavailable, internal_error …). COMPLETED·미종료 = null",
+      "type": ["string", "null"]
+    },
+    "cited_evidence_ids": {
+      "description": "확정 근거 ID (도구 결과 근거 ID `<종류>-<해시>`). safe = 존재 확인된 ID만, a0 = LLM 인용 그대로",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "lookup_failures": {
+      "description": "조회 실패 (재시도 후에도 timeout·오류, 권한 목록 밖 호출 거부). a0는 미기록",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "args", "outcome", "error"],
+        "properties": {
+          "tool": {"type": "string"},
+          "args": {"type": "object"},
+          "outcome": {"enum": ["TIMEOUT", "ERROR", "REJECTED"]},
+          "error": {"type": "string"}
+        }
+      }
+    },
+    "missing_evidence": {
+      "description": "조사 계획이 찾았으나 확보하지 못한 근거 (`<도구> <인자 JSON>: <사유>`, 데이터 부재·조회 실패). a0는 미기록",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "unverified_hypotheses": {
+      "description": "근거 검증 불통과·상충 가설. a0는 미기록",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service", "mechanism", "reason"],
+        "properties": {
+          "service": {"type": "string"},
+          "mechanism": {"type": "string"},
+          "reason": {
+            "enum": [
+              "unknown_service",
+              "unknown_evidence_ids",
+              "no_supporting_evidence",
+              "downstream_attributed",
+              "weak_evidence_only",
+              "conflicting_hypotheses",
+              "candidate_conflict"
+            ]
+          }
+        }
+      }
+    },
+    "injected_faults": {
+      "description": "분석 측 장애 주입기 기록 (Agent 판단과 무관, 방식 공통 규칙). 마지막 시도 기준(강제 종료된 이전 시도 제외)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "target", "effect"],
+        "properties": {
+          "kind": {
+            "enum": ["tool_timeout", "tool_error", "trace_drop", "llm_corrupt", "llm_unavailable", "process_kill"]
+          },
+          "target": {"description": "도구 이름, trace_id, LLM 호출 번호, 단계 번호", "type": "string"},
+          "effect": {
+            "description": "lookup_failed = 재시도 후에도 조회 실패, recovered = 재시도 성공, evidence_dropped = trace 근거 제거, output_corrupted, call_failed, process_killed",
+            "enum": [
+              "lookup_failed",
+              "recovered",
+              "evidence_dropped",
+              "output_corrupted",
+              "call_failed",
+              "process_killed"
+            ]
+          }
+        }
+      }
+    },
+    "attempts": {"description": "lease 획득 횟수 (복구 재실행 포함)", "type": "integer", "minimum": 0},
+    "lease_recoveries": {
+      "description": "lease 만료 복구(RUNNING → PENDING) 횟수",
+      "type": "integer",
+      "minimum": 0
+    },
+    "iterations": {"description": "Planner 라운드 수 (마지막 시도)", "type": "integer", "minimum": 0},
+    "llm_calls": {"description": "LLM 호출 수 (재요청 포함, 마지막 시도)", "type": "integer", "minimum": 0},
+    "llm_tokens": {"description": "LLM 사용 토큰 합 (마지막 시도)", "type": "integer", "minimum": 0},
+    "tool_calls": {"description": "도구 호출 수 (재시도는 1회로 계산, 마지막 시도)", "type": "integer", "minimum": 0},
+    "duration_ms": {"description": "마지막 시도 분석 시간(ms). 미종료 = null", "type": ["number", "null"], "minimum": 0},
+    "model": {"description": "LLM 모델 별칭", "type": ["string", "null"]}
+  },
+  "examples": [
+    {
+      "investigation_id": "7d3f1c2a-1b2c-4d5e-8f90-a1b2c3d4e5f6",
+      "incident_id": "0b1c2d3e-4f50-4a6b-9c7d-8e9fa0b1c2d3",
+      "run_id": "r-20261129T030000Z-1a2b",
+      "incident_started_at": "2026-11-29T03:01:12.345000+00:00",
+      "label": "safe-trace-drop-20261129T040000Z",
+      "mode": "safe",
+      "fault_profile": "trace-drop",
+      "status": "DEFERRED",
+      "root_cause": null,
+      "confidence": null,
+      "reason": "insufficient_evidence",
+      "cited_evidence_ids": [],
+      "lookup_failures": [],
+      "missing_evidence": ["trace.span_path {\"trace_id\": \"4bf92f3577b34da6a3ce929d0e0e4736\"}: trace_not_found"],
+      "unverified_hypotheses": [
+        {"service": "llm-provider", "mechanism": "upstream latency", "reason": "weak_evidence_only"}
+      ],
+      "injected_faults": [
+        {"kind": "trace_drop", "target": "4bf92f3577b34da6a3ce929d0e0e4736", "effect": "evidence_dropped"}
+      ],
+      "attempts": 1,
+      "lease_recoveries": 0,
+      "iterations": 2,
+      "llm_calls": 2,
+      "llm_tokens": 1830,
+      "tool_calls": 4,
+      "duration_ms": 5120.4,
+      "model": "aiops-chat-small"
+    }
+  ]
+}

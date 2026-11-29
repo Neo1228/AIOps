@@ -1,0 +1,6 @@
+# 모든 도구 호출(시도)의 50%에 timeout 주입. 시도 2회 → 호출별 최종 실패 확률 25%
+name = "tool-timeout"
+seed = 11
+
+[tools."*"]
+timeout_rate = 0.5

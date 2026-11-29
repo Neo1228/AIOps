@@ -1,0 +1,9 @@
+# trace·지표 조회 도구 오류 (시도마다 100% → 재시도 후에도 실패). 로그·변경 조회는 정상
+name = "tool-error"
+seed = 12
+
+[tools."trace.span_path"]
+error_rate = 1.0
+
+[tools."metrics.signals"]
+error_rate = 1.0

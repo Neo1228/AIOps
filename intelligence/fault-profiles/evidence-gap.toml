@@ -1,0 +1,9 @@
+# 근거 누락 복합: trace 누락 + 지표 조회 실패 → 강한 근거(trace·지표) 전부 부재, 로그·변경만 남음
+name = "evidence-gap"
+seed = 14
+
+[tools."metrics.signals"]
+error_rate = 1.0
+
+[trace]
+drop_rate = 1.0

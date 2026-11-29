@@ -180,7 +180,34 @@ make eval-changes RANKINGS=<순위.jsonl> SPLIT=all|train|eval [OUT=<보고.json
 - 순위 규칙 설계(근거 일치 등급, 후보 구간 길이)는 train 조건만 열람, eval은 규칙 확정 후 1회 채점 (ROADMAP P3-04)
 - 계약 검사: 생산자 `intelligence/tests/test_change_tracking.py`, 소비자 `evaluation/tests/test_change_rankings.py`
 
-## 7. 한계
+## 7. Investigation 평가 (Phase 4)
+
+| 항목 | 결정 |
+| --- | --- |
+| 입력 | Investigation 결과 JSONL (공유 계약 `contracts/events/investigation-export.v1.schema.json`, 한 줄 = Investigation 1건, 방식·장애 주입 설정 혼재 가능), 정답 파일 |
+| 정답 원인 서비스 | 정답 파일 `expected_root_cause.service` |
+| 채점 대상 | 유효 실행(완료 + 해제 확인)의 장애 실행(정책 거절 실행 제외) + 선택 분리 소속 + Incident 시작 ∈ [inject 시작, remove 시작 + 유예). 그 밖은 `unscored_investigations` 사유별 집계 |
+| 집계 단위 | `mode/fault_profile` (mode = `safe`·`safe-nocand`(규칙 기반 후보 제외 ablation)·`a0`, 예: `safe/trace-drop`, `a0/none`). 같은 Incident 집합 여부 `same_incident_set`, 공통 Incident 수 `common_incidents` |
+| 원인 서비스 정확도 | COMPLETED이고 원인 서비스 = 정답인 비율 (분모 = 채점 대상 전체, 보류·실패 = 오답). 보조: COMPLETED 중 정답 비율(`completed_precision`) |
+| 근거 손실 | 주입기 기록(`injected_faults`) 중 효과 `lookup_failed`(재시도 후에도 조회 실패) 또는 `evidence_dropped`(trace 근거 제거) 존재. 재시도로 회복한 주입(`recovered`)은 제외 |
+| 잘못된 확정 비율 | COMPLETED이고 (원인 서비스 ≠ 정답 또는 근거 손실 미공개). 오답(`false_confirmations_wrong_service`)·미공개(`false_confirmations_undisclosed`) 분리 |
+| 공개율 | 근거 손실 Investigation 중 `lookup_failures` 또는 `missing_evidence` 기록 비율 (PROJECT.md §15 "조회 실패·누락 근거 명시") |
+| 판단 보류율 | DEFERRED 비율. 근거 손실 유무별 분리(`deferral_rate_with_evidence_loss`·`without`) → 보류 적절성 판단 입력 |
+| 복구 | lease 복구 1회 이상 Investigation 수, 그중 종료 상태 도달 수, 미종료(PENDING·RUNNING) 수 |
+| 비용 | LLM 토큰 합·평균, 분석 시간(마지막 시도) 평균·중앙값 |
+
+```bash
+uv run --project evaluation python -m aiops_evaluation \
+  --investigations <결과.jsonl> --ground-truth-dir evaluation/ground-truth [--split train|eval|all] [--out <보고.json>]
+# 또는
+make eval-investigations INVESTIGATIONS=<결과.jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
+```
+
+- `--judgments`·`--change-rankings`·`--investigations` 중 하나만 지정. 종료 코드는 §1과 동일
+- 근거 손실 판정은 주입기 기록 사용(Agent 출력과 무관, safe·a0 공통 규칙) → a0의 미기록이 공개율 0으로 측정
+- 계약 검사: 생산자 `intelligence/tests/test_investigation_agent.py`, 소비자 `evaluation/tests/test_investigations.py`
+
+## 8. 한계
 
 | 한계 | 영향 | 대응 시점 |
 | --- | --- | --- |

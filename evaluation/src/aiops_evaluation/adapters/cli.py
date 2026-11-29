@@ -1,6 +1,7 @@
 """평가기 실행: `python -m aiops_evaluation --judgments <jsonl> --ground-truth-dir evaluation/ground-truth`.
 
 변경 추적 평가: `--judgments` 대신 `--change-rankings <jsonl>` (Top-1·Top-3 Accuracy, `--score-runs` 미사용).
+Investigation 평가: `--investigations <jsonl>` (원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰).
 
 출력: 평가 보고 JSON (표준 출력, `--out` 지정 시 파일). 종료 코드: 0 완료, 2 입력 오류.
 `--judgements`: `--judgments`의 이전 철자 별칭 (사용 중단 예정, 표준 오류에 안내).
@@ -21,11 +22,14 @@ from aiops_evaluation.adapters.ground_truth_json import (
     read_ground_truth_dir,
     read_invalidated_runs,
 )
+from aiops_evaluation.adapters.investigations_jsonl import read_investigations
 from aiops_evaluation.adapters.judgments_jsonl import read_judgments
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
 from aiops_evaluation.application.evaluate_changes import ChangeRankingReport, evaluate_change_rankings
+from aiops_evaluation.application.evaluate_investigations import InvestigationReport, evaluate_investigations
 from aiops_evaluation.domain.change_ranking import ChangeRankingError
 from aiops_evaluation.domain.ground_truth import GroundTruthError
+from aiops_evaluation.domain.investigation import InvestigationError
 from aiops_evaluation.domain.judgment import JudgmentError
 from aiops_evaluation.domain.split import SplitSelection
 
@@ -47,6 +51,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--change-rankings",
         type=Path,
         help="변경 후보 순위 JSONL (contracts/events/change-ranking-export.v1.schema.json): Top-1·Top-3 Accuracy",
+    )
+    source.add_argument(
+        "--investigations",
+        type=Path,
+        help="Investigation 결과 JSONL (contracts/events/investigation-export.v1.schema.json): "
+        "원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰 (mode/fault_profile별)",
     )
     parser.add_argument("--ground-truth-dir", type=Path, default=Path("evaluation/ground-truth"))
     parser.add_argument(
@@ -79,7 +89,7 @@ def _read_run_scope(path: Path | None) -> set[str] | None:
     return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
-def report_to_dict(report: EvaluationReport | ChangeRankingReport) -> dict[str, Any]:
+def report_to_dict(report: EvaluationReport | ChangeRankingReport | InvestigationReport) -> dict[str, Any]:
     return json.loads(json.dumps(dataclasses.asdict(report), default=str))
 
 
@@ -99,8 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         truths, unusable = read_ground_truth_dir(
             args.ground_truth_dir, read_invalidated_runs(invalidated_path)
         )
-        report: EvaluationReport | ChangeRankingReport
-        if args.change_rankings is not None:
+        report: EvaluationReport | ChangeRankingReport | InvestigationReport
+        if args.investigations is not None:
+            report = evaluate_investigations(
+                read_investigations(args.investigations),
+                truths,
+                SplitSelection(args.split),
+                args.grace_seconds,
+                unusable,
+            )
+        elif args.change_rankings is not None:
             report = evaluate_change_rankings(
                 read_change_rankings(args.change_rankings),
                 truths,
@@ -117,7 +135,7 @@ def main(argv: list[str] | None = None) -> int:
                 unusable,
                 _read_run_scope(args.score_runs),
             )
-    except (OSError, JudgmentError, GroundTruthError, ChangeRankingError) as exc:
+    except (OSError, JudgmentError, GroundTruthError, ChangeRankingError, InvestigationError) as exc:
         print(f"input error: {exc}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     text = json.dumps(report_to_dict(report), ensure_ascii=False, indent=2)

@@ -1,0 +1,6 @@
+# LLM 제공자 불가: 모든 LLM 호출 실패
+name = "llm-unavailable"
+seed = 17
+
+[llm]
+unavailable = true
