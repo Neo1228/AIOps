@@ -1,0 +1,451 @@
+"""조치 자동화 (P8-02): 자율도 정책 행렬, runbook 선택, 실행·확인·되돌림, 승인 게이트·시간 초과, 대상 호출 어댑터."""
+
+import io
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+import pytest
+
+from incident_intelligence.monitoring.domain.fault_correlation import AlertRef, Fault, FaultMember
+from incident_intelligence.remediation.adapters.runbook_catalog import (
+    DEFAULT_CATALOG,
+    load_catalog,
+    parse_catalog,
+)
+from incident_intelligence.remediation.adapters.target_actions import TargetActions
+from incident_intelligence.remediation.application.decide_approval import ApprovalError, decide_approval
+from incident_intelligence.remediation.application.ports import StepResult
+from incident_intelligence.remediation.application.run_remediation import RunRemediation
+from incident_intelligence.remediation.domain.policy import Confidence, Novelty, autonomy, confidence_of
+from incident_intelligence.remediation.domain.remediation import (
+    InvalidTransitionError,
+    Reason,
+    Remediation,
+    State,
+    Transition,
+)
+from incident_intelligence.remediation.domain.runbook import Check, Level, Step, StepKind
+
+T0 = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
+ROOT = "usage-service POST /v1/quota-reservations timeout"
+
+CATALOG = parse_catalog(
+    {
+        "endpoints": {"svc": "http://svc", "ssm": "http://ssm"},
+        "runbook": [
+            {
+                "name": "restore-setting",
+                "service": "usage-service",
+                "signals": ["POOL_PENDING"],
+                "autonomy": "L3",
+                "blast_radius": "service",
+                "reversible": True,
+                "verify_seconds": 60,
+                "check": {"parameter": "/p", "differs_from": "10"},
+                "action": {"kind": "ssm-put", "parameter": "/p", "value": "10"},
+                "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+            },
+            {
+                "name": "release-hold",
+                "service": "usage-service",
+                "signals": ["POOL_PENDING", "TIMEOUT"],
+                "autonomy": "L3",
+                "blast_radius": "service",
+                "reversible": True,
+                "verify_seconds": 60,
+                "action": {"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/admin/hold"},
+            },
+        ],
+    }
+)
+
+
+# --- 정책 행렬 ---
+
+
+@pytest.mark.parametrize(
+    ("runbook", "confidence", "novelty", "expected"),
+    [
+        (Level.L3, Confidence.STRONG, Novelty.REPEAT, Level.L3),
+        (Level.L3, Confidence.STRONG, Novelty.NEW, Level.L2),
+        (Level.L3, Confidence.INSUFFICIENT, Novelty.REPEAT, Level.L1),
+        (Level.L3, Confidence.INSUFFICIENT, Novelty.NEW, Level.L1),
+        (Level.L2, Confidence.STRONG, Novelty.REPEAT, Level.L2),
+        (Level.L2, Confidence.STRONG, Novelty.NEW, Level.L2),
+        (Level.L0, Confidence.STRONG, Novelty.REPEAT, Level.L0),
+        (None, Confidence.STRONG, Novelty.REPEAT, Level.L1),
+        (None, Confidence.INSUFFICIENT, Novelty.NEW, Level.L1),
+    ],
+)
+def test_autonomy_is_min_of_runbook_and_confidence_cap(runbook, confidence, novelty, expected):
+    assert autonomy(runbook, confidence, novelty) is expected
+
+
+def alert(key: str, root_cause: str | None, signal: str = "TIMEOUT", service: str = "chat-api") -> AlertRef:
+    return AlertRef(key, signal, service, T0, 1.0, root_cause)
+
+
+def test_confidence_needs_support_and_majority():
+    assert confidence_of("usage-service", [alert("a", ROOT), alert("b", ROOT)]) is Confidence.STRONG
+    assert confidence_of("usage-service", [alert("a", ROOT)]) is Confidence.INSUFFICIENT
+    other = "llm-provider POST /v1/chat/completions latency"
+    mixed = [alert("a", ROOT), alert("b", ROOT), alert("c", other), alert("d", other), alert("e", other)]
+    assert confidence_of("usage-service", mixed) is Confidence.INSUFFICIENT
+    assert confidence_of(None, [alert("a", None)]) is Confidence.INSUFFICIENT
+
+
+def test_transition_rules():
+    remediation = Remediation(
+        uuid4(),
+        uuid4(),
+        "s",
+        "usage-service",
+        None,
+        None,
+        Level.L1,
+        Confidence.STRONG,
+        Novelty.NEW,
+        State.PROPOSED,
+        T0,
+    )
+    paged, transition = remediation.to(State.PAGED, "remediation", Reason.NO_RUNBOOK, T0)
+    assert paged.finished_at == T0 and transition.pages_human
+    with pytest.raises(InvalidTransitionError):
+        paged.to(State.EXECUTING, "x", Reason.APPROVED, T0)
+    with pytest.raises(ValueError):
+        replace(remediation, level=Level.L3)  # L3는 runbook 필수
+
+
+# --- 실행기 (가짜 저장소·호출·지표) ---
+
+
+@dataclass
+class InMemoryRemediations:
+    faults: list[Fault] = field(default_factory=list)
+    items: dict[UUID, Remediation] = field(default_factory=dict)
+    transitions: list[Transition] = field(default_factory=list)
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        yield
+
+    def handed_off_faults(self) -> list[Fault]:
+        planned = {item.incident_id for item in self.items.values()}
+        return [fault for fault in self.faults if fault.incident_id not in planned]
+
+    def add(self, remediation: Remediation, transitions: Sequence[Transition]) -> bool:
+        if any(item.incident_id == remediation.incident_id for item in self.items.values()):
+            return False
+        self.items[remediation.remediation_id] = remediation
+        self.transitions += transitions
+        return True
+
+    def update(self, remediation: Remediation, transition: Transition, expected: State) -> bool:
+        current = self.items[remediation.remediation_id]
+        if current.state is not expected:
+            return False
+        self.items[remediation.remediation_id] = replace(
+            remediation, saved=current.saved or remediation.saved
+        )
+        self.transitions.append(transition)
+        return True
+
+    def claim_start(self, remediation: Remediation) -> bool:
+        current = self.items[remediation.remediation_id]
+        if current.state is not State.EXECUTING or current.started_at is not None:
+            return False
+        self.items[remediation.remediation_id] = replace(
+            current, started_at=remediation.started_at, verify_deadline=remediation.verify_deadline
+        )
+        return True
+
+    def save_rollback_input(self, remediation_id: UUID, saved: Mapping[str, str]) -> None:
+        self.items[remediation_id] = replace(self.items[remediation_id], saved=dict(saved))
+
+    def active(self) -> list[Remediation]:
+        return [i for i in self.items.values() if i.state in (State.AWAITING_APPROVAL, State.EXECUTING)]
+
+    def get(self, remediation_id: UUID) -> Remediation | None:
+        return self.items.get(remediation_id)
+
+    def reasons(self) -> list[tuple[State | None, State, Reason]]:
+        return [(t.from_state, t.to_state, t.reason) for t in self.transitions]
+
+
+@dataclass
+class FakeRunner:
+    setting: str = "10"
+    fail: bool = False
+    calls: list[str] = field(default_factory=list)
+
+    def run(self, step: Step, saved: Mapping[str, str]) -> StepResult:
+        self.calls.append(step.describe())
+        if self.fail:
+            return StepResult(False, "503")
+        if step.kind is StepKind.SSM_PUT:
+            previous, self.setting = self.setting, step.value or ""
+            return StepResult(True, "put", {"previous:/p": previous})
+        if step.kind is StepKind.SSM_RESTORE:
+            self.setting = saved["previous:/p"]
+        return StepResult(True, "ok")
+
+    def check(self, check: Check) -> bool:
+        return self.setting != check.differs_from
+
+
+@dataclass
+class FakeProbe:
+    values: dict[str, dict[str, float]]
+
+    def current(self, signal: str) -> Mapping[str, float]:
+        return self.values.get(signal, {})
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = T0
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+def fault(reason: str = "REPEAT_SIGNATURE", support: int = 2, signal: str = "POOL_PENDING") -> Fault:
+    refs = tuple(
+        AlertRef(
+            f"k{i}", signal if i == 0 else "TIMEOUT", "usage-service" if i == 0 else "chat-api", T0, 1.0, ROOT
+        )
+        for i in range(support)
+    )
+    primary = FaultMember("incident:x", "g", T0, refs, uuid4(), ROOT)
+    return Fault(primary, (primary,), "REMEDIATE", reason)
+
+
+def make(store: InMemoryRemediations, runner: FakeRunner, probe: FakeProbe, clock: Clock):
+    notices: list[Transition] = []
+    loop = RunRemediation(
+        store,
+        CATALOG,
+        runner,
+        probe,
+        lambda _remediation, transition: notices.append(transition),
+        approval_timeout=timedelta(seconds=120),
+        clock=clock,
+    )
+    return loop, notices
+
+
+ABNORMAL = {"POOL_PENDING": {"usage-service": 5.0}, "TIMEOUT": {"chat-api": 3.0}}
+NORMAL = {"POOL_PENDING": {"usage-service": 0.0}, "TIMEOUT": {"chat-api": 0.0}}
+
+
+def test_repeat_signature_auto_remediates_and_verifies_without_human():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()]),
+        FakeRunner(),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.runbook, item.level, item.state) == ("release-hold", Level.L3, State.EXECUTING)
+    assert runner.calls == ["DELETE svc/admin/hold"]  # 적용 조건 미충족 runbook(설정 정상) 건너뜀
+    clock.advance(15)
+    loop.run()
+    assert store.items[item.remediation_id].state is State.EXECUTING  # 신호 아직 이상
+    probe.values = dict(NORMAL)
+    clock.advance(15)
+    loop.run()
+    done = store.items[item.remediation_id]
+    assert done.state is State.VERIFIED and done.finished_at == clock.now
+    assert notices == []  # 사람 개입 0
+    assert [r for _, _, r in store.reasons()] == [
+        Reason.PROPOSED,
+        Reason.AUTONOMOUS,
+        Reason.ACTION_EXECUTED,
+        Reason.SIGNALS_NORMAL,
+    ]
+    assert len(runner.calls) == 1  # 최대 1회 실행
+
+
+def test_new_signature_waits_for_approval_then_executes():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    assert item.state is State.AWAITING_APPROVAL and item.level is Level.L2
+    assert [n.requests_approval for n in notices] == [True]
+    assert runner.calls == []
+    decided = decide_approval(store, item.remediation_id, True, "operator", clock.now)
+    assert decided.reason is Reason.APPROVED and decided.actor == "operator"
+    with pytest.raises(ApprovalError):
+        decide_approval(store, item.remediation_id, True, "operator", clock.now)  # 이미 처리
+    loop.run()
+    loop.run()
+    assert store.items[item.remediation_id].state is State.VERIFIED
+    assert runner.calls == ["DELETE svc/admin/hold"]
+
+
+def test_approval_timeout_pages_and_late_approval_is_refused():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    clock.advance(119)
+    loop.run()
+    assert store.items[item.remediation_id].state is State.AWAITING_APPROVAL
+    clock.advance(1)
+    with pytest.raises(ApprovalError):
+        decide_approval(store, item.remediation_id, True, "operator", clock.now)
+    loop.run()
+    paged = store.items[item.remediation_id]
+    assert (paged.state, paged.reason) == (State.PAGED, Reason.APPROVAL_TIMEOUT)
+    assert [n.pages_human for n in notices] == [False, True]
+    assert runner.calls == []
+
+
+def test_reject_pages_without_extra_notification():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    transition = decide_approval(store, item.remediation_id, False, "operator", clock.now)
+    assert transition.to_state is State.PAGED and not transition.pages_human
+    loop.run()
+    assert runner.calls == [] and len(notices) == 1
+
+
+def test_verification_failure_rolls_back_then_pages():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()]),
+        FakeRunner(setting="3"),
+        FakeProbe(ABNORMAL),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    assert item.runbook == "restore-setting" and runner.setting == "10"
+    assert store.items[item.remediation_id].saved == {"previous:/p": "3"}
+    clock.advance(59)
+    loop.run()
+    assert store.items[item.remediation_id].state is State.EXECUTING
+    clock.advance(1)
+    loop.run()
+    final = store.items[item.remediation_id]
+    assert (final.state, final.reason) == (State.PAGED, Reason.VERIFICATION_FAILED)
+    assert runner.setting == "3"  # 조치 전 값 복원
+    assert [(a, b) for a, b, _ in store.reasons()][-2:] == [
+        (State.EXECUTING, State.ROLLED_BACK),
+        (State.ROLLED_BACK, State.PAGED),
+    ]
+    assert [n.pages_human for n in notices] == [True]
+
+
+def test_action_failure_pages_and_no_runbook_pages_at_l1():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()]),
+        FakeRunner(fail=True),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    loop.run()
+    (final,) = store.items.values()
+    assert (final.state, final.reason) == (State.PAGED, Reason.ACTION_FAILED)
+    assert [r for _, _, r in store.reasons()] == [Reason.PROPOSED, Reason.AUTONOMOUS, Reason.ACTION_FAILED]
+
+    other = InMemoryRemediations([fault(signal="ERROR_RATIO", support=1)])  # 일치 runbook 없음 + 근거 부족
+    loop, notices = make(other, FakeRunner(), FakeProbe(NORMAL), Clock())
+    loop.run()
+    (unmatched,) = other.items.values()
+    assert (unmatched.level, unmatched.state, unmatched.reason) == (Level.L1, State.PAGED, Reason.NO_RUNBOOK)
+    assert [n.pages_human for n in notices] == [True]
+
+
+def test_insufficient_evidence_caps_at_l1_even_with_runbook():
+    store = InMemoryRemediations([fault(support=1)])
+    loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), Clock())
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.runbook, item.level, item.reason) == ("release-hold", Level.L1, Reason.INSUFFICIENT_EVIDENCE)
+    assert item.state is State.PAGED
+
+
+# --- 목록·대상 호출 어댑터 ---
+
+
+def test_testbed_catalog_loads_and_orders_conditional_runbook_first():
+    catalog = load_catalog(DEFAULT_CATALOG)
+    names = [runbook.name for runbook in catalog.candidates("usage-service", {"POOL_PENDING"})]
+    assert names == ["restore-db-pool-size", "release-db-connection-hold"]
+    assert [r.name for r in catalog.candidates("llm-provider", {"TIMEOUT"})] == ["remove-provider-latency"]
+    assert catalog.candidates("chat-api", {"TIMEOUT"}) == []
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, body: bytes = b"{}", status: int = 204) -> None:
+        super().__init__(body)
+        self.status = status
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+def test_target_actions_http_and_ssm_put_restore():
+    requests = []
+    store = {"/p": "3"}
+
+    def opener(request, timeout):
+        requests.append((request.get_method(), request.full_url, request.headers.get("X-amz-target")))
+        if request.full_url.startswith("http://ssm"):
+            body = json.loads(request.data)
+            if request.headers["X-amz-target"].endswith("GetParameter"):
+                return FakeResponse(json.dumps({"Parameter": {"Value": store[body["Name"]]}}).encode(), 200)
+            store[body["Name"]] = body["Value"]
+        return FakeResponse()
+
+    actions = TargetActions({"svc": "http://svc/", "ssm": "http://ssm"}, opener=opener)
+    http = actions.run(Step(StepKind.HTTP, endpoint="svc", method="DELETE", path="/admin/hold"), {})
+    assert http.ok and requests[0][:2] == ("DELETE", "http://svc/admin/hold")
+    put = actions.run(Step(StepKind.SSM_PUT, parameter="/p", value="10"), {})
+    assert put.ok and put.saved == {"previous:/p": "3"} and store["/p"] == "10"
+    assert actions.check(Check("/p", "10")) is False
+    restored = actions.run(Step(StepKind.SSM_RESTORE, parameter="/p"), put.saved)
+    assert restored.ok and store["/p"] == "3"
+    assert not actions.run(Step(StepKind.SSM_RESTORE, parameter="/p"), {}).ok
+
+
+def test_target_actions_reports_failure_without_raising():
+    def opener(request, timeout):
+        raise OSError("connection refused")
+
+    result = TargetActions({"svc": "http://svc"}, opener=opener).run(
+        Step(StepKind.HTTP, endpoint="svc", method="DELETE", path="/x"), {}
+    )
+    assert not result.ok and "connection refused" in result.detail

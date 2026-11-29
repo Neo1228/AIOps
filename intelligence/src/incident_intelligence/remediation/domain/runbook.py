@@ -1,0 +1,124 @@
+"""runbook 목록 (P8-02): 일치 조건·조치·되돌림·확인·자율도 상한·영향 범위.
+
+| 항목 | 규칙 |
+| --- | --- |
+| 일치 | 장애 원인 서비스 = `service` 이고 장애 감지 신호 중 1개 이상 ∈ `signals` |
+| 적용 조건 | `check` 있으면 조치 전 확인 (예: SSM 파라미터 값 ≠ 기준값). 미충족·확인 실패 = 다음 runbook |
+| 선택 | 목록 순서 첫 일치 runbook. 없음 = 사람 호출 (L1) |
+| 조치 | 대상 시스템의 기존 관리 인터페이스 호출 1건 (HTTP 관리 API, SSM 파라미터) |
+| 되돌림 | 확인 실패 시 실행. `ssm-restore` = 조치 전 값 복원. 없음 = 사람 호출만 |
+| 확인 | 조치 후 `verify_seconds` 안에 장애 감지 신호 전부 감지 임계 미만 |
+| 자율도 | `autonomy` = 이 runbook의 최대 등급 (정책 `policy.autonomy`가 근거 신뢰도 상한과 비교) |
+
+조치 이름 = 메커니즘 (연결 점유 해제, 풀 크기 복원, 제공자 지연 해제). 장애 원인 라벨·실험 식별자 미사용 (R4).
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from enum import IntEnum, StrEnum
+
+
+class Level(IntEnum):
+    """자율도 (ROADMAP Phase 8): L0 관찰, L1 제안(사람 호출), L2 승인 후 조치, L3 자율 조치."""
+
+    L0 = 0
+    L1 = 1
+    L2 = 2
+    L3 = 3
+
+    @classmethod
+    def parse(cls, text: str) -> "Level":
+        try:
+            return cls[text.upper()]
+        except KeyError:
+            raise ValueError(f"자율도는 L0~L3: {text}") from None
+
+
+class StepKind(StrEnum):
+    HTTP = "http"  # 관리 API 호출 (endpoint 이름 + method + path)
+    SSM_PUT = "ssm-put"  # SSM 파라미터 값 지정 (조치 전 값 saved 보관)
+    SSM_RESTORE = "ssm-restore"  # saved의 조치 전 값 복원 (되돌림 전용)
+
+
+@dataclass(frozen=True)
+class Step:
+    kind: StepKind
+    endpoint: str | None = None  # HTTP: 목록 [endpoints] 이름
+    method: str | None = None
+    path: str | None = None
+    parameter: str | None = None  # SSM 파라미터 이름
+    value: str | None = None  # SSM_PUT 값
+
+    def __post_init__(self) -> None:
+        match self.kind:
+            case StepKind.HTTP:
+                if not (self.endpoint and self.method and self.path):
+                    raise ValueError("http 단계는 endpoint·method·path 필수")
+            case StepKind.SSM_PUT:
+                if not (self.parameter and self.value is not None):
+                    raise ValueError("ssm-put 단계는 parameter·value 필수")
+            case StepKind.SSM_RESTORE:
+                if not self.parameter:
+                    raise ValueError("ssm-restore 단계는 parameter 필수")
+
+    def describe(self) -> str:
+        if self.kind is StepKind.HTTP:
+            return f"{self.method} {self.endpoint}{self.path}"
+        return f"{self.kind.value} {self.parameter}" + (f"={self.value}" if self.value is not None else "")
+
+
+@dataclass(frozen=True)
+class Check:
+    """적용 조건: SSM 파라미터 현재 값 ≠ differs_from."""
+
+    parameter: str
+    differs_from: str
+
+
+@dataclass(frozen=True)
+class Runbook:
+    name: str
+    description: str
+    service: str
+    signals: frozenset[str]
+    action: Step
+    autonomy: Level
+    blast_radius: str  # 영향 범위 (예: service = 서비스 1개, instance = 인스턴스 1개)
+    reversible: bool  # 조치 되돌림 가능 여부 (되돌림 단계 또는 상태 변경 없는 해제)
+    verify_seconds: float
+    rollback: Step | None = None
+    check: Check | None = None
+
+    def __post_init__(self) -> None:
+        if not self.signals:
+            raise ValueError(f"{self.name}: signals 1개 이상")
+        if self.verify_seconds <= 0:
+            raise ValueError(f"{self.name}: verify_seconds는 0 초과")
+        if self.rollback is not None and self.rollback.kind is StepKind.SSM_RESTORE:
+            if self.action.kind is not StepKind.SSM_PUT or self.action.parameter != self.rollback.parameter:
+                raise ValueError(f"{self.name}: ssm-restore는 같은 파라미터 ssm-put 조치만")
+
+    def matches(self, root_service: str | None, signals: Iterable[str]) -> bool:
+        return root_service == self.service and bool(self.signals & set(signals))
+
+
+@dataclass(frozen=True)
+class Catalog:
+    runbooks: tuple[Runbook, ...]
+    endpoints: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        names = [runbook.name for runbook in self.runbooks]
+        if len(names) != len(set(names)):
+            raise ValueError("runbook 이름 중복")
+        for runbook in self.runbooks:
+            for step in (runbook.action, runbook.rollback):
+                if step is not None and step.kind is StepKind.HTTP and step.endpoint not in self.endpoints:
+                    raise ValueError(f"{runbook.name}: endpoint 미정의 {step.endpoint}")
+
+    def candidates(self, root_service: str | None, signals: Iterable[str]) -> list[Runbook]:
+        wanted = set(signals)
+        return [runbook for runbook in self.runbooks if runbook.matches(root_service, wanted)]
+
+    def get(self, name: str) -> Runbook:
+        return next(runbook for runbook in self.runbooks if runbook.name == name)

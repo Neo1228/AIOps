@@ -1,0 +1,52 @@
+# 테스트베드 runbook 목록 (P8-02, `remediation.domain.runbook`). 목록 순서 = 선택 순서 (첫 일치·적용 조건 충족)
+#
+# 조치 = 대상 시스템의 기존 관리 인터페이스 호출. 이름 = 메커니즘 (원인 라벨·실험 식별자 미사용, AGENTS.md R4)
+# 관리 API 장애 해제 호출(DELETE /admin/faults...)은 테스트베드 한정 대용 조치: 운영 환경의 실제 조치
+# (프로세스 재시작, 연결 강제 종료, 의존성 우회·확장, 변경 되돌림)를 대신함 (EXP-0014 한계)
+#
+# 필드: service·signals(일치 조건), action·rollback(단계), check(적용 조건, SSM 값 ≠ 기준값),
+#       autonomy(최대 자율도 L0~L3), blast_radius(영향 범위), reversible(되돌림 가능), verify_seconds(확인 시간 상한)
+# 단계 kind: http(endpoint·method·path), ssm-put(parameter·value, 조치 전 값 보관), ssm-restore(보관 값 복원)
+
+[endpoints]
+usage-service = "http://127.0.0.1:8083"
+llm-provider = "http://127.0.0.1:8090"
+ssm = "http://127.0.0.1:4566"
+
+# 커넥션 풀 최대 크기 복원: 설정 값이 운영 기준값(infra/README.md SSM 표 10)과 다를 때만. 설정 변경 → L2 상한
+[[runbook]]
+name = "restore-db-pool-size"
+description = "usage-service DB 커넥션 풀 최대 크기를 기준값으로 복원 (SSM, 5초 주기 반영)"
+service = "usage-service"
+signals = ["POOL_PENDING", "POOL_TIMEOUT"]
+autonomy = "L2"
+blast_radius = "service"
+reversible = true
+verify_seconds = 120
+check = { parameter = "/aiops/target/usage-service/db-max-pool-size", differs_from = "10" }
+action = { kind = "ssm-put", parameter = "/aiops/target/usage-service/db-max-pool-size", value = "10" }
+rollback = { kind = "ssm-restore", parameter = "/aiops/target/usage-service/db-max-pool-size" }
+
+# 장기 점유 커넥션 해제: 점유 해제는 상태 변경 없는 정리(다른 요청 영향 없음) → L3 허용
+[[runbook]]
+name = "release-db-connection-hold"
+description = "usage-service DB 커넥션 장기 점유 해제 (관리 API)"
+service = "usage-service"
+signals = ["POOL_PENDING", "POOL_TIMEOUT"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 120
+action = { kind = "http", endpoint = "usage-service", method = "DELETE", path = "/admin/faults/db-connection-hold" }
+
+# 제공자 지연 제거: 외부 제공자 쪽 지연 해제 (관리 API). 운영 대응 = 제공자 전환·우회
+[[runbook]]
+name = "remove-provider-latency"
+description = "llm-provider 응답 지연 해제 (관리 API)"
+service = "llm-provider"
+signals = ["TIMEOUT", "LATENCY_P95", "ERROR_RATIO"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 120
+action = { kind = "http", endpoint = "llm-provider", method = "DELETE", path = "/admin/faults" }

@@ -25,7 +25,7 @@ from incident_intelligence.ingestion.domain.event import ObservationRun
 from incident_intelligence.monitoring.adapters.prometheus_http import parse_matrix, signal_queries
 from incident_intelligence.monitoring.adapters.trace_tail import TraceFileTail
 from incident_intelligence.monitoring.application.live_evidence import LiveEvidence
-from incident_intelligence.monitoring.application.ports import DeferredGroup, Detection, IncidentSummary
+from incident_intelligence.monitoring.application.ports import Detection, TriageSnapshot
 from incident_intelligence.monitoring.application.triage_incidents import TriageIncidents
 from incident_intelligence.monitoring.application.watch import Watch, align
 from incident_intelligence.monitoring.domain.alerting import anomaly_alert, family_of
@@ -37,12 +37,19 @@ from incident_intelligence.monitoring.domain.detection import (
     Signal,
     SignalFamily,
 )
+from incident_intelligence.monitoring.domain.fault_correlation import (
+    AlertRef,
+    JudgedAlert,
+    TriageRecord,
+    assemble,
+    members_of,
+)
 from incident_intelligence.monitoring.domain.triage import (
+    FAULT_ACTIONS,
     Action,
     AutomationDecision,
     Reason,
     Stage,
-    deferred_subject,
     incident_subject,
 )
 from incident_intelligence.monitoring.domain.window_evidence import (
@@ -192,7 +199,12 @@ class InMemoryMonitoring:
     def record_detection(self, alert: Alert, decision: AutomationDecision) -> bool:
         detail = decision.detail
         self.detection_details[alert.event.event_id] = Detection(
-            alert.event, Signal(detail["signal"]), detail["resource"], detail["value"], detail["series"]
+            alert.event,
+            Signal(detail["signal"]),
+            detail["resource"],
+            detail["value"],
+            detail["series"],
+            detail.get("threshold"),
         )
         return self.add_decision(decision)
 
@@ -206,37 +218,51 @@ class InMemoryMonitoring:
     def detections(self, event_ids: Sequence[UUID]) -> dict[UUID, Detection]:
         return {i: self.detection_details[i] for i in event_ids if i in self.detection_details}
 
-    def undecided_incidents(self) -> list[IncidentSummary]:
-        decided = {d.incident_id for d in self.decisions if d.stage is Stage.TRIAGE}
-        summaries = []
-        for incident in sorted(self.alerts.incidents.values(), key=lambda i: (i.detected_at, i.incident_id)):
-            if incident.incident_id in decided:
+    def triage_snapshot(self, since: datetime) -> TriageSnapshot:
+        detect = {d.subject: d.detail for d in self.decisions if d.stage is Stage.DETECT}
+        rows = []
+        for judgment in self.alerts.judgments.values():
+            if judgment.decision is Decision.IGNORED:
                 continue
-            judgments = [j for j in self.alerts.judgments.values() if j.incident_id == incident.incident_id]
-            summaries.append(
-                IncidentSummary(
-                    incident.incident_id,
-                    incident.group_key,
-                    incident.fingerprint,
-                    judgments[0].root_cause,
-                    incident.detected_at,
-                    tuple(sorted(j.alert_key for j in judgments)),
+            stored = self.alerts.alerts[judgment.alert_key]
+            event = stored.alert.event
+            detail = detect.get(judgment.alert_key, {})
+            incident = self.alerts.incidents.get(judgment.incident_id) if judgment.incident_id else None
+            evidence = self.evidences.get(event.event_id)
+            rows.append(
+                JudgedAlert(
+                    alert=AlertRef(
+                        judgment.alert_key,
+                        detail.get("signal", event.error_code or ""),
+                        detail.get("service", event.service),
+                        event.observed_at,
+                        detail.get("threshold"),
+                        judgment.root_cause,
+                    ),
+                    group_key=stored.group_key,
+                    judged_at=judgment.judged_at,
+                    incident_id=judgment.incident_id,
+                    incident_detected_at=incident.detected_at if incident else None,
+                    path_services=frozenset(s.service for s in evidence.span_path)
+                    if evidence
+                    else frozenset(),
                 )
             )
-        return summaries
-
-    def undecided_deferred_groups(self) -> list[DeferredGroup]:
-        decided = {d.subject for d in self.decisions}
-        groups: dict[str, list[str]] = {}
-        for judgment in self.alerts.judgments.values():
-            key = self.alerts.alerts[judgment.alert_key].group_key
-            if judgment.decision is Decision.DEFERRED and deferred_subject(key) not in decided:
-                groups.setdefault(key, []).append(judgment.alert_key)
-        return [DeferredGroup(key, tuple(sorted(keys))) for key, keys in sorted(groups.items())]
+        records = [
+            TriageRecord(d.subject, d.action.value, d.reason, d.incident_id, d.correlated_to)
+            for d in self.decisions
+            if d.stage is Stage.TRIAGE
+        ]
+        pending, faults = assemble(members_of(rows), records)
+        return TriageSnapshot(pending, faults)
 
     def first_incident_with_signature(self, signature: str) -> UUID | None:
         return next(
-            (d.incident_id for d in self.decisions if d.stage is Stage.TRIAGE and d.signature == signature),
+            (
+                d.incident_id
+                for d in self.decisions
+                if d.stage is Stage.TRIAGE and d.signature == signature and d.action in FAULT_ACTIONS
+            ),
             None,
         )
 

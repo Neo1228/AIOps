@@ -57,7 +57,9 @@ class LiveEvidence:
         if family is None:
             raise ValueError(f"감시 Event 아님: {event.event_id}")
         traces = self._traces.traces_between(event.observed_at - self._lookback, self._clock())
-        found = window_finding(family, event.service, traces) if traces is not None else None
+        found = (
+            window_finding(family, event.service, traces, detection.threshold) if traces is not None else None
+        )
         ref = signal_ref(
             detection.signal,
             event.service,
