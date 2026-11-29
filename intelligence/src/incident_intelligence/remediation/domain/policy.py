@@ -6,10 +6,10 @@
 | 충분 (STRONG) | 신규 (NEW) | L2 승인 후 조치 |
 | 부족 (INSUFFICIENT) | 무관 | L1 제안 (사람 호출) |
 
-| 근거 신뢰도 | 조건 (장애 구성 알림 기준) |
+| 근거 신뢰도 | 조건 (장애 구성 알림 기준, 근거 등급 = `fault_correlation.evidence_class`: 포화 > 오류 > 지연) |
 | --- | --- |
-| STRONG | 원인 서비스 지지 알림 ≥ `MIN_SUPPORT` 그리고 원인 후보 있는 알림 중 비율 ≥ `MIN_SHARE` |
-| INSUFFICIENT | 그 밖 (원인 후보 없음, 지지 알림 부족, 다른 서비스 후보 우세) |
+| STRONG | 원인 서명의 최고 등급 지지 알림 ≥ `MIN_SUPPORT` 그리고 같은 등급 이상 다른 서명 지지 알림 수보다 많음 |
+| INSUFFICIENT | 그 밖 (원인 후보 없음, 지지 알림 부족, 같은 등급 경쟁 후보 동수 이상) |
 
 runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 가정값 (EXP-0014에서 측정 대상).
 """
@@ -17,11 +17,10 @@ runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 가정값 (EXP-001
 from collections.abc import Sequence
 from enum import StrEnum
 
-from incident_intelligence.monitoring.domain.fault_correlation import AlertRef, root_service_of
+from incident_intelligence.monitoring.domain.fault_correlation import AlertRef, evidence_class, signature_of
 from incident_intelligence.remediation.domain.runbook import Level
 
 MIN_SUPPORT = 2
-MIN_SHARE = 0.5
 
 
 class Confidence(StrEnum):
@@ -34,10 +33,19 @@ class Novelty(StrEnum):
     REPEAT = "REPEAT"
 
 
-def confidence_of(root_service: str | None, alerts: Sequence[AlertRef]) -> Confidence:
-    evidenced = [alert for alert in alerts if alert.root_cause]
-    support = [alert for alert in evidenced if root_service_of(alert.root_cause) == root_service]
-    if root_service is None or len(support) < MIN_SUPPORT or len(support) < MIN_SHARE * len(evidenced):
+def confidence_of(signature: str | None, alerts: Sequence[AlertRef]) -> Confidence:
+    if signature is None:
+        return Confidence.INSUFFICIENT
+    support = [evidence_class(alert) for alert in alerts if signature_of(alert.root_cause) == signature]
+    top = max(support, default=-1)
+    if top < 0 or support.count(top) < MIN_SUPPORT:
+        return Confidence.INSUFFICIENT
+    rivals: dict[str, int] = {}
+    for alert in alerts:
+        other = signature_of(alert.root_cause)
+        if other is not None and other != signature and evidence_class(alert) >= top:
+            rivals[other] = rivals.get(other, 0) + 1
+    if support.count(top) <= max(rivals.values(), default=0):
         return Confidence.INSUFFICIENT
     return Confidence.STRONG
 

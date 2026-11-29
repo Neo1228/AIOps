@@ -89,12 +89,23 @@ def alert(key: str, root_cause: str | None, signal: str = "TIMEOUT", service: st
     return AlertRef(key, signal, service, T0, 1.0, root_cause)
 
 
-def test_confidence_needs_support_and_majority():
-    assert confidence_of("usage-service", [alert("a", ROOT), alert("b", ROOT)]) is Confidence.STRONG
-    assert confidence_of("usage-service", [alert("a", ROOT)]) is Confidence.INSUFFICIENT
-    other = "llm-provider POST /v1/chat/completions latency"
-    mixed = [alert("a", ROOT), alert("b", ROOT), alert("c", other), alert("d", other), alert("e", other)]
-    assert confidence_of("usage-service", mixed) is Confidence.INSUFFICIENT
+SIG = "usage-service POST /v1/quota-reservations"
+
+
+def test_confidence_needs_top_class_support_without_equal_rival():
+    assert confidence_of(SIG, [alert("a", ROOT), alert("b", ROOT)]) is Confidence.STRONG
+    assert confidence_of(SIG, [alert("a", ROOT)]) is Confidence.INSUFFICIENT
+    caller = "agent-orchestrator invoke_agent timeout"
+    rivals = [alert("a", ROOT), alert("b", ROOT), alert("c", caller), alert("d", caller), alert("e", caller)]
+    assert confidence_of(SIG, rivals) is Confidence.INSUFFICIENT  # 같은 등급(오류) 경쟁 서명 우세
+    # 포화 신호 2건 지지 → 오류 등급 호출 측 후보가 많아도 충분 (EXP-0014 1차 시험 형태)
+    saturation = [
+        alert("p", ROOT, "POOL_PENDING", "usage-service"),
+        alert("q", ROOT, "POOL_TIMEOUT", "usage-service"),
+    ]
+    assert confidence_of(SIG, saturation + rivals[2:]) is Confidence.STRONG
+    latency = "llm-provider POST /v1/chat/completions latency"
+    assert confidence_of(SIG, [alert("a", ROOT), alert("b", ROOT), alert("c", latency)]) is Confidence.STRONG
     assert confidence_of(None, [alert("a", None)]) is Confidence.INSUFFICIENT
 
 
@@ -128,6 +139,15 @@ class InMemoryRemediations:
     faults: list[Fault] = field(default_factory=list)
     items: dict[UUID, Remediation] = field(default_factory=dict)
     transitions: list[Transition] = field(default_factory=list)
+    seen: set[str] = field(default_factory=set)
+
+    def __post_init__(self) -> None:  # 분류 결정 REPEAT = 같은 서명의 이전 장애 존재
+        self.seen |= {f.signature or "" for f in self.faults if f.reason == "REPEAT_SIGNATURE"}
+
+    def signature_seen(self, signature: str, exclude_incident: UUID) -> bool:
+        return signature in self.seen or any(
+            i.signature == signature and i.incident_id != exclude_incident for i in self.items.values()
+        )
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -218,9 +238,7 @@ class Clock:
 
 def fault(reason: str = "REPEAT_SIGNATURE", support: int = 2, signal: str = "POOL_PENDING") -> Fault:
     refs = tuple(
-        AlertRef(
-            f"k{i}", signal if i == 0 else "TIMEOUT", "usage-service" if i == 0 else "chat-api", T0, 1.0, ROOT
-        )
+        AlertRef(f"k{i}", signal if i == 0 else "POOL_TIMEOUT", "usage-service", T0, 1.0, ROOT)
         for i in range(support)
     )
     primary = FaultMember("incident:x", "g", T0, refs, uuid4(), ROOT)
@@ -241,8 +259,8 @@ def make(store: InMemoryRemediations, runner: FakeRunner, probe: FakeProbe, cloc
     return loop, notices
 
 
-ABNORMAL = {"POOL_PENDING": {"usage-service": 5.0}, "TIMEOUT": {"chat-api": 3.0}}
-NORMAL = {"POOL_PENDING": {"usage-service": 0.0}, "TIMEOUT": {"chat-api": 0.0}}
+ABNORMAL = {"POOL_PENDING": {"usage-service": 5.0}, "POOL_TIMEOUT": {"usage-service": 3.0}}
+NORMAL = {"POOL_PENDING": {"usage-service": 0.0}, "POOL_TIMEOUT": {"usage-service": 0.0}}
 
 
 def test_repeat_signature_auto_remediates_and_verifies_without_human():
@@ -378,7 +396,11 @@ def test_action_failure_pages_and_no_runbook_pages_at_l1():
     assert [r for _, _, r in store.reasons()] == [Reason.PROPOSED, Reason.AUTONOMOUS, Reason.ACTION_FAILED]
 
     other = InMemoryRemediations([fault(signal="ERROR_RATIO", support=1)])  # 일치 runbook 없음 + 근거 부족
-    loop, notices = make(other, FakeRunner(), FakeProbe(NORMAL), Clock())
+    clock = Clock()
+    loop, notices = make(other, FakeRunner(), FakeProbe(NORMAL), clock)
+    loop.run()
+    assert other.items == {}  # 근거 누적 대기
+    clock.advance(60)
     loop.run()
     (unmatched,) = other.items.values()
     assert (unmatched.level, unmatched.state, unmatched.reason) == (Level.L1, State.PAGED, Reason.NO_RUNBOOK)
@@ -386,8 +408,13 @@ def test_action_failure_pages_and_no_runbook_pages_at_l1():
 
 
 def test_insufficient_evidence_caps_at_l1_even_with_runbook():
-    store = InMemoryRemediations([fault(support=1)])
-    loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), Clock())
+    store, clock = InMemoryRemediations([fault(support=1)]), Clock()
+    loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), clock)
+    loop.run()
+    clock.advance(59)
+    loop.run()
+    assert store.items == {}
+    clock.advance(1)
     loop.run()
     (item,) = store.items.values()
     assert (item.runbook, item.level, item.reason) == (
@@ -396,6 +423,39 @@ def test_insufficient_evidence_caps_at_l1_even_with_runbook():
         Reason.INSUFFICIENT_EVIDENCE,
     )
     assert item.state is State.PAGED
+
+
+def test_plan_waits_for_evidence_and_uses_late_strong_root():
+    caller = "agent-orchestrator invoke_agent timeout"
+    first = FaultMember(
+        "incident:a",
+        "g1",
+        T0,
+        (AlertRef("c1", "LATENCY_P95", "usage-service", T0, 1.0, caller),),
+        uuid4(),
+        caller,
+    )
+    store, clock = InMemoryRemediations([Fault(first, (first,), "REMEDIATE", "NEW_SIGNATURE")]), Clock()
+    loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), clock)
+    loop.run()
+    assert store.items == {}  # 근거 1건: 누적 대기, 호출 없음
+    later = FaultMember(
+        "incident:b",
+        "g2",
+        T0,
+        (
+            AlertRef("p1", "POOL_PENDING", "usage-service", T0, 1.0, ROOT),
+            AlertRef("p2", "POOL_TIMEOUT", "usage-service", T0, 1.0, ROOT),
+        ),
+        uuid4(),
+        ROOT,
+    )
+    store.faults = [Fault(first, (first, later), "REMEDIATE", "NEW_SIGNATURE")]
+    clock.advance(30)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.signature, item.root_service, item.runbook) == (SIG, "usage-service", "drain-connections")
+    assert (item.confidence, item.novelty, item.level) == (Confidence.STRONG, Novelty.NEW, Level.L2)
 
 
 # --- 목록·대상 호출 어댑터 ---

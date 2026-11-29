@@ -8,16 +8,16 @@
 | 시간 겹침 | 구성원 onset ∈ [장애 최초 onset − window, 장애 최근 onset + window] |
 | 경로 겹침 | Incident: 서비스 집합(이상 서비스 ∪ 근거 trace 경로 서비스 ∪ 원인 서비스) 교집합 존재 |
 | 판단 보류 그룹 | 근거 경로 없음 → 시간 겹침만 (원인 미상 이상 = 진행 중 장애의 영향으로 간주, 따로 호출 안 함) |
-| 진행 중 장애 우선 | 기존 장애와 겹치는 구성원 → CORRELATE |
+| 진행 중 장애 우선 | 기존 장애와 겹치는 구성원 → CORRELATE. 장애 최근 onset = max(구성원 onset, 조치 활동 시각: 진행 중 = 지금, 종료 = 종료 시각) → 조치 직후 2차 증상 포함 |
 | 새 장애 | 남은 Incident의 겹침 연결 요소 1개 = 장애 1건. 요소 최초 감지 후 `settle` 경과 시 결정 (동시 감지 Incident 대기) |
-| 대표 | 원인 서명 지지 알림 수 최대 서명 (오류 근거 우선: 지연(`latency`) 근거만인 서명보다 오류·timeout 근거 서명), 동률 = 이른 onset → 그 서명의 가장 이른 Incident |
+| 대표 | 근거 순위 최고 서명: 포화 신호 지지 수 → 오류·timeout 근거 수 → 전체 지지 수 (USE 순서), 동률 = 이른 onset → 그 서명의 가장 이른 Incident. 결정 후 늦게 도착한 근거는 `Fault.lead`(조치 계획 기준)에 반영 |
 | 원인 서명 | 원인 후보 서비스 + 연산 (오류 유형 제외) |
 
 한계: 공통 진입 서비스(엣지)가 모든 trace 경로에 포함 → 같은 시간대의 서로 다른 장애는 1건으로 묶일 수 있음.
 조치 단계의 확인(신호 정상화)이 묶인 신호 전부를 확인 → 다른 장애가 섞이면 확인 실패 → 사람 호출로 노출.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -26,6 +26,7 @@ from uuid import UUID
 from incident_intelligence.monitoring.domain.triage import deferred_subject, incident_subject
 
 DEFAULT_WINDOW = timedelta(seconds=60)
+SATURATION_SIGNALS = frozenset({"POOL_PENDING", "POOL_TIMEOUT"})  # detection.SignalFamily.SATURATION
 LATENCY_ERROR_TYPE = "latency"
 
 
@@ -103,6 +104,14 @@ class Fault:
     members: tuple[FaultMember, ...]
     action: str | None = None
     reason: str | None = None
+    active_until: datetime | None = (
+        None  # 조치 진행 중 = 현재 시각, 조치 종료 = 종료 시각 (상관 시간 범위 연장)
+    )
+
+    @property
+    def lead(self) -> FaultMember:
+        """현재 구성원 기준 원인 대표 (늦게 도착한 강한 근거 반영, 조치 계획 기준)."""
+        return choose_primary(self.members)
 
     @property
     def incident_id(self) -> UUID:
@@ -149,6 +158,7 @@ class CorrelationSettings:
 class _Cluster:
     members: list[FaultMember] = field(default_factory=list)
     primary: FaultMember | None = None
+    active_until: datetime | None = None
 
     @property
     def first_onset(self) -> datetime:
@@ -156,7 +166,8 @@ class _Cluster:
 
     @property
     def last_onset(self) -> datetime:
-        return max(member.last_onset for member in self.members)
+        last = max(member.last_onset for member in self.members)
+        return max(last, self.active_until) if self.active_until else last
 
     @property
     def services(self) -> frozenset[str]:
@@ -191,24 +202,38 @@ def _components(members: Sequence[FaultMember], window: timedelta) -> list[list[
     return sorted(groups.values(), key=lambda group: min((m.onset, m.subject) for m in group))
 
 
+def evidence_class(alert: AlertRef) -> int:
+    """근거 강도 순서 (USE method: 포화 → 오류 → 지연). 포화 신호 알림 2, 오류·timeout 근거 1, 지연 근거만 0, 후보 없음 −1."""
+    parsed = parse_root_cause(alert.root_cause)
+    if parsed is None:
+        return -1
+    if alert.signal in SATURATION_SIGNALS:
+        return 2
+    return 0 if parsed[2] == LATENCY_ERROR_TYPE else 1
+
+
+def signature_rank(signature: str, alerts: Sequence[AlertRef]) -> tuple[int, int, int]:
+    """서명 지지 알림의 (포화 수, 오류 수, 전체 수). 클수록 강한 근거."""
+    support = [alert for alert in alerts if signature_of(alert.root_cause) == signature]
+    classes = [evidence_class(alert) for alert in support]
+    return classes.count(2), classes.count(1), len(support)
+
+
 def choose_primary(members: Sequence[FaultMember]) -> FaultMember:
-    """대표 = 지지 알림 최다 서명(오류 근거 우선)의 가장 이른 Incident."""
+    """대표 = 근거 순위 최고 서명(포화 신호 지지 → 오류 근거 → 전체 지지 수, 동률 이른 onset)의 가장 이른 Incident.
+
+    포화 우선 근거: 자원 포화 지점이 오류·지연 전파보다 원인 쪽 (USE method, `metric.py` 신호 우선순위와 같은 순서).
+    호출 측 오류만 있는 trace(피호출 span 미완료·누락)의 호출 측 오귀속 방지 (EXP-0014 1차 시험).
+    """
     incidents = [member for member in members if member.signature is not None]
     if not incidents:
         raise ValueError("원인 후보 있는 Incident 필요")
     alerts = [alert for member in members for alert in member.alerts]
 
-    def score(signature: str) -> tuple[int, int, float, str]:
-        support = [alert for alert in alerts if signature_of(alert.root_cause) == signature]
-        errors = [
-            alert
-            for alert in support
-            if (parse_root_cause(alert.root_cause) or ("", "", ""))[2] != LATENCY_ERROR_TYPE
-        ]
-        first = min(
-            (member.onset for member in incidents if member.signature == signature),
-        ).timestamp()
-        return (-len(errors), -len(support), first, signature)
+    def score(signature: str) -> tuple[int, int, int, float, str]:
+        saturation, errors, support = signature_rank(signature, alerts)
+        first = min(member.onset for member in incidents if member.signature == signature).timestamp()
+        return (-saturation, -errors, -support, first, signature)
 
     best = min({member.signature for member in incidents if member.signature}, key=score)
     return min(
@@ -224,7 +249,7 @@ def correlate(
 ) -> list[Assignment]:
     """분류 전 구성원 배정. 결과 순서: 기존 장애 연결 → 새 장애(대표, 구성원) → 판단 보류 그룹."""
     window, settle = settings.window, settings.settle
-    clusters = [_Cluster(list(fault.members), fault.primary) for fault in faults]
+    clusters = [_Cluster(list(fault.members), fault.primary, fault.active_until) for fault in faults]
     assignments: list[Assignment] = []
     rest: list[FaultMember] = []
     for member in sorted(pending, key=lambda m: (m.onset, m.subject)):
@@ -319,9 +344,11 @@ FAULT_PRIMARY_ACTIONS = frozenset({"PAGE", "AUTO_CLOSE", "REMEDIATE"})
 
 
 def assemble(
-    members: Sequence[FaultMember], records: Sequence[TriageRecord]
+    members: Sequence[FaultMember],
+    records: Sequence[TriageRecord],
+    activity: Mapping[UUID, datetime] | None = None,
 ) -> tuple[tuple[FaultMember, ...], tuple[Fault, ...]]:
-    """구성원 + 분류 결정 → (분류 전 구성원, 결정된 장애). 조회 범위 밖 대표의 장애는 제외."""
+    """구성원 + 분류 결정 → (분류 전 구성원, 결정된 장애). 조회 범위 밖 대표의 장애는 제외. activity = 대표별 조치 활동 시각."""
     by_subject = {member.subject: member for member in members}
     decided = {record.subject: record for record in records}
     pending = tuple(member for member in members if member.subject not in decided)
@@ -335,5 +362,6 @@ def assemble(
         if record.action not in FAULT_PRIMARY_ACTIONS or record.incident_id is None or primary is None:
             continue
         members_of = (primary, *joined.get(record.incident_id, ()))
-        faults.append(Fault(primary, members_of, record.action, record.reason))
+        active = (activity or {}).get(record.incident_id)
+        faults.append(Fault(primary, members_of, record.action, record.reason, active))
     return pending, tuple(faults)

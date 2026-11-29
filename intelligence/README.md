@@ -234,7 +234,8 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | 단계 | 규칙 |
 | --- | --- |
 | runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값) 선택. 조치·되돌림 = 대상 시스템 운영 수단(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
-| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서비스 지지 알림 ≥ 2·과반) + 반복 서명 = L3, 충분 + 새 서명 = L2, 부족 = L1. runbook 없음 = L1 |
+| 원인 대표 (`Fault.lead`) | 계획 시점 장애 구성원 전체로 재선정: 포화 신호 지지 수 → 오류 근거 수 → 전체 지지 수 (USE 순서). 근거 부족이면 대표 감지 후 `--evidence-window-seconds`(60초)까지 계획 보류 |
+| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서명 최고 등급 지지 알림 ≥ 2, 같은 등급 경쟁 서명보다 많음) + 반복 서명(이전 조치·분류 결정) = L3, 충분 + 새 서명 = L2, 부족 = L1. runbook 없음 = L1 |
 | 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
 | 승인 게이트 | `remediation approve <id>`·`remediation reject <id>` (`--actor`) (승인·거절 = 사람 개입 1건). 거절 → PAGED(추가 호출 없음) |
 

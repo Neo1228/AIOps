@@ -4,7 +4,8 @@
 
 | 단계 | 규칙 |
 | --- | --- |
-| 계획 | 장애 원인 서비스·감지 신호 → 목록 순서 첫 일치 runbook(적용 조건 확인) → 등급 = min(runbook, 근거 상한) → 초기 상태 |
+| 계획 | 원인 대표 = 현재 구성원 기준 재선정(`Fault.lead`). 근거 부족이면 대표 감지 후 `evidence_window`까지 보류(후속 알림 대기). 원인 서비스·감지 신호 → 목록 순서 첫 일치 runbook(적용 조건 확인) → 등급 = min(runbook, 근거 상한) → 초기 상태 |
+| 신규·반복 | 같은 원인 서명의 이전 장애(조치 기록·분류 결정) 존재 = 반복 |
 | 확인 대상 | 장애 구성 알림의 (신호, 서비스, 감지 임계) 전부 (계획 시점) |
 | 승인 시간 초과 | AWAITING_APPROVAL이 approval_deadline 경과 → PAGED |
 | 실행 | 실행 선점(started_at) 후 조치 1회 (최대 1회: 선점 후 비정상 종료 시 재실행 없음, 확인 단계로 진행) |
@@ -18,9 +19,9 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from incident_intelligence.monitoring.domain.fault_correlation import Fault
+from incident_intelligence.monitoring.domain.fault_correlation import Fault, root_service_of
 from incident_intelligence.remediation.application.ports import ActionRunner, RemediationStore, SignalProbe
-from incident_intelligence.remediation.domain.policy import Novelty, autonomy, confidence_of
+from incident_intelligence.remediation.domain.policy import Confidence, Novelty, autonomy, confidence_of
 from incident_intelligence.remediation.domain.remediation import (
     Reason,
     Remediation,
@@ -34,7 +35,8 @@ from incident_intelligence.remediation.domain.runbook import Catalog, Runbook
 
 REMEDIATION_ACTOR = "remediation"
 DEFAULT_APPROVAL_TIMEOUT = timedelta(minutes=5)
-REPEAT_REASON = "REPEAT_SIGNATURE"
+# 근거 부족 장애의 계획 보류 상한: 같은 장애 후속 알림(포화 신호 등)이 늦게 도착 (EXP-0014 1차 시험: 첫 결정 후 약 50초)
+DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=60)
 
 
 def targets_of(fault: Fault) -> tuple[Target, ...]:
@@ -56,6 +58,7 @@ class RunRemediation:
         probe: SignalProbe,
         notify: Callable[[Remediation, Transition], None],
         approval_timeout: timedelta = DEFAULT_APPROVAL_TIMEOUT,
+        evidence_window: timedelta = DEFAULT_EVIDENCE_WINDOW,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], UUID] = uuid4,
     ) -> None:
@@ -65,6 +68,7 @@ class RunRemediation:
         self._probe = probe
         self._notify = notify
         self._approval_timeout = approval_timeout
+        self._evidence_window = evidence_window
         self._clock = clock
         self._new_id = new_id
 
@@ -78,8 +82,8 @@ class RunRemediation:
 
     # --- 계획 ---
 
-    def _select(self, fault: Fault) -> Runbook | None:
-        for runbook in self._catalog.candidates(fault.root_service, {alert.signal for alert in fault.alerts}):
+    def _select(self, root_service: str | None, signals: set[str]) -> Runbook | None:
+        for runbook in self._catalog.candidates(root_service, signals):
             if runbook.check is None:
                 return runbook
             try:
@@ -91,16 +95,21 @@ class RunRemediation:
 
     def _plan(self, fault: Fault) -> list[Transition]:
         now = self._clock()
-        runbook = self._select(fault)
-        novelty = Novelty.REPEAT if fault.reason == REPEAT_REASON else Novelty.NEW
-        confidence = confidence_of(fault.root_service, fault.alerts)
+        lead = fault.lead
+        signature, root_service = lead.signature, root_service_of(lead.root_cause)
+        confidence = confidence_of(signature, fault.alerts)
+        if confidence is Confidence.INSUFFICIENT and now < fault.primary.detected_at + self._evidence_window:
+            return []  # 근거 누적 대기 (같은 장애의 후속 알림 상관)
+        runbook = self._select(root_service, {alert.signal for alert in fault.alerts})
+        seen = signature is not None and self._store.signature_seen(signature, fault.incident_id)
+        novelty = Novelty.REPEAT if seen else Novelty.NEW
         runbook_level = runbook.autonomy if runbook else None
         level = autonomy(runbook_level, confidence, novelty)
         proposed = Remediation(
             remediation_id=self._new_id(),
             incident_id=fault.incident_id,
-            signature=fault.signature,
-            root_service=fault.root_service,
+            signature=signature,
+            root_service=root_service,
             runbook=runbook.name if runbook else None,
             runbook_level=runbook_level,
             level=level,
@@ -118,7 +127,8 @@ class RunRemediation:
             Reason.PROPOSED,
             now,
             {
-                "root_cause": fault.primary.root_cause,
+                "root_cause": lead.root_cause,
+                "triage_root_cause": fault.primary.root_cause,
                 "alerts": [alert.alert_key for alert in fault.alerts],
                 "action": runbook.action.describe() if runbook else None,
                 "blast_radius": runbook.blast_radius if runbook else None,

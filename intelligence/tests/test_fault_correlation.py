@@ -190,3 +190,33 @@ def test_latency_evidence_limited_to_slow_spans_of_anomalous_service():
 def test_member_requires_alerts():
     with pytest.raises(ValueError):
         FaultMember("incident:x", "g", T0, (), UUID(int=1))
+
+
+CALLER = "agent-orchestrator invoke_agent timeout"
+
+
+def test_saturation_support_outranks_more_caller_errors():
+    # EXP-0014 1차 시험 형태: 호출 측 오류 근거 5건(피호출 span 미완료) vs 포화 신호 근거 2건
+    caller = incident(CALLER, "TIMEOUT", "chat-api", 0, alerts=5, path=("chat-api", "agent-orchestrator"))
+    pending = incident(USAGE_TIMEOUT, "POOL_PENDING", "usage-service", 30)
+    timeouts = incident(USAGE_500, "POOL_TIMEOUT", "usage-service", 60)
+    assert choose_primary([caller, pending, timeouts]) is pending
+    fault = Fault(caller, (caller, pending, timeouts), "REMEDIATE", "NEW_SIGNATURE")
+    assert fault.lead is pending  # 결정 후 도착한 강한 근거 → 조치 계획 기준 재선정
+
+
+def test_remediation_activity_extends_fault_window():
+    primary = incident(USAGE_TIMEOUT, "POOL_PENDING", "usage-service", 0)
+    burst = incident(
+        PROVIDER_LATENCY,
+        "LATENCY_P95",
+        "llm-gateway",
+        150,
+        path=("chat-api", "agent-orchestrator", "llm-gateway"),
+    )
+    idle = Fault(primary, (primary,), "REMEDIATE", "NEW_SIGNATURE")
+    assert [a.placement for a in correlate([burst], [idle], NOW)] == [Placement.PRIMARY]
+    active = Fault(
+        primary, (primary,), "REMEDIATE", "NEW_SIGNATURE", active_until=T0 + timedelta(seconds=120)
+    )
+    assert [a.placement for a in correlate([burst], [active], NOW)] == [Placement.CORRELATE]

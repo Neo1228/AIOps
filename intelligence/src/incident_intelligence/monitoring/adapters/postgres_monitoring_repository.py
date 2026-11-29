@@ -150,7 +150,14 @@ class PostgresMonitoringRepository:
                 (since,),
             ).fetchall()
         ]
-        pending, faults = assemble(members_of(rows), records)
+        # 조치 활동 시각 (V0012 remediation): 진행 중 = 지금, 종료 = 종료 시각 → 상관 시간 범위 연장
+        activity = dict(
+            self._connection.execute(
+                "SELECT incident_id, COALESCE(finished_at, now()) FROM remediation WHERE proposed_at >= %s",
+                (since,),
+            ).fetchall()
+        )
+        pending, faults = assemble(members_of(rows), records, activity)
         return TriageSnapshot(pending, faults)
 
     def first_incident_with_signature(self, signature: str) -> UUID | None:

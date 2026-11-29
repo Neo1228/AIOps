@@ -99,6 +99,9 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     work.add_argument(
         "--approval-timeout-seconds", type=float, default=300.0, help="승인 대기 상한 → 사람 호출"
     )
+    work.add_argument(
+        "--evidence-window-seconds", type=float, default=60.0, help="근거 부족 장애의 조치 계획 보류 상한"
+    )
     export = monitor_commands.add_parser("export", help="감지 알림·Incident·분류 결정 JSON (P7-03 측정 입력)")
     export.add_argument("--out", type=Path, required=True)
 
@@ -285,4 +288,5 @@ def _remediation_loop(
         PrometheusSignalProbe(args.prometheus_url, args.verify_range_seconds),
         notify,
         approval_timeout=timedelta(seconds=args.approval_timeout_seconds),
+        evidence_window=timedelta(seconds=args.evidence_window_seconds),
     )

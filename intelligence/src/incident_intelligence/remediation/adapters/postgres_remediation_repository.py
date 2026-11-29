@@ -121,6 +121,15 @@ class PostgresRemediationRepository:
         ).fetchone()
         return _remediation(row) if row else None
 
+    def signature_seen(self, signature: str, exclude_incident: UUID) -> bool:
+        row = self._connection.execute(
+            "SELECT EXISTS (SELECT 1 FROM remediation WHERE signature = %s AND incident_id <> %s)"
+            " OR EXISTS (SELECT 1 FROM automation_decision WHERE stage = 'TRIAGE' AND signature = %s"
+            " AND incident_id <> %s AND action IN ('PAGE', 'AUTO_CLOSE', 'REMEDIATE'))",
+            (signature, exclude_incident, signature, exclude_incident),
+        ).fetchone()
+        return bool(row and row[0])
+
     def listing(self, state: str | None = None) -> list[Remediation]:
         query = f"SELECT {COLUMNS} FROM remediation"
         parameters: tuple[Any, ...] = ()
