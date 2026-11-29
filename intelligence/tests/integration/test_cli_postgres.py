@@ -42,6 +42,7 @@ def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, t
         "V6",
         "V7",
         "V8",
+        "V9",
     ]
     assert run(["migrate"]) == (0, "")
 
@@ -164,3 +165,30 @@ def _judgment_id_of(schema: str, event_id: str) -> str:
         ).fetchone()
     assert row is not None
     return str(row[0])
+
+
+def test_cli_alert_worker_processes_queue_and_reports_status(scoped_url, schema):
+    run(["migrate"])
+    assert run(["ingest", "--runs-dir", str(FIXTURE_RUNS), "--run-id", "r-fixture-b"])[0] == 0
+    with connect(schema=schema) as connection:
+        connection.execute(
+            "INSERT INTO alert (alert_key, group_key, event_id, fingerprint, occurred_at, received_at) "
+            "SELECT run_id || '/' || source, 'g1', event_id, 'fp', observed_at, now() FROM event"
+        )
+        count = connection.execute("SELECT count(*) FROM alert").fetchone()[0]
+        connection.execute(
+            "INSERT INTO alert_group_job (group_key, status, alert_count, available_at, created_at, updated_at) "
+            "VALUES ('g1', 'PENDING', %s, now(), now(), now())",
+            (count,),
+        )
+    code, out = run(
+        ["alerts", "work", "--owner", "w1", "--idle-exit-seconds", "0", "--poll-interval", "0.01"]
+    )
+    assert code == 0
+    lines = out.splitlines()
+    assert lines[0] == "ready w1"
+    summary = json.loads(lines[-1])
+    assert summary["outcomes"]["DONE"] == 1
+    code, status = run(["alerts", "status"])
+    assert json.loads(status) == {"jobs": {"DONE": 1}, "backlog": 0, "dead_letters": 0}
+    assert run(["alerts", "reprocess-dlq"]) == (0, "reprocessed 0 dead-letter group job(s)\n")

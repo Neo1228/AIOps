@@ -1,5 +1,6 @@
 """테스트 대역 (naming-reference §9): Event 근거 저장소·trace·지표 원본의 메모리 구현."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -22,6 +23,9 @@ class InMemoryEvidenceRepository:
 
     def list_run(self, run_id: str) -> dict[UUID, EventEvidence]:
         return {key: value for key, value in self.evidences.items() if value.run_id == run_id}
+
+    def list_events(self, event_ids: Sequence[UUID]) -> dict[UUID, EventEvidence]:
+        return {key: self.evidences[key] for key in event_ids if key in self.evidences}
 
 
 @dataclass
