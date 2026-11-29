@@ -1,5 +1,6 @@
 """Event 근거 저장소 (PostgreSQL `event_evidence`)."""
 
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -42,6 +43,14 @@ class PostgresEvidenceRepository:
     def list_run(self, run_id: str) -> dict[UUID, EventEvidence]:
         rows = self._connection.execute(
             f"SELECT {COLUMNS} FROM event_evidence WHERE run_id = %s", (run_id,)
+        ).fetchall()
+        return {row[0]: _evidence(row) for row in rows}
+
+    def list_events(self, event_ids: Sequence[UUID]) -> dict[UUID, EventEvidence]:
+        if not event_ids:
+            return {}
+        rows = self._connection.execute(
+            f"SELECT {COLUMNS} FROM event_evidence WHERE event_id = ANY(%s)", (list(event_ids),)
         ).fetchall()
         return {row[0]: _evidence(row) for row in rows}
 

@@ -20,10 +20,11 @@
 | `review` | 담당자 검토 기록과 소요 시간 | `RecordReview`, `Review` |
 | `change_tracking` | 설정 변경 기록 수집(실행별 `changes.jsonl`, SSM 파라미터 이력), a7 Incident별 후보 변경 순위·JSONL 출력 | `ChangeEvent`, `CollectChanges`, `RankChanges`, `rank_changes` |
 | `investigation` | a7 Incident별 분석 실행: 실행 상태·lease·단계 기록, Context Builder, 조회 도구·Tool Executor, Planner(LLM, JSON Schema 검증), Evidence Validator, Decision, 분석 측 장애 주입, JSONL 출력 | `Investigation`, `BuildContext`, `ToolExecutor`, `Planner`, `RunInvestigation`, `FaultProfile` |
+| `alert_processing` | 알림 폭증 처리(Phase 5): 알림 멱등 키·그룹 키(a2 지문 + 시간 창), 그룹 a7 판정(분석 단위), E1 동기 분석, E2 PostgreSQL 그룹 작업 큐(`FOR UPDATE SKIP LOCKED`·lease·재시도·DLQ·Backpressure), Worker 장애 주입 | `Alert`, `group_key`, `judge_group`, `AnalyzeGroup`, `SyncIngest`, `QueuedIngest`, `AlertWorker` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
 - 포트(Protocol): 기능마다 `<기능>/application/ports.py`
-- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation` (순환 금지, design-conventions §9)
+- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation`, `ingestion·evidence·correlation ← alert_processing` (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -40,6 +41,9 @@ make intel ARGS="investigate --run <run_id> [...] [--per-run N] --mode safe|safe
 make intel ARGS="investigations recover [--resume [--label L]]"    # lease 만료 RUNNING → PENDING, --resume: PENDING 재실행(--label: 그 묶음만)
 make intel ARGS="investigations export [--label L] --out /tmp/investigations.jsonl"
 make intel ARGS="investigations show <investigation_id>"  # 상태 이력·단계 기록
+make intel ARGS="alerts work --owner w1 [--lease-seconds 5] [--max-attempts 3] [--idle-exit-seconds S]"  # 그룹 작업 Worker (E2), SIGTERM 시 현재 작업 완료 후 종료
+make intel ARGS="alerts reprocess-dlq"   # 미재처리 DLQ 그룹 작업 → PENDING(시도 수 0)
+make intel ARGS="alerts status"          # 작업 상태별 수, 적체, 미재처리 DLQ 수
 ```
 
 - DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5433/intelligence`, Compose `intelligence-db`). 선행: `make up` 또는 `make intel-db`(분석 DB 단독 기동)
@@ -176,6 +180,22 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 - 결정성: 주입 여부 = sha256(seed·Incident ID·대상·순번) → 같은 Incident·같은 호출 순서면 safe·a0 같은 주입
 - 묶음 설정: `tool-timeout`, `tool-error`(trace·지표 조회), `trace-drop`, `evidence-gap`(trace 누락 + 지표 조회 실패), `llm-malformed`, `llm-unknown-evidence`, `llm-unavailable`, `kill-after-step`
 
+## 알림 폭증 처리 (Phase 5)
+
+알림 1건 = 저장된 오류 Event 1건의 재생(실험 도구 `experiments/tools/alert_burst.py`). 저장은 PostgreSQL(V0009 `alert`·`alert_group_job`·`alert_analysis`·`alert_incident`·`alert_judgment`·`alert_dead_letter`), Kafka·Redis 미사용. 측정 결과: `docs/experiments/0011-phase5-event-processing.md`
+
+| 항목 | 규칙 |
+| --- | --- |
+| 멱등 키 | `alert_key` = 발신 측 알림 ID(재생: `<run_id>/<source>`). `alert` PK + `ON CONFLICT DO NOTHING` → 재전송 = DUPLICATE |
+| 그룹 키 | `<a2 지문 SHA-256 앞 16자>@<발생 시각 고정 창 시작>` (기본 5분). 정답·run 경계 미사용 |
+| 분석 단위 (`AnalyzeGroup`) | 그룹 구성원·Event 근거 조회 → a7-v2 그룹 원인 후보(`incident_root_cause`) → 구성원별 a7 지문·판정(NEW·REPEAT·ATTACHED·IGNORED·DEFERRED) → 분석·Incident·판정 저장, 한 트랜잭션. LLM 미사용 |
+| E1 `SyncIngest` | 수신 요청 안에서 알림 저장 + 분석 (요청 알림 판정). 재전송·같은 그룹 알림도 매번 분석 |
+| E2 `QueuedIngest` | 적체(`alert_count - judged_count` 합, 0.1초 캐시) ≥ 상한 → REJECTED(429 대응). 아니면 알림 저장 + 그룹 작업 UPSERT(`alert_count + 1`, DONE → PENDING), 첫 분석은 `group_wait`(기본 0.5초) 뒤 |
+| E2 Worker (`AlertWorker`) | `FOR UPDATE SKIP LOCKED` 1건 획득 + lease(기본 5초). 만료 RUNNING도 획득 대상(강제 종료 복구). 완료 = 상태·소유자·만료 조건부 UPDATE, 실패(lease 상실) 시 저장 전체 롤백. 분석 중 도착 알림 있으면 PENDING 복귀 → 후속 알림만 반영(ATTACH, 전체 재분석 아님) |
+| 재시도·DLQ | 분석·저장 오류 → PENDING + 지수 지연(0.2초 × 2^(시도-1), 상한 5초). 시도 상한(기본 3, lease 만료 재획득 포함) → DEAD + `alert_dead_letter`. `alerts reprocess-dlq` → PENDING(시도 0) |
+| 중복 차단 (DB 제약) | 알림 판정 1건(`alert_judgment` PK), 그룹·a7 지문 Incident 1건, E2 그룹 전체 분석(QUEUE·FULL) 1건(부분 유일 인덱스) |
+| 장애 주입 (`alerts work`) | `--kill-on-analysis N`: N번째 분석 커밋 직전 `os._exit(137)`. `--write-failure-rate R`: (그룹·분석 종류·시도) 해시 추첨 비율만큼 커밋 전 DB 오류(`statement_timeout` → QueryCanceled) |
+
 ## Incident 상태
 
 업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 2 이후)는 별개 (PROJECT.md §5.1).
@@ -201,5 +221,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함), 객체 생성 `tests/factories.py` |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구 포함), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함; alert_processing: 롤백 가능한 알림·큐 저장소 `tests/in_memory_alert_processing.py`), 객체 생성 `tests/factories.py` |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구, V0009 알림 멱등·`SKIP LOCKED` 동시 획득·lease 복구·저장 실패 롤백·DLQ 포함), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |

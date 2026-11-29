@@ -1,5 +1,6 @@
 """evidence 포트: 실행별 trace·지표 스냅샷 원본과 Event 근거 저장소."""
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -29,4 +30,8 @@ class EvidenceRepository(Protocol):
 
     def list_run(self, run_id: str) -> dict[UUID, EventEvidence]:
         """event_id → 근거."""
+        ...
+
+    def list_events(self, event_ids: Sequence[UUID]) -> dict[UUID, EventEvidence]:
+        """지정 Event의 근거 (event_id → 근거, 미수집 Event 제외)."""
         ...

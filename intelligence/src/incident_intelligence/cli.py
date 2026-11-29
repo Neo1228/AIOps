@@ -13,6 +13,10 @@ python -m incident_intelligence investigate (--incident <id> ... | --run <run_id
 python -m incident_intelligence investigations recover [--resume [--label L]]
 python -m incident_intelligence investigations export [--label L] --out <path.jsonl>
 python -m incident_intelligence investigations show <investigation_id>
+python -m incident_intelligence alerts work --owner <id> [--lease-seconds 5] [--max-attempts 3] [--poll-interval 0.05]
+    [--kill-on-analysis N] [--write-failure-rate R] [--idle-exit-seconds S]
+python -m incident_intelligence alerts reprocess-dlq
+python -m incident_intelligence alerts status
 """
 
 import argparse
@@ -20,14 +24,28 @@ import collections
 import collections.abc
 import getpass
 import json
+import signal
 import sys
-from datetime import UTC, datetime
+import time
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TextIO
 from uuid import UUID
 
 import psycopg
 
+from incident_intelligence.alert_processing.adapters.postgres_alert_repository import PostgresAlertRepository
+from incident_intelligence.alert_processing.application.analyze_group import AnalyzeGroup
+from incident_intelligence.alert_processing.application.fault_injection import (
+    WorkerFaultInjector,
+    WorkerFaultProfile,
+)
+from incident_intelligence.alert_processing.application.work_queue import (
+    DEFAULT_MAX_ATTEMPTS,
+    AlertWorker,
+    WorkOutcome,
+)
+from incident_intelligence.alert_processing.domain.analysis import GroupAnalysis
 from incident_intelligence.change_tracking.adapters.postgres_change_repository import PostgresChangeRepository
 from incident_intelligence.change_tracking.adapters.run_change_log import RunChangeLogReader
 from incident_intelligence.change_tracking.adapters.ssm_parameter_history import (
@@ -202,6 +220,23 @@ def build_parser() -> argparse.ArgumentParser:
     show = investigation_commands.add_parser("show", help="Investigation 1건의 상태 이력과 단계 기록")
     show.add_argument("investigation_id", type=UUID)
 
+    alerts = commands.add_parser("alerts", help="알림 그룹 작업 큐 (Phase 5 E2): Worker, DLQ 재처리, 상태")
+    alert_commands = alerts.add_subparsers(dest="alerts_command", required=True)
+    work = alert_commands.add_parser(
+        "work", help="그룹 작업 Worker. SIGTERM·SIGINT 시 현재 작업 완료 후 종료, 종료 시 통계 JSON 1줄"
+    )
+    work.add_argument("--owner", required=True, help="lease 소유자 ID")
+    work.add_argument("--lease-seconds", type=float, default=5.0)
+    work.add_argument("--max-attempts", type=int, default=DEFAULT_MAX_ATTEMPTS)
+    work.add_argument("--retry-base-ms", type=float, default=200.0)
+    work.add_argument("--poll-interval", type=float, default=0.05, help="획득 작업 없을 때 대기 초")
+    work.add_argument("--idle-exit-seconds", type=float, help="이 시간 동안 획득 작업 없으면 종료")
+    work.add_argument("--kill-on-analysis", type=int, help="장애 주입: N번째 분석 커밋 직전 강제 종료(137)")
+    work.add_argument("--write-failure-rate", type=float, default=0.0, help="장애 주입: DB 저장 실패 비율")
+    work.add_argument("--fault-seed", type=int, default=0)
+    alert_commands.add_parser("reprocess-dlq", help="미재처리 DLQ 그룹 작업 → PENDING (시도 수 초기화)")
+    alert_commands.add_parser("status", help="그룹 작업 상태별 수, 적체, 미재처리 DLQ 수")
+
     review = commands.add_parser("review", help="담당자 검토")
     review_commands = review.add_subparsers(dest="review_command", required=True)
     listing = review_commands.add_parser("list", help="NEW·REPEAT 판정 목록과 검토 결과")
@@ -260,7 +295,87 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _investigate(args, connection, out)
         case "investigations":
             return _investigations(args, connection, out)
+        case "alerts":
+            return _alerts(args, connection, out)
     raise AssertionError(args.command)
+
+
+def _alerts(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    repository = PostgresAlertRepository(connection)
+    now = datetime.now(UTC)
+    if args.alerts_command == "reprocess-dlq":
+        keys = repository.reprocess_dead_letters(now)
+        print(f"reprocessed {len(keys)} dead-letter group job(s)", file=out)
+        for key in keys:
+            print(key, file=out)
+        return 0
+    if args.alerts_command == "status":
+        rows = connection.execute("SELECT status, count(*) FROM alert_group_job GROUP BY status").fetchall()
+        dead = connection.execute(
+            "SELECT count(*) FROM alert_dead_letter WHERE reprocessed_at IS NULL"
+        ).fetchone()
+        status = {row[0]: row[1] for row in rows}
+        print(
+            json.dumps(
+                {"jobs": status, "backlog": repository.backlog(), "dead_letters": dead[0] if dead else 0}
+            ),
+            file=out,
+        )
+        return 0
+    return _work(args, connection, repository, out)
+
+
+def _work(
+    args: argparse.Namespace, connection: psycopg.Connection, repository: PostgresAlertRepository, out: TextIO
+) -> int:
+    def announce_kill(analysis: GroupAnalysis) -> None:
+        print(f"killed {analysis.group_key} attempt={analysis.attempt}", file=out, flush=True)
+
+    profile = WorkerFaultProfile(args.kill_on_analysis, args.write_failure_rate, args.fault_seed)
+    injector = WorkerFaultInjector(profile, repository.fail_write, announce_kill)
+    worker = AlertWorker(
+        repository,
+        AnalyzeGroup(repository, PostgresEvidenceRepository(connection), before_commit=injector),
+        args.owner,
+        lease=timedelta(seconds=args.lease_seconds),
+        max_attempts=args.max_attempts,
+        retry_base=timedelta(milliseconds=args.retry_base_ms),
+    )
+    stopping: list[int] = []
+    previous = {
+        signum: signal.signal(signum, lambda received, _frame: stopping.append(received))
+        for signum in (signal.SIGTERM, signal.SIGINT)
+    }
+    idle_since = time.monotonic()
+
+    def stop() -> bool:
+        if stopping:
+            return True
+        if worker.stats.outcomes[WorkOutcome.IDLE.value] == 0 or args.idle_exit_seconds is None:
+            return False
+        return time.monotonic() - idle_since >= args.idle_exit_seconds
+
+    print(f"ready {args.owner}", file=out, flush=True)
+    try:
+        while not stop():
+            if worker.run_once() is WorkOutcome.IDLE:
+                time.sleep(args.poll_interval)
+            else:
+                idle_since = time.monotonic()
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
+    stats = worker.stats
+    summary = {
+        "owner": args.owner,
+        "outcomes": dict(stats.outcomes),
+        "recovered": stats.recovered,
+        "write_failures": injector.write_failures,
+        "claim_ms": stats.claim_ms,
+        "analysis_ms": stats.analysis_ms,
+    }
+    print(json.dumps(summary), file=out, flush=True)
+    return 0
 
 
 # 저장소 루트 기준 실행 산출물 (작업 디렉터리와 무관; 실측: intelligence/ 에서 실행 시 상대 경로로 trace 전부 부재)
