@@ -26,6 +26,8 @@ class TraceLink(StrEnum):
     EDGE_SPAN_TIME_MATCH = (
         "EDGE_SPAN_TIME_MATCH"  # 부하 결과: 시작 시각·상태 코드가 맞는 trace 루트 SERVER span
     )
+    # 상시 감시 이상 구간의 이상 trace 다수 후보 (P7-02, `monitoring.domain.window_evidence`)
+    ANOMALY_WINDOW = "ANOMALY_WINDOW"
 
 
 @dataclass(frozen=True)
