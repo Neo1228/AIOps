@@ -33,7 +33,7 @@ def run(argv: list[str], stdin: str = "") -> tuple[int, str]:
 def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, tmp_path, capsys):
     code, migrated = run(["migrate"])
     assert code == 0
-    assert [line.split()[1] for line in migrated.splitlines()] == ["V1", "V2", "V3", "V4", "V5"]
+    assert [line.split()[1] for line in migrated.splitlines()] == ["V1", "V2", "V3", "V4", "V5", "V6", "V7"]
     assert run(["migrate"]) == (0, "")
 
     ingest_args = ["ingest", "--runs-dir", str(FIXTURE_RUNS), "--run-id", "r-fixture-a", "r-fixture-b"]

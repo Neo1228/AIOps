@@ -73,6 +73,11 @@ def classified(wired) -> dict[Decision, list]:
         ["review", "list", "--method", "a2", "--decision", "ATTACHED"],
         ["review", "decide", "not-a-uuid"],
         ["review", "decide", str(uuid4()), "--outcome", "maybe"],
+        ["investigate", "--mode", "safe"],
+        ["investigate", "--run", "r-1", "--mode", "careful"],
+        ["investigate", "--run", "r-1", "--incident", str(uuid4()), "--mode", "a0"],
+        ["investigations"],
+        ["investigations", "show", "not-a-uuid"],
     ],
 )
 def test_parser_exits_2_before_connecting_when_arguments_are_invalid(argv, monkeypatch):
@@ -88,6 +93,25 @@ def test_parser_collects_run_ids_when_flag_is_repeated():
     args = cli.build_parser().parse_args(["ingest", "--runs-dir", "d", "--run-id", "a", "b", "--run-id", "c"])
 
     assert args.run_ids == ["a", "b", "c"]
+
+
+def test_investigate_parser_defaults_to_local_llm_provider_and_agent_limits():
+    args = cli.build_parser().parse_args(
+        [
+            "investigate",
+            "--run",
+            "r-1",
+            "r-2",
+            "--mode",
+            "a0",
+            "--fault-profile",
+            "fault-profiles/trace-drop.toml",
+        ]
+    )
+
+    assert args.investigate_run_ids == ["r-1", "r-2"] and args.mode == "a0"
+    assert args.llm_base_url == "http://127.0.0.1:8090/v1" and args.model == "aiops-chat-small"
+    assert args.max_rounds == 3 and args.lease_seconds == 120.0
 
 
 def test_exit_code_is_3_when_postgres_is_unreachable(monkeypatch, capsys):

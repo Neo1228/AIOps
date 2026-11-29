@@ -1,0 +1,6 @@
+# 작업 강제 종료: 첫 시도의 3번째 단계 기록 직후 프로세스 종료(exit 137) → lease 만료 뒤 investigations recover
+name = "kill-after-step"
+seed = 18
+
+[process]
+kill_after_step = 3

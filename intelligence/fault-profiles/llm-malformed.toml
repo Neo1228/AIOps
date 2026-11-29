@@ -1,0 +1,7 @@
+# LLM 출력 형식 오류: 응답의 60%를 JSON 중간 절단
+name = "llm-malformed"
+seed = 15
+
+[llm]
+corrupt_rate = 0.6
+corrupt_mode = "truncate"
