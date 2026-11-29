@@ -6,6 +6,7 @@
 근거 강도 (Evidence Validator 완료 조건):
 - STRONG: trace 원인 귀속(a7 규칙), 오류 span, 지표 이상 신호 → 원인 서비스 직접 측정
 - WEAK: 오류 로그(하위 장애가 상위 서비스 로그에도 남음), 후보 변경(변경 ≠ 장애)
+- 증상(symptom): STRONG 종류라도 호출 측 대기 실패(클라이언트 timeout 계열 지표) → 하위 장애의 결과일 뿐, 원인 근거 아님(WEAK 취급)
 """
 
 import hashlib
@@ -37,20 +38,35 @@ def evidence_id(kind: FindingKind, ref: str) -> str:
 
 @dataclass(frozen=True)
 class Finding:
-    """근거 항목 1건. services = 근거가 가리키는 서비스, anomalous = 이상(오류·신호·변경) 여부."""
+    """근거 항목 1건. services = 근거가 가리키는 서비스, anomalous = 이상(오류·신호·변경) 여부,
+    symptom = 호출 측 증상(하위 대기 실패) 여부."""
 
     kind: FindingKind
     ref: str
     services: frozenset[str]
     anomalous: bool
     summary: str
+    symptom: bool = False
 
     @property
     def evidence_id(self) -> str:
         return evidence_id(self.kind, self.ref)
 
+    @property
+    def strong(self) -> bool:
+        return self.kind.strong and not self.symptom
+
     def supports(self, service: str) -> bool:
         return self.anomalous and service in self.services
+
+    @property
+    def trace_id(self) -> str | None:
+        """TRACE ref = `<trace_id>`, SPAN ref = `<trace_id>/<span_id>` (trace.span_path 도구 규약)."""
+        if self.kind is FindingKind.TRACE:
+            return self.ref
+        if self.kind is FindingKind.SPAN:
+            return self.ref.split("/", 1)[0]
+        return None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -60,6 +76,7 @@ class Finding:
             "services": sorted(self.services),
             "anomalous": self.anomalous,
             "summary": self.summary,
+            "symptom": self.symptom,
         }
 
     @classmethod
@@ -70,6 +87,7 @@ class Finding:
             frozenset(data["services"]),
             bool(data["anomalous"]),
             str(data["summary"]),
+            bool(data.get("symptom", False)),
         )
 
 

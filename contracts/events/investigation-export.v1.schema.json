@@ -46,8 +46,8 @@
     },
     "label": {"description": "Investigation 묶음 이름 (같은 명령으로 만든 실행 묶음)", "type": "string", "minLength": 1},
     "mode": {
-      "description": "safe = 안전장치 Agent(스키마 검증·제한된 재요청·근거 ID 검증·판단 보류), a0 = 기준선(첫 LLM 응답 채택, 조회 실패 무시, 근거 ID 미검증, 판단 보류 없음)",
-      "enum": ["safe", "a0"]
+      "description": "safe = 안전장치 Agent(스키마 검증·제한된 재요청·근거 검증·판단 보류) + 규칙 기반 후보, safe-nocand = safe에서 규칙 기반 후보만 제외(ablation), a0 = 기준선(첫 LLM 응답 채택, 조회 실패 무시, 근거 미검증, 판단 보류 없음). 세 방식 프롬프트·맥락 같음(safe-nocand만 후보 제외)",
+      "enum": ["safe", "safe-nocand", "a0"]
     },
     "fault_profile": {
       "description": "분석 측 장애 주입 설정 이름. 주입 없음 = null",
@@ -69,7 +69,7 @@
     },
     "confidence": {"description": "확정 가설의 LLM 확신도 0~1 (COMPLETED만)", "type": ["number", "null"]},
     "reason": {
-      "description": "DEFERRED·FAILED 사유 (insufficient_evidence, conflicting_hypotheses, no_hypothesis, llm_unavailable, planner_output_invalid, context_unavailable, internal_error …). COMPLETED·미종료 = null",
+      "description": "DEFERRED·FAILED 사유 (insufficient_evidence, conflicting_hypotheses, candidate_conflict, no_hypothesis, llm_unavailable, planner_output_invalid(safe), llm_output_unusable(a0), context_unavailable, internal_error …). COMPLETED·미종료 = null",
       "type": ["string", "null"]
     },
     "cited_evidence_ids": {
@@ -109,10 +109,13 @@
           "mechanism": {"type": "string"},
           "reason": {
             "enum": [
+              "unknown_service",
               "unknown_evidence_ids",
               "no_supporting_evidence",
+              "downstream_attributed",
               "weak_evidence_only",
-              "conflicting_hypotheses"
+              "conflicting_hypotheses",
+              "candidate_conflict"
             ]
           }
         }

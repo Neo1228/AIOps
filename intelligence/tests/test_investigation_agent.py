@@ -24,6 +24,7 @@ from incident_intelligence.correlation.domain.fingerprint import FingerprintMeth
 from incident_intelligence.correlation.domain.incident_root_cause import CandidateSelection
 from incident_intelligence.correlation.domain.judgment import Decision, EvidenceRef, JudgmentEvidence
 from incident_intelligence.evidence.adapters.otlp_trace_file import spans_of_document
+from incident_intelligence.evidence.adapters.prometheus_snapshot_directory import parse_exposition
 from incident_intelligence.evidence.domain.evidence import (
     EventEvidence,
     EvidenceKind,
@@ -31,6 +32,7 @@ from incident_intelligence.evidence.domain.evidence import (
     SpanStep,
     TraceLink,
 )
+from incident_intelligence.evidence.domain.metric import MetricSnapshot
 from incident_intelligence.evidence.domain.trace import TraceIndex
 from incident_intelligence.ingestion.domain.event import ErrorCategory, ObservationRun
 from incident_intelligence.investigation.application.build_context import BuildContext, IncidentNotFoundError
@@ -301,15 +303,15 @@ def test_tools_return_findings_with_stable_evidence_ids(world: World) -> None:
     context = world.contexts().build(world.incident_id)
     executor = world.executor()
     trace = executor.execute(
-        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": TRACE}), FaultInjector(None, "k")
+        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": TRACE}), FaultInjector(None, "k", 1)
     )
     logs = executor.execute(
-        context, ToolCall(LOGS_SEARCH, {"service": "usage-service"}), FaultInjector(None, "k")
+        context, ToolCall(LOGS_SEARCH, {"service": "usage-service"}), FaultInjector(None, "k", 1)
     )
-    changes = executor.execute(context, ToolCall(CHANGES_CANDIDATES, {}), FaultInjector(None, "k"))
-    metrics = executor.execute(context, ToolCall(METRICS_SIGNALS, {}), FaultInjector(None, "k"))
+    changes = executor.execute(context, ToolCall(CHANGES_CANDIDATES, {}), FaultInjector(None, "k", 1))
+    metrics = executor.execute(context, ToolCall(METRICS_SIGNALS, {}), FaultInjector(None, "k", 1))
     missing = executor.execute(
-        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": "f" * 32}), FaultInjector(None, "k")
+        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": "f" * 32}), FaultInjector(None, "k", 1)
     )
 
     assert trace.outcome is StepOutcome.OK
@@ -330,8 +332,10 @@ def test_executor_rejects_tools_outside_allow_list_and_invalid_args(world: World
     context = world.contexts().build(world.incident_id)
     executor = world.executor()
 
-    shell = executor.execute(context, ToolCall("shell.exec", {"cmd": "rm -rf /"}), FaultInjector(None, "k"))
-    bad = executor.execute(context, ToolCall(TRACE_SPAN_PATH, {"trace": TRACE}), FaultInjector(None, "k"))
+    shell = executor.execute(
+        context, ToolCall("shell.exec", {"cmd": "rm -rf /"}), FaultInjector(None, "k", 1)
+    )
+    bad = executor.execute(context, ToolCall(TRACE_SPAN_PATH, {"trace": TRACE}), FaultInjector(None, "k", 1))
 
     assert shell.outcome is StepOutcome.REJECTED and shell.attempts == 0
     assert bad.outcome is StepOutcome.REJECTED and "missing trace_id" in (bad.error or "")
@@ -359,7 +363,7 @@ def test_executor_times_out_slow_tool_and_retries_limited_times(world: World) ->
     executor = ToolExecutor([SlowTool()], timeout_seconds=0.05, max_attempts=2)
     try:
         result = executor.execute(
-            world.contexts().build(world.incident_id), ToolCall("slow.lookup"), FaultInjector(None, "k")
+            world.contexts().build(world.incident_id), ToolCall("slow.lookup"), FaultInjector(None, "k", 1)
         )
     finally:
         release.set()
@@ -443,19 +447,21 @@ def test_safe_defers_on_unsupported_or_weak_hypothesis(world: World) -> None:
     ]
 
 
-def test_safe_defers_on_conflicting_verified_hypotheses(world: World) -> None:
+def test_safe_rejects_victim_on_trace_path_and_completes_on_origin(world: World) -> None:
+    """R3·R5: 같은 trace 경로의 호출 측(피해자) 가설은 downstream_attributed → 상충 아님, 원인 서비스로 완료."""
     context = world.contexts().build(world.incident_id)
     from incident_intelligence.investigation.application.fault_injection import FaultInjector
     from incident_intelligence.investigation.domain.finding import ToolCall
 
     trace = world.executor().execute(
-        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": TRACE}), FaultInjector(None, "k")
+        context, ToolCall(TRACE_SPAN_PATH, {"trace_id": TRACE}), FaultInjector(None, "k", 1)
     )
     other = next(f for f in trace.findings if f.anomalous and "usage-service" not in f.services)
+    victim = next(iter(other.services))
     rival = {
-        "service": next(iter(other.services)),
+        "service": victim,
         "mechanism": "timeout",
-        "confidence": 0.75,
+        "confidence": 0.95,
         "evidence_ids": [other.evidence_id],
     }
     assert other.kind is FindingKind.SPAN  # 근거 ID는 도구 결과에서 계산
@@ -463,10 +469,176 @@ def test_safe_defers_on_conflicting_verified_hypotheses(world: World) -> None:
 
     result = world.investigate(model, max_rounds=1)
 
-    assert (
-        result.status is InvestigationStatus.DEFERRED
-        and result.decision["reason"] == "conflicting_hypotheses"
+    assert result.status is InvestigationStatus.COMPLETED
+    assert result.decision["root_cause"]["service"] == "usage-service"
+    assert result.decision["unverified_hypotheses"] == [
+        {"service": victim, "mechanism": "timeout", "reason": "downstream_attributed"}
+    ]
+
+
+def _metric_snapshots() -> list[MetricSnapshot]:
+    """경로 밖 서비스의 서버 오류(STRONG) + 호출 측 클라이언트 timeout(증상) 지표."""
+    server = 'http_server_request_duration_seconds_count{http_request_method="POST",http_response_status_code="500",'
+    server += 'http_route="/v1/jobs"}'
+    client = 'gen_ai_client_inference_duration_seconds_count{error_type="UPSTREAM_TIMEOUT",gen_ai_operation_name="chat"}'
+
+    def snapshot(service: str, boundary: int, text: str) -> MetricSnapshot:
+        at = T0 + timedelta(seconds=10 * boundary)
+        return MetricSnapshot(
+            service, boundary, at, f"metrics/b{boundary}-{service}.prom", parse_exposition([text])
+        )
+
+    return [
+        snapshot("billing-worker", 1, f"{server} 1"),
+        snapshot("billing-worker", 2, f"{server} 9"),
+        snapshot("agent-orchestrator", 1, f"{client} 0"),
+        snapshot("agent-orchestrator", 2, f"{client} 4"),
+    ]
+
+
+def test_safe_defers_when_top_hypothesis_contradicts_backed_candidate(world: World) -> None:
+    """R4: 1순위가 STRONG 근거 있는 규칙 기반 후보와 다르면 candidate_conflict 보류, 피드백에 후보 명시.
+    후보 서비스 가설이 1순위 − 0.2 이내로 함께 오면 후보로 해소해 완료."""
+    world.metrics = FixedMetricSnapshotSource({RUN: _metric_snapshots()})
+    context = world.contexts().build(world.incident_id)
+    from incident_intelligence.investigation.application.fault_injection import FaultInjector
+    from incident_intelligence.investigation.domain.finding import ToolCall
+
+    metrics = world.executor().execute(context, ToolCall(METRICS_SIGNALS, {}), FaultInjector(None, "k", 1))
+    by_service = {next(iter(f.services)): f for f in metrics.findings}
+    server, client = by_service["billing-worker"], by_service["agent-orchestrator"]
+    assert server.strong and not server.symptom and client.symptom and not client.strong
+    other = plan_json(service="billing-worker", refs=[server.evidence_id], confidence=0.9)
+    both = plan_json(
+        extra=[
+            {
+                "service": "billing-worker",
+                "mechanism": "m",
+                "confidence": 0.85,
+                "evidence_ids": [server.evidence_id],
+            }
+        ]
     )
+    model = FixedResponseLanguageModel(other, both)
+
+    deferred = world.investigate(FixedResponseLanguageModel(other), max_rounds=1)
+    resolved = world.investigate(model, max_rounds=2)
+
+    assert (
+        deferred.status is InvestigationStatus.DEFERRED
+        and deferred.decision["reason"] == "candidate_conflict"
+    )
+    assert deferred.decision["unverified_hypotheses"] == [
+        {
+            "service": "billing-worker",
+            "mechanism": "connection pool exhaustion",
+            "reason": "candidate_conflict",
+        }
+    ]
+    assert "rule_based_candidate usage-service" in model.calls[1][1]["content"]
+    assert resolved.status is InvestigationStatus.COMPLETED
+    assert resolved.decision["root_cause"]["service"] == "usage-service"
+    assert '"caller_symptom": true' in model.calls[0][1]["content"]
+
+
+def test_safe_nocand_excludes_candidate_from_prompt_and_validation(world: World) -> None:
+    """ablation: safe-nocand = 안전장치 전부 + 규칙 기반 후보만 제외 → 같은 응답이 candidate_conflict 없이 완료."""
+    world.metrics = FixedMetricSnapshotSource({RUN: _metric_snapshots()})
+    context = world.contexts().build(world.incident_id)
+    from incident_intelligence.investigation.application.fault_injection import FaultInjector
+    from incident_intelligence.investigation.domain.finding import ToolCall
+
+    metrics = world.executor().execute(context, ToolCall(METRICS_SIGNALS, {}), FaultInjector(None, "k", 1))
+    server = next(f for f in metrics.findings if "billing-worker" in f.services)
+    model = FixedResponseLanguageModel(plan_json(service="billing-worker", refs=[server.evidence_id]))
+
+    result = world.investigate(model, mode="safe-nocand", max_rounds=1)
+
+    assert result.mode is InvestigationMode.SAFE_NOCAND
+    assert result.status is InvestigationStatus.COMPLETED
+    assert result.decision["root_cause"]["service"] == "billing-worker"
+    system, user = model.calls[0][0]["content"], json.loads(model.calls[0][1]["content"])
+    assert "rule_based_candidate" not in user["context"] and "candidate_selection" not in user["context"]
+    assert "rule_based_candidate" not in system and "victim" in system
+    validate_step = next(
+        s for s in world.repository.list_steps(result.investigation_id) if s.kind is StepKind.VALIDATE
+    )
+    assert validate_step.output["candidate"] is None
+    (record,) = [r for r in export_investigations(world.repository) if r["mode"] == "safe-nocand"]
+    assert schema_errors(record, SCHEMA) == []
+
+
+def test_safe_nocand_keeps_safeguards(world: World) -> None:
+    """safe-nocand도 재요청·근거 검증·판단 보류·조회 실패 공개 유지."""
+    broken = FixedResponseLanguageModel('{"hypotheses": [', plan_json(refs=["span-deadbeef00"]))
+    profile = FaultProfile.from_mapping({"name": "e", "tools": {"logs.search": {"error_rate": 1.0}}})
+
+    result = world.investigate(broken, mode="safe-nocand", profile=profile, max_rounds=1)
+
+    assert result.status is InvestigationStatus.DEFERRED and result.decision["llm_calls"] == 2
+    assert result.decision["unverified_hypotheses"][0]["reason"] == "unknown_evidence_ids"
+    assert [f["tool"] for f in result.decision["lookup_failures"]] == ["logs.search"]
+
+
+def test_safe_rejects_invented_service_then_replans(world: World) -> None:
+    """R5: Context·근거에 없는 서비스 이름 → unknown_service 피드백 후 재계획."""
+    model = FixedResponseLanguageModel(plan_json(service="user-service"), plan_json())
+
+    result = world.investigate(model)
+
+    assert result.status is InvestigationStatus.COMPLETED and result.decision["iterations"] == 2
+    assert "unknown service" in model.calls[1][1]["content"]
+
+
+def test_prompt_states_candidate_default_victim_rule_and_no_echo(world: World) -> None:
+    """R2·R4·R6: 출력은 가설·계획만, 규칙 기반 후보 = 기본값, 피해자·원인 판정 규칙 명시."""
+    model = FixedResponseLanguageModel(plan_json())
+    world.investigate(model)
+
+    system, user = model.calls[0][0]["content"], json.loads(model.calls[0][1]["content"])
+    assert "Do not repeat the context or the evidence" in system
+    assert "victim" in system and "deepest" in system and "use_as_default" in system
+    assert user["context"]["rule_based_candidate"] == {
+        "service": "usage-service",
+        "operation": "POST /v1/quota-reservations",
+        "error_type": "http_500",
+        "use_as_default": True,
+    }
+
+
+def test_candidate_is_default_only_for_primary_or_secondary_selection(world: World) -> None:
+    from dataclasses import replace
+
+    context = world.contexts().build(world.incident_id)
+    assert context.default_candidate == CANDIDATE and "agent-orchestrator" in context.known_services
+    independent = replace(context, selection=CandidateSelection.INDEPENDENT.value)
+    assert independent.default_candidate is None
+    assert independent.to_prompt()["rule_based_candidate"]["use_as_default"] is False
+
+
+def test_a0_fails_as_unusable_without_rule_based_fallback(world: World) -> None:
+    """R1: a0 = 원시 기준선. 가설 추출 불가(빈 객체·근거 되풀이) → FAILED llm_output_unusable (규칙 후보 대체 없음)."""
+    echo = '{"evidence": [{"evidence_id": "e1", "kind": "log", "services": ["load-generator"], "summary": "x"}, {"e'
+    for raw in ("{}", echo):
+        result = world.investigate(FixedResponseLanguageModel(raw), mode="a0")
+        assert result.status is InvestigationStatus.FAILED
+        assert result.decision["reason"] == "llm_output_unusable" and result.decision["root_cause"] is None
+        assert result.decision["llm_calls"] == 1
+
+
+def test_a0_receives_same_prompt_as_safe_including_candidate_and_failures(world: World) -> None:
+    """비교 교란 제거: a0가 끄는 것은 안전장치뿐, 입력(후보 기본값·조회 실패 포함)은 safe와 같음."""
+    profile = FaultProfile.from_mapping({"name": "e", "tools": {"logs.search": {"error_rate": 1.0}}})
+    safe_model, a0_model = FixedResponseLanguageModel(plan_json()), FixedResponseLanguageModel(plan_json())
+
+    world.investigate(safe_model, profile=profile)
+    world.investigate(a0_model, mode="a0", profile=profile)
+
+    assert a0_model.calls[0] == safe_model.calls[0]
+    user = json.loads(a0_model.calls[0][1]["content"])
+    assert user["context"]["rule_based_candidate"]["use_as_default"] is True
+    assert [f["tool"] for f in user["failed_lookups"]] == ["logs.search"]
+    assert "use_as_default" in a0_model.calls[0][0]["content"]
 
 
 def test_tool_faults_are_disclosed_by_safe_but_not_by_a0(world: World) -> None:
@@ -557,6 +729,37 @@ def test_killed_worker_is_recovered_after_lease_expiry(world: World) -> None:
     (record,) = export_investigations(world.repository)
     assert record["lease_recoveries"] == 1 and record["attempts"] == 2
     assert schema_errors(record, SCHEMA) == []
+
+
+def test_batch_kills_only_first_investigation_and_resume_is_scoped_by_label(world: World) -> None:
+    """kill_after_step = 배치당 1회: 복구 재실행(--resume --label)에서 아직 시작 안 한 PENDING이 다시 종료되지 않음."""
+    profile = FaultProfile.from_mapping({"name": "kill", "process": {"kill_after_step": 3}})
+    runner = world.runner(FixedResponseLanguageModel(plan_json()), kill=True)
+    first, second, third = runner.create_batch(
+        [world.incident_id] * 3, InvestigationMode.SAFE, "batch", profile
+    )
+    other = runner.create(world.incident_id, InvestigationMode.SAFE, "other-label")
+    assert first.fault_profile["process"] == {"kill_after_step": 3}
+    assert "process" not in second.fault_profile and second.fault_profile["name"] == "kill"
+
+    with pytest.raises(Killed):
+        runner.execute(first.investigation_id)
+    world.clock.now += timedelta(seconds=61)
+    assert RecoverInvestigations(world.repository, world.clock).execute() == [first.investigation_id]
+
+    pending = world.repository.list_pending("batch")
+    assert {i.investigation_id for i in pending} == {
+        first.investigation_id,
+        second.investigation_id,
+        third.investigation_id,
+    }
+    resumed = world.runner(FixedResponseLanguageModel(plan_json()), kill=True)
+    results = [resumed.execute(i.investigation_id) for i in pending]  # Killed 없이 끝까지
+
+    assert [r.status for r in results] == [InvestigationStatus.COMPLETED] * 3
+    assert world.exits == [137]
+    assert world.repository.get(other.investigation_id).status is InvestigationStatus.PENDING
+    assert world.repository.list_pending("batch") == []
 
 
 def test_lost_lease_stops_without_recording_decision(world: World) -> None:

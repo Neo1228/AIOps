@@ -16,11 +16,14 @@ from typing import Any
 
 from incident_intelligence.investigation.application.ports import Completion, LanguageModelUnavailableError
 
-DEFAULT_BASE_URL = "http://127.0.0.1:8090/v1"
-DEFAULT_MODEL = "aiops-chat-small"
+# 분석 시스템 LLM = 호스트 Ollama 직접 호출. 대상 시스템 llm-provider(장애 주입 대상, 상류 timeout 9 s) 경유 금지:
+# 실측 p4live에서 llm-provider 경유 시 안전장치 모드 18건 중 13건 llm_unavailable(504)
+DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
+DEFAULT_MODEL = "qwen2.5:3b"
 DEFAULT_SEED = 42
 DEFAULT_TIMEOUT_SECONDS = 120.0
-DEFAULT_MAX_TOKENS = 600
+# 응답 상한: 실측 p4live2에서 600은 근거 되풀이 출력 중 절단(a0 실패 다수) → 1200 + 프롬프트 "근거 반복 금지"
+DEFAULT_MAX_TOKENS = 1200
 
 Opener = Callable[..., Any]
 

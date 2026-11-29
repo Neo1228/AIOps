@@ -110,8 +110,17 @@ def test_investigate_parser_defaults_to_local_llm_provider_and_agent_limits():
     )
 
     assert args.investigate_run_ids == ["r-1", "r-2"] and args.mode == "a0"
-    assert args.llm_base_url == "http://127.0.0.1:8090/v1" and args.model == "aiops-chat-small"
+    assert args.llm_base_url == "http://127.0.0.1:11434/v1" and args.model == "qwen2.5:3b"
     assert args.max_rounds == 3 and args.lease_seconds == 120.0
+
+
+def test_recover_parser_scopes_resume_by_label():
+    parser = cli.build_parser()
+    scoped = parser.parse_args(["investigations", "recover", "--resume", "--label", "p4-safe-kill"])
+    unscoped = parser.parse_args(["investigations", "recover", "--resume"])
+
+    assert scoped.resume and scoped.label == "p4-safe-kill"
+    assert unscoped.label is None
 
 
 def test_exit_code_is_3_when_postgres_is_unreachable(monkeypatch, capsys):

@@ -206,9 +206,11 @@ class PostgresInvestigationRepository:
             for row in rows
         ]
 
-    def list_pending(self) -> list[Investigation]:
+    def list_pending(self, label: str | None = None) -> list[Investigation]:
         rows = self._connection.execute(
-            f"SELECT {COLUMNS} FROM investigation WHERE status = 'PENDING' ORDER BY created_at, investigation_id"
+            f"SELECT {COLUMNS} FROM investigation WHERE status = 'PENDING' "
+            "AND (%s::text IS NULL OR label = %s) ORDER BY created_at, investigation_id",
+            (label, label),
         ).fetchall()
         return [_investigation(row) for row in rows]
 

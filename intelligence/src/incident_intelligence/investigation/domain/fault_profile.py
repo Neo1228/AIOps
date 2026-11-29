@@ -19,7 +19,8 @@ corrupt_mode = "truncate"      # truncate | prose | schema | unknown-evidence
 unavailable = false            # true: 모든 LLM 호출 실패 (제공자 불가)
 
 [process]
-kill_after_step = 3            # 첫 시도의 N번째 단계 기록 직후 프로세스 강제 종료 (lease 복구 시험)
+kill_after_step = 3            # 배치(investigate 1회)의 첫 Investigation, 첫 시도의 N번째 단계 기록 직후 강제 종료
+                               # (lease 복구 시험). 나머지 Investigation은 종료 없이 같은 설정으로 실행
 ```
 
 결정성: 주입 여부 = sha256(`seed:키:대상:순번`) 기반 난수 → 같은 Incident·같은 호출 순서면 safe·a0 방식에서 같은 주입.
@@ -27,7 +28,7 @@ kill_after_step = 3            # 첫 시도의 N번째 단계 기록 직후 프�
 
 import hashlib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
@@ -90,6 +91,10 @@ class FaultProfile:
         _rate(self.llm_corrupt_rate, "llm.corrupt_rate")
         if self.kill_after_step is not None and self.kill_after_step < 1:
             raise ValueError("kill_after_step은 1 이상")
+
+    def without_process_kill(self) -> "FaultProfile":
+        """프로세스 강제 종료만 뺀 설정 (배치의 둘째 이후 Investigation용: 종료는 배치당 1회)."""
+        return replace(self, kill_after_step=None)
 
     def tool_fault(self, tool: str) -> ToolFault:
         return self.tools.get(tool) or self.tools.get(ALL_TOOLS) or ToolFault()

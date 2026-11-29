@@ -2,13 +2,14 @@
 
 Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11.1·§11.2, LangGraph 미도입). 실행 상태·lease는 저장소.
 
-| 단계 | safe | a0 (기준선, 안전장치 해제) |
+| 단계 | safe (safe-nocand = 규칙 기반 후보만 제외) | a0 (기준선, 안전장치 해제) |
 | --- | --- | --- |
 | 첫 조사 계획 | 규칙: Context trace_id별 span 경로, 지표 신호, 오류 로그, 후보 변경 | 같음 |
-| Planner | JSON Schema 검증 + 제한된 재요청, 조회 실패를 입력에 표시 | 첫 응답 채택(관대한 파싱), 조회 실패 미표시 |
+| Planner 입력 | Context(규칙 기반 후보 기본값 표시)·근거·조회 실패·검증 피드백 | 같음 (비교 교란 제거) |
+| Planner | JSON Schema 검증 + 제한된 재요청 | 첫 응답 채택(관대한 파싱) |
 | 추가 조사 | 검증 불통과 시 계획 도구 실행 또는 근거 ID 피드백 후 재계획 (라운드 상한) | 없음 |
-| Evidence Validator | 근거 ID 존재·지지·강도·상충 | 없음 |
-| Decision | COMPLETED · DEFERRED · FAILED, 조회 실패·누락 근거·미검증 가설 기록 | 가설 있으면 COMPLETED, 실패·누락 미기록 |
+| Evidence Validator | 알려진 서비스·근거 ID 존재·지지·원인 위치(하위 귀속)·강도, 규칙 기반 후보·상충 (`validation.py`) | 없음 |
+| Decision | COMPLETED · DEFERRED · FAILED, 조회 실패·누락 근거·미검증 가설 기록 | 가설 있으면 COMPLETED, 추출 불가 FAILED `llm_output_unusable` (규칙 후보 대체 없음), 실패·누락 미기록 |
 
 lease: 단계 기록마다 갱신. 갱신·종료 기록 실패(만료 뒤 복구됨) → 실행 중단(LeaseLostError), 결과 미기록.
 """
@@ -16,7 +17,7 @@ lease: 단계 기록마다 갱신. 갱신·종료 기록 실패(만료 뒤 복�
 import os
 import socket
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
@@ -53,8 +54,11 @@ from incident_intelligence.investigation.domain.investigation import (
 )
 from incident_intelligence.investigation.domain.plan import PlannerOutput
 from incident_intelligence.investigation.domain.validation import (
+    CANDIDATE_CONFLICT,
     CONFLICT,
+    DOWNSTREAM,
     NO_HYPOTHESIS,
+    UNKNOWN_SERVICE,
     Validation,
     validate,
 )
@@ -63,7 +67,8 @@ DEFAULT_LEASE_SECONDS = 120.0
 DEFAULT_MAX_ROUNDS = 3
 
 LLM_UNAVAILABLE = "llm_unavailable"
-PLANNER_OUTPUT_INVALID = "planner_output_invalid"
+PLANNER_OUTPUT_INVALID = "planner_output_invalid"  # safe: 재요청 후에도 스키마 위반
+LLM_OUTPUT_UNUSABLE = "llm_output_unusable"  # a0: 관대한 파싱으로도 가설 추출 불가
 CONTEXT_UNAVAILABLE = "context_unavailable"
 INTERNAL_ERROR = "internal_error"
 
@@ -150,6 +155,21 @@ class RunInvestigation:
         )
         self._repository.add(investigation)
         return investigation
+
+    def create_batch(
+        self,
+        incident_ids: Sequence[UUID],
+        mode: InvestigationMode,
+        label: str,
+        profile: FaultProfile | None = None,
+    ) -> list[Investigation]:
+        """배치 생성. 프로세스 강제 종료는 첫 Investigation에만 저장: 나머지까지 저장하면 복구 재실행마다 아직 시작
+        안 한 PENDING(첫 시도)이 다시 종료됨 (live run 2 `recover --resume` 137 재현)."""
+        rest = profile.without_process_kill() if profile else None
+        return [
+            self.create(incident_id, mode, label, profile if index == 0 else rest)
+            for index, incident_id in enumerate(incident_ids)
+        ]
 
     def execute(self, investigation_id: UUID) -> Investigation | None:
         """lease 획득 → 실행 → 종료 기록. 획득 실패(PENDING 아님·선점) 시 None."""
@@ -280,18 +300,34 @@ class _Session:
         validation: Validation | None = None
         while self._rounds < max_rounds:
             self._rounds += 1
-            failures = self._lookup_failures() if self._mode is InvestigationMode.SAFE else []
+            # 입력은 방식과 무관하게 같음(조회 실패 표시 포함, 비교 교란 제거). safe-nocand만 규칙 기반 후보 제외
             messages = runner._planner.prompt(
-                context, list(self._findings.values()), failures, feedback, max_rounds - self._rounds
+                context,
+                list(self._findings.values()),
+                self._lookup_failures(),
+                feedback,
+                max_rounds - self._rounds,
+                use_candidate=self._mode.uses_candidate,
             )
             planned = runner._planner.plan(messages, self._mode, self._faults, self._record_attempt)
             if planned.output is None:
-                return self.failed(LLM_UNAVAILABLE if planned.unavailable else PLANNER_OUTPUT_INVALID)
+                if planned.unavailable:
+                    return self.failed(LLM_UNAVAILABLE)
+                # a0 = 기준선: 규칙 기반 후보로 대체하지 않음(대체는 안전장치) → 사용 불가 출력으로 실패 기록
+                return self.failed(
+                    LLM_OUTPUT_UNUSABLE if self._mode is InvestigationMode.A0 else PLANNER_OUTPUT_INVALID
+                )
             output = planned.output
             if self._mode is InvestigationMode.A0:
                 break
             started = runner._perf_counter()
-            validation = validate(output.hypotheses, self._findings)
+            default = context.default_candidate if self._mode.uses_candidate else None
+            validation = validate(
+                output.hypotheses,
+                self._findings,
+                candidate=default.service if default else None,
+                context_services=context.known_services,
+            )
             self._record(
                 StepKind.VALIDATE,
                 StepOutcome.OK if validation.verdict_completed else StepOutcome.INVALID,
@@ -311,7 +347,7 @@ class _Session:
         return decision
 
     def failed(self, reason: str) -> InvestigationDecision:
-        safe = self._mode is InvestigationMode.SAFE
+        safe = self._mode.safeguarded
         return InvestigationDecision(
             status=InvestigationStatus.FAILED,
             root_cause=None,
@@ -338,9 +374,9 @@ class _Session:
             UnverifiedHypothesis(check.hypothesis.service, check.hypothesis.mechanism, check.reason or "")
             for check in validation.unverified
         ]
-        if validation.reason == CONFLICT:
+        if validation.reason in (CONFLICT, CANDIDATE_CONFLICT):
             unverified += [
-                UnverifiedHypothesis(check.hypothesis.service, check.hypothesis.mechanism, CONFLICT)
+                UnverifiedHypothesis(check.hypothesis.service, check.hypothesis.mechanism, validation.reason)
                 for check in validation.checks
                 if check.verified
             ]
@@ -388,10 +424,21 @@ class _Session:
 
 
 def _validation_output(validation: Validation) -> dict[str, Any]:
+    candidate = validation.candidate
     return {
         "completed": validation.verdict_completed,
         "reason": validation.reason,
         "chosen": validation.chosen.hypothesis.to_dict() if validation.chosen else None,
+        "candidate": (
+            {
+                "service": candidate.service,
+                "strong_ids": list(candidate.strong_ids),
+                "attribution_ids": list(candidate.attribution_ids),
+                "backed": candidate.backed,
+            }
+            if candidate
+            else None
+        ),
         "checks": [
             {
                 "service": check.hypothesis.service,
@@ -399,6 +446,7 @@ def _validation_output(validation: Validation) -> dict[str, Any]:
                 "unknown_ids": list(check.unknown_ids),
                 "supporting_ids": list(check.supporting_ids),
                 "strong_ids": list(check.strong_ids),
+                "attribution_ids": list(check.attribution_ids),
                 "reason": check.reason,
             }
             for check in validation.checks
@@ -409,14 +457,30 @@ def _validation_output(validation: Validation) -> dict[str, Any]:
 def _feedback(validation: Validation) -> list[str]:
     messages = []
     for check in validation.checks:
-        if check.unknown_ids:
+        service = check.hypothesis.service
+        if check.reason == UNKNOWN_SERVICE:
             messages.append(
-                f"hypothesis {check.hypothesis.service}: evidence_ids {list(check.unknown_ids)} do not exist; "
+                f"hypothesis {service}: unknown service; use a service name that appears in context or evidence"
+            )
+        elif check.unknown_ids:
+            messages.append(
+                f"hypothesis {service}: evidence_ids {list(check.unknown_ids)} do not exist; "
                 "cite only evidence_id values listed in evidence"
             )
+        elif check.reason == DOWNSTREAM:
+            messages.append(
+                f"hypothesis {service}: trace evidence {list(check.attribution_ids)} attributes the deepest "
+                f"error to another service on the same path; {service} is a victim of that downstream failure"
+            )
         elif check.reason:
-            messages.append(f"hypothesis {check.hypothesis.service}: {check.reason}")
-    if validation.reason == CONFLICT:
+            messages.append(f"hypothesis {service}: {check.reason}")
+    candidate = validation.candidate
+    if validation.reason == CANDIDATE_CONFLICT and candidate is not None:
+        messages.append(
+            f"rule_based_candidate {candidate.service} has strong evidence {list(candidate.strong_ids)} but your "
+            "top hypothesis names a different service; keep the candidate unless evidence shows it is a victim"
+        )
+    elif validation.reason == CONFLICT:
         messages.append(
             "verified hypotheses for different services conflict; gather evidence to tell them apart"
         )

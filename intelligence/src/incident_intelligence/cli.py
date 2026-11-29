@@ -8,9 +8,9 @@ python -m incident_intelligence review list --method <method> [--decision NEW|RE
 python -m incident_intelligence review decide <judgment_id> [--outcome confirmed|rejected --reason TEXT]
 python -m incident_intelligence collect-changes [--runs-dir experiments/runs --run-id <run_id>] [--ssm-endpoint-url URL]
 python -m incident_intelligence rank-changes --method <b0|b1> [--window-seconds 300] --out <path.jsonl>
-python -m incident_intelligence investigate (--incident <id> ... | --run <run_id> ...) --mode <safe|a0>
+python -m incident_intelligence investigate (--incident <id> ... | --run <run_id> ...) --mode <safe|safe-nocand|a0>
     [--fault-profile <toml>] [--label L] [--out <path.jsonl>]
-python -m incident_intelligence investigations recover [--resume]
+python -m incident_intelligence investigations recover [--resume [--label L]]
 python -m incident_intelligence investigations export [--label L] --out <path.jsonl>
 python -m incident_intelligence investigations show <investigation_id>
 """
@@ -192,6 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
         "recover", help="lease 만료 RUNNING → PENDING (강제 종료 작업 복구). --resume: PENDING 재실행"
     )
     recover.add_argument("--resume", action="store_true")
+    recover.add_argument("--label", help="--resume 대상 PENDING을 이 label로 한정 (기본: 전체)")
     _add_agent_arguments(recover)
     exporting = investigation_commands.add_parser(
         "export", help="Investigation JSONL (investigation-export.v1)"
@@ -262,8 +263,14 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
     raise AssertionError(args.command)
 
 
+# 저장소 루트 기준 실행 산출물 (작업 디렉터리와 무관; 실측: intelligence/ 에서 실행 시 상대 경로로 trace 전부 부재)
+DEFAULT_RUNS_DIR = Path(__file__).resolve().parents[3] / "experiments" / "runs"
+
+
 def _add_agent_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--runs-dir", type=Path, default=Path("experiments/runs"), help="trace·지표 원본")
+    parser.add_argument(
+        "--runs-dir", type=Path, default=DEFAULT_RUNS_DIR, help=f"trace·지표 원본 (기본 {DEFAULT_RUNS_DIR})"
+    )
     parser.add_argument(
         "--llm-base-url", default=DEFAULT_BASE_URL, help=f"OpenAI 호환 API (기본 {DEFAULT_BASE_URL})"
     )
@@ -343,7 +350,7 @@ def _investigate(args: argparse.Namespace, connection: psycopg.Connection, out: 
         file=out,
         flush=True,
     )
-    created = [runner.create(incident_id, mode, label, profile) for incident_id in incident_ids]
+    created = runner.create_batch(incident_ids, mode, label, profile)  # 강제 종료 설정은 첫 Investigation만
     for investigation in created:
         _print_investigation(runner.execute(investigation.investigation_id), out)
     if args.out:
@@ -362,7 +369,7 @@ def _investigations(args: argparse.Namespace, connection: psycopg.Connection, ou
                 print(f"  {investigation_id}", file=out)
             if args.resume:
                 runner, _, _ = _investigation_runner(args, connection)
-                for investigation in repository.list_pending():
+                for investigation in repository.list_pending(args.label):
                     _print_investigation(runner.execute(investigation.investigation_id), out)
             return 0
         case "export":

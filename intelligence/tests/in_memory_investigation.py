@@ -96,8 +96,12 @@ class InMemoryInvestigationRepository:
     def list_transitions(self, investigation_id: UUID) -> list[StatusTransition]:
         return [t for t in self.transitions if t.investigation_id == investigation_id]
 
-    def list_pending(self) -> list[Investigation]:
-        return [item for item in self.items.values() if item.status is InvestigationStatus.PENDING]
+    def list_pending(self, label: str | None = None) -> list[Investigation]:
+        return [
+            item
+            for item in self.items.values()
+            if item.status is InvestigationStatus.PENDING and (label is None or item.label == label)
+        ]
 
     def list_investigations(self, label: str | None = None) -> list[Investigation]:
         return [item for item in self.items.values() if label is None or item.label == label]

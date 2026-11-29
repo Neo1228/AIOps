@@ -1,4 +1,5 @@
-# 작업 강제 종료: 첫 시도의 3번째 단계 기록 직후 프로세스 종료(exit 137) → lease 만료 뒤 investigations recover
+# 작업 강제 종료: 배치의 첫 Investigation, 첫 시도의 3번째 단계 기록 직후 프로세스 종료(exit 137)
+# → lease 만료 뒤 investigations recover --resume --label <같은 label>. 나머지 Investigation은 종료 없이 실행
 name = "kill-after-step"
 seed = 18
 

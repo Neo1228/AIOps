@@ -12,7 +12,7 @@ from datetime import datetime
 EVIDENCE_LOSS_EFFECTS = frozenset({"lookup_failed", "evidence_dropped"})
 TERMINAL_STATUSES = frozenset({"COMPLETED", "DEFERRED", "FAILED"})
 STATUSES = frozenset({"PENDING", "RUNNING"}) | TERMINAL_STATUSES
-MODES = frozenset({"safe", "a0"})
+MODES = frozenset({"safe", "safe-nocand", "a0"})  # safe-nocand = 규칙 기반 후보 제외 ablation
 
 
 class InvestigationError(ValueError):

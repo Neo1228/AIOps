@@ -1,5 +1,6 @@
-"""V0007: Investigation 실행 상태·lease·단계 기록 저장, 조건부 전이, lease 만료 복구 (PostgreSQL)."""
+"""V0007·V0008: Investigation 실행 상태·lease·단계 기록 저장, 조건부 전이, lease 만료 복구 (PostgreSQL)."""
 
+from dataclasses import replace
 from datetime import timedelta
 from uuid import uuid4
 
@@ -103,7 +104,21 @@ def test_expired_lease_is_released_and_late_owner_cannot_finish(connection):
     assert not repository.finish(key, "w1", InvestigationStatus.COMPLETED, {"reason": None}, T0 + TTL)
     assert repository.get(key).status is InvestigationStatus.PENDING
     assert [i.investigation_id for i in repository.list_pending()] == [key]
+    assert [i.investigation_id for i in repository.list_pending("it")] == [key]
+    assert repository.list_pending("other-label") == []
     assert repository.acquire(key, "w2", T0 + TTL, TTL).attempt == 2
+
+
+def test_mode_constraint_accepts_safe_nocand_and_rejects_unknown(connection):
+    repository = PostgresInvestigationRepository(connection)
+    ablation = replace(_pending(_incident(connection)), mode=InvestigationMode.SAFE_NOCAND)
+    repository.add(ablation)
+    assert repository.get(ablation.investigation_id).mode is InvestigationMode.SAFE_NOCAND
+    with pytest.raises(psycopg.errors.CheckViolation):
+        connection.execute(
+            "UPDATE investigation SET mode = 'careful' WHERE investigation_id = %s",
+            (ablation.investigation_id,),
+        )
 
 
 def test_schema_constraints_reject_inconsistent_rows(connection):

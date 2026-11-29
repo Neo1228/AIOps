@@ -124,6 +124,21 @@ def test_scores_accuracy_false_confirmation_disclosure_and_deferral() -> None:
     assert a0.completed_precision == round(2 / 3, 4) and a0.llm_tokens_total == 300
 
 
+def test_safe_nocand_ablation_is_its_own_group() -> None:
+    records = [
+        line(1),
+        line(21, mode="safe-nocand", service="llm-provider", incident=line(1)["incident_id"]),
+    ]
+    report = evaluate_investigations([parse_investigation(r) for r in records], truths())
+
+    groups = {g.group: g for g in report.groups}
+    assert set(groups) == {"safe/none", "safe-nocand/none"}
+    assert groups["safe/none"].root_cause_accuracy == 1.0
+    assert groups["safe-nocand/none"].root_cause_accuracy == 0.0 and report.same_incident_set
+    with pytest.raises(InvestigationError, match="unknown mode"):
+        parse_investigation(line(3, mode="careful"))
+
+
 def test_unscored_reasons_and_recovery_counts() -> None:
     records = [
         line(1, run_id="r-policy"),

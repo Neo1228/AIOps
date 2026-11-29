@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `logs.search` | 저장된 오류 Event (`event`, ingest 결과) | 서비스·오류 코드·메시지 묶음 (LOG) |
 | `trace.span_path` | 실행 산출물 `traces.jsonl.gz` | a7 규칙 원인 귀속(TRACE), 엣지 → 원인 span 경로(SPAN) |
-| `metrics.signals` | 실행 산출물 `metrics/` 스냅샷 | 구간별 지표 이상 신호 (METRIC) |
+| `metrics.signals` | 실행 산출물 `metrics/` 스냅샷 | 구간별 지표 이상 신호 (METRIC). 클라이언트 timeout = 호출 측 증상(symptom) |
 | `changes.candidates` | 저장된 변경 기록 (`change_event`) | b1 후보 변경 순위 (CHANGE) |
 
 Tool Executor: 권한 목록 밖 도구·인자 스키마 위반 → REJECTED(미실행). 호출마다 시간 상한(스레드 대기), timeout·오류는
@@ -25,7 +25,7 @@ from incident_intelligence.change_tracking.domain.ranking import (
     rank_changes,
 )
 from incident_intelligence.evidence.application.ports import MetricSnapshotSource, TraceSource
-from incident_intelligence.evidence.domain.metric import SIGNAL_RANK, MetricSignal, MetricTimeline
+from incident_intelligence.evidence.domain.metric import SIGNAL_RANK, MetricSignal, MetricTimeline, SignalKind
 from incident_intelligence.evidence.domain.trace import TraceIndex, find_root_cause
 from incident_intelligence.ingestion.application.ports import EventRepository
 from incident_intelligence.ingestion.domain.event import Event
@@ -54,6 +54,8 @@ MAX_CHANGES = 5
 MAX_FALLBACK_SPANS = 10
 MESSAGE_PREFIX = 120
 SUMMARY_MESSAGE = 160
+# 호출 측 증상 신호: 하위 호출 대기 실패(timeout)를 호출 측에서 센 값 → 원인 서비스 직접 측정 아님
+SYMPTOM_SIGNALS = frozenset({SignalKind.CLIENT_TIMEOUT})
 
 
 def _window(context: InvestigationContext, seconds: float) -> tuple[Any, Any]:
@@ -226,6 +228,7 @@ class MetricSignalsTool:
                 True,
                 f"{signal.kind.value} {signal.service} {signal.series} value={signal.value:g} "
                 f"interval {signal.start:%H:%M:%S}-{signal.end:%H:%M:%S}",
+                symptom=signal.kind in SYMPTOM_SIGNALS,
             )
             for ref, signal in ordered
         ]

@@ -35,10 +35,13 @@ from incident_intelligence.investigation.domain.plan import (
     planner_output_schema,
 )
 from incident_intelligence.investigation.domain.validation import (
+    CANDIDATE_CONFLICT,
     CONFLICT,
+    DOWNSTREAM,
     INSUFFICIENT,
     NO_SUPPORT,
     UNKNOWN_EVIDENCE,
+    UNKNOWN_SERVICE,
     WEAK_ONLY,
     validate,
 )
@@ -128,6 +131,36 @@ def test_parse_lenient_extracts_hypothesis_from_broken_output() -> None:
     assert parse_lenient("no idea").output is None
 
 
+def test_parse_lenient_covers_common_llm_output_shapes() -> None:
+    """R1: 코드 울타리·잘린 배열의 완결 항목·감싼 객체·가설 항목의 `services` 복수형.
+    가설 없는 `{}`·근거 되풀이(echo) = 사용 불가 (근거 항목의 services는 가설 아님)."""
+    fenced = parse_lenient(
+        '```json\n{"hypotheses": [{"service": "a", "mechanism": "m", "confidence": 0.7}]}\n```'
+    )
+    assert fenced.output.hypotheses == (Hypothesis("a", "m", 0.7),)
+    cut = parse_lenient(
+        '{"hypotheses": [{"service": "a", "mechanism": "m", "confidence": 0.9, "evidence_ids": ["span-1"]},'
+        ' {"service": "b", "mechanism": "n", "confidence": 0.4}, {"service": "c", "mech'
+    )
+    assert [h.service for h in cut.output.hypotheses] == ["a", "b"]
+    assert cut.output.hypotheses[0].evidence_ids == ("span-1",)
+    nested = parse_lenient('{"root_cause": {"service": "a", "mechanism": "m"}}')
+    assert nested.output.hypotheses[0].service == "a"
+    plural = parse_lenient('{"hypotheses": [{"services": ["a"], "mechanism": "m", "confidence": 0.6}]}')
+    assert plural.output.hypotheses == (Hypothesis("a", "m", 0.6),)
+    for echo in (
+        '{"evidence": [{"evidence_id": "e1", "services": ["a"], "summary": "x',
+        '{"evidence": [{"evidence_id": "e1", "kind": "log", "services": ["a"], "summary": "x"}, {"evidence_id": "e2',
+        '{"evidence": [{"kind": "metric", "services": ["a"], "anomalous": true}]}',
+    ):
+        assert parse_lenient(echo).output is None, echo
+    regex = parse_lenient('{"x": [ "service": "a", "confidence": 0.3 ')
+    assert regex.output.hypotheses == (Hypothesis("a", "unspecified", 0.3),)
+    empty = parse_lenient("{}")
+    assert empty.output is None and empty.errors == ("no hypothesis found",)
+    assert parse_lenient('{"lookups": [{"tool": "logs.search"}]}').output is None
+
+
 def finding(kind: FindingKind, ref: str, service: str, anomalous: bool = True) -> Finding:
     return Finding(kind, ref, frozenset({service}), anomalous, "s")
 
@@ -135,7 +168,7 @@ def finding(kind: FindingKind, ref: str, service: str, anomalous: bool = True) -
 def test_evidence_validator_rules() -> None:
     trace = finding(FindingKind.TRACE, "t1", "usage-service")
     log = finding(FindingKind.LOG, "r/logs/a.log:1", "usage-service")
-    ok_span = finding(FindingKind.SPAN, "t1/s9", "llm-provider", anomalous=False)
+    ok_span = finding(FindingKind.SPAN, "t2/s9", "llm-provider", anomalous=False)
     rival = finding(FindingKind.METRIC, "m", "llm-provider")
     findings = {f.evidence_id: f for f in (trace, log, ok_span, rival)}
 
@@ -159,6 +192,95 @@ def test_evidence_validator_rules() -> None:
         findings,
     )
     assert margin.verdict_completed and margin.chosen.hypothesis.service == "usage-service"
+
+
+def test_validator_rejects_unknown_service_names() -> None:
+    """R5: Context·근거에 없는 서비스 이름(지어낸 이름) = 미검증, 근거가 맞아도."""
+    metric = finding(FindingKind.METRIC, "m", "usage-service")
+    findings = {metric.evidence_id: metric}
+    invented = validate([Hypothesis("user-service", "m", 0.9, (metric.evidence_id,))], findings)
+    assert invented.checks[0].reason == UNKNOWN_SERVICE and invented.reason == INSUFFICIENT
+    # Context에만 나온 서비스는 알려진 서비스 (근거 없으면 지지 부재로 불통과)
+    context_only = validate(
+        [Hypothesis("billing", "m", 0.9, (metric.evidence_id,))], findings, context_services=["billing"]
+    )
+    assert context_only.checks[0].reason == NO_SUPPORT
+
+
+def test_validator_rejects_victim_when_trace_attributes_deeper_service() -> None:
+    """R3: 가설 서비스가 trace 경로(span)에 있고 그 trace 원인 귀속이 다른 서비스 → downstream_attributed."""
+    attribution = finding(FindingKind.TRACE, "t1", "origin")
+    caller_span = finding(FindingKind.SPAN, "t1/s1", "caller")
+    origin_span = finding(FindingKind.SPAN, "t1/s2", "origin")
+    elsewhere = finding(FindingKind.SPAN, "t9/s1", "bystander")
+    findings = {f.evidence_id: f for f in (attribution, caller_span, origin_span, elsewhere)}
+
+    victim = validate([Hypothesis("caller", "m", 0.95, (caller_span.evidence_id,))], findings)
+    assert victim.checks[0].reason == DOWNSTREAM
+    assert victim.checks[0].attribution_ids == (attribution.evidence_id,)
+    assert victim.reason == INSUFFICIENT
+    origin = validate([Hypothesis("origin", "m", 0.6, (origin_span.evidence_id,))], findings)
+    assert origin.verdict_completed
+    # 그 trace 경로 밖 서비스는 원인 위치 검사 대상 아님
+    assert validate([Hypothesis("bystander", "m", 0.6, (elsewhere.evidence_id,))], findings).verdict_completed
+    # 자기 귀속 trace가 따로 있으면 피해자로 단정하지 않음 (다중 원인)
+    own = finding(FindingKind.TRACE, "t2", "caller")
+    both = {**findings, own.evidence_id: own}
+    assert validate([Hypothesis("caller", "m", 0.9, (own.evidence_id,))], both).verdict_completed
+
+
+def test_validator_treats_caller_symptom_metrics_as_weak() -> None:
+    """R3: 클라이언트 timeout 계열 지표(호출 측 증상)는 STRONG 아님 → 그것만으로 확정 금지."""
+    timeout = Finding(FindingKind.METRIC, "m#CLIENT_TIMEOUT", frozenset({"caller"}), True, "s", symptom=True)
+    findings = {timeout.evidence_id: timeout}
+    result = validate([Hypothesis("caller", "m", 0.95, (timeout.evidence_id,))], findings)
+    assert not timeout.strong and result.checks[0].reason == WEAK_ONLY and not result.verdict_completed
+    assert Finding.from_dict(timeout.to_dict()) == timeout
+    assert Finding.from_dict({k: v for k, v in timeout.to_dict().items() if k != "symptom"}).symptom is False
+
+
+def test_validator_uses_rule_based_candidate_to_resolve_or_defer() -> None:
+    """R4·R5: 후보 성립(STRONG ≥ 1, 원인 위치 통과) 시 후보 서비스 가설로 상충 해소, 1순위가 후보와 다르면 보류."""
+    cand = finding(FindingKind.METRIC, "pool", "cand")
+    other = finding(FindingKind.SPAN, "t5/s1", "other")
+    cand_log = finding(FindingKind.LOG, "r/logs/c.log:1", "cand")
+    findings = {f.evidence_id: f for f in (cand, other, cand_log)}
+
+    def hyp(service: str, ref: str, confidence: float) -> Hypothesis:
+        return Hypothesis(service, "m", confidence, (ref,))
+
+    disagree = validate([hyp("other", other.evidence_id, 0.9)], findings, candidate="cand")
+    assert disagree.reason == CANDIDATE_CONFLICT and not disagree.verdict_completed
+    assert disagree.candidate.strong_ids == (cand.evidence_id,) and disagree.candidate.backed
+    close = validate(
+        [hyp("other", other.evidence_id, 0.9), hyp("cand", cand.evidence_id, 0.75)],
+        findings,
+        candidate="cand",
+    )
+    assert close.verdict_completed and close.chosen.hypothesis.service == "cand"
+    far = validate(
+        [hyp("other", other.evidence_id, 0.9), hyp("cand", cand.evidence_id, 0.5)], findings, candidate="cand"
+    )
+    assert far.reason == CANDIDATE_CONFLICT
+    agree = validate(
+        [hyp("cand", cand.evidence_id, 0.8), hyp("other", other.evidence_id, 0.8)], findings, candidate="cand"
+    )
+    assert agree.verdict_completed and agree.chosen.hypothesis.service == "cand"  # 상충 대신 후보로 해소
+    # 후보 근거가 WEAK(로그)뿐 → 후보 불성립, 기존 규칙(상충·1순위)
+    weak_only = {f.evidence_id: f for f in (other, cand_log)}
+    plain = validate([hyp("other", other.evidence_id, 0.9)], weak_only, candidate="cand")
+    assert plain.verdict_completed and not plain.candidate.backed
+
+
+def test_validator_ignores_candidate_that_is_itself_a_victim() -> None:
+    attribution = finding(FindingKind.TRACE, "t1", "origin")
+    cand_span = finding(FindingKind.SPAN, "t1/s1", "cand")
+    origin_span = finding(FindingKind.SPAN, "t1/s2", "origin")
+    findings = {f.evidence_id: f for f in (attribution, cand_span, origin_span)}
+    result = validate(
+        [Hypothesis("origin", "m", 0.8, (attribution.evidence_id,))], findings, candidate="cand"
+    )
+    assert result.verdict_completed and result.candidate.attribution_ids == (attribution.evidence_id,)
 
 
 def test_evidence_ids_are_stable_and_typed() -> None:
@@ -190,7 +312,7 @@ def test_fault_profile_rejects_unknown_keys_and_bad_rates(tmp_path: Path) -> Non
 
 def test_fault_injector_rates_are_deterministic_and_settled() -> None:
     profile = FaultProfile.from_mapping({"name": "t", "seed": 1, "tools": {"*": {"timeout_rate": 0.5}}})
-    first, second = FaultInjector(profile, "k"), FaultInjector(profile, "k")
+    first, second = FaultInjector(profile, "k", 1), FaultInjector(profile, "k", 1)
     draws = [first.tool_fault("logs.search") for _ in range(50)]
     assert draws == [second.tool_fault("logs.search") for _ in range(50)]
     assert 10 < draws.count("tool_timeout") < 40
@@ -207,6 +329,20 @@ def test_kill_after_step_only_on_first_attempt() -> None:
     first.after_step(2)
     FaultInjector(profile, "k", attempt=2, exit_process=exits.append).after_step(5)
     assert exits == [137]
+
+
+def test_fault_injector_requires_explicit_attempt_and_profile_can_drop_kill() -> None:
+    profile = FaultProfile.from_mapping(
+        {"name": "k", "seed": 4, "tools": {"*": {"error_rate": 0.5}}, "process": {"kill_after_step": 2}}
+    )
+    with pytest.raises(TypeError):
+        FaultInjector(profile, "k")  # type: ignore[call-arg]  # 기본 시도 번호 없음
+    rest = profile.without_process_kill()
+    assert rest.kill_after_step is None and "process" not in rest.to_mapping()
+    assert rest.tools == profile.tools and rest.seed == profile.seed and rest.name == profile.name
+    exits: list[int] = []
+    FaultInjector(rest, "k", 1, exits.append).after_step(9)
+    assert exits == []
 
 
 @pytest.mark.parametrize("mode", list(CorruptMode))
@@ -286,7 +422,7 @@ def test_kill_after_step_exits_process_with_137() -> None:
         "from incident_intelligence.investigation.application.fault_injection import FaultInjector\n"
         "from incident_intelligence.investigation.domain.fault_profile import FaultProfile\n"
         "p = FaultProfile.from_mapping({'name': 'k', 'process': {'kill_after_step': 1}})\n"
-        "FaultInjector(p, 'k').after_step(1)\n"
+        "FaultInjector(p, 'k', 1).after_step(1)\n"
         "print('not killed')\n"
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=30)

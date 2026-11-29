@@ -16,7 +16,10 @@ from typing import Any
 from uuid import UUID
 
 from incident_intelligence.change_tracking.domain.ranking import IncidentContext, RankedChange
+from incident_intelligence.correlation.domain.incident_root_cause import CandidateSelection
 from incident_intelligence.evidence.domain.evidence import MetricSignalRef, RootCauseCandidate
+
+DEFAULT_SELECTIONS = frozenset({CandidateSelection.PRIMARY.value, CandidateSelection.SECONDARY_SYMPTOM.value})
 
 
 @dataclass(frozen=True)
@@ -40,20 +43,44 @@ class InvestigationContext:
         if self.ended_at < self.started_at:
             raise ValueError("ended_at은 started_at 이후")
 
-    def to_prompt(self) -> dict[str, Any]:
-        """LLM 입력용 요약 (근거 ID 없음)."""
+    @property
+    def default_candidate(self) -> RootCauseCandidate | None:
+        """기본 가설로 쓸 규칙 기반 후보: 주 원인(PRIMARY)·2차 증상 대체(SECONDARY_SYMPTOM)만.
+        독립 사건(INDEPENDENT, 약한 근거·주 원인 아님)·근거 충돌은 기본값 아님."""
+        if self.root_cause_candidate is None or self.selection not in DEFAULT_SELECTIONS:
+            return None
+        return self.root_cause_candidate
+
+    @property
+    def known_services(self) -> frozenset[str]:
+        """Context에 나온 서비스 (가설 서비스 이름 검사용). 규칙 기반 후보는 제외 (safe-nocand와 같은 기준)."""
+        services = set(self.event_counts) | set(self.path_services)
+        services |= {signal.service for signal in self.metric_signals}
+        services |= {ranked.change.target_service for ranked in self.change_candidates}
+        return frozenset(services)
+
+    def to_prompt(self, include_candidate: bool = True) -> dict[str, Any]:
+        """LLM 입력용 요약 (근거 ID 없음). include_candidate=False: 규칙 기반 후보·처리 구분 제외 (safe-nocand)."""
         cause = self.root_cause_candidate
+        candidate: dict[str, Any] = {
+            "rule_based_candidate": (
+                {
+                    "service": cause.service,
+                    "operation": cause.operation,
+                    "error_type": cause.error_type,
+                    "use_as_default": self.default_candidate is not None,
+                }
+                if cause
+                else None
+            ),
+            "candidate_selection": self.selection,
+        }
         return {
             "incident_id": str(self.incident_id),
             "started_at": self.started_at.astimezone(UTC).isoformat(),
             "ended_at": self.ended_at.astimezone(UTC).isoformat(),
             "error_events_by_service": dict(sorted(self.event_counts.items())),
-            "rule_based_candidate": (
-                {"service": cause.service, "operation": cause.operation, "error_type": cause.error_type}
-                if cause
-                else None
-            ),
-            "candidate_selection": self.selection,
+            **(candidate if include_candidate else {}),
             "trace_ids": list(self.trace_ids),
             "trace_path_services": list(self.path_services),
             "metric_signals": [

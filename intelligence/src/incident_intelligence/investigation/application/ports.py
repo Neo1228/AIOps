@@ -56,8 +56,8 @@ class InvestigationRepository(Protocol):
 
     def list_transitions(self, investigation_id: UUID) -> list[StatusTransition]: ...
 
-    def list_pending(self) -> list[Investigation]:
-        """생성 시각 순."""
+    def list_pending(self, label: str | None = None) -> list[Investigation]:
+        """생성 시각 순. label 지정 시 해당 묶음만 (복구 재실행 범위 한정)."""
         ...
 
     def list_investigations(self, label: str | None = None) -> list[Investigation]:

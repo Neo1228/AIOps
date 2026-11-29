@@ -36,13 +36,14 @@ EVIDENCE_LOSS_EFFECTS = frozenset({LOOKUP_FAILED, EVIDENCE_DROPPED})
 
 
 class FaultInjector:
-    """Investigation 1회 시도의 주입기. key = 결정성 키(Incident ID), attempt = 시도 번호."""
+    """Investigation 1회 시도의 주입기. key = 결정성 키(Incident ID), attempt = 시도 번호(저장소 lease 획득 값, 기본값
+    없음: 복구 재실행이 1로 잘못 시작해 다시 종료되는 경로 차단)."""
 
     def __init__(
         self,
         profile: FaultProfile | None,
         key: str,
-        attempt: int = 1,
+        attempt: int,
         exit_process: Callable[[int], object] = os._exit,
     ) -> None:
         self._profile = profile

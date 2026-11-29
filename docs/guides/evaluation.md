@@ -187,7 +187,7 @@ make eval-changes RANKINGS=<순위.jsonl> SPLIT=all|train|eval [OUT=<보고.json
 | 입력 | Investigation 결과 JSONL (공유 계약 `contracts/events/investigation-export.v1.schema.json`, 한 줄 = Investigation 1건, 방식·장애 주입 설정 혼재 가능), 정답 파일 |
 | 정답 원인 서비스 | 정답 파일 `expected_root_cause.service` |
 | 채점 대상 | 유효 실행(완료 + 해제 확인)의 장애 실행(정책 거절 실행 제외) + 선택 분리 소속 + Incident 시작 ∈ [inject 시작, remove 시작 + 유예). 그 밖은 `unscored_investigations` 사유별 집계 |
-| 집계 단위 | `mode/fault_profile` (예: `safe/trace-drop`, `a0/none`). 같은 Incident 집합 여부 `same_incident_set`, 공통 Incident 수 `common_incidents` |
+| 집계 단위 | `mode/fault_profile` (mode = `safe`·`safe-nocand`(규칙 기반 후보 제외 ablation)·`a0`, 예: `safe/trace-drop`, `a0/none`). 같은 Incident 집합 여부 `same_incident_set`, 공통 Incident 수 `common_incidents` |
 | 원인 서비스 정확도 | COMPLETED이고 원인 서비스 = 정답인 비율 (분모 = 채점 대상 전체, 보류·실패 = 오답). 보조: COMPLETED 중 정답 비율(`completed_precision`) |
 | 근거 손실 | 주입기 기록(`injected_faults`) 중 효과 `lookup_failed`(재시도 후에도 조회 실패) 또는 `evidence_dropped`(trace 근거 제거) 존재. 재시도로 회복한 주입(`recovered`)은 제외 |
 | 잘못된 확정 비율 | COMPLETED이고 (원인 서비스 ≠ 정답 또는 근거 손실 미공개). 오답(`false_confirmations_wrong_service`)·미공개(`false_confirmations_undisclosed`) 분리 |

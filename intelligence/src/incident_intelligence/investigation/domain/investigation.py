@@ -49,10 +49,24 @@ TRANSITIONS: Mapping[InvestigationStatus, frozenset[InvestigationStatus]] = Mapp
 
 
 class InvestigationMode(StrEnum):
-    """safe = 안전장치 Agent, a0 = 기준선(안전장치 해제: 첫 LLM 응답 채택, 조회 실패 무시, 근거 ID 미검증, 보류 없음)."""
+    """방식. 세 방식 모두 같은 프롬프트·맥락 입력(비교 교란 제거), 차이는 안전장치와 규칙 기반 후보만.
+
+    - safe: 안전장치 Agent (스키마 검증·재요청, 근거 검증, 판단 보류, 조회 실패 공개) + 규칙 기반 후보(프롬프트·검증)
+    - safe-nocand: safe에서 규칙 기반 후보만 제외 (프롬프트·검증) → 후보 효과 분리용 ablation
+    - a0: 기준선 (안전장치 해제: 첫 LLM 응답 채택, 근거 ID·원인 검증 없음, 보류 없음, 조회 실패 미공개). 프롬프트는 safe와 같음
+    """
 
     SAFE = "safe"
+    SAFE_NOCAND = "safe-nocand"
     A0 = "a0"
+
+    @property
+    def safeguarded(self) -> bool:
+        return self is not InvestigationMode.A0
+
+    @property
+    def uses_candidate(self) -> bool:
+        return self is not InvestigationMode.SAFE_NOCAND
 
 
 class InvalidTransitionError(ValueError):
