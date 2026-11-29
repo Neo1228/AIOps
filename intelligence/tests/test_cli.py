@@ -110,7 +110,7 @@ def test_investigate_parser_defaults_to_local_llm_provider_and_agent_limits():
     )
 
     assert args.investigate_run_ids == ["r-1", "r-2"] and args.mode == "a0"
-    assert args.llm_base_url == "http://127.0.0.1:11434/v1" and args.model == "qwen2.5:3b"
+    assert args.llm_base_url == "http://127.0.0.1:11435/v1" and args.model == "qwen2.5:3b"
     assert args.max_rounds == 3 and args.lease_seconds == 120.0
 
 

@@ -47,7 +47,7 @@
 | `LLM_PROVIDER_BASE_URL` | llm-gateway | `http://llm-provider:8090` |
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | chat-api, agent-orchestrator, usage-service | `jdbc:postgresql://postgres:5432/<db>`, 사용자·비밀번호는 DB 이름과 동일 |
 | `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 서비스 5개 | `http://floci:4566`, `us-east-1`, `test`, `test` |
-| `LLM_PROVIDER_UPSTREAM_BASE_URL` | llm-provider | 기본값 `http://host.docker.internal:11434/v1` |
+| `LLM_PROVIDER_UPSTREAM_BASE_URL` | llm-provider | 기본값 `http://host.docker.internal:11435/v1` |
 | `LLM_PROVIDER_MODEL_MAP` | llm-provider | 기본값 `aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b` |
 | `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` | llm-provider | 기본값 `9`. 호출 측 llm-gateway read timeout(10s) 아래 값 |
 | `LLM_PROVIDER_DEFAULT_SEED` | llm-provider | 기본값 `42`. 요청에 seed 존재 시 요청값 우선, temperature 기본 0 |
@@ -66,7 +66,7 @@
 | 2 | `make llm-up` | 실험 시에만 기동(`tools/ollama.sh`, pid·로그는 `~/.local/state/aiops/`), 종료는 `make llm-down`. 상주 서비스(`brew services`)·데스크톱 앱 미사용. 공용 pidfile 밖 인스턴스가 포트를 점유하면 기동 실패(exit 4)·종료 대상 제외(채택: `AIOPS_ADOPT_OLLAMA=1`). 배치 사용 중이면 종료 거부(exit 5, 강제: `AIOPS_FORCE_LLM_DOWN=1`) |
 | 3 | `ollama pull qwen2.5:1.5b` | `aiops-chat-small` 대상 |
 | 4 | `ollama pull qwen2.5:3b` | `aiops-chat-large` 대상 |
-| 5 | `curl -s http://localhost:11434/v1/models` | 두 모델 표시 확인 |
+| 5 | `curl -s http://localhost:11435/v1/models` | 두 모델 표시 확인 |
 | 6 | `curl -s http://localhost:8090/health/upstream` | compose 기동 후. `{"status":"UP","missing_models":[]}` 확인 |
 
 - Linux 호스트: Ollama 기본 바인딩 127.0.0.1 → 컨테이너 접근 불가. `OLLAMA_HOST=0.0.0.0 ollama serve` 필요
