@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/knowledge-review.v1.schema.json",
+  "title": "KnowledgeReviewDecision v1",
+  "description": "지식 검토 결정 JSONL 1줄 = 지식 버전 1건의 승인·기각. 생산: evaluation(`--knowledge-candidates … --decisions-out`, 학습 분리 실행만 대조하는 검토 대역) 또는 담당자, 소비: intelligence(`knowledge review --decisions`). 결정·사유만 전달(대조 원본 미포함)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["knowledge_id", "version", "outcome", "reviewer", "reason"],
+  "properties": {
+    "knowledge_id": {"type": "string", "format": "uuid"},
+    "version": {
+      "description": "검토한 지식 버전 (저장 버전과 다르면 적용 거부)",
+      "type": "integer",
+      "minimum": 1
+    },
+    "outcome": {"enum": ["APPROVED", "REJECTED"]},
+    "reviewer": {"description": "검토자 (사람 또는 검토 대역 이름)", "type": "string", "minLength": 1},
+    "reason": {
+      "description": "검토 대역 사유: source_cause_correct, source_cause_incorrect, refuted_service_not_cause, refuted_service_is_cause. 담당자는 자유 서술",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "examples": [
+    {
+      "knowledge_id": "5a0c3e1d-7b2a-4c8e-9f10-2b3c4d5e6f70",
+      "version": 1,
+      "outcome": "APPROVED",
+      "reviewer": "train-split-reviewer-standin",
+      "reason": "source_cause_correct"
+    }
+  ]
+}

@@ -11,7 +11,14 @@
 | 공개율 | 근거 손실(주입 효과 lookup_failed·evidence_dropped) Investigation 중 조회 실패·누락 근거 기록 비율 |
 | 판단 보류율 | DEFERRED, 근거 손실 유무별 분리 |
 | 복구 | lease 복구 1회 이상 Investigation 중 종료 상태 도달 비율, 미종료(PENDING·RUNNING) 수 |
-| 비용 | LLM 토큰 합·평균, 분석 시간 평균·중앙값 |
+| 비용 | LLM 토큰 합·평균, 도구 호출 합·평균, 분석 시간 평균·중앙값 |
+| 운영 경험 (Phase 6, `knowledge_mode` 기록 시 집계 단위 `…/knowledge=<방식>`) | 지식 주입 수, 정답 재생 구분(아래) |
+
+정답 재생 구분 (PROJECT.md §8.4 "과거 정답을 그대로 불러오는 것"과 전략 개선 구분):
+- `episode_answer_available`: 주입 EPISODE의 과거 원인 서비스에 정답 포함 (재생만으로 정답 가능)
+- `followed_episode`: COMPLETED이고 원인 = 주입 EPISODE 과거 원인 서비스 중 하나
+- `correct_following_episode` / `correct_without_episode`: 정답 중 과거 원인 일치 / 불일치(주입 EPISODE 없음 포함)
+- `predicted_refuted`: COMPLETED이고 원인 = 주입 REFUTATION 기각 서비스 (반박 지식과 반대 확정)
 """
 
 from __future__ import annotations
@@ -45,6 +52,10 @@ class ScoredInvestigation:
     false_confirmation: bool
     needs_disclosure: bool
     disclosed: bool
+    knowledge_items: int = 0
+    episode_answer_available: bool = False
+    followed_episode: bool = False
+    predicted_refuted: bool = False
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
@@ -79,6 +90,15 @@ class GroupScore:
     llm_tokens_mean: float | None
     duration_ms_mean: float | None
     duration_ms_median: float | None
+    knowledge_mode: str | None = None
+    tool_calls_total: int = 0
+    tool_calls_mean: float | None = None
+    knowledge_injected: int = 0  # 지식 1건 이상 주입된 Investigation
+    episode_answer_available: int = 0
+    followed_episode: int = 0
+    correct_following_episode: int = 0
+    correct_without_episode: int = 0
+    predicted_refuted: int = 0
 
 
 @dataclass(frozen=True)
@@ -97,6 +117,7 @@ def _score(item: InvestigationResult, truth: RunTruth) -> ScoredInvestigation:
     completed = item.status == "COMPLETED"
     correct = completed and item.root_cause_service == truth.root_cause_service
     undisclosed = item.needs_disclosure and not item.disclosed
+    followed = completed and item.root_cause_service in item.episode_services
     return ScoredInvestigation(
         investigation_id=item.investigation_id,
         incident_id=item.incident_id,
@@ -109,6 +130,10 @@ def _score(item: InvestigationResult, truth: RunTruth) -> ScoredInvestigation:
         false_confirmation=completed and (not correct or undisclosed),
         needs_disclosure=item.needs_disclosure,
         disclosed=item.disclosed,
+        knowledge_items=item.knowledge_items,
+        episode_answer_available=truth.root_cause_service in item.episode_services,
+        followed_episode=followed,
+        predicted_refuted=completed and item.root_cause_service in item.refuted_services,
     )
 
 
@@ -126,6 +151,8 @@ def _group(name: str, pairs: list[tuple[InvestigationResult, ScoredInvestigation
     recovered = [item for item in items if item.lease_recoveries > 0]
     durations = [item.duration_ms for item in items if item.duration_ms is not None]
     tokens = sum(item.llm_tokens for item in items)
+    tool_calls = sum(item.tool_calls for item in items)
+    following = sum(score.correct and score.followed_episode for score in scored)
     return GroupScore(
         group=name,
         mode=items[0].mode,
@@ -153,6 +180,15 @@ def _group(name: str, pairs: list[tuple[InvestigationResult, ScoredInvestigation
         llm_tokens_mean=round(tokens / total, 1) if total else None,
         duration_ms_mean=round(statistics.fmean(durations), 3) if durations else None,
         duration_ms_median=round(statistics.median(durations), 3) if durations else None,
+        knowledge_mode=items[0].knowledge_mode,
+        tool_calls_total=tool_calls,
+        tool_calls_mean=round(tool_calls / total, 2) if total else None,
+        knowledge_injected=sum(score.knowledge_items > 0 for score in scored),
+        episode_answer_available=sum(score.episode_answer_available for score in scored),
+        followed_episode=sum(score.followed_episode for score in scored),
+        correct_following_episode=following,
+        correct_without_episode=correct - following,
+        predicted_refuted=sum(score.predicted_refuted for score in scored),
     )
 
 

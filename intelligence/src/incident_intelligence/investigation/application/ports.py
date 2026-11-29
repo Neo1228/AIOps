@@ -1,4 +1,4 @@
-"""investigation 포트: 실행 상태 저장소, 언어 모델, 조회 도구."""
+"""investigation 포트: 실행 상태 저장소, 언어 모델, 조회 도구, 운영 경험 조회."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ from incident_intelligence.investigation.domain.investigation import (
     InvestigationStep,
     StatusTransition,
 )
+from incident_intelligence.investigation.domain.knowledge_hint import KnowledgeHint, KnowledgeMode
 
 
 class InvestigationRepository(Protocol):
@@ -101,3 +102,11 @@ class Tool(Protocol):
     def args_schema(self) -> Mapping[str, Any]: ...
 
     def run(self, context: InvestigationContext, args: Mapping[str, Any]) -> list[Finding]: ...
+
+
+class KnowledgeSource(Protocol):
+    """승인된 지식 조회 (구현: `knowledge` 기능). 승인(APPROVED) 항목만 반환."""
+
+    def retrieve(self, context: InvestigationContext, mode: KnowledgeMode) -> list[KnowledgeHint]:
+        """Context 서명과 유사한 지식 (방식의 종류만, 유사도 내림차순). 없음 = 빈 목록."""
+        ...

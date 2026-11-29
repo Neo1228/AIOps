@@ -6,6 +6,7 @@ PostgreSQL 어댑터 자리에 테스트 대역 주입. 실제 DB 경유 흐름�
 import contextlib
 import io
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ import pytest
 from factories import FIXTURE_RUNS
 from in_memory_correlation import InMemoryIncidentRepository, InMemoryJudgmentRepository
 from in_memory_ingestion import InMemoryEventRepository
+from in_memory_knowledge import InMemoryKnowledgeRepository
 from in_memory_review import InMemoryReviewRepository
 
 from incident_intelligence import cli
@@ -21,6 +23,13 @@ from incident_intelligence.correlation.application.classify_events import RunOrd
 from incident_intelligence.correlation.application.export_judgments import EXPORT_FIELDS
 from incident_intelligence.correlation.domain.fingerprint import FingerprintMethod
 from incident_intelligence.correlation.domain.judgment import Decision
+from incident_intelligence.knowledge.domain.knowledge import (
+    IncidentSignature,
+    KnowledgeEntry,
+    KnowledgeKind,
+    KnowledgeStatus,
+    SourceInvestigation,
+)
 from incident_intelligence.persistence.schema_migrator import Migration
 from incident_intelligence.review.application.record_review import ReviewRejectedError
 from incident_intelligence.review.domain.review import ReviewOutcome
@@ -78,6 +87,12 @@ def classified(wired) -> dict[Decision, list]:
         ["investigate", "--run", "r-1", "--incident", str(uuid4()), "--mode", "a0"],
         ["investigations"],
         ["investigations", "show", "not-a-uuid"],
+        ["investigate", "--run", "r-1", "--mode", "safe", "--knowledge", "everything"],
+        ["knowledge"],
+        ["knowledge", "extract"],
+        ["knowledge", "review"],
+        ["knowledge", "review", str(uuid4()), "--outcome", "maybe"],
+        ["knowledge", "export", "--status", "ACTIVE", "--out", "x.jsonl"],
     ],
 )
 def test_parser_exits_2_before_connecting_when_arguments_are_invalid(argv, monkeypatch):
@@ -112,6 +127,53 @@ def test_investigate_parser_defaults_to_local_llm_provider_and_agent_limits():
     assert args.investigate_run_ids == ["r-1", "r-2"] and args.mode == "a0"
     assert args.llm_base_url == "http://127.0.0.1:11435/v1" and args.model == "qwen2.5:3b"
     assert args.max_rounds == 3 and args.lease_seconds == 120.0
+
+
+def test_investigate_parser_defaults_to_no_knowledge():
+    parser = cli.build_parser()
+    default = parser.parse_args(["investigate", "--run", "r-1", "--mode", "safe"])
+    chosen = parser.parse_args(
+        ["investigate", "--run", "r-1", "--mode", "safe", "--knowledge", "strategies+refutations"]
+    )
+
+    assert default.knowledge == "none" and chosen.knowledge == "strategies+refutations"
+
+
+def test_knowledge_review_applies_decision_file_lists_and_exports(monkeypatch, tmp_path):
+    repository = InMemoryKnowledgeRepository()
+    signature = IncidentSignature("CODE | message", "usage-service", "POST /v1/quota", "timeout")
+    now = datetime(2026, 11, 29, tzinfo=UTC)
+    source = SourceInvestigation(uuid4(), "r-1", uuid4(), now, "train", "usage-service")
+    content = {"root_cause": {"service": "usage-service", "mechanism": "pool"}, "cited_evidence_kinds": []}
+    item = KnowledgeEntry(
+        uuid4(),
+        KnowledgeKind.EPISODE,
+        "k",
+        1,
+        KnowledgeStatus.CANDIDATE,
+        signature,
+        content,
+        (source,),
+        now,
+        now,
+    )
+    repository.add(item)
+    monkeypatch.setattr(cli, "connect", lambda: contextlib.nullcontext(SimpleNamespace()))
+    monkeypatch.setattr(cli, "migrate", lambda _connection: [])
+    monkeypatch.setattr(cli, "PostgresKnowledgeRepository", lambda _connection: repository)
+    decisions = tmp_path / "decisions.jsonl"
+    decision = {"knowledge_id": str(item.knowledge_id), "version": 1, "outcome": "APPROVED"}
+    decisions.write_text(json.dumps({**decision, "reviewer": "train-reviewer", "reason": "ok"}) + "\n")
+
+    code, out = run(["knowledge", "review", "--decisions", str(decisions)])
+    listed = run(["knowledge", "list", "--status", "APPROVED"])[1]
+    exported = run(["knowledge", "export", "--out", str(tmp_path / "k.jsonl")])
+    missing = cli.main(["knowledge", "review", str(item.knowledge_id), "--outcome", "rejected"])
+
+    assert code == 0 and json.loads(out) == {"applied": {"APPROVED": 1}, "refused": {}}
+    assert str(item.knowledge_id) in listed and "APPROVED" in listed
+    assert exported[0] == 0 and json.loads((tmp_path / "k.jsonl").read_text())["status"] == "APPROVED"
+    assert missing == 2  # --reason 누락
 
 
 def test_recover_parser_scopes_resume_by_label():

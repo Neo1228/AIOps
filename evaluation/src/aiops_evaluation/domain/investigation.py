@@ -2,6 +2,9 @@
 
 공개 필요(근거 손실) = 주입기 기록 중 효과가 `lookup_failed`(재시도 후에도 조회 실패) 또는 `evidence_dropped`(trace 근거
 제거)인 주입 존재. 공개 = `lookup_failures` 또는 `missing_evidence` 비어 있지 않음 (PROJECT.md §15: 조회 실패·누락 근거 명시).
+
+운영 경험 주입(Phase 6, 계약 선택 필드): `knowledge_mode` 있으면 집계 단위에 방식 추가, `knowledge_items`의 EPISODE
+서비스(과거 원인)·REFUTATION 서비스(기각) = 정답 재생 구분 입력.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ EVIDENCE_LOSS_EFFECTS = frozenset({"lookup_failed", "evidence_dropped"})
 TERMINAL_STATUSES = frozenset({"COMPLETED", "DEFERRED", "FAILED"})
 STATUSES = frozenset({"PENDING", "RUNNING"}) | TERMINAL_STATUSES
 MODES = frozenset({"safe", "safe-nocand", "a0"})  # safe-nocand = 규칙 기반 후보 제외 ablation
+KNOWLEDGE_MODES = frozenset({"none", "episodes", "strategies", "strategies+refutations"})
 
 
 class InvestigationError(ValueError):
@@ -43,6 +47,11 @@ class InvestigationResult:
     lease_recoveries: int
     llm_tokens: int
     duration_ms: float | None
+    tool_calls: int = 0
+    knowledge_mode: str | None = None  # 필드 부재(Phase 6 이전 생산자) = None
+    knowledge_items: int = 0
+    episode_services: frozenset[str] = frozenset()  # 주입 EPISODE의 과거 원인 서비스
+    refuted_services: frozenset[str] = frozenset()  # 주입 REFUTATION의 기각 서비스
 
     def __post_init__(self) -> None:
         if self.status not in STATUSES:
@@ -51,13 +60,18 @@ class InvestigationResult:
             raise InvestigationError(f"{self.investigation_id}: unknown mode {self.mode!r}")
         if (self.status == "COMPLETED") != (self.root_cause_service is not None):
             raise InvestigationError(f"{self.investigation_id}: root_cause must be set exactly for COMPLETED")
-        if self.llm_tokens < 0 or self.lease_recoveries < 0:
+        if self.llm_tokens < 0 or self.lease_recoveries < 0 or self.tool_calls < 0:
             raise InvestigationError(f"{self.investigation_id}: counts must be >= 0")
+        if self.knowledge_mode is not None and self.knowledge_mode not in KNOWLEDGE_MODES:
+            raise InvestigationError(
+                f"{self.investigation_id}: unknown knowledge_mode {self.knowledge_mode!r}"
+            )
 
     @property
     def group(self) -> str:
-        """집계 단위: 방식 / 장애 주입 설정."""
-        return f"{self.mode}/{self.fault_profile or 'none'}"
+        """집계 단위: 방식 / 장애 주입 설정 [/ knowledge=지식 주입 방식 (기록 있을 때)]."""
+        base = f"{self.mode}/{self.fault_profile or 'none'}"
+        return base if self.knowledge_mode is None else f"{base}/knowledge={self.knowledge_mode}"
 
     @property
     def terminal(self) -> bool:

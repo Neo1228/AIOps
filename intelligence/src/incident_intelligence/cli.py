@@ -9,10 +9,14 @@ python -m incident_intelligence review decide <judgment_id> [--outcome confirmed
 python -m incident_intelligence collect-changes [--runs-dir experiments/runs --run-id <run_id>] [--ssm-endpoint-url URL]
 python -m incident_intelligence rank-changes --method <b0|b1> [--window-seconds 300] --out <path.jsonl>
 python -m incident_intelligence investigate (--incident <id> ... | --run <run_id> ...) --mode <safe|safe-nocand|a0>
-    [--fault-profile <toml>] [--label L] [--out <path.jsonl>]
+    [--fault-profile <toml>] [--knowledge none|episodes|strategies|strategies+refutations] [--label L] [--out <path.jsonl>]
 python -m incident_intelligence investigations recover [--resume [--label L]]
 python -m incident_intelligence investigations export [--label L] --out <path.jsonl>
 python -m incident_intelligence investigations show <investigation_id>
+python -m incident_intelligence knowledge extract --label <investigation label>
+python -m incident_intelligence knowledge list [--status CANDIDATE|APPROVED|REJECTED] [--kind EPISODE|STRATEGY|REFUTATION]
+python -m incident_intelligence knowledge export [--status S] [--kind K] --out <path.jsonl>
+python -m incident_intelligence knowledge review (<knowledge_id> --outcome approved|rejected --reason TEXT | --decisions <jsonl>)
 python -m incident_intelligence alerts work --owner <id> [--lease-seconds 5] [--max-attempts 3] [--poll-interval 0.05]
     [--kill-on-analysis N] [--write-failure-rate R] [--idle-exit-seconds S]
 python -m incident_intelligence alerts reprocess-dlq
@@ -108,7 +112,18 @@ from incident_intelligence.investigation.application.tools import (
     TraceSpanPathTool,
 )
 from incident_intelligence.investigation.domain.investigation import Investigation, InvestigationMode
+from incident_intelligence.investigation.domain.knowledge_hint import KnowledgeMode
 from incident_intelligence.investigation.domain.plan import planner_output_schema
+from incident_intelligence.knowledge.adapters.postgres_knowledge_repository import PostgresKnowledgeRepository
+from incident_intelligence.knowledge.application.export_knowledge import export_knowledge
+from incident_intelligence.knowledge.application.extract_knowledge import ExtractKnowledge
+from incident_intelligence.knowledge.application.retrieve_knowledge import RetrieveKnowledge
+from incident_intelligence.knowledge.application.review_knowledge import (
+    OUTCOMES,
+    ReviewDecision,
+    ReviewKnowledge,
+)
+from incident_intelligence.knowledge.domain.knowledge import KnowledgeKind, KnowledgeStatus
 from incident_intelligence.persistence.database import connect
 from incident_intelligence.persistence.schema_migrator import migrate
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
@@ -198,7 +213,16 @@ def build_parser() -> argparse.ArgumentParser:
     investigate.add_argument(
         "--fault-profile", type=Path, help="분석 측 장애 주입 설정 TOML (intelligence/fault-profiles/)"
     )
-    investigate.add_argument("--label", help="Investigation 묶음 이름 (기본: <mode>-<profile>-<UTC 시각>)")
+    investigate.add_argument(
+        "--knowledge",
+        choices=[m.value for m in KnowledgeMode],
+        default=KnowledgeMode.NONE.value,
+        help="Planner 운영 경험 주입 (승인된 지식만): none(기본) | episodes(과거 원인) | strategies(조사 순서, 원인 미포함)"
+        " | strategies+refutations(+ 기각 가설)",
+    )
+    investigate.add_argument(
+        "--label", help="Investigation 묶음 이름 (기본: <mode>-<profile>[-<knowledge>]-<UTC 시각>)"
+    )
     investigate.add_argument(
         "--out", type=Path, help="실행 뒤 같은 label 내보내기 JSONL (investigation-export.v1)"
     )
@@ -219,6 +243,28 @@ def build_parser() -> argparse.ArgumentParser:
     exporting.add_argument("--out", type=Path, required=True)
     show = investigation_commands.add_parser("show", help="Investigation 1건의 상태 이력과 단계 기록")
     show.add_argument("investigation_id", type=UUID)
+
+    knowledge = commands.add_parser("knowledge", help="운영 지식 (Phase 6): 추출, 조회, 내보내기, 승인·기각")
+    knowledge_commands = knowledge.add_subparsers(dest="knowledge_command", required=True)
+    extract = knowledge_commands.add_parser(
+        "extract", help="label 묶음 Investigation 기록 → 지식 후보(CANDIDATE) 저장 (재실행 멱등)"
+    )
+    extract.add_argument("--label", required=True)
+    for name, help_text in (("list", "지식 목록"), ("export", "지식 JSONL (knowledge-export.v1)")):
+        sub = knowledge_commands.add_parser(name, help=help_text)
+        sub.add_argument("--status", choices=[s.value for s in KnowledgeStatus])
+        sub.add_argument("--kind", choices=[k.value for k in KnowledgeKind])
+        if name == "export":
+            sub.add_argument("--out", type=Path, required=True)
+    review_knowledge = knowledge_commands.add_parser(
+        "review", help="승인·기각: 1건(담당자) 또는 결정 파일(knowledge-review.v1) 일괄 적용"
+    )
+    review_target = review_knowledge.add_mutually_exclusive_group(required=True)
+    review_target.add_argument("knowledge_id", type=UUID, nargs="?")
+    review_target.add_argument("--decisions", type=Path, help="결정 JSONL (knowledge-review.v1)")
+    review_knowledge.add_argument("--outcome", choices=sorted(OUTCOMES))
+    review_knowledge.add_argument("--reason")
+    review_knowledge.add_argument("--reviewer", default=getpass.getuser())
 
     alerts = commands.add_parser("alerts", help="알림 그룹 작업 큐 (Phase 5 E2): Worker, DLQ 재처리, 상태")
     alert_commands = alerts.add_subparsers(dest="alerts_command", required=True)
@@ -297,6 +343,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _investigations(args, connection, out)
         case "alerts":
             return _alerts(args, connection, out)
+        case "knowledge":
+            return _knowledge(args, connection, out)
     raise AssertionError(args.command)
 
 
@@ -416,7 +464,9 @@ def _investigation_runner(
     planner = Planner(model, executor.describe(), planner_output_schema(executor.allowed))
     repository = PostgresInvestigationRepository(connection)
     settings = AgentSettings(max_rounds=args.max_rounds, lease_seconds=args.lease_seconds)
-    return RunInvestigation(repository, contexts, executor, planner, settings), contexts, repository
+    knowledge = RetrieveKnowledge(PostgresKnowledgeRepository(connection))
+    runner = RunInvestigation(repository, contexts, executor, planner, settings, knowledge=knowledge)
+    return runner, contexts, repository
 
 
 def _print_investigation(investigation: Investigation | None, out: TextIO) -> None:
@@ -447,7 +497,11 @@ def _investigate(args: argparse.Namespace, connection: psycopg.Connection, out: 
     runner, contexts, repository = _investigation_runner(args, connection)
     mode = InvestigationMode(args.mode)
     profile = read_fault_profile(args.fault_profile) if args.fault_profile else None
-    label = args.label or f"{mode}-{profile.name if profile else 'none'}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    knowledge = KnowledgeMode(args.knowledge)
+    suffix = "" if knowledge is KnowledgeMode.NONE else f"-{knowledge}"
+    label = args.label or (
+        f"{mode}-{profile.name if profile else 'none'}{suffix}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    )
     if args.incident_ids:
         incident_ids = list(dict.fromkeys(args.incident_ids))
     else:
@@ -461,11 +515,13 @@ def _investigate(args: argparse.Namespace, connection: psycopg.Connection, out: 
     if not incident_ids:
         raise ValueError("조사 대상 a7 Incident 없음 (선행: classify --method a7)")
     print(
-        f"label={label} mode={mode} fault_profile={profile.name if profile else '-'} incidents={len(incident_ids)}",
+        f"label={label} mode={mode} fault_profile={profile.name if profile else '-'} knowledge={knowledge} "
+        f"incidents={len(incident_ids)}",
         file=out,
         flush=True,
     )
-    created = runner.create_batch(incident_ids, mode, label, profile)  # 강제 종료 설정은 첫 Investigation만
+    # 강제 종료 설정은 첫 Investigation만
+    created = runner.create_batch(incident_ids, mode, label, profile, knowledge)
     for investigation in created:
         _print_investigation(runner.execute(investigation.investigation_id), out)
     if args.out:
@@ -511,6 +567,51 @@ def _investigations(args: argparse.Namespace, connection: psycopg.Connection, ou
                 )
             return 0
     raise AssertionError(args.investigations_command)
+
+
+def _knowledge(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    repository = PostgresKnowledgeRepository(connection)
+    match args.knowledge_command:
+        case "extract":
+            changes = PostgresChangeRepository(connection)
+            contexts = BuildContext(
+                PostgresJudgmentRepository(connection), PostgresEvidenceRepository(connection), changes
+            )
+            investigations = PostgresInvestigationRepository(connection)
+            result = ExtractKnowledge(investigations, contexts, repository).execute(args.label)
+            print(json.dumps({"label": args.label, **result.to_dict()}, ensure_ascii=False), file=out)
+            return 0
+        case "list":
+            status = KnowledgeStatus(args.status) if args.status else None
+            for item in repository.list_items(status, KnowledgeKind(args.kind) if args.kind else None):
+                print(
+                    f"{item.knowledge_id}  {item.kind.value:<10} v{item.version}  {item.status.value:<9}  "
+                    f"sources={len(item.sources)}  {item.key}",
+                    file=out,
+                )
+            return 0
+        case "export":
+            status = KnowledgeStatus(args.status) if args.status else None
+            records = export_knowledge(repository, status, KnowledgeKind(args.kind) if args.kind else None)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            with args.out.open("w", encoding="utf-8") as handle:
+                for record in records:
+                    handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+            print(f"exported {len(records)} → {args.out}", file=out)
+            return 0
+        case "review":
+            review = ReviewKnowledge(repository)
+            if args.decisions:
+                lines = args.decisions.read_text(encoding="utf-8").splitlines()
+                decisions = [ReviewDecision.from_dict(json.loads(line)) for line in lines if line.strip()]
+                print(json.dumps(review.apply(decisions).to_dict(), ensure_ascii=False), file=out)
+                return 0
+            if not args.outcome or not args.reason:
+                raise ValueError("knowledge review <knowledge_id>: --outcome·--reason 필수")
+            item = review.execute(args.knowledge_id, OUTCOMES[args.outcome], args.reviewer, args.reason)
+            print(f"{item.knowledge_id}  {item.kind.value} v{item.version}  → {item.status.value}", file=out)
+            return 0
+    raise AssertionError(args.knowledge_command)
 
 
 def _collect_changes(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:

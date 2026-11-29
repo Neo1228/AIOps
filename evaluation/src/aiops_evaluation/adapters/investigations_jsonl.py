@@ -1,6 +1,7 @@
 """Investigation 결과 JSONL 읽기 (공유 계약: contracts/events/investigation-export.v1.schema.json).
 
-채점 사용 필드만 해석: 식별·시작 시각·방식·장애 주입 설정·상태·원인 서비스·조회 실패·누락 근거·주입 기록·복구·토큰·시간.
+채점 사용 필드만 해석: 식별·시작 시각·방식·장애 주입 설정·상태·원인 서비스·조회 실패·누락 근거·주입 기록·복구·토큰·시간·
+도구 호출 수. 선택 필드(Phase 6): `knowledge_mode`, `knowledge_items`(종류별 서비스).
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ REQUIRED_FIELDS = (
     "injected_faults",
     "lease_recoveries",
     "llm_tokens",
+    "tool_calls",
     "duration_ms",
 )
 
@@ -60,6 +62,15 @@ def parse_investigation(record: dict[str, Any]) -> InvestigationResult:
     duration = record["duration_ms"]
     if duration is not None and (isinstance(duration, bool) or not isinstance(duration, int | float)):
         raise InvestigationError(f"duration_ms must be a number or null: {duration!r}")
+    items = record.get("knowledge_items", [])
+    if not isinstance(items, list):
+        raise InvestigationError("knowledge_items must be an array")
+
+    def services(kind: str) -> frozenset[str]:
+        return frozenset(
+            str(s) for item in items if item.get("kind") == kind for s in item.get("services", [])
+        )
+
     return InvestigationResult(
         investigation_id=str(record["investigation_id"]),
         incident_id=str(record["incident_id"]),
@@ -76,6 +87,11 @@ def parse_investigation(record: dict[str, Any]) -> InvestigationResult:
         lease_recoveries=_integer(record, "lease_recoveries"),
         llm_tokens=_integer(record, "llm_tokens"),
         duration_ms=float(duration) if duration is not None else None,
+        tool_calls=_integer(record, "tool_calls"),
+        knowledge_mode=record.get("knowledge_mode"),
+        knowledge_items=len(items),
+        episode_services=services("EPISODE"),
+        refuted_services=services("REFUTATION"),
     )
 
 
