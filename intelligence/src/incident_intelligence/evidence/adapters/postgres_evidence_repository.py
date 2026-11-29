@@ -36,6 +36,17 @@ class PostgresEvidenceRepository:
                 [_row(evidence) for evidence in evidences],
             )
 
+    def add(self, evidences: Sequence[EventEvidence]) -> None:
+        """Event 근거 추가. 같은 Event 근거가 이미 있으면 유지 (실시간 수집 멱등, P7-02)."""
+        if not evidences:
+            return
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                f"INSERT INTO event_evidence ({COLUMNS}) VALUES ({', '.join(['%s'] * 13)}) "
+                "ON CONFLICT (event_id) DO NOTHING",
+                [_row(evidence) for evidence in evidences],
+            )
+
     def collected_run_ids(self) -> set[str]:
         rows = self._connection.execute("SELECT DISTINCT run_id FROM event_evidence").fetchall()
         return {row[0] for row in rows}

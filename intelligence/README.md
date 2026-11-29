@@ -22,10 +22,11 @@
 | `investigation` | a7 Incident별 분석 실행: 실행 상태·lease·단계 기록, Context Builder, 조회 도구·Tool Executor, Planner(LLM, JSON Schema 검증), Evidence Validator, Decision, 분석 측 장애 주입, JSONL 출력 | `Investigation`, `BuildContext`, `ToolExecutor`, `Planner`, `RunInvestigation`, `FaultProfile` |
 | `alert_processing` | 알림 폭증 처리(Phase 5): 알림 멱등 키·그룹 키(a2 지문 + 시간 창), 그룹 a7 판정(분석 단위), E1 동기 분석, E2 PostgreSQL 그룹 작업 큐(`FOR UPDATE SKIP LOCKED`·lease·재시도·DLQ·Backpressure), Worker 장애 주입 | `Alert`, `group_key`, `judge_group`, `AnalyzeGroup`, `SyncIngest`, `QueuedIngest`, `AlertWorker` |
 | `knowledge` | 운영 지식(Phase 6): Investigation 기록 → 지식 후보 추출, 버전·승인 상태, 승인 기록, 서명 유사도 조회(investigation 포트 `KnowledgeSource` 구현), JSONL 출력 | `KnowledgeEntry`, `IncidentSignature`, `ExtractKnowledge`, `ReviewKnowledge`, `RetrieveKnowledge` |
+| `monitoring` | 감지·분류 자동화(Phase 7): 상시 감시자(Prometheus 범위 조회 → 기준 대비 이상 감지 → Phase 5 알림 큐), Worker 실시간 trace 근거, 사람 호출 정책·자동 결정 감사 기록 | `Detector`, `Anomaly`, `Watch`, `LiveEvidence`, `TriageIncidents`, `AutomationDecision` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
 - 포트(Protocol): 기능마다 `<기능>/application/ports.py`
-- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation`, `ingestion·evidence·correlation ← alert_processing`, `investigation ← knowledge` (포트 `KnowledgeSource`는 investigation 소유) (순환 금지, design-conventions §9)
+- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation`, `ingestion·evidence·correlation ← alert_processing`, `investigation ← knowledge` (포트 `KnowledgeSource`는 investigation 소유), `ingestion·evidence·alert_processing ← monitoring` (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -51,6 +52,9 @@ make intel ARGS="knowledge review --decisions /tmp/knowledge-decisions.jsonl"   
 make intel ARGS="alerts work --owner w1 [--lease-seconds 5] [--max-attempts 3] [--idle-exit-seconds S]"  # 그룹 작업 Worker (E2), SIGTERM 시 현재 작업 완료 후 종료
 make intel ARGS="alerts reprocess-dlq"   # 미재처리 DLQ 그룹 작업 → PENDING(시도 수 0)
 make intel ARGS="alerts status"          # 작업 상태별 수, 적체, 미재처리 DLQ 수
+make intel ARGS="monitor watch [--prometheus-url http://127.0.0.1:19090] [--step-seconds 15] [--min-windows 2]"  # 상시 감시자, SIGTERM 시 종료
+make intel ARGS="monitor work [--trace-file infra/otel/output/traces.jsonl] [--page-log /tmp/pages.jsonl]"   # Worker + 실시간 근거 + 사람 호출 결정
+make intel ARGS="monitor export --out /tmp/monitor.json"   # 감지 알림·Incident·분류 결정 (P7-03 측정 입력)
 ```
 
 - DB 주소: `INTELLIGENCE_DATABASE_URL` (기본 `postgresql://intelligence:intelligence@localhost:5433/intelligence`, Compose `intelligence-db`). 선행: `make up` 또는 `make intel-db`(분석 DB 단독 기동)
@@ -202,6 +206,21 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | 재시도·DLQ | 분석·저장 오류 → PENDING + 지수 지연(0.2초 × 2^(시도-1), 상한 5초). 시도 상한(기본 3, lease 만료 재획득 포함) → DEAD + `alert_dead_letter`. `alerts reprocess-dlq` → PENDING(시도 0) |
 | 중복 차단 (DB 제약) | 알림 판정 1건(`alert_judgment` PK), 그룹·a7 지문 Incident 1건, E2 그룹 전체 분석(QUEUE·FULL) 1건(부분 유일 인덱스) |
 | 장애 주입 (`alerts work`) | `--kill-on-analysis N`: N번째 분석 커밋 직전 `os._exit(137)`. `--write-failure-rate R`: (그룹·분석 종류·시도) 해시 추첨 비율만큼 커밋 전 DB 오류(`statement_timeout` → QueryCanceled) |
+
+## 감지·분류 자동화 (Phase 7)
+
+사람 명령 없이 감지 → 알림 큐 → 근거 수집·a7-v2 판정 → Incident → 사람 호출 결정. 규칙·통계 기반, LLM 0건(R5). 서비스·장애 이름 없는 일반 규칙(R4). 감사 기록: V0011 `automation_decision`
+
+| 단계 | 규칙 |
+| --- | --- |
+| 감지 (`monitor watch`, `Detector`) | 15초 간격 Prometheus `query_range`, 서비스(`job`)별 신호 5종: 오류율(5xx/전체), 지연 p95(`histogram_quantile`), 커넥션 풀 대기·획득 timeout, timeout 응답(408·504·`error_type` timeout). 기준 = 이상 아닌 최근 20개 표본 중앙값(warmup 4개), 연속 2개 이상 = 알림 1건, 연속 2개 정상 = 재무장. 임계 상수: `monitoring/domain/detection.py` (가정값) |
+| 알림 생성 | 멱등 키 `<신호>:<서비스>@<onset>`, 감시 Event(event_id = UUIDv5(멱등 키), error_code `ANOMALY_<계열>`) → Phase 5 `QueuedIngest`. 그룹 키 = a2 지문(계열 + 서비스) + 5분 창. 감시자 재시작 후 재감지 = DUPLICATE |
+| 근거 (`monitor work`, `LiveEvidence`) | 분석 시점에 미수집 감시 Event만: Collector trace 파일 증분 읽기(`TraceFileTail`) → 진입 시각 `[onset − 30초, 지금]`·이상 서비스 포함 trace 중 이상 trace(오류·timeout·지연 상위 10%)의 `find_root_cause` 다수 후보 → TRACE(`ANOMALY_WINDOW`). 없으면 포화 신호의 풀 이름 → METRIC, 그 밖 NONE(`no_window_trace`) → DEFERRED |
+| 사람 호출 (`TriageIncidents`) | 원인 서명(a7 후보 키) 첫 Incident = PAGE(`NEW_SIGNATURE`), 같은 서명 반복 = AUTO_CLOSE(`REPEAT_SIGNATURE`, 호출 생략·보고 기록), DEFERRED 그룹 = PAGE(`DEFERRED`, 그룹당 1회). 결정 저장 후 호출(stdout JSON 줄 + `--page-log`) |
+| 감사 기록 | `automation_decision` 1행 = 감지(ALERT) 또는 분류(PAGE·AUTO_CLOSE) 1건, (단계, 대상) 유일 → 재실행 멱등 |
+
+- 한계: 감시자 상태(기준·연속 수)는 프로세스 메모리 (재시작 시 `--history-seconds` 구간 재학습). trace 파일 회전 직전 미읽은 구간 유실. 감시 Event의 `observation_run`(`watch-<시작 시각>`)은 `classify` 대상 run에 포함 → 수동 경로와 같은 스키마 혼용 금지(측정은 스키마 분리)
+- 측정: `experiments/tools/detection_trial.py` (MTTD·오탐·미탐·사람 호출, 정답은 평가기 측만 읽음). 결과: `docs/experiments/0013-phase7-auto-detection.md`
 
 ## 운영 지식 (Phase 6)
 

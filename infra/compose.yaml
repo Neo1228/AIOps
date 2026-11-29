@@ -28,8 +28,15 @@ x-otel-env: &otel-env
   OTEL_LOGS_EXPORTER: none
   OTEL_SEMCONV_STABILITY_OPT_IN: database
 
+# JVM 서비스 메모리 상한: 미지정 시 힙이 Docker VM 전체(약 12.6 GiB, 다른 프로젝트 스택과 공유) 기준으로 잡혀 커널 OOM 종료 대상
+# (실측: usage-service OOMKilled 2026-11-29T15:10Z, 정상 사용량 서비스당 약 460~580 MiB)
 x-java-service: &java-service
   restart: "no"
+  mem_limit: 768m
+
+x-jvm-env: &jvm-env
+  # 힙 상한 = 컨테이너 상한의 75% (약 576 MiB), 나머지는 메타스페이스·스레드·OTel agent
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
 
 x-actuator-healthcheck: &actuator-healthcheck
   interval: 5s
@@ -132,7 +139,7 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      <<: [*aws-env, *otel-env]
+      <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: chat-api
       AGENT_ORCHESTRATOR_BASE_URL: http://agent-orchestrator:8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chat
@@ -157,7 +164,7 @@ services:
     ports:
       - "127.0.0.1:8081:8081"
     environment:
-      <<: [*aws-env, *otel-env]
+      <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: agent-orchestrator
       USAGE_SERVICE_BASE_URL: http://usage-service:8083
       LLM_GATEWAY_BASE_URL: http://llm-gateway:8082
@@ -188,7 +195,7 @@ services:
     ports:
       - "127.0.0.1:8082:8082"
     environment:
-      <<: [*aws-env, *otel-env]
+      <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: llm-gateway
       LLM_PROVIDER_BASE_URL: http://llm-provider:8090
     depends_on:
@@ -208,7 +215,7 @@ services:
     ports:
       - "127.0.0.1:8083:8083"
     environment:
-      <<: [*aws-env, *otel-env]
+      <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: usage-service
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usage
       SPRING_DATASOURCE_USERNAME: usage
@@ -232,7 +239,7 @@ services:
     ports:
       - "127.0.0.1:8084:8084"
     environment:
-      <<: [*aws-env, *otel-env]
+      <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: tool-runtime
     depends_on:
       floci:

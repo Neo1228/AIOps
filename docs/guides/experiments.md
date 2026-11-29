@@ -102,7 +102,7 @@ stateDiagram-v2
 
 ## 실행 방법
 
-선행: `make up`, LLM 응답이 필요한 실행은 `make llm-up` (종료 후 `make llm-down`). `run_batch.sh`는 실행 전후 llm-provider `/health/upstream` 확인, 실패 시 배치 중단(exit 4)·기록 `llm_unavailable`, 배치 동안 LLM 사용 잠금 보유.
+선행: `make up`, LLM 응답이 필요한 실행은 `make llm-up`. `run_batch.sh`는 실행 전 Docker VM 가용 메모리 확인(기본 1,024 MiB 미만이면 중단, `MIN_VM_FREE_MIB`), `resources.jsonl`에 `vm_free_mib`·`container_states`(재시작 횟수·OOM 종료) 기록. (종료 후 `make llm-down`). `run_batch.sh`는 실행 전후 llm-provider `/health/upstream` 확인, 실패 시 배치 중단(exit 4)·기록 `llm_unavailable`, 배치 동안 LLM 사용 잠금 보유.
 
 | 명령 | 용도 |
 | --- | --- |
