@@ -353,6 +353,7 @@ incident_intelligence/
   ingestion/      Event·Alert 수집과 정규화
   correlation/    지문, 중복 제거, Incident 후보 그룹화, 반복 판정(Judgment)과 내보내기
   retrieval/      과거 장애 검색 전략 구현 (IncidentMatcher 구현체 한정)
+  alert_processing/ 알림 큐(멱등 수신·그룹 작업·lease Worker·DLQ·Backpressure), E1 동기 처리
   investigation/  Investigation 실행, Planner, Tool Executor
   evidence/       Evidence 수집·검증, Hypothesis 관리
   change/         Change Event 수집, ChangeRanker 전략
