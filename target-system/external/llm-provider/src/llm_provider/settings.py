@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 DEFAULT_MODEL_MAP = "aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b"
-DEFAULT_UPSTREAM_BASE_URL = "http://host.docker.internal:11434/v1"
+DEFAULT_UPSTREAM_BASE_URL = "http://host.docker.internal:11435/v1"
 
 
 @dataclass(frozen=True)

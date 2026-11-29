@@ -18,7 +18,7 @@ from incident_intelligence.investigation.application.ports import Completion, La
 
 # 분석 시스템 LLM = 호스트 Ollama 직접 호출. 대상 시스템 llm-provider(장애 주입 대상, 상류 timeout 9 s) 경유 금지:
 # 실측 p4live에서 llm-provider 경유 시 안전장치 모드 18건 중 13건 llm_unavailable(504)
-DEFAULT_BASE_URL = "http://127.0.0.1:11434/v1"
+DEFAULT_BASE_URL = "http://127.0.0.1:11435/v1"
 DEFAULT_MODEL = "qwen2.5:3b"
 DEFAULT_SEED = 42
 DEFAULT_TIMEOUT_SECONDS = 120.0

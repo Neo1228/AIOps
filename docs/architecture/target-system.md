@@ -21,7 +21,7 @@ flowchart LR
     orch -->|POST /v1/model-invocations| lgw[llm-gateway :8082]
     orch -->|POST /v1/tool-executions| tools[tool-runtime :8084]
     lgw -->|POST /v1/chat/completions| llm[llm-provider :8090<br/>제공자 프록시 + 장애 주입]
-    llm -->|OpenAI 호환 API| ollama[(Ollama :11434<br/>호스트 로컬 모델)]
+    llm -->|OpenAI 호환 API| ollama[(Ollama :11435<br/>호스트 로컬 모델)]
     lgw -. ModelUsageRecorded .-> sqs[[SQS model-usage-events<br/>Floci :4566]]
     sqs -. consume .-> usage
     chat --- chatdb[(chat DB)]
@@ -54,7 +54,7 @@ flowchart LR
 | llm-provider | 8090 |
 | Floci | 4566 |
 | PostgreSQL | 5432 |
-| Ollama (호스트) | 11434 |
+| Ollama (호스트, 프로젝트 전용 포트) | 11435 |
 
 컨테이너 포트는 전부 `127.0.0.1` 한정 바인딩.
 

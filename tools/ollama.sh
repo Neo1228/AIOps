@@ -10,7 +10,7 @@ STATE_DIR="${AIOPS_STATE_DIR:-$HOME/.local/state/aiops}"
 PID_FILE="$STATE_DIR/ollama.pid"
 LOG_FILE="$STATE_DIR/ollama.log"
 LOCK_DIR="$STATE_DIR/llm-users"
-ENDPOINT="${OLLAMA_ENDPOINT:-http://127.0.0.1:11434}"
+ENDPOINT="${OLLAMA_ENDPOINT:-http://127.0.0.1:11435}"
 PORT="${ENDPOINT##*:}"
 REQUIRED_MODELS=("qwen2.5:1.5b" "qwen2.5:3b")
 
@@ -67,7 +67,9 @@ start() {
     fi
   else
     mkdir -p "$STATE_DIR"
-    nohup ollama serve >"$LOG_FILE" 2>&1 &
+    # 문맥 창: 기본(약 2,048)은 분석 프롬프트(약 4,800 토큰) 앞부분 절단 → 지시·스키마 소실 (실측 "truncating input prompt" limit=2050 prompt=4812, EXP-0010)
+    # 전용 포트 11435: 기본 11434는 다른 프로젝트 세션의 Ollama와 충돌(실측: 다른 작업 디렉터리의 에이전트 세션이 11434에서 기동·종료, EXP-0009·0010 LLM 소멸)
+    OLLAMA_HOST="127.0.0.1:$PORT" OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-16384}" nohup ollama serve >"$LOG_FILE" 2>&1 &
     echo $! >"$PID_FILE"
     for _ in $(seq 1 30); do
       responding && break
