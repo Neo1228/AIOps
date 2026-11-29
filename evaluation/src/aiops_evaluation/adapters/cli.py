@@ -2,6 +2,7 @@
 
 변경 추적 평가: `--judgments` 대신 `--change-rankings <jsonl>` (Top-1·Top-3 Accuracy, `--score-runs` 미사용).
 Investigation 평가: `--investigations <jsonl>` (원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰).
+지식 검토 대역: `--knowledge-candidates <jsonl> --decisions-out <jsonl>` (학습 분리 출처만 대조, 승인·기각 결정 파일).
 
 출력: 평가 보고 JSON (표준 출력, `--out` 지정 시 파일). 종료 코드: 0 완료, 2 입력 오류.
 `--judgements`: `--judgments`의 이전 철자 별칭 (사용 중단 예정, 표준 오류에 안내).
@@ -24,13 +25,16 @@ from aiops_evaluation.adapters.ground_truth_json import (
 )
 from aiops_evaluation.adapters.investigations_jsonl import read_investigations
 from aiops_evaluation.adapters.judgments_jsonl import read_judgments
+from aiops_evaluation.adapters.knowledge_jsonl import read_candidates, write_decisions
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
 from aiops_evaluation.application.evaluate_changes import ChangeRankingReport, evaluate_change_rankings
 from aiops_evaluation.application.evaluate_investigations import InvestigationReport, evaluate_investigations
+from aiops_evaluation.application.review_knowledge import KnowledgeReviewReport, review_knowledge
 from aiops_evaluation.domain.change_ranking import ChangeRankingError
 from aiops_evaluation.domain.ground_truth import GroundTruthError
 from aiops_evaluation.domain.investigation import InvestigationError
 from aiops_evaluation.domain.judgment import JudgmentError
+from aiops_evaluation.domain.knowledge import KnowledgeError
 from aiops_evaluation.domain.split import SplitSelection
 
 EXIT_INPUT_ERROR = 2
@@ -56,7 +60,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--investigations",
         type=Path,
         help="Investigation 결과 JSONL (contracts/events/investigation-export.v1.schema.json): "
-        "원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰 (mode/fault_profile별)",
+        "원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰, 도구 호출 (mode/fault_profile[/knowledge]별)",
+    )
+    source.add_argument(
+        "--knowledge-candidates",
+        type=Path,
+        help="지식 후보 JSONL (contracts/events/knowledge-export.v1.schema.json): 학습 분리(train) 출처만 정답 대조 → "
+        "승인·기각 결정 (검토 대역, --split 무시). --decisions-out 필수",
+    )
+    parser.add_argument(
+        "--decisions-out",
+        type=Path,
+        help="검토 결정 JSONL 경로 (contracts/events/knowledge-review.v1.schema.json)",
     )
     parser.add_argument("--ground-truth-dir", type=Path, default=Path("evaluation/ground-truth"))
     parser.add_argument(
@@ -89,7 +104,9 @@ def _read_run_scope(path: Path | None) -> set[str] | None:
     return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
 
 
-def report_to_dict(report: EvaluationReport | ChangeRankingReport | InvestigationReport) -> dict[str, Any]:
+def report_to_dict(
+    report: EvaluationReport | ChangeRankingReport | InvestigationReport | KnowledgeReviewReport,
+) -> dict[str, Any]:
     return json.loads(json.dumps(dataclasses.asdict(report), default=str))
 
 
@@ -104,13 +121,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.grace_seconds is not None and args.grace_seconds < 0:
         print("--grace-seconds must be >= 0", file=sys.stderr)
         return EXIT_INPUT_ERROR
+    if (args.knowledge_candidates is None) != (args.decisions_out is None):
+        print("--knowledge-candidates and --decisions-out must be given together", file=sys.stderr)
+        return EXIT_INPUT_ERROR
     try:
         invalidated_path = args.invalidated_runs or args.ground_truth_dir.parent / INVALIDATED_RUNS_FILE
         truths, unusable = read_ground_truth_dir(
             args.ground_truth_dir, read_invalidated_runs(invalidated_path)
         )
-        report: EvaluationReport | ChangeRankingReport | InvestigationReport
-        if args.investigations is not None:
+        report: EvaluationReport | ChangeRankingReport | InvestigationReport | KnowledgeReviewReport
+        if args.knowledge_candidates is not None:
+            report = review_knowledge(
+                read_candidates(args.knowledge_candidates), truths, args.grace_seconds, unusable
+            )
+            write_decisions(args.decisions_out, report.decisions)
+        elif args.investigations is not None:
             report = evaluate_investigations(
                 read_investigations(args.investigations),
                 truths,
@@ -135,7 +160,14 @@ def main(argv: list[str] | None = None) -> int:
                 unusable,
                 _read_run_scope(args.score_runs),
             )
-    except (OSError, JudgmentError, GroundTruthError, ChangeRankingError, InvestigationError) as exc:
+    except (
+        OSError,
+        JudgmentError,
+        GroundTruthError,
+        ChangeRankingError,
+        InvestigationError,
+        KnowledgeError,
+    ) as exc:
         print(f"input error: {exc}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     text = json.dumps(report_to_dict(report), ensure_ascii=False, indent=2)

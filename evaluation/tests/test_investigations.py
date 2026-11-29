@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from conftest import BASE, PHASE_SECONDS, truth_document
+from test_judgment_contract import schema_errors
 
 from aiops_evaluation.adapters import cli
 from aiops_evaluation.adapters.ground_truth_json import parse_run_truth
@@ -193,3 +194,53 @@ def test_cli_reports_malformed_investigation_line(tmp_path: Path, capsys) -> Non
 
     assert cli.main(["--investigations", str(path), "--ground-truth-dir", str(truth_dir)]) == 2
     assert "investigations.jsonl:1" in capsys.readouterr().err
+
+
+def knowledge_line(
+    number: int, knowledge: str, service: str = "usage-service", **kwargs: Any
+) -> dict[str, Any]:
+    episode = {"knowledge_id": "5a0c3e1d-7b2a-4c8e-9f10-2b3c4d5e6f70", "kind": "EPISODE", "version": 1}
+    refutation = {"knowledge_id": "6a0c3e1d-7b2a-4c8e-9f10-2b3c4d5e6f70", "kind": "REFUTATION", "version": 1}
+    items = {
+        "none": [],
+        "episodes": [{**episode, "services": ["usage-service"]}],
+        "strategies": [{**refutation, "kind": "STRATEGY", "services": []}],
+        "strategies+refutations": [{**refutation, "services": ["agent-orchestrator"]}],
+    }[knowledge]
+    record = line(number, service=service, incident=line(1)["incident_id"], **kwargs)
+    return {**record, "knowledge_mode": knowledge, "knowledge_items": items, "tool_calls": 4 - len(items)}
+
+
+def test_knowledge_modes_are_groups_with_tool_calls_and_answer_replay_split() -> None:
+    records = [
+        knowledge_line(1, "none"),
+        knowledge_line(2, "episodes"),
+        knowledge_line(3, "strategies"),
+        knowledge_line(4, "strategies+refutations", service="agent-orchestrator"),
+        line(5, incident=line(1)["incident_id"]),  # Phase 6 이전 생산자 (knowledge 필드 없음)
+    ]
+    for record in records:
+        assert schema_errors(record, SCHEMA) == []
+
+    report = evaluate_investigations([parse_investigation(r) for r in records], truths())
+
+    groups = {g.group: g for g in report.groups}
+    assert set(groups) == {
+        "safe/none",
+        "safe/none/knowledge=none",
+        "safe/none/knowledge=episodes",
+        "safe/none/knowledge=strategies",
+        "safe/none/knowledge=strategies+refutations",
+    }
+    episodes = groups["safe/none/knowledge=episodes"]
+    strategies = groups["safe/none/knowledge=strategies"]
+    refuted = groups["safe/none/knowledge=strategies+refutations"]
+    assert episodes.knowledge_mode == "episodes" and episodes.knowledge_injected == 1
+    assert episodes.episode_answer_available == 1 and episodes.correct_following_episode == 1
+    assert episodes.correct_without_episode == 0 and episodes.tool_calls_mean == 3.0
+    assert strategies.root_cause_accuracy == 1.0 and strategies.correct_without_episode == 1
+    assert strategies.followed_episode == 0 and strategies.episode_answer_available == 0
+    assert refuted.root_cause_accuracy == 0.0 and refuted.predicted_refuted == 1
+    assert groups["safe/none"].knowledge_mode is None and groups["safe/none"].tool_calls_total == 4
+    with pytest.raises(InvestigationError, match="knowledge_mode"):
+        parse_investigation({**knowledge_line(6, "none"), "knowledge_mode": "everything"})

@@ -194,7 +194,9 @@ make eval-changes RANKINGS=<순위.jsonl> SPLIT=all|train|eval [OUT=<보고.json
 | 공개율 | 근거 손실 Investigation 중 `lookup_failures` 또는 `missing_evidence` 기록 비율 (PROJECT.md §15 "조회 실패·누락 근거 명시") |
 | 판단 보류율 | DEFERRED 비율. 근거 손실 유무별 분리(`deferral_rate_with_evidence_loss`·`without`) → 보류 적절성 판단 입력 |
 | 복구 | lease 복구 1회 이상 Investigation 수, 그중 종료 상태 도달 수, 미종료(PENDING·RUNNING) 수 |
-| 비용 | LLM 토큰 합·평균, 분석 시간(마지막 시도) 평균·중앙값 |
+| 비용 | LLM 토큰 합·평균, 도구 호출 합·평균(`tool_calls_total`·`tool_calls_mean`), 분석 시간(마지막 시도) 평균·중앙값 |
+| 운영 지식 (Phase 6) | 선택 필드 `knowledge_mode` 기록 시 집계 단위 `mode/fault_profile/knowledge=<방식>`(필드 없는 이전 결과는 기존 단위 유지). 지식 주입 수 `knowledge_injected` |
+| 정답 재생 구분 (Phase 6) | `episode_answer_available`(주입 EPISODE 과거 원인에 정답 포함), `followed_episode`(확정 원인 = 주입 EPISODE 과거 원인), 정답 분리 `correct_following_episode`·`correct_without_episode`, `predicted_refuted`(확정 원인 = 주입 REFUTATION 기각 서비스). PROJECT.md §8.4 정답 재생과 전략 개선 구분 입력 |
 
 ```bash
 uv run --project evaluation python -m aiops_evaluation \
@@ -203,9 +205,33 @@ uv run --project evaluation python -m aiops_evaluation \
 make eval-investigations INVESTIGATIONS=<결과.jsonl> SPLIT=all|train|eval [OUT=<보고.json>]
 ```
 
-- `--judgments`·`--change-rankings`·`--investigations` 중 하나만 지정. 종료 코드는 §1과 동일
+- `--judgments`·`--change-rankings`·`--investigations`·`--knowledge-candidates` 중 하나만 지정. 종료 코드는 §1과 동일
 - 근거 손실 판정은 주입기 기록 사용(Agent 출력과 무관, safe·a0 공통 규칙) → a0의 미기록이 공개율 0으로 측정
 - 계약 검사: 생산자 `intelligence/tests/test_investigation_agent.py`, 소비자 `evaluation/tests/test_investigations.py`
+
+### 7.1 지식 검토 대역 (Phase 6)
+
+PROJECT.md §8.3 "담당자 검토 → 검증 통과 지식만 활성"의 측정용 대역. 담당자 검토(`knowledge review <id>`)와 같은 기록 경로, 결정 근거만 차이.
+
+| 항목 | 결정 |
+| --- | --- |
+| 입력 | 지식 후보 JSONL (계약 `contracts/events/knowledge-export.v1.schema.json`), 정답 파일 |
+| 대조 범위 | 학습 분리(train) 실행 출처만 (`--split` 무시). 출처 중 하나라도 정답 없음·무효·정책 거절·train 밖·정답 구간 밖이면 결정 없음(`unreviewed` 사유별) → 평가 분리 실행은 지식 승인 근거로 미사용 |
+| EPISODE·STRATEGY | 출처 Investigation 확정 원인 = 정답 원인 서비스(전부) → APPROVED `source_cause_correct`, 아니면 REJECTED `source_cause_incorrect` |
+| REFUTATION | 기각 서비스 ≠ 정답 원인 서비스(전부) → APPROVED `refuted_service_not_cause`, 아니면 REJECTED `refuted_service_is_cause` |
+| 출력 | 결정 JSONL (계약 `contracts/events/knowledge-review.v1.schema.json`, 결정·버전·사유만, 정답 값 미포함), 보고 JSON(종류별 승인·기각 수, 사유별 미검토 수), 검토자 이름 `train-split-reviewer-standin` |
+| 적용 | 분석 측 `knowledge review --decisions <jsonl>` (버전 불일치·전이 불가 = 거부 집계) |
+
+```bash
+uv run --project evaluation python -m aiops_evaluation \
+  --knowledge-candidates <지식.jsonl> --decisions-out <결정.jsonl> --ground-truth-dir evaluation/ground-truth [--out <보고.json>]
+# 또는
+make eval-knowledge KNOWLEDGE=<지식.jsonl> DECISIONS=<결정.jsonl> [OUT=<보고.json>]
+```
+
+- 대역 선택 근거: 사람 검토는 재현 불가·측정 시간 증가, 분석 코드의 정답 참조는 R4 위반 → 평가기가 학습 분리 출처만 대조해 결정 파일 생성, 분석 코드의 입력은 결정만
+- 한계: 출처 원인 일치만 검사(전략의 효율·조건 적합성 미검사). 학습 분리 실행이 평가 분리와 같은 장애 메커니즘 계열이면 EPISODE 주입 = 정답 재생 가능성 → `followed_episode`로 분리 보고
+- 계약 검사: 생산자·소비자 `intelligence/tests/test_knowledge.py`, `evaluation/tests/test_knowledge_review.py`
 
 ## 8. 한계
 

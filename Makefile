@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval eval-changes eval-investigations intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -236,6 +236,10 @@ eval-investigations: ## Investigation 평가(결과 JSONL vs 정답 원인 서�
 	@test -n "$(INVESTIGATIONS)" || { echo "INVESTIGATIONS 필요: make eval-investigations INVESTIGATIONS=/tmp/investigations.jsonl SPLIT=train" >&2; exit 2; }
 	@case "$(or $(SPLIT),all)" in all|train|eval) ;; *) echo "SPLIT은 all|train|eval: $(SPLIT)" >&2; exit 2;; esac
 	uv run --project evaluation --locked python -m aiops_evaluation --investigations $(INVESTIGATIONS) --split $(or $(SPLIT),all) $(if $(OUT),--out $(OUT))
+
+eval-knowledge: ## 지식 검토 대역(지식 후보 JSONL의 학습 분리 출처만 정답 대조 → 승인·기각 결정 JSONL). KNOWLEDGE=<jsonl> DECISIONS=<jsonl> [OUT=<보고.json>]
+	@test -n "$(KNOWLEDGE)" -a -n "$(DECISIONS)" || { echo "KNOWLEDGE·DECISIONS 필요: make eval-knowledge KNOWLEDGE=/tmp/knowledge.jsonl DECISIONS=/tmp/knowledge-decisions.jsonl" >&2; exit 2; }
+	uv run --project evaluation --locked python -m aiops_evaluation --knowledge-candidates $(KNOWLEDGE) --decisions-out $(DECISIONS) $(if $(OUT),--out $(OUT))
 
 ##@ Incident Intelligence (선행: make up 또는 make intel-db. 대상 postgres와 별도 DB localhost:5433. make check 제외)
 
