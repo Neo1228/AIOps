@@ -213,7 +213,7 @@ flowchart LR
 
 ---
 
-## Phase 4 — Agent 실행 안정성 개선 ← **현재 Phase**
+## Phase 4 — Agent 실행 안정성 개선 (#121, 완료 조건 충족 EXP-0010, 후속 P4-06) ← **현재 Phase**
 
 | 항목 | 내용 |
 | --- | --- |
@@ -236,19 +236,20 @@ stateDiagram-v2
 
 ### 작업
 
-- [ ] **P4-01 Investigation 실행 상태와 Context Builder**
+- [x] **P4-01 Investigation 실행 상태와 Context Builder**
   - 완료 조건: Investigation 상태 머신(PENDING·RUNNING·COMPLETED·DEFERRED·FAILED), 단계별 기록, lease·만료 복구, Context(a7-v2 원인 후보·근거·변경 후보) 구성
-- [ ] **P4-02 Planner·Tool Executor·Evidence Validator·Decision**
+- [x] **P4-02 Planner·Tool Executor·Evidence Validator·Decision**
   - 완료 조건: 로그·trace·지표·변경 조회 도구(권한 목록·timeout·제한된 재시도), LLM 가설·계획 JSON Schema 검증과 제한된 재요청, 근거 ID 검증, 결과에 조회 실패·누락 근거·미검증 가설 명시
-- [ ] **P4-03 분석 측 장애 주입**
+- [x] **P4-03 분석 측 장애 주입**
   - 완료 조건: 도구 timeout·실패, trace 누락, LLM 출력 형식 오류, LLM 불가, 작업 강제 종료를 분석 실행에 주입하는 일반 메커니즘 (대상 시스템 장애와 분리)
-- [ ] **P4-04 기준선 A0와 안전장치 Agent 평가**
+- [x] **P4-04 기준선 A0와 안전장치 Agent 평가**
   - 완료 조건: 원인 서비스 정확도, 근거 누락 시 잘못된 확정 비율, 판단 보류 적절성, 강제 종료 후 복구, LLM 토큰·시간. 같은 Incident 집합에서 A0 대비
-- [ ] **P4-05 Phase 4 보고서**
+- [x] **P4-05 Phase 4 보고서** (EXP-0010)
+- [ ] **P4-06 과잉 보류 완화** (후속: safe 장애 없음 정답 확정 0건, 보류 0.75. 검증 규칙·모델 크기 비교, 도구 오류·LLM 형식 오류 실측)
 
 ### Phase 4 완료 조건 (PROJECT.md §17)
 
-- [ ] 분석 실패 및 불완전한 근거에 대응 (근거 누락·도구 실패 주입 시 잘못된 확정 비율 A0 대비 감소, 결과에 실패·누락 명시 100%, 강제 종료 작업 복구)
+- [x] 분석 실패 및 불완전한 근거에 대응 (EXP-0010: 근거 누락 시 잘못된 확정 A0 1.00 → safe 0.00, 공개 4/4, 강제 종료 복구 1/1. 과잉 보류는 P4-06. 근거 누락·도구 실패 주입 시 잘못된 확정 비율 A0 대비 감소, 결과에 실패·누락 명시 100%, 강제 종료 작업 복구)
 
 ---
 
