@@ -22,6 +22,7 @@ python -m incident_intelligence alerts work --owner <id> [--lease-seconds 5] [--
 python -m incident_intelligence alerts reprocess-dlq
 python -m incident_intelligence alerts status
 python -m incident_intelligence monitor (watch|work|export) [...]  (`monitor_cli.py`)
+python -m incident_intelligence remediation (list|approve|reject|export) [...]  (`remediation_cli.py`)
 """
 
 import argparse
@@ -128,6 +129,7 @@ from incident_intelligence.knowledge.domain.knowledge import KnowledgeKind, Know
 from incident_intelligence.monitor_cli import add_monitor_parser, run_monitor
 from incident_intelligence.persistence.database import connect
 from incident_intelligence.persistence.schema_migrator import migrate
+from incident_intelligence.remediation_cli import add_remediation_parser, run_remediation_command
 from incident_intelligence.retrieval.adapters.postgres_exact_fingerprint_incident_matcher import (
     PostgresExactFingerprintIncidentMatcher,
 )
@@ -285,6 +287,7 @@ def build_parser() -> argparse.ArgumentParser:
     alert_commands.add_parser("reprocess-dlq", help="미재처리 DLQ 그룹 작업 → PENDING (시도 수 초기화)")
     alert_commands.add_parser("status", help="그룹 작업 상태별 수, 적체, 미재처리 DLQ 수")
     add_monitor_parser(commands)
+    add_remediation_parser(commands)
 
     review = commands.add_parser("review", help="담당자 검토")
     review_commands = review.add_subparsers(dest="review_command", required=True)
@@ -350,6 +353,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _knowledge(args, connection, out)
         case "monitor":
             return run_monitor(args, connection, out)
+        case "remediation":
+            return run_remediation_command(args, connection, out)
     raise AssertionError(args.command)
 
 

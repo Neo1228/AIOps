@@ -12,6 +12,7 @@ from incident_intelligence.evidence.domain.evidence import EventEvidence
 from incident_intelligence.evidence.domain.trace import Span
 from incident_intelligence.ingestion.domain.event import Event, ObservationRun
 from incident_intelligence.monitoring.domain.detection import Sample, Signal
+from incident_intelligence.monitoring.domain.fault_correlation import Fault, FaultMember
 from incident_intelligence.monitoring.domain.triage import AutomationDecision
 
 
@@ -29,29 +30,22 @@ class TraceWindowSource(Protocol):
 
 @dataclass(frozen=True)
 class Detection:
-    """감시 Event 1건과 감지 기록 (근거 수집 입력)."""
+    """감시 Event 1건과 감지 기록 (근거 수집 입력). threshold = 감지 시 이상 하한 (지연 근거 한정에 사용)."""
 
     event: Event
     signal: Signal
     resource: str | None
     value: float
     series: str
+    threshold: float | None = None
 
 
 @dataclass(frozen=True)
-class IncidentSummary:
-    incident_id: UUID
-    group_key: str
-    fingerprint: str
-    root_cause: str | None
-    detected_at: datetime
-    alert_keys: tuple[str, ...]
+class TriageSnapshot:
+    """분류 입력: 분류 전 구성원(Incident·판단 보류 그룹)과 결정된 최근 장애."""
 
-
-@dataclass(frozen=True)
-class DeferredGroup:
-    group_key: str
-    alert_keys: tuple[str, ...]
+    pending: tuple[FaultMember, ...]
+    faults: tuple[Fault, ...]
 
 
 class DetectionStore(Protocol):
@@ -79,14 +73,12 @@ class LiveEvidenceStore(Protocol):
 class TriageStore(Protocol):
     def transaction(self) -> AbstractContextManager[object]: ...
 
-    def undecided_incidents(self) -> list[IncidentSummary]:
-        """분류 결정 없는 Incident (감지 시각 순)."""
+    def triage_snapshot(self, since: datetime) -> TriageSnapshot:
+        """분류 전 구성원 전부 + 구성 알림 onset ≥ since인 결정된 장애 (대표 결정 PAGE·AUTO_CLOSE·REMEDIATE)."""
         ...
 
-    def undecided_deferred_groups(self) -> list[DeferredGroup]: ...
-
     def first_incident_with_signature(self, signature: str) -> UUID | None:
-        """같은 원인 서명으로 결정된 가장 이른 Incident."""
+        """같은 원인 서명으로 결정된 가장 이른 장애 대표 Incident."""
         ...
 
     def add_decision(self, decision: AutomationDecision) -> bool:

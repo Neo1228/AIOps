@@ -50,6 +50,7 @@ class Watch:
         series_of: Callable[[Signal], str] = lambda signal: signal.value,
         delay: timedelta = timedelta(0),
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        startup_grace: timedelta = timedelta(minutes=2),
     ) -> None:
         if step <= timedelta(0):
             raise ValueError("step은 0초 초과")
@@ -65,6 +66,9 @@ class Watch:
         self._clock = clock
         self._delay = delay
         self._next: datetime | None = None
+        # 기동 시각 − startup_grace 이전 onset: 기준 학습에만 사용, 알림 0건. 재기동 직후 진행 중 장애는 grace 안에서 재감지(멱등 키로 중복 제거)
+        # (실측: 기동 4분 전 끝난 직전 시험 장애를 이력에서 감지 → 이미 끝난 장애에 풀 크기 조치 실행, EXP-0014)
+        self._armed_from = align(clock() - delay, step) - startup_grace
         self.stats = WatchStats()
         with store.transaction():
             store.save_run(run)
@@ -86,7 +90,7 @@ class Watch:
         self._next = end + self._step
         self.stats.ticks += 1
         self.stats.samples += len(samples)
-        anomalies = self._detector.observe_all(samples)
+        anomalies = [a for a in self._detector.observe_all(samples) if a.onset >= self._armed_from]
         for anomaly in anomalies:
             self._emit(anomaly)
         return anomalies

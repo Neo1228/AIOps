@@ -1,24 +1,32 @@
-"""Incident 자동 분류와 사람 호출 (P7-02). 정책: `monitoring.domain.triage`.
+"""장애 상관·자동 분류·사람 호출 (P7-02, P8-01). 정책: `monitoring.domain.triage`, 상관: `fault_correlation`.
 
 결정 1건 = 트랜잭션 1개 (결정 저장 후 호출: 감사 기록이 호출의 기준, 호출 전 종료 시 기록만 남음).
 같은 대상 재결정 = 저장소 유일 제약으로 무시 (Worker 재시작·동시 실행 멱등). 서명 최초 판단은 단일 분류 실행 기준.
+remediate = 조치 단계 연결 (P8-02): 장애 대표는 REMEDIATE로 인계, 호출은 조치 단계 결정.
 """
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from incident_intelligence.monitoring.application.ports import DeferredGroup, IncidentSummary, TriageStore
+from incident_intelligence.monitoring.application.ports import TriageStore
+from incident_intelligence.monitoring.domain.fault_correlation import (
+    Assignment,
+    CorrelationSettings,
+    FaultMember,
+    Placement,
+    correlate,
+)
 from incident_intelligence.monitoring.domain.triage import (
     Action,
     AutomationDecision,
     Reason,
     Stage,
-    deferred_subject,
-    incident_subject,
     triage_incident,
 )
 
 TRIAGE_ACTOR = "triage"
+# 결정된 장애 조회 범위: 상관 window보다 충분히 긴 구간 (구성 알림 onset 기준)
+FAULT_HORIZON = timedelta(hours=1)
 
 
 class TriageIncidents:
@@ -27,21 +35,22 @@ class TriageIncidents:
         store: TriageStore,
         pager: Callable[[AutomationDecision], None],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        settings: CorrelationSettings | None = None,
+        remediate: bool = False,
     ) -> None:
         self._store = store
         self._pager = pager
         self._clock = clock
+        self._settings = settings or CorrelationSettings()
+        self._remediate = remediate
 
     def run(self) -> list[AutomationDecision]:
+        now = self._clock()
+        snapshot = self._store.triage_snapshot(now - FAULT_HORIZON)
         decided: list[AutomationDecision] = []
-        for incident in self._store.undecided_incidents():
+        for assignment in correlate(snapshot.pending, snapshot.faults, now, self._settings):
             with self._store.transaction():
-                decision = self._incident(incident)
-                if self._store.add_decision(decision):
-                    decided.append(decision)
-        for group in self._store.undecided_deferred_groups():
-            with self._store.transaction():
-                decision = self._deferred(group)
+                decision = self._decide(assignment)
                 if self._store.add_decision(decision):
                     decided.append(decision)
         for decision in decided:
@@ -49,37 +58,63 @@ class TriageIncidents:
                 self._pager(decision)
         return decided
 
-    def _incident(self, incident: IncidentSummary) -> AutomationDecision:
-        signature = incident.root_cause
+    def _decide(self, assignment: Assignment) -> AutomationDecision:
+        member = assignment.member
+        match assignment.placement:
+            case Placement.PRIMARY:
+                return self._primary(member)
+            case Placement.CORRELATE:
+                assert assignment.primary is not None and assignment.primary.incident_id is not None
+                return self._decision(
+                    member,
+                    Action.CORRELATE,
+                    Reason.SAME_FAULT,
+                    {"report": "same fault", "primary": assignment.primary.subject},
+                    correlated_to=assignment.primary.incident_id,
+                )
+            case Placement.DEFERRED:
+                return self._decision(
+                    member, Action.PAGE, Reason.DEFERRED, {"report": "insufficient evidence"}
+                )
+
+    def _primary(self, member: FaultMember) -> AutomationDecision:
+        signature = member.signature
         first = self._store.first_incident_with_signature(signature) if signature else None
-        action, reason = triage_incident(first) if signature else (Action.PAGE, Reason.DEFERRED)
+        action, reason = triage_incident(first, self._remediate)
+        report = {
+            Action.PAGE: "new root cause",
+            Action.AUTO_CLOSE: "repeat root cause, closed",
+            Action.REMEDIATE: "handed to remediation",
+        }[action]
+        return self._decision(
+            member,
+            action,
+            reason,
+            {
+                "report": report,
+                "detected_at": member.detected_at.isoformat(),
+                "root_cause": member.root_cause,
+            },
+            signature=signature,
+            repeat_of=first if action is not Action.PAGE else None,
+        )
+
+    def _decision(
+        self, member: FaultMember, action: Action, reason: Reason, detail: dict, **fields
+    ) -> AutomationDecision:
         return AutomationDecision(
             stage=Stage.TRIAGE,
-            subject=incident_subject(incident.incident_id),
+            subject=member.subject,
             action=action,
             reason=reason.value,
             actor=TRIAGE_ACTOR,
             decided_at=self._clock(),
-            incident_id=incident.incident_id,
-            group_key=incident.group_key,
-            signature=signature,
-            repeat_of=first if action is Action.AUTO_CLOSE else None,
+            incident_id=member.incident_id,
+            group_key=member.group_key,
             detail={
-                "report": "new root cause" if action is Action.PAGE else "repeat root cause, closed",
-                "fingerprint": incident.fingerprint,
-                "detected_at": incident.detected_at.isoformat(),
-                "alerts": list(incident.alert_keys),
+                **detail,
+                "onset": member.onset.isoformat(),
+                "alerts": [a.alert_key for a in member.alerts],
             },
-        )
-
-    def _deferred(self, group: DeferredGroup) -> AutomationDecision:
-        return AutomationDecision(
-            stage=Stage.TRIAGE,
-            subject=deferred_subject(group.group_key),
-            action=Action.PAGE,
-            reason=Reason.DEFERRED.value,
-            actor=TRIAGE_ACTOR,
-            decided_at=self._clock(),
-            group_key=group.group_key,
-            detail={"report": "insufficient evidence", "alerts": list(group.alert_keys)},
+            **fields,
         )

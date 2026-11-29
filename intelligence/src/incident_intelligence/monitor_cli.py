@@ -2,6 +2,7 @@
 
 python -m incident_intelligence monitor watch [--prometheus-url URL] [--step-seconds 15] [--range-seconds 60] ...
 python -m incident_intelligence monitor work [--owner ID] [--trace-file infra/otel/output/traces.jsonl] [--page-log P]
+    [--settle-seconds 10] [--correlation-window-seconds 60] [--runbooks intelligence/runbooks/testbed.toml ...]
 python -m incident_intelligence monitor export --out <path.json>
 
 watch·work: SIGTERM·SIGINT 시 현재 주기 완료 후 종료, 종료 시 통계 JSON 1줄. 사람 명령 없이 감지 → Incident → 호출 결정.
@@ -12,6 +13,7 @@ import json
 import signal
 import sys
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -33,7 +35,16 @@ from incident_intelligence.monitoring.application.live_evidence import LiveEvide
 from incident_intelligence.monitoring.application.triage_incidents import TriageIncidents
 from incident_intelligence.monitoring.application.watch import Watch
 from incident_intelligence.monitoring.domain.detection import DetectionSettings, Detector, Signal
+from incident_intelligence.monitoring.domain.fault_correlation import CorrelationSettings
 from incident_intelligence.monitoring.domain.triage import AutomationDecision
+from incident_intelligence.remediation.adapters.postgres_remediation_repository import (
+    PostgresRemediationRepository,
+)
+from incident_intelligence.remediation.adapters.prometheus_probe import PrometheusSignalProbe
+from incident_intelligence.remediation.adapters.runbook_catalog import load_catalog
+from incident_intelligence.remediation.adapters.target_actions import TargetActions
+from incident_intelligence.remediation.application.run_remediation import RunRemediation
+from incident_intelligence.remediation.domain.remediation import Remediation, Transition
 
 # 저장소 루트 기준 Collector 출력 (infra/compose.yaml bind mount)
 DEFAULT_TRACE_FILE = Path(__file__).resolve().parents[3] / "infra" / "otel" / "output" / "traces.jsonl"
@@ -75,7 +86,22 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     work.add_argument("--lease-seconds", type=float, default=60.0)
     work.add_argument("--poll-interval", type=float, default=0.5)
     work.add_argument("--triage-interval", type=float, default=5.0, help="분석 없어도 분류 재확인 간격")
-    work.add_argument("--page-log", type=Path, help="사람 호출 JSONL 추가 기록")
+    work.add_argument("--page-log", type=Path, help="사람 호출·승인 요청 JSONL 추가 기록")
+    work.add_argument(
+        "--settle-seconds", type=float, default=10.0, help="새 장애 결정 전 동시 감지 Incident 대기 (P8-01)"
+    )
+    work.add_argument(
+        "--correlation-window-seconds", type=float, default=60.0, help="장애 상관 시간 겹침 범위 (P8-01)"
+    )
+    work.add_argument("--runbooks", type=Path, help="runbook 목록 TOML. 지정 시 조치 자동화 (P8-02)")
+    work.add_argument("--prometheus-url", default=DEFAULT_PROMETHEUS_URL, help="조치 확인 신호 조회")
+    work.add_argument("--verify-range-seconds", type=int, default=30, help="조치 확인 신호 집계 구간")
+    work.add_argument(
+        "--approval-timeout-seconds", type=float, default=300.0, help="승인 대기 상한 → 사람 호출"
+    )
+    work.add_argument(
+        "--evidence-window-seconds", type=float, default=60.0, help="근거 부족 장애의 조치 계획 보류 상한"
+    )
     export = monitor_commands.add_parser("export", help="감지 알림·Incident·분류 결정 JSON (P7-03 측정 입력)")
     export.add_argument("--out", type=Path, required=True)
 
@@ -192,8 +218,16 @@ def _work(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO)
             with args.page_log.open("a", encoding="utf-8") as handle:
                 handle.write(line + "\n")
 
-    triage = TriageIncidents(monitoring, page)
-    counts = {"pages": 0, "auto_closed": 0}
+    remediation = _remediation_loop(args, connection, out) if args.runbooks is not None else None
+    triage = TriageIncidents(
+        monitoring,
+        page,
+        settings=CorrelationSettings(
+            timedelta(seconds=args.correlation_window_seconds), timedelta(seconds=args.settle_seconds)
+        ),
+        remediate=remediation is not None,
+    )
+    counts: Counter[str] = Counter()
     stopping, restore = _stopping()
     print(f"ready monitor-work {args.owner} trace_file={args.trace_file}", file=out, flush=True)
     last_triage = 0.0
@@ -202,12 +236,57 @@ def _work(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO)
             outcome = worker.run_once()
             if outcome is WorkOutcome.DONE or time.monotonic() - last_triage >= args.triage_interval:
                 for decision in triage.run():
-                    counts["pages" if decision.pages_human else "auto_closed"] += 1
+                    counts[decision.action.value] += 1
+                if remediation is not None:
+                    try:
+                        for transition in remediation.run():
+                            counts[f"remediation_{transition.to_state.value}"] += 1
+                    except (OSError, ValueError) as error:
+                        print(
+                            f"remediation failed: {type(error).__name__}: {error}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
                 last_triage = time.monotonic()
             if outcome is WorkOutcome.IDLE:
                 _sleep(args.poll_interval, stopping)
     finally:
         restore()
-    summary = {"owner": args.owner, "outcomes": dict(worker.stats.outcomes), **counts}
+    summary = {"owner": args.owner, "outcomes": dict(worker.stats.outcomes), "decisions": dict(counts)}
     print(json.dumps(summary), file=out, flush=True)
     return 0
+
+
+def _remediation_loop(
+    args: argparse.Namespace, connection: psycopg.Connection, out: TextIO
+) -> RunRemediation:
+    catalog = load_catalog(args.runbooks)
+
+    def notify(remediation: Remediation, transition: Transition) -> None:
+        record = {
+            "kind": "approval_request" if transition.requests_approval else "page",
+            "remediation_id": str(remediation.remediation_id),
+            "incident_id": str(remediation.incident_id),
+            "state": transition.to_state.value,
+            "reason": transition.reason.value,
+            "level": f"L{int(remediation.level)}",
+            "runbook": remediation.runbook,
+            "signature": remediation.signature,
+            "at": transition.at.isoformat(),
+            "detail": dict(transition.detail),
+        }
+        line = json.dumps(record, ensure_ascii=False)
+        print(line, file=out, flush=True)
+        if args.page_log is not None:
+            with args.page_log.open("a", encoding="utf-8") as handle:
+                handle.write(line + "\n")
+
+    return RunRemediation(
+        PostgresRemediationRepository(connection),
+        catalog,
+        TargetActions(catalog.endpoints),
+        PrometheusSignalProbe(args.prometheus_url, args.verify_range_seconds),
+        notify,
+        approval_timeout=timedelta(seconds=args.approval_timeout_seconds),
+        evidence_window=timedelta(seconds=args.evidence_window_seconds),
+    )

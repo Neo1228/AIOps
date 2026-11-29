@@ -163,6 +163,8 @@ GROUND_TRUTH_PATTERNS = [
     r"\bevaluation[/\\]",
     r"^\s*(from|import)\s+evaluation\b",
 ]
+# 장애 주입 관리 API(`/admin/faults…`) = 실험 실행기 전용 채널. 분석 시스템이 호출하면 주입 스위치를 직접 끄는 정답 채널
+FAULT_CHANNEL_PATTERNS = [r"/admin/"]
 SCENARIO_LEAK_PATTERNS = [r"\bS(0[1-9]|1[0-4])\b", r"(?i)scenario"]
 GROUND_TRUTH_SCAN_DIRS = ["intelligence"]
 SCENARIO_LEAK_SCAN_DIRS = ["target-system", "contracts"]
@@ -553,6 +555,26 @@ def check_ground_truth_isolation(root: Path) -> list[Violation]:
                         "R4",
                         f"{_rel(root, path)}:{lineno}",
                         "분석 플랫폼 코드가 정답 영역(evaluation/, ground-truth)을 참조한다.",
+                    )
+                )
+    return violations
+
+
+def check_fault_channel_isolation(root: Path) -> list[Violation]:
+    """R4: 분석 시스템 코드·runbook이 장애 주입 관리 API(`/admin/`)를 참조하지 않는지 검사한다 (실험 실행기만 사용)."""
+    patterns = [re.compile(p) for p in FAULT_CHANNEL_PATTERNS]
+    violations = []
+    for path in _iter_dirs(root, GROUND_TRUTH_SCAN_DIRS):
+        if not is_code_file(path):
+            continue
+        text = read_text(path) or ""
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if any(p.search(line) for p in patterns):
+                violations.append(
+                    Violation(
+                        "R4",
+                        f"{_rel(root, path)}:{lineno}",
+                        "분석 플랫폼이 장애 주입 관리 API(/admin/)를 참조한다. 조치는 대상 시스템 운영 수단만 사용한다.",
                     )
                 )
     return violations
@@ -995,6 +1017,7 @@ CHECKS = [
     check_gated_tech,
     check_aws_services,
     check_ground_truth_isolation,
+    check_fault_channel_isolation,
     check_scenario_leak,
     check_naming,
     check_adrs,
