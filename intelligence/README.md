@@ -220,7 +220,7 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | 감사 기록 | `automation_decision` 1행 = 감지(ALERT) 또는 분류(PAGE·AUTO_CLOSE) 1건, (단계, 대상) 유일 → 재실행 멱등 |
 
 - 한계: 감시자 상태(기준·연속 수)는 프로세스 메모리 (재시작 시 `--history-seconds` 구간 재학습). trace 파일 회전 직전 미읽은 구간 유실. 감시 Event의 `observation_run`(`watch-<시작 시각>`)은 `classify` 대상 run에 포함 → 수동 경로와 같은 스키마 혼용 금지(측정은 스키마 분리)
-- 측정: `experiments/tools/detection_trial.py` (MTTD·오탐·미탐·사람 호출, 정답은 평가기 측만 읽음)
+- 측정: `experiments/tools/detection_trial.py` (MTTD·오탐·미탐·사람 호출, 정답은 평가기 측만 읽음). 결과: `docs/experiments/0013-phase7-auto-detection.md`
 
 ## 운영 지식 (Phase 6)
 
