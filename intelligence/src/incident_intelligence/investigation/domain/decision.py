@@ -72,6 +72,7 @@ class InvestigationDecision:
     tool_calls: int = 0
     duration_ms: float = 0.0
     model: str | None = None
+    knowledge_items: tuple[Mapping[str, Any], ...] = ()  # 주입된 지식 (KnowledgeHint.to_record, P6-03)
 
     def __post_init__(self) -> None:
         if not self.status.is_terminal:
@@ -104,4 +105,5 @@ class InvestigationDecision:
             "tool_calls": self.tool_calls,
             "duration_ms": round(self.duration_ms, 3),
             "model": self.model,
+            "knowledge_items": [dict(item) for item in self.knowledge_items],
         }

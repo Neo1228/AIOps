@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aiops.local/contracts/events/knowledge-export.v1.schema.json",
+  "title": "KnowledgeExport v1",
+  "description": "운영 지식 내보내기 JSONL 1줄 = 지식 버전 1건. 생산: intelligence(`knowledge export`), 소비: evaluation(`--knowledge-candidates`, 학습 분리 검토 대역)·담당자 검토 자료. 필드 순서 = properties 순서",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "knowledge_id",
+    "kind",
+    "key",
+    "version",
+    "status",
+    "signature",
+    "claim_service",
+    "content",
+    "sources",
+    "created_at"
+  ],
+  "properties": {
+    "knowledge_id": {"description": "지식 버전 식별자", "type": "string", "format": "uuid"},
+    "kind": {
+      "description": "EPISODE = 과거 Incident 원인 요약(원인 서비스 포함), STRATEGY = 원인 확정 근거를 낸 도구 순서·적용 조건(서비스 이름 없음), REFUTATION = 근거 검증에서 기각된 가설·사유·반박 근거 종류",
+      "enum": ["EPISODE", "STRATEGY", "REFUTATION"]
+    },
+    "key": {"description": "버전 관리 단위 (서명 + 종류별 주장)", "type": "string", "minLength": 1},
+    "version": {"description": "같은 (kind, key) 안의 버전, 1부터", "type": "integer", "minimum": 1},
+    "status": {
+      "description": "CANDIDATE = 검토 전, APPROVED = Planner 조회 대상, REJECTED = 기각·철회",
+      "enum": ["CANDIDATE", "APPROVED", "REJECTED"]
+    },
+    "signature": {
+      "description": "Incident 서명: a2 지문 + 규칙 기반 원인 후보(서비스·연산·오류 유형)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fingerprint", "service", "operation", "error_type"],
+      "properties": {
+        "fingerprint": {"type": "string"},
+        "service": {"type": "string", "minLength": 1},
+        "operation": {"type": "string", "minLength": 1},
+        "error_type": {"type": "string", "minLength": 1}
+      }
+    },
+    "claim_service": {
+      "description": "지식이 주장하는 서비스: EPISODE = 과거 원인 서비스, REFUTATION = 원인이 아니라고 기각된 서비스, STRATEGY = null",
+      "type": ["string", "null"]
+    },
+    "content": {"description": "종류별 내용 (Planner 주입 원본)", "type": "object"},
+    "sources": {
+      "description": "출처 Investigation (같은 내용을 낸 Investigation 전부)",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "investigation_id",
+          "run_id",
+          "incident_id",
+          "incident_started_at",
+          "label",
+          "root_cause_service"
+        ],
+        "properties": {
+          "investigation_id": {"type": "string", "format": "uuid"},
+          "run_id": {"type": "string", "minLength": 1},
+          "incident_id": {"type": "string", "format": "uuid"},
+          "incident_started_at": {"type": "string", "format": "date-time"},
+          "label": {"type": "string", "minLength": 1},
+          "root_cause_service": {
+            "description": "출처 Investigation 확정 원인 서비스 (DEFERRED = null)",
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+    "created_at": {"type": "string", "format": "date-time"}
+  },
+  "examples": [
+    {
+      "knowledge_id": "5a0c3e1d-7b2a-4c8e-9f10-2b3c4d5e6f70",
+      "kind": "STRATEGY",
+      "key": "UPSTREAM_TIMEOUT | quota reservation failed # usage-service POST /v1/quota-reservations timeout => trace.span_path > metrics.signals",
+      "version": 1,
+      "status": "CANDIDATE",
+      "signature": {
+        "fingerprint": "UPSTREAM_TIMEOUT | quota reservation failed",
+        "service": "usage-service",
+        "operation": "POST /v1/quota-reservations",
+        "error_type": "timeout"
+      },
+      "claim_service": null,
+      "content": {
+        "tool_order": ["trace.span_path", "metrics.signals"],
+        "applies_when": {
+          "error_type": "timeout",
+          "metric_signal_kinds": ["POOL_SATURATION"],
+          "has_trace": true,
+          "candidate_selection": "PRIMARY"
+        },
+        "cited_evidence_kinds": ["metric", "trace"]
+      },
+      "sources": [
+        {
+          "investigation_id": "7d3f1c2a-1b2c-4d5e-8f90-a1b2c3d4e5f6",
+          "run_id": "r-20261129T030000Z-1a2b",
+          "incident_id": "0b1c2d3e-4f50-4a6b-9c7d-8e9fa0b1c2d3",
+          "incident_started_at": "2026-11-29T03:01:12.345000+00:00",
+          "label": "p6-train",
+          "root_cause_service": "usage-service"
+        }
+      ],
+      "created_at": "2026-11-29T05:00:00+00:00"
+    }
+  ]
+}

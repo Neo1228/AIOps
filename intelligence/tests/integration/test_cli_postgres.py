@@ -43,6 +43,7 @@ def test_cli_runs_full_flow_and_refuses_reset_after_review(scoped_url, schema, t
         "V7",
         "V8",
         "V9",
+        "V10",
     ]
     assert run(["migrate"]) == (0, "")
 

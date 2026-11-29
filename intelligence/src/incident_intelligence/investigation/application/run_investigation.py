@@ -11,6 +11,10 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | Evidence Validator | 알려진 서비스·근거 ID 존재·지지·원인 위치(하위 귀속)·강도, 규칙 기반 후보·상충 (`validation.py`) | 없음 |
 | Decision | COMPLETED · DEFERRED · FAILED, 조회 실패·누락 근거·미검증 가설 기록 | 가설 있으면 COMPLETED, 추출 불가 FAILED `llm_output_unusable` (규칙 후보 대체 없음), 실패·누락 미기록 |
 
+운영 경험 주입(P6-03, `knowledge` 설정, 방식 공통): Context 서명으로 승인된 지식 조회(`KnowledgeSource`) → Planner 입력
+`knowledge`. strategy 지식이 있으면 첫 조사 계획 = 1순위 전략의 도구 순서(규칙 계획 대체, 전략 밖 도구는 Planner 추가 계획으로만).
+주입 지식 ID·버전은 CONTEXT 단계와 결정 기록(`knowledge_items`)에 저장.
+
 lease: 단계 기록마다 갱신. 갱신·종료 기록 실패(만료 뒤 복구됨) → 실행 중단(LeaseLostError), 결과 미기록.
 """
 
@@ -26,7 +30,7 @@ from uuid import UUID, uuid4
 from incident_intelligence.investigation.application.build_context import IncidentNotFoundError, IncidentRef
 from incident_intelligence.investigation.application.fault_injection import FaultInjector
 from incident_intelligence.investigation.application.planner import LlmAttempt, Planner
-from incident_intelligence.investigation.application.ports import InvestigationRepository
+from incident_intelligence.investigation.application.ports import InvestigationRepository, KnowledgeSource
 from incident_intelligence.investigation.application.tools import (
     CHANGES_CANDIDATES,
     LOGS_SEARCH,
@@ -52,6 +56,7 @@ from incident_intelligence.investigation.domain.investigation import (
     StepKind,
     StepOutcome,
 )
+from incident_intelligence.investigation.domain.knowledge_hint import STRATEGY, KnowledgeHint, KnowledgeMode
 from incident_intelligence.investigation.domain.plan import PlannerOutput
 from incident_intelligence.investigation.domain.validation import (
     CANDIDATE_CONFLICT,
@@ -94,6 +99,22 @@ def initial_plan(context: InvestigationContext, allowed: frozenset[str]) -> list
     return [call for call in calls if call.tool in allowed]
 
 
+def strategy_plan(
+    context: InvestigationContext, tool_order: Sequence[str], allowed: frozenset[str]
+) -> list[ToolCall]:
+    """Procedural 지식의 도구 순서 → 첫 조사 계획. 인자는 이번 Context에서 다시 구성(trace_id = Context trace),
+    권한 목록 밖 도구 제외. 결과가 비면 호출 측이 규칙 계획 사용."""
+    calls: list[ToolCall] = []
+    for tool in dict.fromkeys(tool_order):
+        if tool not in allowed:
+            continue
+        if tool == TRACE_SPAN_PATH:
+            calls += [ToolCall(TRACE_SPAN_PATH, {"trace_id": trace_id}) for trace_id in context.trace_ids]
+        else:
+            calls.append(ToolCall(tool, {}))
+    return calls
+
+
 @dataclass(frozen=True)
 class AgentSettings:
     max_rounds: int = DEFAULT_MAX_ROUNDS
@@ -117,6 +138,7 @@ class RunInvestigation:
         planner: Planner,
         settings: AgentSettings = AgentSettings(),
         owner: str | None = None,
+        knowledge: KnowledgeSource | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         perf_counter: Callable[[], float] = time.perf_counter,
         exit_process: Callable[[int], object] = os._exit,
@@ -125,6 +147,7 @@ class RunInvestigation:
         self._contexts = contexts
         self._executor = executor
         self._planner = planner
+        self._knowledge = knowledge
         self._settings = settings
         self._owner = owner or default_owner()
         self._clock = clock
@@ -136,8 +159,15 @@ class RunInvestigation:
         return self._owner
 
     def create(
-        self, incident_id: UUID, mode: InvestigationMode, label: str, profile: FaultProfile | None = None
+        self,
+        incident_id: UUID,
+        mode: InvestigationMode,
+        label: str,
+        profile: FaultProfile | None = None,
+        knowledge: KnowledgeMode = KnowledgeMode.NONE,
     ) -> Investigation:
+        if knowledge is not KnowledgeMode.NONE and self._knowledge is None:
+            raise ValueError(f"--knowledge {knowledge}: 지식 조회 구성 없음")
         ref = self._contexts.find(incident_id)
         now = self._clock()
         investigation = Investigation(
@@ -151,7 +181,11 @@ class RunInvestigation:
             created_at=now,
             updated_at=now,
             fault_profile=profile.to_mapping() if profile else None,
-            settings={"max_rounds": self._settings.max_rounds, "model": self._planner.model_name},
+            settings={
+                "max_rounds": self._settings.max_rounds,
+                "model": self._planner.model_name,
+                "knowledge": knowledge.value,
+            },
         )
         self._repository.add(investigation)
         return investigation
@@ -162,12 +196,13 @@ class RunInvestigation:
         mode: InvestigationMode,
         label: str,
         profile: FaultProfile | None = None,
+        knowledge: KnowledgeMode = KnowledgeMode.NONE,
     ) -> list[Investigation]:
         """배치 생성. 프로세스 강제 종료는 첫 Investigation에만 저장: 나머지까지 저장하면 복구 재실행마다 아직 시작
         안 한 PENDING(첫 시도)이 다시 종료됨 (live run 2 `recover --resume` 137 재현)."""
         rest = profile.without_process_kill() if profile else None
         return [
-            self.create(incident_id, mode, label, profile if index == 0 else rest)
+            self.create(incident_id, mode, label, profile if index == 0 else rest, knowledge)
             for index, incident_id in enumerate(incident_ids)
         ]
 
@@ -204,6 +239,11 @@ class _Session:
         self._investigation = investigation
         self._faults = faults
         self._mode = investigation.mode
+        # 설정 기록 없음(P6 이전 생성) = 지식 없음
+        self._knowledge_mode = KnowledgeMode(
+            investigation.settings.get("knowledge", KnowledgeMode.NONE.value)
+        )
+        self._hints: list[KnowledgeHint] = []
         self._seq = 0
         self._started = runner._perf_counter()
         self._executions: list[ToolExecution] = []
@@ -291,8 +331,17 @@ class _Session:
         except IncidentNotFoundError as error:
             self._record(StepKind.CONTEXT, StepOutcome.ERROR, self._elapsed(started), error=str(error))
             return self.failed(CONTEXT_UNAVAILABLE)
-        self._record(StepKind.CONTEXT, StepOutcome.OK, self._elapsed(started), output=context.to_prompt())
-        self._run_calls(context, initial_plan(context, runner._executor.allowed))
+        context_output: dict[str, Any] = context.to_prompt()
+        if self._knowledge_mode is not KnowledgeMode.NONE:
+            if runner._knowledge is None:
+                raise ValueError(f"knowledge {self._knowledge_mode}: 지식 조회 구성 없음")
+            self._hints = runner._knowledge.retrieve(context, self._knowledge_mode)
+            context_output["knowledge"] = {
+                "mode": self._knowledge_mode.value,
+                "items": [hint.to_record() for hint in self._hints],
+            }
+        self._record(StepKind.CONTEXT, StepOutcome.OK, self._elapsed(started), output=context_output)
+        self._run_calls(context, self._first_plan(context))
 
         max_rounds = runner._settings.max_rounds
         feedback: list[str] = []
@@ -308,6 +357,7 @@ class _Session:
                 feedback,
                 max_rounds - self._rounds,
                 use_candidate=self._mode.uses_candidate,
+                knowledge=self._hints,
             )
             planned = runner._planner.plan(messages, self._mode, self._faults, self._record_attempt)
             if planned.output is None:
@@ -345,6 +395,12 @@ class _Session:
         decision = self._a0_decision(output) if validation is None else self._safe_decision(validation)
         self._record(StepKind.DECIDE, StepOutcome.OK, 0.0, output=decision.to_dict(), error=decision.reason)
         return decision
+
+    def _first_plan(self, context: InvestigationContext) -> list[ToolCall]:
+        allowed = self._runner._executor.allowed
+        strategy = next((hint for hint in self._hints if hint.kind == STRATEGY), None)
+        planned = strategy_plan(context, strategy.tool_order, allowed) if strategy else []
+        return planned or initial_plan(context, allowed)
 
     def failed(self, reason: str) -> InvestigationDecision:
         safe = self._mode.safeguarded
@@ -417,6 +473,7 @@ class _Session:
             "tool_calls": len(self._executions),
             "duration_ms": self._elapsed(self._started),
             "model": self._runner._planner.model_name,
+            "knowledge_items": tuple(hint.to_record() for hint in self._hints),
         }
 
     def _elapsed(self, started: float) -> float:

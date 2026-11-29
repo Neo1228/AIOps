@@ -1,6 +1,6 @@
 # intelligence — Incident Intelligence
 
-장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치). Phase 4 범위: Investigation Agent(Context Builder → 조회 도구 → Planner(LLM) → 근거 검증 → 결정)의 실행 상태·lease 복구, 분석 측 장애 주입, 기준선 A0.
+장애 분석 시스템. Phase 1 범위: 기존 반복 이슈 분석 방식(A1·A2 지문, PostgreSQL 정확 일치 검색, 담당자 검토) 재구현. Phase 2 범위: trace·지표 근거의 원인 후보를 더한 a7 지문, 하위 서비스 로그 문서 전문 검색 a4(규칙 기반, LLM 미사용). Phase 3 범위: 설정 변경 기록 수집과 Incident별 후보 변경 순위(b0 시간 근접, b1 근거 일치). Phase 4 범위: Investigation Agent(Context Builder → 조회 도구 → Planner(LLM) → 근거 검증 → 결정)의 실행 상태·lease 복구, 분석 측 장애 주입, 기준선 A0. Phase 6 범위: 운영 지식(Episodic·Procedural·기각 가설) 추출·버전·승인, 승인된 지식의 Planner 주입.
 
 | 항목 | 기준 |
 | --- | --- |
@@ -21,10 +21,11 @@
 | `change_tracking` | 설정 변경 기록 수집(실행별 `changes.jsonl`, SSM 파라미터 이력), a7 Incident별 후보 변경 순위·JSONL 출력 | `ChangeEvent`, `CollectChanges`, `RankChanges`, `rank_changes` |
 | `investigation` | a7 Incident별 분석 실행: 실행 상태·lease·단계 기록, Context Builder, 조회 도구·Tool Executor, Planner(LLM, JSON Schema 검증), Evidence Validator, Decision, 분석 측 장애 주입, JSONL 출력 | `Investigation`, `BuildContext`, `ToolExecutor`, `Planner`, `RunInvestigation`, `FaultProfile` |
 | `alert_processing` | 알림 폭증 처리(Phase 5): 알림 멱등 키·그룹 키(a2 지문 + 시간 창), 그룹 a7 판정(분석 단위), E1 동기 분석, E2 PostgreSQL 그룹 작업 큐(`FOR UPDATE SKIP LOCKED`·lease·재시도·DLQ·Backpressure), Worker 장애 주입 | `Alert`, `group_key`, `judge_group`, `AnalyzeGroup`, `SyncIngest`, `QueuedIngest`, `AlertWorker` |
+| `knowledge` | 운영 지식(Phase 6): Investigation 기록 → 지식 후보 추출, 버전·승인 상태, 승인 기록, 서명 유사도 조회(investigation 포트 `KnowledgeSource` 구현), JSONL 출력 | `KnowledgeEntry`, `IncidentSignature`, `ExtractKnowledge`, `ReviewKnowledge`, `RetrieveKnowledge` |
 | `persistence` | DB 연결, 마이그레이션 실행기와 SQL 파일 | `schema_migrator` |
 
 - 포트(Protocol): 기능마다 `<기능>/application/ports.py`
-- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation`, `ingestion·evidence·correlation ← alert_processing` (순환 금지, design-conventions §9)
+- 기능 간 의존: `ingestion ← evidence ← correlation ← retrieval`, `ingestion ← correlation`, `correlation ← review`, `evidence·correlation ← change_tracking`, `ingestion·evidence·correlation·change_tracking ← investigation`, `ingestion·evidence·correlation ← alert_processing`, `investigation ← knowledge` (포트 `KnowledgeSource`는 investigation 소유) (순환 금지, design-conventions §9)
 
 ## 명령
 
@@ -41,6 +42,12 @@ make intel ARGS="investigate --run <run_id> [...] [--per-run N] --mode safe|safe
 make intel ARGS="investigations recover [--resume [--label L]]"    # lease 만료 RUNNING → PENDING, --resume: PENDING 재실행(--label: 그 묶음만)
 make intel ARGS="investigations export [--label L] --out /tmp/investigations.jsonl"
 make intel ARGS="investigations show <investigation_id>"  # 상태 이력·단계 기록
+make intel ARGS="investigate --run <run_id> [...] --per-run 1 --mode safe --knowledge none|episodes|strategies|strategies+refutations --label L --out /tmp/x.jsonl"
+make intel ARGS="knowledge extract --label <investigation label>"   # 지식 후보(CANDIDATE) 생성, 재실행 멱등
+make intel ARGS="knowledge list [--status CANDIDATE|APPROVED|REJECTED] [--kind EPISODE|STRATEGY|REFUTATION]"
+make intel ARGS="knowledge export [--status S] [--kind K] --out /tmp/knowledge.jsonl"   # knowledge-export.v1
+make intel ARGS="knowledge review <knowledge_id> --outcome approved|rejected --reason TEXT"   # 담당자 검토
+make intel ARGS="knowledge review --decisions /tmp/knowledge-decisions.jsonl"   # 결정 파일(knowledge-review.v1) 일괄 적용
 make intel ARGS="alerts work --owner w1 [--lease-seconds 5] [--max-attempts 3] [--idle-exit-seconds S]"  # 그룹 작업 Worker (E2), SIGTERM 시 현재 작업 완료 후 종료
 make intel ARGS="alerts reprocess-dlq"   # 미재처리 DLQ 그룹 작업 → PENDING(시도 수 0)
 make intel ARGS="alerts status"          # 작업 상태별 수, 적체, 미재처리 DLQ 수
@@ -196,6 +203,30 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 | 중복 차단 (DB 제약) | 알림 판정 1건(`alert_judgment` PK), 그룹·a7 지문 Incident 1건, E2 그룹 전체 분석(QUEUE·FULL) 1건(부분 유일 인덱스) |
 | 장애 주입 (`alerts work`) | `--kill-on-analysis N`: N번째 분석 커밋 직전 `os._exit(137)`. `--write-failure-rate R`: (그룹·분석 종류·시도) 해시 추첨 비율만큼 커밋 전 DB 오류(`statement_timeout` → QueryCanceled) |
 
+## 운영 지식 (Phase 6)
+
+PROJECT.md §8.2·§8.3 메모리 구분 중 Episodic·Procedural과 실패 가설 재사용. 저장은 PostgreSQL 관계형 + JSONB(V0010 `knowledge_item`·`knowledge_source`·`knowledge_review`), 새 인프라·의존성 0건, LLM 미사용(R5).
+
+| 종류 | 내용 (JSONB) | 생성 조건 | Planner 주입 형태 | 원인 서비스 |
+| --- | --- | --- | --- | --- |
+| EPISODE | 확정 원인(서비스·메커니즘), 인용 근거 종류, 인용 근거 요약(최대 3) | COMPLETED | `past_incident` (연산·오류 유형·과거 원인) | 포함 → 정답 재생 가능 |
+| STRATEGY | 인용 근거를 낸 도구의 실행 순서, 적용 조건(오류 유형·지표 신호 종류·trace 유무·후보 처리 구분), 인용 근거 종류 | COMPLETED + 인용 근거를 낸 도구 ≥ 1 | `investigation_strategy` + 첫 조사 계획 = 1순위 전략 도구 순서 | 미포함(허용 필드 고정) |
+| REFUTATION | 기각 가설(서비스·메커니즘), 기각 사유, 반박 근거 종류 | 미검증 가설 중 내용 기각 사유(`downstream_attributed`·`no_supporting_evidence`·`weak_evidence_only`) | `rejected_hypothesis` | 기각 서비스만(부정 정보) |
+
+| 단계 | 규칙 |
+| --- | --- |
+| 추출 (`knowledge extract --label L`) | 입력 = Investigation 결정·단계 기록(마지막 시도)·Context만, 정답 미참조. 대상 = 안전장치 방식(safe·safe-nocand) COMPLETED·DEFERRED. 제외 사유 집계: `not_concluded`, `unverified_mode`(a0), `fault_injected`, `knowledge_injected`(자기 강화 차단), `no_signature` |
+| 서명 | a2 지문(a7 지문의 원인 후보 부분 제외) + a7-v2 규칙 기반 원인 후보(서비스·연산·오류 유형). 단어 = 소문자 영숫자 2자 이상, HTTP 메서드·경로 버전(`v1`)·정규화 자리표시 제외 |
+| 버전 | 키 = 서명 + 종류별 주장(EPISODE 원인 서비스, STRATEGY 도구 순서, REFUTATION 기각 서비스·사유). 같은 내용 = 출처 Investigation 추가(CANDIDATE만), 다른 내용 = 새 버전 |
+| 상태 | CANDIDATE → APPROVED·REJECTED, APPROVED → REJECTED(철회). 조건부 UPDATE(상태·버전) + `knowledge_review` 기록 |
+| 승인 | 담당자 1건 검토 또는 결정 파일 일괄 적용(같은 유스케이스·기록). Phase 6 측정의 검토 대역 = 평가기가 학습 분리(train) 출처 Investigation만 정답과 대조해 만든 결정 파일(`make eval-knowledge`). 분석 코드의 입력은 결정·사유만 (R4) |
+| 조회 | (종류, 키)별 최신 APPROVED 버전 중 오류 유형 같음 + 연산 단어 1개 이상 공유. 점수 = 연산 단어 Jaccard + 지문 단어 Jaccard, 종류별 상한 EPISODE 3·STRATEGY 1·REFUTATION 3 (가정값). PostgreSQL 배열 연산(`&&`, `INTERSECT`·`UNION`), 메모리 대역과 같은 결과(통합 테스트) |
+| 주입 (`investigate --knowledge`) | none = Phase 4 safe와 같은 프롬프트·첫 계획. episodes = EPISODE, strategies = STRATEGY, strategies+refutations = STRATEGY + REFUTATION. 지식 있을 때만 `knowledge` 입력·사용 규칙(근거 아님, 인용 불가) 추가, 지식 ID는 프롬프트 제외. 주입 지식 ID·버전·서비스는 CONTEXT 단계와 결정 `knowledge_items`, 방식은 설정 `knowledge` |
+
+- strategies에 EPISODE 미포함 근거: PROJECT.md §8.4 "과거 사례의 정답을 그대로 불러오는 것은 조사 전략의 개선과 구분" → 전략 효과와 정답 재생 효과 분리 측정. 평가기는 주입 EPISODE 서비스와 확정 원인 일치 여부(`followed_episode`)로 정답 재생 구분
+- 첫 조사 계획 대체: 전략의 도구 순서만 실행(전략 밖 도구는 검증 불통과 시 Planner 추가 계획으로만) → 도구 호출 수 변화가 전략 효과의 측정 대상(§8.1 반복 조회)
+- 내보내기: 지식 `knowledge-export.v1`(출처별 확정 원인·`claim_service` = 검토 입력), Investigation 선택 필드 `knowledge_mode`·`knowledge_items`(Phase 6 이전 Investigation = `none`·빈 목록)
+
 ## Incident 상태
 
 업무 상태(Incident)와 분석 실행 상태(Investigation, Phase 2 이후)는 별개 (PROJECT.md §5.1).
@@ -221,5 +252,5 @@ stateDiagram-v2
 
 | 종류 | 명령 | 범위 |
 | --- | --- | --- |
-| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함; alert_processing: 롤백 가능한 알림·큐 저장소 `tests/in_memory_alert_processing.py`), 객체 생성 `tests/factories.py` |
-| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구, V0009 알림 멱등·`SKIP LOCKED` 동시 획득·lease 복구·저장 실패 롤백·DLQ 포함), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |
+| 단위 | `make test-py` (`uv run pytest`) | 도메인 규칙, 유스케이스, CLI 구성 루트(`tests/test_cli.py`), 오류 코드 분류와 계약 대조. 테스트 대역 `tests/in_memory_{ingestion,correlation,review,evidence,change_tracking,investigation,knowledge}.py`(investigation: 조건부 전이 저장소, 고정 응답 LLM `FixedResponseLanguageModel` — 형식 오류 응답 포함; alert_processing: 롤백 가능한 알림·큐 저장소 `tests/in_memory_alert_processing.py`), 객체 생성 `tests/factories.py` |
+| DB 통합 | `make test-integration` (`uv run pytest -m integration`) | PostgreSQL 어댑터(V0007 조건부 전이·lease 만료 복구, V0009 알림 멱등·`SKIP LOCKED` 동시 획득·lease 복구·저장 실패 롤백·DLQ 포함, V0010 지식 버전·조건부 검토·유사도 조회의 메모리 대역 일치), CLI 전체 흐름. 대상 `intelligence-db`(localhost:5433, `make intel-db` 단독 기동 가능), 테스트마다 임시 스키마, DB 미연결 시 실패 |

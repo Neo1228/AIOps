@@ -158,7 +158,26 @@
     "llm_tokens": {"description": "LLM 사용 토큰 합 (마지막 시도)", "type": "integer", "minimum": 0},
     "tool_calls": {"description": "도구 호출 수 (재시도는 1회로 계산, 마지막 시도)", "type": "integer", "minimum": 0},
     "duration_ms": {"description": "마지막 시도 분석 시간(ms). 미종료 = null", "type": ["number", "null"], "minimum": 0},
-    "model": {"description": "LLM 모델 별칭", "type": ["string", "null"]}
+    "model": {"description": "LLM 모델 별칭", "type": ["string", "null"]},
+    "knowledge_mode": {
+      "description": "선택 필드(Phase 6 추가). Planner 운영 경험 주입 방식: none = 지식 없음, episodes = 과거 Incident 원인 요약(과거 원인 서비스 포함), strategies = 검증된 조사 순서(서비스 이름 없음), strategies+refutations = 조사 순서 + 기각 가설·반박 근거 종류. 필드 부재 = 기록 이전 생산자(지식 없음)",
+      "enum": ["none", "episodes", "strategies", "strategies+refutations"]
+    },
+    "knowledge_items": {
+      "description": "선택 필드(Phase 6 추가). 이번 실행에 주입된 승인 지식 (마지막 시도). services = 그 지식이 이름을 담은 서비스(EPISODE = 과거 원인, REFUTATION = 기각 서비스, STRATEGY = 빈 목록) → 정답 재생과 전략 재사용 구분 입력",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["knowledge_id", "kind", "version", "services"],
+        "properties": {
+          "knowledge_id": {"type": "string", "format": "uuid"},
+          "kind": {"enum": ["EPISODE", "STRATEGY", "REFUTATION"]},
+          "version": {"type": "integer", "minimum": 1},
+          "services": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
   },
   "examples": [
     {

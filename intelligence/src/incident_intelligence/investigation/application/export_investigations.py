@@ -1,6 +1,7 @@
 """Investigation 내보내기 (공유 계약 `contracts/events/investigation-export.v1.schema.json`, 한 줄 = Investigation 1건).
 
 종료 전(PENDING·RUNNING) Investigation도 출력 (복구 실패 집계용): 결정 필드 null·빈 목록·0.
+`knowledge_mode`·`knowledge_items` (P6-03, 계약 선택 필드): 설정 기록 없는 Phase 6 이전 Investigation = `none`·빈 목록.
 """
 
 from datetime import UTC
@@ -34,6 +35,8 @@ EXPORT_FIELDS = (
     "tool_calls",
     "duration_ms",
     "model",
+    "knowledge_mode",
+    "knowledge_items",
 )
 
 
@@ -65,6 +68,8 @@ def export_record(investigation: Investigation, lease_recoveries: int) -> dict[s
         "tool_calls": decision.get("tool_calls", 0),
         "duration_ms": decision.get("duration_ms"),
         "model": decision.get("model") or investigation.settings.get("model"),
+        "knowledge_mode": investigation.settings.get("knowledge", "none"),
+        "knowledge_items": decision.get("knowledge_items", []),
     }
     return {name: record[name] for name in EXPORT_FIELDS}
 
