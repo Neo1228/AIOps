@@ -6,7 +6,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `compose.yaml` | 프로젝트 이름 `aip`. PostgreSQL(대상), Floci, llm-provider, Spring Boot 서비스 5개, 관측(OTel Collector, Prometheus, Grafana), 분석 DB(`intelligence-db`) |
+| `compose.yaml` | 프로젝트 이름 `aiops`. PostgreSQL(대상), Floci, llm-provider, Spring Boot 서비스 5개, 관측(OTel Collector, Prometheus, Grafana), 분석 DB(`intelligence-db`) |
 | `postgres/init/01-databases.sql` | 대상 서비스별 DB·사용자 생성(chat, orchestrator, usage). 볼륨 최초 생성 시 1회 실행. 분석 DB 미포함 |
 | `aws/init/ready.d/01-aiops-target-resources.sh` | SQS 큐와 SSM 파라미터 생성. Floci ready 단계 훅, 재실행 안전 |
 | `otel/collector.yaml` | OTel Collector: OTLP 수신 → `otel/output/traces.jsonl`(file exporter) + `debug` exporter, 자체 지표 :8888 (ADR-0005) |
@@ -202,7 +202,7 @@ Incident Intelligence 저장소(ADR-0013). 대상 `postgres`와 다른 컨테이
 | 주소 | `postgresql://intelligence:intelligence@localhost:5433/intelligence` (`INTELLIGENCE_DATABASE_URL` 기본값) |
 | 사용자 | 이미지 초기화 변수(`POSTGRES_USER`·`POSTGRES_DB`)로 `intelligence` 사용자·DB 생성. 로컬 실험 전용 고정 비밀번호 |
 | 단독 기동 | `make intel-db` (대상 시스템 미기동 상태의 분석·Python 통합 테스트) |
-| 초기화 | `docker compose -f infra/compose.yaml rm -sf intelligence-db && docker volume rm aip_intelligence-db-data` (대상 볼륨 무관) |
+| 초기화 | `docker compose -f infra/compose.yaml rm -sf intelligence-db && docker volume rm aiops_intelligence-db-data` (대상 볼륨 무관) |
 
 기존 환경 전환(대상 `postgres`의 `intelligence` DB 사용 이력 존재 시, 1회):
 

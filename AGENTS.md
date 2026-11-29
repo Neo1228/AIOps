@@ -1,12 +1,13 @@
 # AGENTS.md — AI 에이전트 운영 규칙
 
-AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근거 있는 기술 도입 순서로 진행하는 연구 프로젝트. 산출물은 기술 데모가 아닌 **측정과 의사결정 기록**.
+AIOps 저장소: 분산 AI 서비스의 장애를 재현하고 원인 분석 방식을 단계별로 비교·측정하는 연구 프로젝트. 순서는 장애 재현 → 단순한 방식의 한계 측정 → 근거 있는 기술 도입. 산출물은 **측정과 결정 기록**.
 
 | 용어 | 범위 |
 | --- | --- |
 | **AIOps** | 프로젝트 전체 (이 저장소) |
-| **target** | 장애 대상 시스템: 분산 AI 채팅·에이전트 플랫폼 (`target-system/`) |
-| **Incident Intelligence** | 장애 분석 시스템 (`intelligence/`, Phase 1부터) |
+| **대상 시스템 (target system)** | 장애를 일으킬 분산 AI 채팅·에이전트 플랫폼 (`target-system/`) |
+| **Incident Intelligence** | 장애 분석 시스템 (`intelligence/`, 패키지 `incident_intelligence`) |
+| 원본 기획서 명칭 "Incident Intelligence Platform" | 이 저장소의 프로젝트 전체(AIOps)에 해당 (`docs/PROJECT.md` 수정 금지로 명칭 유지) |
 
 ## 0. 세션 시작 순서
 

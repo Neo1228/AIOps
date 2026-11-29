@@ -133,7 +133,7 @@ stateDiagram-v2
 | S02 재현 | 부하 측 메커니즘 `request.low-quota-workspace`(`ratio`): 지정 비율 요청을 소량 한도 워크스페이스(`...0002`, 1,000 토큰) 대화로 송신 → `429 QUOTA_EXCEEDED`. 쿼터 예약 거절은 사용량 미변경, target 코드 변경 0건 |
 | 반복 실행 | `experiments/tools/run_batch.sh -n <반복> -l <기록> <시나리오>...`: 반복 회차 바깥·파일 목록 안쪽 순서, 기본 `PHASE_SECONDS=20 RPS=1` |
 | 실행 기록 | 기록 파일 첫 줄 시작 시각, 실행마다 run_id·종료 코드·주입 해제 독립 확인(`/admin/faults`, `/admin/faults/db-connection-hold`의 `active: false`), 끝 줄 종료 시각 |
-| 자원 표본 | 실행마다 실행기 시작 직전·종료 직후 `docker stats --no-stream`(Compose 프로젝트 `aip` 컨테이너)·호스트 load average → 실행 디렉터리 `resources.jsonl` (관측 데이터, 시나리오 정보 미포함, ROADMAP P3-00). 조건 오염 사후 판단 근거. 형식: `docs/guides/experiments.md` 실행 산출물 |
+| 자원 표본 | 실행마다 실행기 시작 직전·종료 직후 `docker stats --no-stream`(Compose 프로젝트 `aiops` 컨테이너)·호스트 load average → 실행 디렉터리 `resources.jsonl` (관측 데이터, 시나리오 정보 미포함, ROADMAP P3-00). 조건 오염 사후 판단 근거. 형식: `docs/guides/experiments.md` 실행 산출물 |
 | 중단 조건 | 종료 코드 2·3·130, 실행 후 주입 잔존. 종료 코드 1(실행 실패, 정리 경로 수행)은 기록 후 계속 |
 | 실행 간 대기 | 조건 기반: 최소 `COOLDOWN_SECONDS`(기본 10초) 뒤 agent-orchestrator 게이지 `aiops_agent_runs_outcome_unknown` = 0까지 5초 간격 조회, 상한 `COOLDOWN_MAX_SECONDS`(기본 300초). 게이지 조회 불가(지표 부재·응답 실패) 시 실행 종료부터 고정 160초(결과 미확인 Run 정리 2분 + 주기 30초 이상). 기록 열 `cooldown_seconds`(실제 대기 초), `cooldown_result`(`drained`·`timeout(outcome_unknown=N)`·`fallback`·`last`·`stopped`·`interrupted`). 근거: 결과 미확인 Run 정리 2분 + 30초 > 기존 고정 대기 10~20초의 다음 실행 잔류 (#93) |
 | 무효 실행 | 삭제 금지. 정답 파일 `status`·`cleanup_verified` 기준 평가기 자동 제외, 실행 목록에 사유 표시. 정상 완료였으나 조건 오염이 사후 확인된 실행은 `evaluation/invalidated-runs.toml`(git 추적)에 사유와 함께 등록 → 평가기 기본 제외 (`--invalidated-runs`로 경로 변경) |

@@ -12,7 +12,7 @@
 # | 2 | 헬스체크 test의 포트 수정 |
 # | 3 | 호출하는 서비스 environment에 <SERVICE>_BASE_URL 추가, depends_on 추가 |
 # | 4 | DB 필요 시 postgres/init/01-databases.sql에 DB·사용자 추가 (분석 시스템 DB는 intelligence-db, 대상 postgres 사용 금지) |
-name: aip
+name: aiops
 
 x-aws-env: &aws-env
   AWS_ENDPOINT_URL: http://floci:4566

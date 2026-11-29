@@ -63,7 +63,7 @@ from psycopg.conninfo import make_conninfo
 
 SCHEMA_PREFIX = "p5_"
 COPIED_TABLES = ("observation_run", "event", "event_evidence")
-DB_CONTAINER = "aip-intelligence-db-1"
+DB_CONTAINER = "aiops-intelligence-db-1"
 SAMPLE_INTERVAL = 0.5
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
