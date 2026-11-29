@@ -63,7 +63,7 @@
 | 순서 | 명령 | 비고 |
 |---|---|---|
 | 1 | `brew install ollama` | macOS |
-| 2 | `make llm-up` | 실험 시에만 기동(`tools/ollama.sh`, pid·로그는 `.run/`), 종료는 `make llm-down`. 상주 서비스(`brew services`) 미사용 |
+| 2 | `make llm-up` | 실험 시에만 기동(`tools/ollama.sh`, pid·로그는 `~/.local/state/aiops/`), 종료는 `make llm-down`. 상주 서비스(`brew services`)·데스크톱 앱 미사용. 공용 pidfile 밖 인스턴스가 포트를 점유하면 기동 실패(exit 4)·종료 대상 제외(채택: `AIOPS_ADOPT_OLLAMA=1`). 배치 사용 중이면 종료 거부(exit 5, 강제: `AIOPS_FORCE_LLM_DOWN=1`) |
 | 3 | `ollama pull qwen2.5:1.5b` | `aiops-chat-small` 대상 |
 | 4 | `ollama pull qwen2.5:3b` | `aiops-chat-large` 대상 |
 | 5 | `curl -s http://localhost:11434/v1/models` | 두 모델 표시 확인 |
