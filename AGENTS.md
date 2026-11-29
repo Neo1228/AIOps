@@ -81,9 +81,7 @@ AIOps 저장소. 장애 재현 → 단순한 해결책의 한계 측정 → 근�
 ## 4. 저장소 지도
 
 ```text
-AGENTS.md, CLAUDE.md        에이전트 규칙 (CLAUDE.md는 AGENTS.md import)
-.omp/                       OMP 하네스: RULES.md, rules/, agents/, commands/, hooks/, config.yml
-.claude/                    Claude Code 호환: settings.json, commands → .omp/commands
+AGENTS.md                   에이전트 규칙 (저장소 기준)
 docs/
   PROJECT.md                원본 기획서 (읽기 전용, R7)
   ROADMAP.md, STATUS.md     Phase 작업과 현재 상태
@@ -115,7 +113,7 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 | `make exp-load` / `make exp-run` / `make exp-summary` | 부하 단독 실행 / 실험 1회 / 실행 결과 요약 (`docs/guides/experiments.md`) |
 | `make eval JUDGMENTS=… SPLIT=eval [OUT=…]` | 평가기 실행: 판정 JSONL과 정답 비교 (`docs/guides/evaluation.md`) |
 | `make intel ARGS="…"` | Incident Intelligence 분석 CLI 실행 |
-| `make hooks` | git 훅 경로(`.githooks`) 설정 |
+| `make hooks` | 로컬 git 훅 경로(`.githooks`, 저장소 미포함) 설정 |
 | `make git-identity` | 저장소 git 신원(Neo1228)과 훅 설정. clone 후 1회 |
 | `make approve-spec` | **사용자 전용.** PROJECT.md 변경 승인 |
 
@@ -123,14 +121,9 @@ tools/                      guardrails, git-identity, korean-noun-style 검사�
 
 ## 6. 하네스 구성
 
-| 위치 | 역할 |
-| --- | --- |
-| `.omp/RULES.md` | 모든 에이전트(서브에이전트 포함)에 항상 주입되는 핵심 규칙 |
-| `.omp/rules/` | 파일 종류별 규칙(rulebook)과 실시간 감시 규칙(TTSR) |
-| `.omp/agents/` | 프로젝트 전용 서브에이전트: `rules-reviewer`, `phase-auditor`, `contract-designer`, `domain-modeler` |
-| `.omp/commands/` | `/next`, `/handoff`, `/adr`, `/phase-check`, `/review`, `/contract` |
-| `.omp/hooks/pre/` | 도구 호출 전 차단: 기획서 수정, 파괴적 명령, 검사 우회, GitHub 계정 위반 |
-| `.githooks/` | pre-commit(`make pre-commit`), pre-push(계정·원격 확인) |
+- 에이전트·도구 하네스(`.omp/`, `.claude/`, `CLAUDE.md`)와 git 훅(`.githooks/`)은 로컬 전용(`.gitignore`). 저장소 기준 규칙은 이 문서(AGENTS.md)
+- 저장소에서 강제하는 검사: `make check`(guardrails·lint·test), `make git-identity`(커밋 작성자)
+- 로컬 하네스 구성 예: 항상 주입 규칙, 파일별 규칙, 전용 서브에이전트, 명령(`/next`·`/handoff`·`/review`), 도구 호출 전 차단 훅, pre-commit(`make pre-commit`)·pre-push 훅
 
 ## 7. 금지 운전 패턴
 

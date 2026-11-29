@@ -79,3 +79,8 @@ supersedes:
 ## 재현 조건
 
 JDK 21, uv, Bun, Docker 환경에서 `make git-identity && make check`.
+
+## 개정 (2026-11-29): 하네스 로컬 전용
+
+- `.omp/`, `.claude/`, `CLAUDE.md`, `.githooks/`는 저장소에서 제외(`.gitignore`), 로컬 전용. 저장소 기준 규칙은 AGENTS.md, 강제 검사는 `make check`
+- 근거: 개인 도구 설정·세션 상태 파일(`.gjc/state`)이 저장소 이력에 혼입, 사용자 결정

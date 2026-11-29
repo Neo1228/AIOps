@@ -33,3 +33,10 @@ out/
 # 관측 출력 (Collector file exporter, 재생성 가능)
 infra/otel/output/*
 !infra/otel/output/.gitkeep
+
+# 에이전트·도구 하네스: 로컬 전용 (저장소 산출물 아님)
+.claude/
+.omp/
+.gjc/
+.githooks/
+CLAUDE.md

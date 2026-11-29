@@ -8,8 +8,8 @@
 | --- | --- | --- | --- | --- | --- |
 | 저장소 규칙(R2 R4 R7) | `lint-guardrails` | `tools/guardrails/guardrails.py` | 의존성 파일, compose, Dockerfile, 코드, `docs/PROJECT.md` 체크섬 | `GATED_TECH` 등 검사기 내부 목록 | pre-commit, make check |
 | 커밋 작성자 | `pre-commit` 첫 단계 | `tools/git-identity.sh check` | 현재 git 작성자 설정 | `tools/git-identity.sh` | pre-commit(스크립트가 있을 때만) |
-| 한국어 문체 | `lint-docs` | korean-noun-style 검사기(내장 사본) | `AGENTS.md`, `README.md`, `docs/`·`.omp/`·`contracts/`·`infra/`·`experiments/`·`evaluation/`·`intelligence/`·`target-system/`·`tools/` 아래 `*.md`. `docs/PROJECT.md` 제외 | `tools/korean-noun-style/allow.txt` | pre-commit(스테이징 파일), make check |
-| 셸 스크립트 | `lint-shell` | shellcheck(로컬 설치본, 없으면 shellcheck-py 0.11.0.1) | `*.sh`, `.githooks/*` | 기본 규칙 | pre-commit(스테이징 파일), make check |
+| 한국어 문체 | `lint-docs` | korean-noun-style 검사기(내장 사본) | `AGENTS.md`, `README.md`, `docs/`·`contracts/`·`infra/`·`experiments/`·`evaluation/`·`intelligence/`·`target-system/`·`tools/` 아래 `*.md`. `docs/PROJECT.md` 제외 | `tools/korean-noun-style/allow.txt` | pre-commit(스테이징 파일), make check |
+| 셸 스크립트 | `lint-shell` | shellcheck(로컬 설치본, 없으면 shellcheck-py 0.11.0.1) | `*.sh` (로컬 `.githooks/*`는 저장소 밖) | 기본 규칙 | pre-commit(스테이징 파일), make check |
 | Markdown 구조 | `lint-md` | markdownlint-cli2 0.24.2 | 저장소 전체 `*.md` | `.markdownlint-cli2.yaml` | make check |
 | YAML | `lint-yaml` | yamllint 1.38.0 | 저장소 전체 `*.yaml`, `*.yml` | `.yamllint.yaml` | make check |
 | HTTP 계약 | `lint-openapi` | @redocly/cli 2.84.0 | `contracts/http/*.openapi.yaml` | `redocly.yaml` | make check |
@@ -26,7 +26,7 @@
 
 | 명령 | 범위 | 용도 |
 | --- | --- | --- |
-| `make pre-commit` | 작성자 확인, 규칙 검사, 스테이징된 `*.md` 문체, 스테이징된 셸 스크립트 | `.githooks/pre-commit`에서 호출. 수 초 이내 |
+| `make pre-commit` | 작성자 확인, 규칙 검사, 스테이징된 `*.md` 문체, 스테이징된 셸 스크립트 | 로컬 `.githooks/pre-commit`(저장소 미포함)에서 호출. 수 초 이내 |
 | `make check` | `lint` + `test` 전체 | 작업 완료 조건, PR 병합 전 필수 (결과를 PR에 기록) |
 | `make test-integration` | usage-service·agent-orchestrator·chat-api·intelligence DB 통합 테스트 | 선행 `make up`(intelligence 단독: `make intel-db`). 저장소 SQL·마이그레이션·동시 예약·사가 저장·과거 Incident 검색 검증 |
 | `make -k lint` | 모든 정적 검사, 실패해도 계속 | 실패 목록 한 번에 확인 |
@@ -85,7 +85,7 @@
 | `lint-md` | MD013(줄 길이) 비활성화 | 한국어 문장·표 한 줄이 길어지는 구조 |
 | `lint-md` | MD060(표 칸 정렬) 비활성화 | 한글 글자 폭 차이로 파이프 위치 정렬 유지 불가 |
 | `lint-md` | MD033은 `br`·`details`·`summary`만 허용 | 표 안 줄바꿈, 긴 근거 접기 |
-| `lint-md` | MD041(첫 줄 H1) 비활성화 | 에이전트 명령·규칙 파일(front matter + 본문), `CLAUDE.md`(`@AGENTS.md` 포함 지시) |
+| `lint-md` | MD041(첫 줄 H1) 비활성화 | 로컬 하네스 파일이 추적되던 시기의 예외 (현재 대상 파일 0건) |
 | `lint-md` | MD024는 형제 제목끼리만 | ADR·보고서 템플릿의 반복 절 |
 | `lint-yaml` | 줄 길이 160자, 초과는 경고 | 긴 URL·명령·설명 문자열 |
 | `lint-yaml` | `document-start` 비활성화, `truthy` 키 검사 제외 | compose·OpenAPI 관례(`---` 생략) |
