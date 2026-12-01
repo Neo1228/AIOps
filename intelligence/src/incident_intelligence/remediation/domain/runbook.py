@@ -9,6 +9,7 @@
 | 되돌림 | 확인 실패 시 실행. `ssm-restore` = 조치 전 값 복원. 없음 = 사람 호출만 |
 | 확인 | 조치 후 `verify_seconds` 안에 장애 감지 신호 전부 감지 임계 미만 |
 | 자율도 | `autonomy` = 이 runbook의 최대 등급 (정책 `policy.autonomy`가 근거 신뢰도 상한과 비교) |
+| 사전 승인 | `requires_approval = false` + 되돌림 가능(`rollback` 필수 불변식) + 서비스 범위 → 이력 0건 또는 최신 VERIFIED에서 L3, 최신 실행 실패는 L2 |
 
 조치 이름 = 메커니즘 (예: 풀 크기 상향). 장애 원인 라벨·실험 식별자 미사용, 장애 주입 관리 API 호출 금지 (R4, make lint-guardrails).
 """
@@ -103,8 +104,11 @@ class Runbook:
     verify_seconds: float
     rollback: Step | None = None
     check: Check | None = None
+    requires_approval: bool = True  # false = 사전 승인 runbook (되돌림 가능·서비스 범위 조건)
 
     def __post_init__(self) -> None:
+        if self.reversible and self.rollback is None:
+            raise ValueError(f"{self.name}: 되돌림 가능 표시에는 rollback 필수")
         if not self.signals:
             raise ValueError(f"{self.name}: signals 1개 이상")
         if self.verify_seconds <= 0:
@@ -132,6 +136,7 @@ class Runbook:
             "blast_radius": self.blast_radius,
             "reversible": self.reversible,
             "verify_seconds": self.verify_seconds,
+            "requires_approval": self.requires_approval,
         }
         return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 

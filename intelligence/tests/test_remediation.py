@@ -58,6 +58,7 @@ CATALOG = parse_catalog(
                 "reversible": True,
                 "verify_seconds": 60,
                 "action": {"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/ops/drain"},
+                "rollback": {"kind": "http", "endpoint": "svc", "method": "POST", "path": "/ops/restore"},
             },
         ],
     }
@@ -85,6 +86,54 @@ CATALOG = parse_catalog(
 )
 def test_autonomy_is_min_of_runbook_and_confidence_cap(runbook, confidence, novelty, verified, expected):
     assert autonomy(runbook, confidence, novelty, verified) is expected
+
+
+@pytest.mark.parametrize(
+    ("requires_approval", "reversible", "radius", "has_history", "verified", "expected"),
+    [
+        (False, True, "service", False, False, Level.L3),  # 이력 0건 + 사전 승인
+        (False, True, "service", True, True, Level.L3),  # 최신 VERIFIED
+        (False, True, "service", True, False, Level.L2),  # 최신 실패 → 승인
+        (False, False, "service", False, False, Level.L2),  # 되돌림 불가
+        (False, True, "host", False, False, Level.L2),  # 범위 초과
+        (True, True, "service", False, False, Level.L2),  # 승인 필요
+    ],
+)
+def test_preapproved_runbook_needs_reversible_service_scope(
+    requires_approval, reversible, radius, has_history, verified, expected
+):
+    level = autonomy(
+        Level.L3,
+        Confidence.STRONG,
+        Novelty.NEW,
+        verified,
+        requires_approval=requires_approval,
+        reversible=reversible,
+        blast_radius=radius,
+        has_history=has_history,
+    )
+    assert level is expected
+
+
+def test_reversible_runbook_requires_rollback_step():
+    with pytest.raises(ValueError):
+        parse_catalog(
+            {
+                "endpoints": {"ssm": "http://ssm"},
+                "runbook": [
+                    {
+                        "name": "no-rollback",
+                        "service": "usage-service",
+                        "signals": ["POOL_PENDING"],
+                        "autonomy": "L3",
+                        "blast_radius": "service",
+                        "reversible": True,
+                        "verify_seconds": 30,
+                        "action": {"kind": "ssm-put", "parameter": "/p", "value": "1"},
+                    }
+                ],
+            }
+        )
 
 
 def alert(key: str, root_cause: str | None, signal: str = "TIMEOUT", service: str = "chat-api") -> AlertRef:
@@ -142,7 +191,7 @@ class InMemoryRemediations:
     items: dict[UUID, Remediation] = field(default_factory=dict)
     transitions: list[Transition] = field(default_factory=list)
     seen: set[str] = field(default_factory=set)
-    verified: set[tuple[str, str]] = field(default_factory=set)
+    latest: dict[tuple[str, str], tuple[str, str | None]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:  # 분류 결정 REPEAT = 같은 서명의 이전 장애 존재
         self.seen |= {f.signature or "" for f in self.faults if f.reason == "REPEAT_SIGNATURE"}
@@ -152,12 +201,12 @@ class InMemoryRemediations:
             i.signature == signature and i.incident_id != exclude_incident for i in self.items.values()
         )
 
-    def runbook_verified(self, name: str, signature: str, fingerprint: str) -> bool:
+    def runbook_latest(self, name: str, signature: str) -> tuple[str, str | None] | None:
         history = [i for i in self.items.values() if i.runbook == name and i.signature == signature]
         if history:
             latest = max(history, key=lambda i: (i.proposed_at, str(i.remediation_id)))
-            return latest.state is State.VERIFIED and latest.runbook_fingerprint == fingerprint
-        return (name, signature) in self.verified
+            return latest.state.value, latest.runbook_fingerprint
+        return self.latest.get((name, signature))
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -381,7 +430,13 @@ def test_check_below_rejects_ambiguous_conditions():
 )
 def test_drift_restore_selected_before_raise_by_current_value(setting, expected_runbook, expected_calls):
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()], verified={("restore-value", SIG), ("raise-value", SIG)}),
+        InMemoryRemediations(
+            [fault()],
+            latest={
+                ("restore-value", SIG): ("VERIFIED", fingerprint_of(DRIFT_CATALOG, "restore-value")),
+                ("raise-value", SIG): ("VERIFIED", fingerprint_of(DRIFT_CATALOG, "raise-value")),
+            },
+        ),
         FakeRunner(setting=setting),
         FakeProbe(NORMAL),
         Clock(),
@@ -392,13 +447,20 @@ def test_drift_restore_selected_before_raise_by_current_value(setting, expected_
     assert item.runbook == expected_runbook and runner.calls == expected_calls
 
 
+def fingerprint_of(catalog: Catalog, name: str) -> str:
+    return next(runbook for runbook in catalog.runbooks if runbook.name == name).fingerprint()
+
+
 ABNORMAL = {"POOL_PENDING": {"usage-service": 5.0}, "POOL_TIMEOUT": {"usage-service": 3.0}}
 NORMAL = {"POOL_PENDING": {"usage-service": 0.0}, "POOL_TIMEOUT": {"usage-service": 0.0}}
 
 
 def test_repeat_signature_auto_remediates_and_verifies_without_human():
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()], verified={("drain-connections", SIG)}),
+        InMemoryRemediations(
+            [fault()],
+            latest={("drain-connections", SIG): ("VERIFIED", fingerprint_of(CATALOG, "drain-connections"))},
+        ),
         FakeRunner(),
         FakeProbe(dict(ABNORMAL)),
         Clock(),
@@ -620,7 +682,10 @@ def test_repeat_signature_without_verified_runbook_history_requires_approval():
 
 def test_verification_failure_rolls_back_then_pages():
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()], verified={("restore-setting", SIG)}),
+        InMemoryRemediations(
+            [fault()],
+            latest={("restore-setting", SIG): ("VERIFIED", fingerprint_of(CATALOG, "restore-setting"))},
+        ),
         FakeRunner(setting="3"),
         FakeProbe(ABNORMAL),
         Clock(),
@@ -647,7 +712,10 @@ def test_verification_failure_rolls_back_then_pages():
 
 def test_action_failure_pages_and_no_runbook_pages_at_l1():
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()], verified={("drain-connections", SIG)}),
+        InMemoryRemediations(
+            [fault()],
+            latest={("drain-connections", SIG): ("VERIFIED", fingerprint_of(CATALOG, "drain-connections"))},
+        ),
         FakeRunner(fail=True),
         FakeProbe(NORMAL),
         Clock(),
@@ -731,6 +799,7 @@ def test_testbed_catalog_prefers_drift_restore_then_raise():
     restore, raise_pool = catalog.candidates("usage-service", {"POOL_PENDING"})
     assert (restore.name, restore.check.below, restore.action.value) == ("restore-db-pool-size", "10", "10")
     assert (raise_pool.name, raise_pool.autonomy) == ("raise-db-pool-size", Level.L3)
+    assert raise_pool.requires_approval is False and restore.requires_approval is False
     assert raise_pool.action.kind is StepKind.SSM_PUT and raise_pool.rollback is not None
     assert catalog.candidates("llm-provider", {"TIMEOUT"}) == []  # 운영 기능 없음 → 사람 호출
     assert all(

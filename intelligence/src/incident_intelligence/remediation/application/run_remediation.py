@@ -139,10 +139,18 @@ class RunRemediation:
         novelty = Novelty.REPEAT if seen else Novelty.NEW
         runbook_level = runbook.autonomy if runbook else None
         fingerprint = runbook.fingerprint() if runbook else None
-        verified_before = bool(
-            runbook and signature and self._store.runbook_verified(runbook.name, signature, fingerprint or "")
+        latest = self._store.runbook_latest(runbook.name, signature) if runbook and signature else None
+        verified_now = bool(latest and latest[0] == "VERIFIED" and latest[1] == fingerprint)
+        level = autonomy(
+            runbook_level,
+            confidence,
+            novelty,
+            verified_now,
+            requires_approval=runbook.requires_approval if runbook else True,
+            reversible=runbook.reversible if runbook else False,
+            blast_radius=runbook.blast_radius if runbook else "",
+            has_history=latest is not None,
         )
-        level = autonomy(runbook_level, confidence, novelty, verified_before)
         proposed = Remediation(
             remediation_id=self._new_id(),
             incident_id=fault.incident_id,
