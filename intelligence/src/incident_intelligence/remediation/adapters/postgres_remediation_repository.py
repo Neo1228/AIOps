@@ -132,11 +132,11 @@ class PostgresRemediationRepository:
 
     def runbook_verified(self, name: str, signature: str) -> bool:
         row = self._connection.execute(
-            "SELECT EXISTS (SELECT 1 FROM remediation WHERE runbook = %s AND signature = %s"
-            " AND state = 'VERIFIED')",
+            "SELECT state FROM remediation WHERE runbook = %s AND signature = %s"
+            " ORDER BY proposed_at DESC, remediation_id DESC LIMIT 1",
             (name, signature),
         ).fetchone()
-        return bool(row and row[0])
+        return bool(row and row[0] == "VERIFIED")
 
     def listing(self, state: str | None = None) -> list[Remediation]:
         query = f"SELECT {COLUMNS} FROM remediation"

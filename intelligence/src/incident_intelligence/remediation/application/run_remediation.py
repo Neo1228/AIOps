@@ -4,7 +4,7 @@
 
 | 단계 | 규칙 |
 | --- | --- |
-| 계획 | 원인 대표 = 현재 구성원 기준 재선정(`Fault.lead`). 근거 부족이면 대표 감지 후 `evidence_window`까지 보류(후속 알림 대기). 원인 서비스·감지 신호 → 목록 순서 첫 일치 runbook(적용 조건 확인) → 등급 = min(runbook, 근거 상한) → 초기 상태 |
+| 계획 | 원인 대표 = 현재 구성원 기준 재선정(`Fault.lead`). 근거 부족이거나 대표 서명의 포화 근거가 없으면 대표 감지 후 `evidence_window`까지 보류(후속 알림·강한 근거 대기). 원인 서비스·감지 신호 → 목록 순서 첫 일치 runbook(적용 조건 확인) → 등급 = min(runbook, 근거 상한) → 초기 상태 |
 | 신규·반복 | 같은 원인 서명의 이전 장애(조치 기록·분류 결정) 존재 = 반복 |
 | 확인 대상 | 장애 구성 알림의 (신호, 서비스, 감지 임계) 전부 (계획 시점) |
 | 승인 시간 초과 | AWAITING_APPROVAL이 approval_deadline 경과 → PAGED |
@@ -14,12 +14,18 @@
 """
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from incident_intelligence.monitoring.domain.fault_correlation import Fault, root_service_of
+from incident_intelligence.monitoring.domain.fault_correlation import (
+    AlertRef,
+    Fault,
+    evidence_class,
+    root_service_of,
+    signature_of,
+)
 from incident_intelligence.remediation.application.ports import ActionRunner, RemediationStore, SignalProbe
 from incident_intelligence.remediation.domain.policy import Confidence, Novelty, autonomy, confidence_of
 from incident_intelligence.remediation.domain.remediation import (
@@ -47,6 +53,14 @@ def targets_of(fault: Fault) -> tuple[Target, ...]:
                 (alert.signal, alert.service), Target(alert.signal, alert.service, alert.threshold)
             )
     return tuple(seen.values())
+
+
+def _lead_evidence(signature: str, alerts: Sequence[AlertRef]) -> int:
+    """대표 서명 지지 알림의 최고 근거 등급 (포화 2, 오류 1, 지연 0)."""
+    return max(
+        (evidence_class(alert) for alert in alerts if signature_of(alert.root_cause) == signature),
+        default=-1,
+    )
 
 
 class RunRemediation:
@@ -100,6 +114,12 @@ class RunRemediation:
         confidence = confidence_of(signature, fault.alerts)
         if confidence is Confidence.INSUFFICIENT and now < fault.primary.detected_at + self._evidence_window:
             return []  # 근거 누적 대기 (같은 장애의 후속 알림 상관)
+        if (
+            signature is not None
+            and _lead_evidence(signature, fault.alerts) < 2
+            and now < fault.primary.detected_at + self._evidence_window
+        ):
+            return []  # 포화 근거 없는 대표: 포화 근거 도착 대기 (USE 순서, 지연·호출 측 오류 선점 방지)
         runbook = self._select(root_service, {alert.signal for alert in fault.alerts})
         seen = signature is not None and self._store.signature_seen(signature, fault.incident_id)
         novelty = Novelty.REPEAT if seen else Novelty.NEW
