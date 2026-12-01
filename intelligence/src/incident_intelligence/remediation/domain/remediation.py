@@ -115,6 +115,7 @@ class Remediation:
     verify_deadline: datetime | None = None
     finished_at: datetime | None = None
     saved: Mapping[str, str] = field(default_factory=dict)
+    runbook_fingerprint: str | None = None  # 조치 시점 runbook 정의 지문 (V0013)
 
     def __post_init__(self) -> None:
         if (self.runbook is None) != (self.runbook_level is None):

@@ -13,6 +13,8 @@
 조치 이름 = 메커니즘 (예: 풀 크기 상향). 장애 원인 라벨·실험 식별자 미사용, 장애 주입 관리 API 호출 금지 (R4, make lint-guardrails).
 """
 
+import hashlib
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
@@ -111,8 +113,43 @@ class Runbook:
             if self.action.kind is not StepKind.SSM_PUT or self.action.parameter != self.rollback.parameter:
                 raise ValueError(f"{self.name}: ssm-restore는 같은 파라미터 ssm-put 조치만")
 
+    def fingerprint(self) -> str:
+        """정의 지문: 이름·서비스·신호·단계·적용 조건·등급·확인 시간. 값이 바뀌면 지문도 바뀜."""
+        payload = {
+            "name": self.name,
+            "service": self.service,
+            "signals": sorted(self.signals),
+            "action": _step_payload(self.action),
+            "rollback": _step_payload(self.rollback),
+            "check": None
+            if self.check is None
+            else {
+                "parameter": self.check.parameter,
+                "differs_from": self.check.differs_from,
+                "below": self.check.below,
+            },
+            "autonomy": int(self.autonomy),
+            "blast_radius": self.blast_radius,
+            "reversible": self.reversible,
+            "verify_seconds": self.verify_seconds,
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
     def matches(self, root_service: str | None, signals: Iterable[str]) -> bool:
         return root_service == self.service and bool(self.signals & set(signals))
+
+
+def _step_payload(step: Step | None) -> dict[str, str | None] | None:
+    if step is None:
+        return None
+    return {
+        "kind": step.kind.value,
+        "endpoint": step.endpoint,
+        "method": step.method,
+        "path": step.path,
+        "parameter": step.parameter,
+        "value": step.value,
+    }
 
 
 @dataclass(frozen=True)

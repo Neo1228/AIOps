@@ -67,6 +67,6 @@ class RemediationStore(Protocol):
         """같은 원인 서명의 다른 장애 존재 (조치 기록 또는 분류 결정)."""
         ...
 
-    def runbook_verified(self, name: str, signature: str) -> bool:
-        """같은 서명·runbook의 가장 최근 실행 결과가 VERIFIED (서명 혼합·정의 변경 시 자율 조치 방지)."""
+    def runbook_verified(self, name: str, signature: str, fingerprint: str) -> bool:
+        """같은 서명·runbook의 가장 최근 실행 결과가 VERIFIED이고 정의 지문이 같을 때만 참."""
         ...
