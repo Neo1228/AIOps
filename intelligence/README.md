@@ -233,15 +233,27 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 
 | 단계 | 규칙 |
 | --- | --- |
-| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값) 선택. 조치·되돌림 = 대상 시스템 운영 수단(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
-| 원인 대표 (`Fault.lead`) | 계획 시점 장애 구성원 전체로 재선정: 포화 신호 지지 수 → 오류 근거 수 → 전체 지지 수 (USE 순서). 근거 부족이면 대표 감지 후 `--evidence-window-seconds`(60초)까지 계획 보류 |
-| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서명 최고 등급 지지 알림 ≥ 2, 같은 등급 경쟁 서명보다 많음) + 반복 서명(이전 조치·분류 결정) = L3, 충분 + 새 서명 = L2, 부족 = L1. runbook 없음 = L1 |
-| 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
+| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값 또는 기준값 미만) 선택. 목록 순서 = 선택 순서: 설정 드리프트 복원(값 < 10 → 10), 풀 상향(값 ≠ 20 → 20). 조치·되돌림 = 대상 시스템 운영 기능(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
+| 원인 대표 (`Fault.lead`) | 계획 시점 장애 구성원 전체로 재선정: 포화 신호 지지 수 → 오류 근거 수 → 전체 지지 수 (USE 순서). 근거 부족이면 대표 감지 후 `--evidence-window-seconds`(60초)까지 계획 보류. 대표 서명에 포화 근거가 없어도 같은 상한까지 대기(호출 측 오류·지연 선점 방지) |
+| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서명 최고 등급 지지 알림 ≥ 2, 같은 등급 경쟁 서명보다 많음) + 반복 서명(이전 조치·분류 결정) + 같은 서명·runbook의 **가장 최근 실행 결과 VERIFIED** + **정의 지문 일치** = L3, 충분 + 신규·이력 불일치 = L2, 부족 = L1. runbook 없음 = L1 |
+| 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 조치 없는 원인은 `--resolution-window-seconds`(120초)까지 신호 정상 재확인: 정상이면 VERIFIED(`SIGNALS_NORMAL`, 호출 없음), 계속 이상이면 PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
 | 승인 게이트 | `remediation approve <id>`·`remediation reject <id>` (`--actor`) (승인·거절 = 사람 개입 1건). 거절 → PAGED(추가 호출 없음) |
 
 - 조치 구현 방식 = 대상 시스템 운영 기능만: usage-service DB 커넥션 풀 최대 크기 SSM 상향(`raise-db-pool-size`, 실행 중 반영, 조치 전 값 복원 = 되돌림). 장애 주입 관리 API(`/admin/…`) 참조 금지(`make lint-guardrails` R4). 운영 기능 없는 원인(llm-provider 지연: 호출 측 timeout은 재기동 필요, 요청 제한 없음) = runbook 없음 → L1 호출. 조치 이름은 메커니즘, 원인 라벨 미사용
 - 한계: 공통 진입 서비스가 trace 경로에 늘 포함 → 같은 시간대 서로 다른 장애의 1건 병합 가능성(확인 실패 → 호출로 노출). 확인 대상은 계획 시점 신호만(이후 2차 증상 제외). 조치 후 Worker 비정상 종료 시 조치 재실행 없음(최대 1회), 확인 단계부터 재개
 - 측정: `experiments/tools/remediation_trial.py` (사람 개입·자동 처리율·MTTR·잘못된 자동 조치, 정답은 평가기 측만 읽음). 결과: `docs/experiments/0014-phase8-auto-remediation.md`
+
+## 운영 안정성 (Phase 13)
+
+측정·운영 중 확인한 실패 지점과 인프라 선택. 새 게이트 기술 도입 0건(R2, `docs/guides/tech-adoption.md`).
+
+| 항목 | 확인된 문제 | 검토한 대안 | 결정 |
+| --- | --- | --- | --- |
+| DB 일시 단절 | intelligence DB 복구 중 `watch`·`work`가 연결 오류로 즉시 종료(EXP-0017 시험 2: 종료 코드 3, 시험 무효) | compose 자동 재시작(내부 복구에는 효과 없음), DB 이중화(단일 호스트·근거 부족), 클라이언트 재연결 | `watch`·`work`가 지수 백오프(1·2·4·8·10초)로 재연결, 같은 run_id 유지. 재연결 시 감지 기준선 재학습 |
+| Trace 저장 | `infra/otel/output` 누적 890MB(256MB 회전 파일 3개 + 진행 파일) | 저장소 교체(Jaeger·Tempo), 회전 크기 축소 | 파일 회전 유지(ADR-0005 L0). 조회·재구성 한계가 측정되면 L1 검토 |
+| 모델 콜드스타트 | 기동 직후 첫 호출 지연이 지연 장애로 감지·호출(EXP-0017 시험 1) | 제품 측 워밍, 시험 조건 예열 | 시험 전 llm-provider 예열 3회를 시험 조건으로 고정. 제품 워밍은 보류 |
+| 호스트 절전 | 시험 중 절전으로 주입 해제가 78분 지연(EXP-0017 시험 1) | 전원 설정 변경, 실험 도구 절전 방지 | 실험 실행을 `caffeinate`로 감싸는 절차 고정(`docs/experiments/0017`) |
+| Docker 컨텍스트 | `default` 컨텍스트 소켓 부재로 `make up` 실패 | Docker Desktop, colima | colima 컨텍스트 사용(로컬 환경 설정) |
 
 ## 운영 지식 (Phase 6)
 

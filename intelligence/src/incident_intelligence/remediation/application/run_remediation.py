@@ -43,6 +43,8 @@ REMEDIATION_ACTOR = "remediation"
 DEFAULT_APPROVAL_TIMEOUT = timedelta(minutes=5)
 # 근거 부족 장애의 계획 보류 상한: 같은 장애 후속 알림(포화 신호 등)이 늦게 도착 (EXP-0014 1차 시험: 첫 결정 후 약 50초)
 DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=60)
+# 조치 없는 원인의 자기 해소 확인 상한: 지연 지표 창(60초)이 비워질 때까지 재확인 (EXP-0019)
+DEFAULT_RESOLUTION_WINDOW = timedelta(seconds=120)
 
 
 def targets_of(fault: Fault) -> tuple[Target, ...]:
@@ -73,6 +75,7 @@ class RunRemediation:
         notify: Callable[[Remediation, Transition], None],
         approval_timeout: timedelta = DEFAULT_APPROVAL_TIMEOUT,
         evidence_window: timedelta = DEFAULT_EVIDENCE_WINDOW,
+        resolution_window: timedelta = DEFAULT_RESOLUTION_WINDOW,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_id: Callable[[], UUID] = uuid4,
     ) -> None:
@@ -83,6 +86,7 @@ class RunRemediation:
         self._notify = notify
         self._approval_timeout = approval_timeout
         self._evidence_window = evidence_window
+        self._resolution_window = resolution_window
         self._clock = clock
         self._new_id = new_id
 
@@ -106,6 +110,16 @@ class RunRemediation:
             except (OSError, ValueError):
                 continue  # 적용 조건 확인 실패 = 적용 불가 (다음 runbook)
         return None
+
+    def _signals_normal(self, targets: Sequence[Target]) -> bool:
+        """대상 신호 전부 감지 임계 미만 = 조치 없이 정상화 (확인 불가·값 없음 = 정상 아님)."""
+        if not targets:
+            return False
+        for target in targets:
+            value = self._probe.current(target.signal).get(target.service)
+            if value is None or math.isnan(value) or value >= target.threshold:
+                return False
+        return True
 
     def _plan(self, fault: Fault) -> list[Transition]:
         now = self._clock()
@@ -161,12 +175,17 @@ class RunRemediation:
             },
         )
         state = initial_state(level)
-        changes = (
+        reason = proposal_reason(level, runbook_level, confidence)
+        changes: dict[str, object] = (
             {"approval_deadline": now + self._approval_timeout} if state is State.AWAITING_APPROVAL else {}
         )
-        remediation, moved = proposed.to(
-            state, REMEDIATION_ACTOR, proposal_reason(level, runbook_level, confidence), now, **changes
-        )
+        if runbook is None:
+            if self._signals_normal(proposed.targets):
+                state, reason = State.VERIFIED, Reason.SIGNALS_NORMAL  # 자기 해소: 호출 없이 확인 완료
+                changes = {}
+            elif now < fault.primary.detected_at + self._resolution_window:
+                return []  # 지표 창이 비워질 때까지 자기 해소 재확인 (호출 전)
+        remediation, moved = proposed.to(state, REMEDIATION_ACTOR, reason, now, **changes)
         with self._store.transaction():
             if not self._store.add(remediation, [created, moved]):
                 return []
