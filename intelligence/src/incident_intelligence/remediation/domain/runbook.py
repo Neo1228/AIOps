@@ -3,9 +3,9 @@
 | 항목 | 규칙 |
 | --- | --- |
 | 일치 | 장애 원인 서비스 = `service` 이고 장애 감지 신호 중 1개 이상 ∈ `signals` |
-| 적용 조건 | `check` 있으면 조치 전 확인 (예: SSM 파라미터 값 ≠ 기준값). 미충족·확인 실패 = 다음 runbook |
+| 적용 조건 | `check` 있으면 조치 전 확인 (SSM 파라미터 값 ≠ 기준값 또는 기준값 미만). 미충족·확인 실패 = 다음 runbook |
 | 선택 | 목록 순서 첫 일치 runbook. 없음 = 사람 호출 (L1) |
-| 조치 | 대상 시스템 운영 수단 호출 1건 (SSM 파라미터, HTTP 운영 API) |
+| 조치 | 대상 시스템 운영 기능 호출 1건 (SSM 파라미터, HTTP 운영 API) |
 | 되돌림 | 확인 실패 시 실행. `ssm-restore` = 조치 전 값 복원. 없음 = 사람 호출만 |
 | 확인 | 조치 후 `verify_seconds` 안에 장애 감지 신호 전부 감지 임계 미만 |
 | 자율도 | `autonomy` = 이 runbook의 최대 등급 (정책 `policy.autonomy`가 근거 신뢰도 상한과 비교) |
@@ -69,10 +69,23 @@ class Step:
 
 @dataclass(frozen=True)
 class Check:
-    """적용 조건: SSM 파라미터 현재 값 ≠ differs_from."""
+    """적용 조건: SSM 파라미터 현재 값 비교. `differs_from`(≠) 또는 `below`(수치 <) 중 1개."""
 
     parameter: str
-    differs_from: str
+    differs_from: str | None = None
+    below: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.differs_from is None) == (self.below is None):
+            raise ValueError("적용 조건은 differs_from 또는 below 중 1개")
+
+    def matches(self, value: str) -> bool:
+        if self.below is None:
+            return value != self.differs_from
+        try:
+            return float(value) < float(self.below)
+        except ValueError:
+            return False
 
 
 @dataclass(frozen=True)

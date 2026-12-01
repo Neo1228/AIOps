@@ -24,6 +24,14 @@ def _step(raw: Mapping[str, Any] | None) -> Step | None:
     )
 
 
+def _check(raw: Mapping[str, Any]) -> Check:
+    return Check(
+        parameter=raw["parameter"],
+        differs_from=None if raw.get("differs_from") is None else str(raw["differs_from"]),
+        below=None if raw.get("below") is None else str(raw["below"]),
+    )
+
+
 def parse_catalog(document: Mapping[str, Any]) -> Catalog:
     runbooks = []
     for raw in document.get("runbook", []):
@@ -42,7 +50,7 @@ def parse_catalog(document: Mapping[str, Any]) -> Catalog:
                 reversible=bool(raw["reversible"]),
                 verify_seconds=float(raw["verify_seconds"]),
                 rollback=_step(raw.get("rollback")),
-                check=Check(check["parameter"], str(check["differs_from"])) if check else None,
+                check=_check(check) if check else None,
             )
         )
     endpoints = {str(name): str(url) for name, url in document.get("endpoints", {}).items()}

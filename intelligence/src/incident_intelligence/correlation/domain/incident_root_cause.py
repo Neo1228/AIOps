@@ -31,7 +31,7 @@ from incident_intelligence.evidence.domain.evidence import EventEvidence, Eviden
 
 # 판정 근거(judgment.evidence)에 기록하는 a7 원인 후보 규칙 판. 기록 없음 = v1 (Event 1건 후보, EXP-0008)
 ROOT_CAUSE_RULE = "a7-v2"
-# 근거 충돌 기준: 주 원인과 같은 등급인 다른 서비스 지지의 주 원인 대비 비율 (가정값, 학습 분리 최대 0.21로 미도달)
+# 근거 충돌 기준: 주 원인과 같은 등급인 다른 서비스 지지의 주 원인 대비 비율 (초기값, 학습 분리 최대 0.21로 미도달)
 CONFLICT_SUPPORT_RATIO = 0.5
 LATENCY_ERROR_TYPE = "latency"
 

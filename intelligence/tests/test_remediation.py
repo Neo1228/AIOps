@@ -28,7 +28,7 @@ from incident_intelligence.remediation.domain.remediation import (
     State,
     Transition,
 )
-from incident_intelligence.remediation.domain.runbook import Check, Level, Step, StepKind
+from incident_intelligence.remediation.domain.runbook import Catalog, Check, Level, Step, StepKind
 
 T0 = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
 ROOT = "usage-service POST /v1/quota-reservations timeout"
@@ -68,21 +68,23 @@ CATALOG = parse_catalog(
 
 
 @pytest.mark.parametrize(
-    ("runbook", "confidence", "novelty", "expected"),
+    ("runbook", "confidence", "novelty", "verified", "expected"),
     [
-        (Level.L3, Confidence.STRONG, Novelty.REPEAT, Level.L3),
-        (Level.L3, Confidence.STRONG, Novelty.NEW, Level.L2),
-        (Level.L3, Confidence.INSUFFICIENT, Novelty.REPEAT, Level.L1),
-        (Level.L3, Confidence.INSUFFICIENT, Novelty.NEW, Level.L1),
-        (Level.L2, Confidence.STRONG, Novelty.REPEAT, Level.L2),
-        (Level.L2, Confidence.STRONG, Novelty.NEW, Level.L2),
-        (Level.L0, Confidence.STRONG, Novelty.REPEAT, Level.L0),
-        (None, Confidence.STRONG, Novelty.REPEAT, Level.L1),
-        (None, Confidence.INSUFFICIENT, Novelty.NEW, Level.L1),
+        (Level.L3, Confidence.STRONG, Novelty.REPEAT, True, Level.L3),
+        (Level.L3, Confidence.STRONG, Novelty.REPEAT, False, Level.L2),
+        (Level.L3, Confidence.STRONG, Novelty.NEW, True, Level.L2),
+        (Level.L3, Confidence.STRONG, Novelty.NEW, False, Level.L2),
+        (Level.L3, Confidence.INSUFFICIENT, Novelty.REPEAT, True, Level.L1),
+        (Level.L3, Confidence.INSUFFICIENT, Novelty.NEW, False, Level.L1),
+        (Level.L2, Confidence.STRONG, Novelty.REPEAT, True, Level.L2),
+        (Level.L2, Confidence.STRONG, Novelty.NEW, False, Level.L2),
+        (Level.L0, Confidence.STRONG, Novelty.REPEAT, True, Level.L0),
+        (None, Confidence.STRONG, Novelty.REPEAT, True, Level.L1),
+        (None, Confidence.INSUFFICIENT, Novelty.NEW, False, Level.L1),
     ],
 )
-def test_autonomy_is_min_of_runbook_and_confidence_cap(runbook, confidence, novelty, expected):
-    assert autonomy(runbook, confidence, novelty) is expected
+def test_autonomy_is_min_of_runbook_and_confidence_cap(runbook, confidence, novelty, verified, expected):
+    assert autonomy(runbook, confidence, novelty, verified) is expected
 
 
 def alert(key: str, root_cause: str | None, signal: str = "TIMEOUT", service: str = "chat-api") -> AlertRef:
@@ -140,6 +142,7 @@ class InMemoryRemediations:
     items: dict[UUID, Remediation] = field(default_factory=dict)
     transitions: list[Transition] = field(default_factory=list)
     seen: set[str] = field(default_factory=set)
+    verified: set[tuple[str, str]] = field(default_factory=set)
 
     def __post_init__(self) -> None:  # 분류 결정 REPEAT = 같은 서명의 이전 장애 존재
         self.seen |= {f.signature or "" for f in self.faults if f.reason == "REPEAT_SIGNATURE"}
@@ -147,6 +150,12 @@ class InMemoryRemediations:
     def signature_seen(self, signature: str, exclude_incident: UUID) -> bool:
         return signature in self.seen or any(
             i.signature == signature and i.incident_id != exclude_incident for i in self.items.values()
+        )
+
+    def runbook_verified(self, name: str, signature: str) -> bool:
+        return (name, signature) in self.verified or any(
+            i.runbook == name and i.signature == signature and i.state is State.VERIFIED
+            for i in self.items.values()
         )
 
     @contextmanager
@@ -214,7 +223,7 @@ class FakeRunner:
         return StepResult(True, "ok")
 
     def check(self, check: Check) -> bool:
-        return self.setting != check.differs_from
+        return check.matches(self.setting)
 
 
 @dataclass
@@ -245,11 +254,17 @@ def fault(reason: str = "REPEAT_SIGNATURE", support: int = 2, signal: str = "POO
     return Fault(primary, (primary,), "REMEDIATE", reason)
 
 
-def make(store: InMemoryRemediations, runner: FakeRunner, probe: FakeProbe, clock: Clock):
+def make(
+    store: InMemoryRemediations,
+    runner: FakeRunner,
+    probe: FakeProbe,
+    clock: Clock,
+    catalog: Catalog = CATALOG,
+):
     notices: list[Transition] = []
     loop = RunRemediation(
         store,
-        CATALOG,
+        catalog,
         runner,
         probe,
         lambda _remediation, transition: notices.append(transition),
@@ -259,13 +274,74 @@ def make(store: InMemoryRemediations, runner: FakeRunner, probe: FakeProbe, cloc
     return loop, notices
 
 
+DRIFT_CATALOG = parse_catalog(
+    {
+        "endpoints": {"ssm": "http://ssm"},
+        "runbook": [
+            {
+                "name": "restore-value",
+                "service": "usage-service",
+                "signals": ["POOL_PENDING", "POOL_TIMEOUT"],
+                "autonomy": "L3",
+                "blast_radius": "service",
+                "reversible": True,
+                "verify_seconds": 60,
+                "check": {"parameter": "/p", "below": "10"},
+                "action": {"kind": "ssm-put", "parameter": "/p", "value": "10"},
+                "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+            },
+            {
+                "name": "raise-value",
+                "service": "usage-service",
+                "signals": ["POOL_PENDING", "POOL_TIMEOUT"],
+                "autonomy": "L3",
+                "blast_radius": "service",
+                "reversible": True,
+                "verify_seconds": 60,
+                "check": {"parameter": "/p", "differs_from": "20"},
+                "action": {"kind": "ssm-put", "parameter": "/p", "value": "20"},
+                "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+            },
+        ],
+    }
+)
+
+
+def test_check_below_rejects_ambiguous_conditions():
+    with pytest.raises(ValueError):
+        Check("/p")
+    with pytest.raises(ValueError):
+        Check("/p", differs_from="10", below="10")
+    assert Check("/p", below="10").matches("not-a-number") is False
+
+
+@pytest.mark.parametrize(
+    ("setting", "expected_runbook", "expected_calls"),
+    [
+        ("2", "restore-value", ["ssm-put /p=10"]),
+        ("10", "raise-value", ["ssm-put /p=20"]),
+    ],
+)
+def test_drift_restore_selected_before_raise_by_current_value(setting, expected_runbook, expected_calls):
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()], verified={("restore-value", SIG), ("raise-value", SIG)}),
+        FakeRunner(setting=setting),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock, catalog=DRIFT_CATALOG)
+    loop.run()
+    (item,) = store.items.values()
+    assert item.runbook == expected_runbook and runner.calls == expected_calls
+
+
 ABNORMAL = {"POOL_PENDING": {"usage-service": 5.0}, "POOL_TIMEOUT": {"usage-service": 3.0}}
 NORMAL = {"POOL_PENDING": {"usage-service": 0.0}, "POOL_TIMEOUT": {"usage-service": 0.0}}
 
 
 def test_repeat_signature_auto_remediates_and_verifies_without_human():
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()]),
+        InMemoryRemediations([fault()], verified={("drain-connections", SIG)}),
         FakeRunner(),
         FakeProbe(dict(ABNORMAL)),
         Clock(),
@@ -355,9 +431,23 @@ def test_reject_pages_without_extra_notification():
     assert runner.calls == [] and len(notices) == 1
 
 
-def test_verification_failure_rolls_back_then_pages():
+def test_repeat_signature_without_verified_runbook_history_requires_approval():
     store, runner, probe, clock = (
         InMemoryRemediations([fault()]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.novelty, item.level, item.state) == (Novelty.REPEAT, Level.L2, State.AWAITING_APPROVAL)
+    assert runner.calls == []
+
+
+def test_verification_failure_rolls_back_then_pages():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()], verified={("restore-setting", SIG)}),
         FakeRunner(setting="3"),
         FakeProbe(ABNORMAL),
         Clock(),
@@ -384,7 +474,7 @@ def test_verification_failure_rolls_back_then_pages():
 
 def test_action_failure_pages_and_no_runbook_pages_at_l1():
     store, runner, probe, clock = (
-        InMemoryRemediations([fault()]),
+        InMemoryRemediations([fault()], verified={("drain-connections", SIG)}),
         FakeRunner(fail=True),
         FakeProbe(NORMAL),
         Clock(),
@@ -461,12 +551,13 @@ def test_plan_waits_for_evidence_and_uses_late_strong_root():
 # --- 목록·대상 호출 어댑터 ---
 
 
-def test_testbed_catalog_uses_operational_means_only():
+def test_testbed_catalog_prefers_drift_restore_then_raise():
     catalog = load_catalog(DEFAULT_CATALOG)
-    (runbook,) = catalog.candidates("usage-service", {"POOL_PENDING"})
-    assert runbook.name == "raise-db-pool-size" and runbook.autonomy is Level.L3
-    assert runbook.action.kind is StepKind.SSM_PUT and runbook.rollback is not None
-    assert catalog.candidates("llm-provider", {"TIMEOUT"}) == []  # 운영 수단 없음 → 사람 호출
+    restore, raise_pool = catalog.candidates("usage-service", {"POOL_PENDING"})
+    assert (restore.name, restore.check.below, restore.action.value) == ("restore-db-pool-size", "10", "10")
+    assert (raise_pool.name, raise_pool.autonomy) == ("raise-db-pool-size", Level.L3)
+    assert raise_pool.action.kind is StepKind.SSM_PUT and raise_pool.rollback is not None
+    assert catalog.candidates("llm-provider", {"TIMEOUT"}) == []  # 운영 기능 없음 → 사람 호출
     assert all(
         step.kind is not StepKind.HTTP for r in catalog.runbooks for step in (r.action, r.rollback) if step
     )

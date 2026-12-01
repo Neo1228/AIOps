@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from incident_intelligence.investigation.domain.finding import Finding, FindingKind
 from incident_intelligence.investigation.domain.plan import Hypothesis
 
-CONFLICT_MARGIN = 0.2  # 가정값: 확신도 차 0.2 미만의 서로 다른 서비스 가설 = 상충
+CONFLICT_MARGIN = 0.2  # 초기값: 확신도 차 0.2 미만의 서로 다른 서비스 가설 = 상충
 
 UNKNOWN_SERVICE = "unknown_service"
 UNKNOWN_EVIDENCE = "unknown_evidence_ids"
