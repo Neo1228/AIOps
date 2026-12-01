@@ -153,10 +153,11 @@ class InMemoryRemediations:
         )
 
     def runbook_verified(self, name: str, signature: str) -> bool:
-        return (name, signature) in self.verified or any(
-            i.runbook == name and i.signature == signature and i.state is State.VERIFIED
-            for i in self.items.values()
-        )
+        history = [i for i in self.items.values() if i.runbook == name and i.signature == signature]
+        if history:
+            latest = max(history, key=lambda i: (i.proposed_at, str(i.remediation_id)))
+            return latest.state is State.VERIFIED
+        return (name, signature) in self.verified
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
@@ -429,6 +430,86 @@ def test_reject_pages_without_extra_notification():
     assert transition.to_state is State.PAGED and not transition.pages_human
     loop.run()
     assert runner.calls == [] and len(notices) == 1
+
+
+def latency_fault() -> Fault:
+    root = "llm-provider POST /v1/chat/completions latency"
+    refs = tuple(AlertRef(f"l{i}", "LATENCY_P95", "llm-gateway", T0, 9.0, root) for i in range(2))
+    primary = FaultMember("incident:lat", "g", T0, refs, uuid4(), root)
+    return Fault(primary, (primary,), "REMEDIATE", "NEW_SIGNATURE")
+
+
+def test_latency_only_lead_waits_for_stronger_evidence():
+    store, runner, probe, clock = (
+        InMemoryRemediations([latency_fault()]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock)
+    assert loop.run() == []  # 지연 근거만 → 포화·오류 근거 대기
+    clock.advance(59)
+    assert loop.run() == []
+    clock.advance(1)  # 대기 상한 경과 → 계획 (runbook 없음 = L1 호출)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.level, item.state) == (Level.L1, State.PAGED)
+    assert runner.calls == []
+
+
+def error_fault() -> Fault:
+    refs = tuple(AlertRef(f"e{i}", "ERROR_RATIO", "agent-orchestrator", T0, 0.9, ROOT) for i in range(2))
+    primary = FaultMember("incident:err", "g", T0, refs, uuid4(), ROOT)
+    return Fault(primary, (primary,), "REMEDIATE", "NEW_SIGNATURE")
+
+
+def test_error_only_lead_waits_for_saturation_evidence():
+    store, runner, probe, clock = (
+        InMemoryRemediations([error_fault()]),
+        FakeRunner(),
+        FakeProbe(NORMAL),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock)
+    assert loop.run() == []  # 포화 근거 없음 → 대기
+    clock.advance(60)
+    loop.run()  # 대기 상한 경과 → 계획 (신호 일치 runbook 없음 = L1 호출)
+    (item,) = store.items.values()
+    assert (item.runbook, item.level, item.state) == (None, Level.L1, State.PAGED)
+
+
+def test_runbook_verified_uses_latest_outcome():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()]),
+        FakeRunner(),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock)
+    loop.run()
+    (first,) = store.items.values()
+    assert first.state is State.AWAITING_APPROVAL  # 이력 0건 → 승인
+    decide_approval(store, first.remediation_id, True, "operator", clock.now)
+    clock.advance(15)
+    loop.run()
+    probe.values = dict(NORMAL)
+    clock.advance(15)
+    loop.run()
+    assert store.get(first.remediation_id).state is State.VERIFIED
+
+    runner.fail = True  # 두 번째: 최신 VERIFIED → L3, 실행 실패
+    store.faults.append(fault())
+    loop.run()
+    second = next(i for i in store.items.values() if i.incident_id == store.faults[-1].incident_id)
+    assert (second.level, second.state) == (Level.L3, State.PAGED)
+    assert second.remediation_id != first.remediation_id
+
+    runner.fail = False  # 세 번째: 최신 결과 PAGED → L2 승인
+    store.faults.append(fault())
+    loop.run()
+    third = next(i for i in store.items.values() if i.incident_id == store.faults[-1].incident_id)
+    assert third.remediation_id != second.remediation_id
+    assert (third.level, third.state) == (Level.L2, State.AWAITING_APPROVAL)
 
 
 def test_repeat_signature_without_verified_runbook_history_requires_approval():

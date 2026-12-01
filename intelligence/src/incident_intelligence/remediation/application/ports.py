@@ -68,5 +68,5 @@ class RemediationStore(Protocol):
         ...
 
     def runbook_verified(self, name: str, signature: str) -> bool:
-        """같은 서명에서 이 runbook의 검증 완료(VERIFIED) 이력 존재 (서명 혼합 시 자율 조치 방지)."""
+        """같은 서명·runbook의 가장 최근 실행 결과가 VERIFIED (서명 혼합·정의 변경 시 자율 조치 방지)."""
         ...
