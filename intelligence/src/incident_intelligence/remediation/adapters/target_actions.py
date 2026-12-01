@@ -1,10 +1,10 @@
-"""조치 실행기: 대상 시스템 운영 수단 호출 (HTTP 운영 API, SSM 파라미터). 표준 라이브러리 urllib, 새 의존성 0건.
+"""조치 실행기: 대상 시스템 운영 기능 호출 (HTTP 운영 API, SSM 파라미터). 표준 라이브러리 urllib, 새 의존성 0건.
 
 - HTTP: `<endpoint URL><path>` method 호출, 2xx = 성공
 - SSM: AWS JSON 1.1 HTTP API(`GetParameter`, `PutParameter` Overwrite). 대상 = 로컬 Floci 한정, 요청 서명 생략
   (`change_tracking.adapters.ssm_parameter_history`와 같은 방식). ssm-put은 조치 전 값을 saved에 보관 → ssm-restore 입력
 
-대상 = 대상 시스템 운영 수단 (설정 저장소·운영 API). 장애 주입 관리 API 호출 금지 (make lint-guardrails, R4).
+대상 = 대상 시스템 운영 기능 (설정 저장소·운영 API). 장애 주입 관리 API 호출 금지 (make lint-guardrails, R4).
 """
 
 import json
@@ -55,7 +55,7 @@ class TargetActions:
             return StepResult(False, f"{type(error).__name__}: {error}")
 
     def check(self, check: Check) -> bool:
-        return self._get_parameter(check.parameter) != check.differs_from
+        return check.matches(self._get_parameter(check.parameter))
 
     def _http(self, step: Step) -> StepResult:
         url = self._endpoints[step.endpoint or ""] + (step.path or "")

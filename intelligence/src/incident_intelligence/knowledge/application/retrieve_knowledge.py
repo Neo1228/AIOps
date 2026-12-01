@@ -12,7 +12,7 @@ from incident_intelligence.investigation.domain.knowledge_hint import KnowledgeH
 from incident_intelligence.knowledge.application.ports import KnowledgeRepository
 from incident_intelligence.knowledge.domain.knowledge import IncidentSignature, KnowledgeKind
 
-# 종류별 주입 상한 (가정값): STRATEGY 1 = 첫 조사 계획은 전략 하나만 따름
+# 종류별 주입 상한 (초기값): STRATEGY 1 = 첫 조사 계획은 전략 하나만 따름
 DEFAULT_LIMITS: Mapping[KnowledgeKind, int] = MappingProxyType(
     {KnowledgeKind.EPISODE: 3, KnowledgeKind.STRATEGY: 1, KnowledgeKind.REFUTATION: 3}
 )

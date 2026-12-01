@@ -130,6 +130,14 @@ class PostgresRemediationRepository:
         ).fetchone()
         return bool(row and row[0])
 
+    def runbook_verified(self, name: str, signature: str) -> bool:
+        row = self._connection.execute(
+            "SELECT EXISTS (SELECT 1 FROM remediation WHERE runbook = %s AND signature = %s"
+            " AND state = 'VERIFIED')",
+            (name, signature),
+        ).fetchone()
+        return bool(row and row[0])
+
     def listing(self, state: str | None = None) -> list[Remediation]:
         query = f"SELECT {COLUMNS} FROM remediation"
         parameters: tuple[Any, ...] = ()

@@ -104,7 +104,10 @@ class RunRemediation:
         seen = signature is not None and self._store.signature_seen(signature, fault.incident_id)
         novelty = Novelty.REPEAT if seen else Novelty.NEW
         runbook_level = runbook.autonomy if runbook else None
-        level = autonomy(runbook_level, confidence, novelty)
+        verified_before = bool(
+            runbook and signature and self._store.runbook_verified(runbook.name, signature)
+        )
+        level = autonomy(runbook_level, confidence, novelty, verified_before)
         proposed = Remediation(
             remediation_id=self._new_id(),
             incident_id=fault.incident_id,

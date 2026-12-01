@@ -2,8 +2,8 @@
 
 | 근거 신뢰도 | 원인 서명 | 상한 |
 | --- | --- | --- |
-| 충분 (STRONG) | 반복 (REPEAT: 같은 서명의 이전 장애 존재) | L3 자율 조치 |
-| 충분 (STRONG) | 신규 (NEW) | L2 승인 후 조치 |
+| 충분 (STRONG) | 반복 (REPEAT: 같은 서명의 이전 장애 존재) + 이 runbook의 검증 완료 이력 | L3 자율 조치 |
+| 충분 (STRONG) | 신규 (NEW) 또는 이 runbook 검증 이력 0건 | L2 승인 후 조치 |
 | 부족 (INSUFFICIENT) | 무관 | L1 제안 (사람 호출) |
 
 | 근거 신뢰도 | 조건 (장애 구성 알림 기준, 근거 등급 = `fault_correlation.evidence_class`: 포화 > 오류 > 지연) |
@@ -11,7 +11,7 @@
 | STRONG | 원인 서명의 최고 등급 지지 알림 ≥ `MIN_SUPPORT` 그리고 같은 등급 이상 다른 서명 지지 알림 수보다 많음 |
 | INSUFFICIENT | 그 밖 (원인 후보 없음, 지지 알림 부족, 같은 등급 경쟁 후보 동수 이상) |
 
-runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 가정값 (EXP-0014에서 측정 대상).
+runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 초기값 (EXP-0014에서 측정 대상).
 """
 
 from collections.abc import Sequence
@@ -50,12 +50,14 @@ def confidence_of(signature: str | None, alerts: Sequence[AlertRef]) -> Confiden
     return Confidence.STRONG
 
 
-def confidence_cap(confidence: Confidence, novelty: Novelty) -> Level:
+def confidence_cap(confidence: Confidence, novelty: Novelty, runbook_verified: bool) -> Level:
     if confidence is Confidence.INSUFFICIENT:
         return Level.L1
-    return Level.L3 if novelty is Novelty.REPEAT else Level.L2
+    return Level.L3 if novelty is Novelty.REPEAT and runbook_verified else Level.L2
 
 
-def autonomy(runbook_level: Level | None, confidence: Confidence, novelty: Novelty) -> Level:
-    cap = confidence_cap(confidence, novelty)
+def autonomy(
+    runbook_level: Level | None, confidence: Confidence, novelty: Novelty, runbook_verified: bool
+) -> Level:
+    cap = confidence_cap(confidence, novelty, runbook_verified)
     return min(runbook_level if runbook_level is not None else Level.L1, cap)
