@@ -506,7 +506,7 @@ def test_latency_only_lead_waits_for_stronger_evidence():
     assert loop.run() == []  # 지연 근거만 → 포화·오류 근거 대기
     clock.advance(59)
     assert loop.run() == []
-    clock.advance(1)  # 대기 상한 경과 → 계획 (runbook 없음 = L1 호출)
+    clock.advance(61)  # 포화 근거 대기·자기 해소 확인 상한 경과 → 계획 (runbook 없음 = L1 호출)
     loop.run()
     (item,) = store.items.values()
     assert (item.level, item.state) == (Level.L1, State.PAGED)
@@ -529,9 +529,45 @@ def test_error_only_lead_waits_for_saturation_evidence():
     loop, _ = make(store, runner, probe, clock)
     assert loop.run() == []  # 포화 근거 없음 → 대기
     clock.advance(60)
-    loop.run()  # 대기 상한 경과 → 계획 (신호 일치 runbook 없음 = L1 호출)
+    loop.run()  # 포화 근거 대기 상한 경과
+    clock.advance(60)
+    loop.run()  # 자기 해소 확인 상한 경과 → 계획 (신호 일치 runbook 없음 = L1 호출)
     (item,) = store.items.values()
     assert (item.runbook, item.level, item.state) == (None, Level.L1, State.PAGED)
+
+
+def test_self_resolved_fault_closes_without_page():
+    store, runner, probe, clock = (
+        InMemoryRemediations([error_fault()]),
+        FakeRunner(),
+        FakeProbe({"ERROR_RATIO": {"agent-orchestrator": 0.0}}),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    assert loop.run() == []  # 포화 근거 대기
+    clock.advance(60)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.state, item.reason) == (State.VERIFIED, Reason.SIGNALS_NORMAL)
+    assert runner.calls == [] and notices == []
+
+
+def test_sustained_fault_without_runbook_pages():
+    store, runner, probe, clock = (
+        InMemoryRemediations([error_fault()]),
+        FakeRunner(),
+        FakeProbe({"ERROR_RATIO": {"agent-orchestrator": 0.9}}),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock)
+    assert loop.run() == []
+    clock.advance(60)
+    assert loop.run() == []  # 자기 해소 확인 대기
+    clock.advance(60)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.state, item.reason) == (State.PAGED, Reason.NO_RUNBOOK)
+    assert [n.pages_human for n in notices] == [True]
 
 
 def test_runbook_verified_uses_latest_outcome():
@@ -628,6 +664,8 @@ def test_action_failure_pages_and_no_runbook_pages_at_l1():
     loop.run()
     assert other.items == {}  # 근거 누적 대기
     clock.advance(60)
+    loop.run()
+    clock.advance(60)  # 자기 해소 확인 상한 경과
     loop.run()
     (unmatched,) = other.items.values()
     assert (unmatched.level, unmatched.state, unmatched.reason) == (Level.L1, State.PAGED, Reason.NO_RUNBOOK)

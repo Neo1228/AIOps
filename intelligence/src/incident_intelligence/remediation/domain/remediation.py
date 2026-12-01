@@ -50,7 +50,8 @@ class Reason(StrEnum):
 
 
 TRANSITIONS: Mapping[State, frozenset[State]] = {
-    State.PROPOSED: frozenset({State.AWAITING_APPROVAL, State.EXECUTING, State.PAGED}),
+    # PROPOSED → VERIFIED: 조치 없이 신호 정상 (자기 해소, 사람 호출 없이 확인 완료)
+    State.PROPOSED: frozenset({State.AWAITING_APPROVAL, State.EXECUTING, State.VERIFIED, State.PAGED}),
     State.AWAITING_APPROVAL: frozenset({State.EXECUTING, State.PAGED}),
     State.EXECUTING: frozenset({State.VERIFIED, State.ROLLED_BACK, State.PAGED}),
     State.ROLLED_BACK: frozenset({State.PAGED}),

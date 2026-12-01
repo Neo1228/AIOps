@@ -37,6 +37,7 @@ from incident_intelligence.monitoring.application.watch import Watch
 from incident_intelligence.monitoring.domain.detection import DetectionSettings, Detector, Signal
 from incident_intelligence.monitoring.domain.fault_correlation import CorrelationSettings
 from incident_intelligence.monitoring.domain.triage import AutomationDecision
+from incident_intelligence.persistence.database import connect
 from incident_intelligence.remediation.adapters.postgres_remediation_repository import (
     PostgresRemediationRepository,
 )
@@ -100,6 +101,12 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
     work.add_argument(
         "--evidence-window-seconds", type=float, default=60.0, help="근거 부족 장애의 조치 계획 보류 상한"
     )
+    work.add_argument(
+        "--resolution-window-seconds",
+        type=float,
+        default=120.0,
+        help="조치 없는 원인의 자기 해소 확인 상한 (호출 전 신호 정상 재확인)",
+    )
     export = monitor_commands.add_parser("export", help="감지 알림·Incident·분류 결정 JSON (측정 입력)")
     export.add_argument("--out", type=Path, required=True)
 
@@ -134,6 +141,32 @@ def _stopping() -> tuple[list[int], Callable[[], None]]:
     return stopping, restore
 
 
+def _reconnect(
+    connection: psycopg.Connection,
+    stopping: list[int],
+    attempts: tuple[float, ...] = (1.0, 2.0, 4.0, 8.0, 10.0),
+    factory: Callable[[], psycopg.Connection] = connect,
+) -> psycopg.Connection | None:
+    """DB 연결 끊김 후 재연결 (지수 백오프). 종료 신호·재시도 소진 = None.
+
+    `watch`·`work`는 DB 일시 단절로 프로세스가 끝나면 감지·분류 공백이 생긴다. 주기 실행 안에서 재연결해
+    같은 run_id로 이어간다 (감지 기준선은 재학습).
+    """
+    try:
+        connection.close()
+    except Exception:  # 이미 닫힌 연결
+        pass
+    for wait in attempts:
+        if stopping:
+            return None
+        _sleep(wait, stopping)
+        try:
+            return factory()
+        except psycopg.OperationalError as error:
+            print(f"reconnect failed: {error}", file=sys.stderr, flush=True)
+    return None
+
+
 def _sleep(seconds: float, stopping: list[int]) -> None:
     deadline = time.monotonic() + seconds
     while not stopping and time.monotonic() < deadline:
@@ -144,23 +177,28 @@ def _watch(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO
     started = datetime.now(UTC)
     run = ObservationRun(args.run_id or f"watch-{started:%Y%m%dT%H%M%SZ}", started, None)
     metrics = PrometheusRangeSource(args.prometheus_url, args.range_seconds)
-    store = PostgresMonitoringRepository(connection)
     settings = DetectionSettings(
         args.min_windows, args.clear_windows, args.baseline_windows, args.min_baseline
     )
     step = timedelta(seconds=args.step_seconds)
-    watch = Watch(
-        metrics,
-        store,
-        QueuedIngest(PostgresAlertRepository(connection), backlog_limit=None),
-        run,
-        step,
-        timedelta(seconds=args.history_seconds),
-        Detector(settings),
-        signals=[Signal(value) for value in args.signal] if args.signal else tuple(Signal),
-        series_of=metrics.series_of,
-        delay=timedelta(seconds=args.delay_seconds),
-    )
+    signals = [Signal(value) for value in args.signal] if args.signal else list(Signal)
+    original = connection
+
+    def make_watch(current: psycopg.Connection) -> Watch:
+        return Watch(
+            metrics,
+            PostgresMonitoringRepository(current),
+            QueuedIngest(PostgresAlertRepository(current), backlog_limit=None),
+            run,
+            step,
+            timedelta(seconds=args.history_seconds),
+            Detector(settings),
+            signals=signals,
+            series_of=metrics.series_of,
+            delay=timedelta(seconds=args.delay_seconds),
+        )
+
+    watch = make_watch(connection)
     stopping, restore = _stopping()
     print(f"ready watch run_id={run.run_id}", file=out, flush=True)
     try:
@@ -176,12 +214,20 @@ def _watch(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO
                         "detected_at": anomaly.detected_at.isoformat(),
                     }
                     print(json.dumps(record), file=out, flush=True)
+            except psycopg.OperationalError as error:
+                print(f"watch: DB 연결 끊김 ({error}) — 재연결", file=sys.stderr, flush=True)
+                reconnected = _reconnect(connection, stopping)
+                if reconnected is None:
+                    break
+                connection, watch = reconnected, make_watch(reconnected)
             except (OSError, ConnectionError, ValueError) as error:
                 print(f"watch tick failed: {type(error).__name__}: {error}", file=sys.stderr, flush=True)
             # 다음 평가 = step 경계 + delay (평가 끝 시각 = 그 step 경계)
             _sleep(args.step_seconds - ((time.time() - args.delay_seconds) % args.step_seconds), stopping)
     finally:
         restore()
+        if connection is not original:
+            connection.close()
     stats = watch.stats
     summary = {"run_id": run.run_id, "ticks": stats.ticks, "samples": stats.samples}
     print(
@@ -193,13 +239,7 @@ def _watch(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO
 
 
 def _work(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
-    alerts = PostgresAlertRepository(connection)
-    monitoring = PostgresMonitoringRepository(connection)
     traces = TraceFileTail(args.trace_file, backfill_bytes=args.trace_backfill_bytes)
-    evidence = LiveEvidence(monitoring, traces, lookback=timedelta(seconds=args.lookback_seconds))
-    worker = AlertWorker(
-        alerts, AnalyzeGroup(alerts, evidence), args.owner, lease=timedelta(seconds=args.lease_seconds)
-    )
 
     def page(decision: AutomationDecision) -> None:
         record = {
@@ -216,40 +256,72 @@ def _work(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO)
             with args.page_log.open("a", encoding="utf-8") as handle:
                 handle.write(line + "\n")
 
-    remediation = _remediation_loop(args, connection, out) if args.runbooks is not None else None
-    triage = TriageIncidents(
-        monitoring,
-        page,
-        settings=CorrelationSettings(
-            timedelta(seconds=args.correlation_window_seconds), timedelta(seconds=args.settle_seconds)
-        ),
-        remediate=remediation is not None,
-    )
+    original = connection
+
+    def build(
+        current: psycopg.Connection,
+    ) -> tuple[AlertWorker, TriageIncidents, RunRemediation | None]:
+        alerts = PostgresAlertRepository(current)
+        monitoring = PostgresMonitoringRepository(current)
+        evidence = LiveEvidence(monitoring, traces, lookback=timedelta(seconds=args.lookback_seconds))
+        worker = AlertWorker(
+            alerts, AnalyzeGroup(alerts, evidence), args.owner, lease=timedelta(seconds=args.lease_seconds)
+        )
+        remediation = _remediation_loop(args, current, out) if args.runbooks is not None else None
+        triage = TriageIncidents(
+            monitoring,
+            page,
+            settings=CorrelationSettings(
+                timedelta(seconds=args.correlation_window_seconds), timedelta(seconds=args.settle_seconds)
+            ),
+            remediate=remediation is not None,
+        )
+        return worker, triage, remediation
+
+    worker, triage, remediation = build(connection)
     counts: Counter[str] = Counter()
     stopping, restore = _stopping()
     print(f"ready monitor-work {args.owner} trace_file={args.trace_file}", file=out, flush=True)
     last_triage = 0.0
+
+    def rebuild() -> bool:
+        nonlocal connection, worker, triage, remediation, last_triage
+        reconnected = _reconnect(connection, stopping)
+        if reconnected is None:
+            return False
+        connection = reconnected
+        worker, triage, remediation = build(connection)
+        last_triage = 0.0
+        return True
+
     try:
         while not stopping:
-            outcome = worker.run_once()
-            if outcome is WorkOutcome.DONE or time.monotonic() - last_triage >= args.triage_interval:
-                for decision in triage.run():
-                    counts[decision.action.value] += 1
-                if remediation is not None:
-                    try:
-                        for transition in remediation.run():
-                            counts[f"remediation_{transition.to_state.value}"] += 1
-                    except (OSError, ValueError) as error:
-                        print(
-                            f"remediation failed: {type(error).__name__}: {error}",
-                            file=sys.stderr,
-                            flush=True,
-                        )
-                last_triage = time.monotonic()
-            if outcome is WorkOutcome.IDLE:
-                _sleep(args.poll_interval, stopping)
+            try:
+                outcome = worker.run_once()
+                if outcome is WorkOutcome.DONE or time.monotonic() - last_triage >= args.triage_interval:
+                    for decision in triage.run():
+                        counts[decision.action.value] += 1
+                    if remediation is not None:
+                        try:
+                            for transition in remediation.run():
+                                counts[f"remediation_{transition.to_state.value}"] += 1
+                        except (OSError, ValueError) as error:
+                            print(
+                                f"remediation failed: {type(error).__name__}: {error}",
+                                file=sys.stderr,
+                                flush=True,
+                            )
+                    last_triage = time.monotonic()
+                if outcome is WorkOutcome.IDLE:
+                    _sleep(args.poll_interval, stopping)
+            except psycopg.OperationalError as error:
+                print(f"work: DB 연결 끊김 ({error}) — 재연결", file=sys.stderr, flush=True)
+                if not rebuild():
+                    break
     finally:
         restore()
+        if connection is not original:
+            connection.close()
     summary = {"owner": args.owner, "outcomes": dict(worker.stats.outcomes), "decisions": dict(counts)}
     print(json.dumps(summary), file=out, flush=True)
     return 0
@@ -287,4 +359,5 @@ def _remediation_loop(
         notify,
         approval_timeout=timedelta(seconds=args.approval_timeout_seconds),
         evidence_window=timedelta(seconds=args.evidence_window_seconds),
+        resolution_window=timedelta(seconds=args.resolution_window_seconds),
     )
