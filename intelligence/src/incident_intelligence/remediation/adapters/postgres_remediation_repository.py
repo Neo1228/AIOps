@@ -131,13 +131,13 @@ class PostgresRemediationRepository:
         ).fetchone()
         return bool(row and row[0])
 
-    def runbook_verified(self, name: str, signature: str, fingerprint: str) -> bool:
+    def runbook_latest(self, name: str, signature: str) -> tuple[str, str | None] | None:
         row = self._connection.execute(
             "SELECT state, runbook_fingerprint FROM remediation WHERE runbook = %s AND signature = %s"
             " ORDER BY proposed_at DESC, remediation_id DESC LIMIT 1",
             (name, signature),
         ).fetchone()
-        return bool(row and row[0] == "VERIFIED" and row[1] == fingerprint)
+        return (row[0], row[1]) if row else None
 
     def listing(self, state: str | None = None) -> list[Remediation]:
         query = f"SELECT {COLUMNS} FROM remediation"

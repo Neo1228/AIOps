@@ -4,6 +4,8 @@
 | --- | --- | --- |
 | 충분 (STRONG) | 반복 (REPEAT: 같은 서명의 이전 장애 존재) + 이 runbook의 검증 완료 이력 | L3 자율 조치 |
 | 충분 (STRONG) | 신규 (NEW) 또는 이 runbook 검증 이력 0건 | L2 승인 후 조치 |
+| 충분 (STRONG) | 사전 승인 runbook(`requires_approval = false`, 되돌림 가능·서비스 범위), 실행 이력 0건 또는 최신 VERIFIED | L3 자율 조치 |
+| 충분 (STRONG) | 같은 서명·runbook의 최신 실행이 실패·되돌림 | L2 승인 후 조치 |
 | 부족 (INSUFFICIENT) | 무관 | L1 제안 (사람 호출) |
 
 | 근거 신뢰도 | 조건 (장애 구성 알림 기준, 근거 등급 = `fault_correlation.evidence_class`: 포화 > 오류 > 지연) |
@@ -50,14 +52,36 @@ def confidence_of(signature: str | None, alerts: Sequence[AlertRef]) -> Confiden
     return Confidence.STRONG
 
 
-def confidence_cap(confidence: Confidence, novelty: Novelty, runbook_verified: bool) -> Level:
+def confidence_cap(
+    confidence: Confidence,
+    novelty: Novelty,
+    runbook_verified: bool,
+    requires_approval: bool,
+    reversible: bool,
+    blast_radius: str,
+    has_history: bool,
+) -> Level:
     if confidence is Confidence.INSUFFICIENT:
         return Level.L1
-    return Level.L3 if novelty is Novelty.REPEAT and runbook_verified else Level.L2
+    preapproved = not requires_approval and reversible and blast_radius == "service"
+    if preapproved and (not has_history or runbook_verified):
+        return Level.L3  # 사전 승인 runbook: 이력 0건 또는 최신 VERIFIED (최신 실패 = L2)
+    if novelty is Novelty.REPEAT and runbook_verified:
+        return Level.L3
+    return Level.L2
 
 
 def autonomy(
-    runbook_level: Level | None, confidence: Confidence, novelty: Novelty, runbook_verified: bool
+    runbook_level: Level | None,
+    confidence: Confidence,
+    novelty: Novelty,
+    runbook_verified: bool,
+    requires_approval: bool = True,
+    reversible: bool = False,
+    blast_radius: str = "",
+    has_history: bool = False,
 ) -> Level:
-    cap = confidence_cap(confidence, novelty, runbook_verified)
+    cap = confidence_cap(
+        confidence, novelty, runbook_verified, requires_approval, reversible, blast_radius, has_history
+    )
     return min(runbook_level if runbook_level is not None else Level.L1, cap)

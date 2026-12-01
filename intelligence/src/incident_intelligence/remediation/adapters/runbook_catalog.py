@@ -51,6 +51,7 @@ def parse_catalog(document: Mapping[str, Any]) -> Catalog:
                 verify_seconds=float(raw["verify_seconds"]),
                 rollback=_step(raw.get("rollback")),
                 check=_check(check) if check else None,
+                requires_approval=bool(raw.get("requires_approval", True)),
             )
         )
     endpoints = {str(name): str(url) for name, url in document.get("endpoints", {}).items()}
