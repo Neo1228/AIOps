@@ -26,7 +26,8 @@ from incident_intelligence.remediation.domain.runbook import Level
 
 COLUMNS = (
     "remediation_id, incident_id, signature, root_service, runbook, runbook_level, level, confidence, novelty,"
-    " state, reason, targets, saved, proposed_at, approval_deadline, started_at, verify_deadline, finished_at"
+    " state, reason, targets, saved, proposed_at, approval_deadline, started_at, verify_deadline, finished_at,"
+    " runbook_fingerprint"
 )
 
 
@@ -61,7 +62,7 @@ class PostgresRemediationRepository:
 
     def add(self, remediation: Remediation, transitions: Sequence[Transition]) -> bool:
         cursor = self._connection.execute(
-            f"INSERT INTO remediation ({COLUMNS}) VALUES ({', '.join(['%s'] * 18)}) "
+            f"INSERT INTO remediation ({COLUMNS}) VALUES ({', '.join(['%s'] * 19)}) "
             "ON CONFLICT (incident_id) DO NOTHING",
             _row(remediation),
         )
@@ -130,13 +131,13 @@ class PostgresRemediationRepository:
         ).fetchone()
         return bool(row and row[0])
 
-    def runbook_verified(self, name: str, signature: str) -> bool:
+    def runbook_verified(self, name: str, signature: str, fingerprint: str) -> bool:
         row = self._connection.execute(
-            "SELECT state FROM remediation WHERE runbook = %s AND signature = %s"
+            "SELECT state, runbook_fingerprint FROM remediation WHERE runbook = %s AND signature = %s"
             " ORDER BY proposed_at DESC, remediation_id DESC LIMIT 1",
             (name, signature),
         ).fetchone()
-        return bool(row and row[0] == "VERIFIED")
+        return bool(row and row[0] == "VERIFIED" and row[1] == fingerprint)
 
     def listing(self, state: str | None = None) -> list[Remediation]:
         query = f"SELECT {COLUMNS} FROM remediation"
@@ -202,6 +203,7 @@ def _row(remediation: Remediation) -> tuple[Any, ...]:
         remediation.started_at,
         remediation.verify_deadline,
         remediation.finished_at,
+        remediation.runbook_fingerprint,
     )
 
 
@@ -225,6 +227,7 @@ def _remediation(row: tuple[Any, ...]) -> Remediation:
         started_at=row[15],
         verify_deadline=row[16],
         finished_at=row[17],
+        runbook_fingerprint=row[18],
     )
 
 

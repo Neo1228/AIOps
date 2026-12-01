@@ -124,8 +124,9 @@ class RunRemediation:
         seen = signature is not None and self._store.signature_seen(signature, fault.incident_id)
         novelty = Novelty.REPEAT if seen else Novelty.NEW
         runbook_level = runbook.autonomy if runbook else None
+        fingerprint = runbook.fingerprint() if runbook else None
         verified_before = bool(
-            runbook and signature and self._store.runbook_verified(runbook.name, signature)
+            runbook and signature and self._store.runbook_verified(runbook.name, signature, fingerprint or "")
         )
         level = autonomy(runbook_level, confidence, novelty, verified_before)
         proposed = Remediation(
@@ -141,6 +142,7 @@ class RunRemediation:
             state=State.PROPOSED,
             proposed_at=now,
             targets=targets_of(fault),
+            runbook_fingerprint=fingerprint,
         )
         created = Transition(
             proposed.remediation_id,

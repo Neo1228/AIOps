@@ -152,11 +152,11 @@ class InMemoryRemediations:
             i.signature == signature and i.incident_id != exclude_incident for i in self.items.values()
         )
 
-    def runbook_verified(self, name: str, signature: str) -> bool:
+    def runbook_verified(self, name: str, signature: str, fingerprint: str) -> bool:
         history = [i for i in self.items.values() if i.runbook == name and i.signature == signature]
         if history:
             latest = max(history, key=lambda i: (i.proposed_at, str(i.remediation_id)))
-            return latest.state is State.VERIFIED
+            return latest.state is State.VERIFIED and latest.runbook_fingerprint == fingerprint
         return (name, signature) in self.verified
 
     @contextmanager
@@ -306,6 +306,62 @@ DRIFT_CATALOG = parse_catalog(
         ],
     }
 )
+
+
+def value_catalog(value: str) -> Catalog:
+    return parse_catalog(
+        {
+            "endpoints": {"ssm": "http://ssm"},
+            "runbook": [
+                {
+                    "name": "set-value",
+                    "service": "usage-service",
+                    "signals": ["POOL_PENDING", "POOL_TIMEOUT"],
+                    "autonomy": "L3",
+                    "blast_radius": "service",
+                    "reversible": True,
+                    "verify_seconds": 60,
+                    "check": {"parameter": "/p", "differs_from": "0"},
+                    "action": {"kind": "ssm-put", "parameter": "/p", "value": value},
+                    "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+                }
+            ],
+        }
+    )
+
+
+def test_runbook_fingerprint_tracks_definition_values():
+    first = value_catalog("10").runbooks[0]
+    same = value_catalog("10").runbooks[0]
+    changed = value_catalog("11").runbooks[0]
+    assert first.fingerprint() == same.fingerprint()
+    assert first.fingerprint() != changed.fingerprint()
+
+
+def test_definition_change_requires_approval_again():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault()]),
+        FakeRunner(setting="5"),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock, catalog=value_catalog("10"))
+    loop.run()
+    (first,) = store.items.values()
+    assert first.state is State.AWAITING_APPROVAL  # 이력 0건
+    decide_approval(store, first.remediation_id, True, "operator", clock.now)
+    clock.advance(15)
+    loop.run()
+    probe.values = dict(NORMAL)
+    clock.advance(15)
+    loop.run()
+    assert store.get(first.remediation_id).state is State.VERIFIED
+
+    store.faults.append(fault())  # 정의 변경 후 같은 서명·runbook
+    loop, _ = make(store, runner, probe, clock, catalog=value_catalog("11"))
+    loop.run()
+    second = next(i for i in store.items.values() if i.incident_id == store.faults[-1].incident_id)
+    assert (second.level, second.state) == (Level.L2, State.AWAITING_APPROVAL)
 
 
 def test_check_below_rejects_ambiguous_conditions():
