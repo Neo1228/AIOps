@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -217,6 +217,9 @@ exp-load: ## 고정 RPS 부하 단독 실행(주입 없음). RPS=1 DURATION=60 S
 exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<toml> [PHASE_SECONDS= RPS=]
 	@test -n "$(SCENARIO)" || { echo "SCENARIO 필요: make exp-run SCENARIO=evaluation/scenarios/<파일>.toml" >&2; exit 2; }
 	$(EXP).runner --scenario $(SCENARIO) $(if $(PHASE_SECONDS),--phase-seconds $(PHASE_SECONDS)) $(if $(RPS),--rps $(RPS))
+
+exp-preflight: ## 시험 사전 점검(스택·DB·Prometheus·Ollama). 실패 시 종료 코드 1
+	uv run --project intelligence python experiments/tools/preflight.py $(ARGS)
 
 exp-summary: ## 실행 결과 요약(단계별 성공률·오류·지연, 회복 시간, 원인 span 집계: 실행별 traces.jsonl.gz 우선, 없으면 TRACES=infra/otel/output/traces.jsonl). RUNS="r-… r-…"
 	@test -n "$(RUNS)" || { echo "RUNS 필요: make exp-summary RUNS=\"r-YYYYMMDD-xxxx …\"" >&2; exit 2; }
