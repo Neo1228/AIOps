@@ -70,16 +70,16 @@ LIMIT %(limit)s
 
 
 VECTOR_FIND_SIMILAR = """
-WITH current AS (SELECT %(embedding)s::vector AS vec)
+WITH current AS (SELECT %(embedding)s::public.vector AS vec)
 SELECT i.incident_id, i.method, i.fingerprint, i.run_id, i.status, i.detected_at, i.resolved_at, i.repeat_of,
-       1 - (d.embedding <=> current.vec) AS score
+       1 - (d.embedding OPERATOR(public.<=>) current.vec) AS score
 FROM incident i
 JOIN incident_document d ON d.incident_id = i.incident_id
 CROSS JOIN current
 WHERE i.method = %(method)s AND i.status = 'RESOLVED' AND d.embedding IS NOT NULL
   AND (%(before)s::timestamptz IS NULL OR i.resolved_at < %(before)s::timestamptz)
   AND (%(exclude_run)s::text IS NULL OR i.run_id <> %(exclude_run)s::text)
-ORDER BY d.embedding <=> current.vec, i.resolved_at DESC, i.incident_id
+ORDER BY d.embedding OPERATOR(public.<=>) current.vec, i.resolved_at DESC, i.incident_id
 LIMIT %(limit)s
 """
 

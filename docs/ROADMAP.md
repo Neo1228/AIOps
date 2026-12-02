@@ -42,6 +42,7 @@ flowchart LR
 | **도메인 적응 순위·코호트 평가** | 완료 | EXP-0025, ADR-0018 |
 | **검색 코호트 분해** | 완료 | EXP-0026 |
 | **검색 소비 기능(CLI)** | 완료 | EXP-0027 |
+| **하이브리드 검색(pgvector)** | 완료 | EXP-0028, ADR-0019 |
 
 ## 규칙
 
@@ -669,7 +670,7 @@ flowchart LR
 
 ## 이후 Phase (ADR-0015 방향)
 
-- 다음 Phase는 검색 실험(EXP-0023~0027) 기준으로 결정. 1순위: 실제 검색 사용 과업에서 RRF·임베딩 이득 측정(소비 기능 확보). 2순위: runbook 원인 확장
+- 다음 Phase는 하이브리드 검색 도입(EXP-0028) 기준으로 결정. 1순위: 검색 목표 코호트 정의와 실사용 질의로 재측정(현재 0.826, 상한 0.941). 2순위: runbook 원인 확장
 - 인프라 고도화(초기 계획의 Phase 8 항목, 현 Phase 8은 조치 자동화): 측정 근거 기반으로 각 Phase 안에서 판단 (기술 게이트 표 상향 조건)
 - 장애 재현 검증(초기 계획의 Phase 7 D 항목): 검증 단계의 선택 기능으로 Phase 9 측정에 필요 시 포함
 
@@ -693,7 +694,8 @@ flowchart LR
 | intelligence 저장: PostgreSQL `intelligence` DB(psycopg), 자체 SQL 마이그레이션 실행기 | 채택 | ADR-0013 | 마이그레이션 파일 20개 초과·backfill·분기 병합 필요 시(Alembic), P1-08 Recall@k·False Merge Rate 한계 확인 시(검색 L1) |
 | Testcontainers | 게이트 (ADR-0004 미도입) | — | ADR-0016: CI 미사용, 통합 시험 간섭 0건 |
 | Kafka, Redis | 게이트 | — | ADR-0016: 알림 2,000건/s 유실 0·Worker 재개 성공(EXP-0011). 측정 범위에서 미충족 |
-| Elasticsearch, pgvector, Milvus | 게이트 | — | ADR-0017·0018(EXP-0023·0024): 전문 0.813·임베딩 0.819·RRF 0.834·범용 재정렬 0.752. 순위 병목, 도메인 적응 우선 |
+| pgvector | 채택 (ADR-0019) | ADR-0019 | 짧은 질의 RRF +0.065(EXP-0028). 임베딩 실패 시 전문 대체 |
+| Elasticsearch, Milvus | 게이트 | — | ADR-0017·0018·0019: 문서 질의 ES 0.817(전문 이하), 짧은 질의 ES 미측정. RRF 초과 시 |
 | Neo4j | 게이트 | — | ADR-0016: 그래프 질의 요구 미측정(모델·시험 없음) |
 | LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 4 완료(EXP-0010): PostgreSQL 실행 상태로 운영(§11.2 기준 미충족). 해당 기준 충족 시 |
 | Temporal | 게이트 | — | ADR-0016: 강제 종료 후 재개 성공(EXP-0010). 장기 타이머 요구 미측정 |

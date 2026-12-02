@@ -14,6 +14,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 코퍼스 | 실행 111회, Incident 680건(문서 680), a4 분류 |
+| 전제 | `incident`·`incident_document`가 있는 스키마(a4 분류 적재)를 `INTELLIGENCE_DATABASE_URL` search_path로 지정. 기본 public에는 0건 |
 | 명령 | `python -m incident_intelligence search --text "<문서 텍스트>" --k 10 [--run-id <제외>]` |
 | 출력 | JSONL: incident_id, run_id, fingerprint, resolved_at, score |
 | 측정 | 같은 질의 5회, `/usr/bin/time -p` 실측(프로세스 기동 포함) |
@@ -34,8 +35,9 @@
 
 ## 해석
 
-- **소비 기능 확보**: 운영자가 과거 Incident Top-k 검색과 근거 점수 확인 가능. 같은 실행 제외(`--run-id`)로 누출 방지.
+- **소비 기능 확보**: a4 문서 코퍼스의 과거 Incident Top-k 검색과 근거 점수 확인 가능. 같은 실행 제외(`--run-id`)로 누출 방지.
 - **인프라 판정 변화 없음**: 검색은 기존 PostgreSQL 전문 검색으로 충분한 속도(0.35 s). pgvector·Elasticsearch 도입 근거 0건 유지.
+- **대상 한정**: 라이브 장애는 모니터링 `alert_incident`에 있고 이 CLI 검색 대상에서 제외. a4 분류로 문서가 적재된 실행 코퍼스만 대상 한정. "운영 Incident 검색" 해석 금지.
 - 이 CLI가 생겼으므로 다음에는 실제 검색 사용 과업에서 RRF·임베딩 이득 측정 가능(현재 미측정).
 
 ## 한계와 위협 요인
