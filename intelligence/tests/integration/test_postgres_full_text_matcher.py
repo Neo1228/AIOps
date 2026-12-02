@@ -60,6 +60,23 @@ def test_find_most_similar_ranks_resolved_documents_and_skips_open_or_unrelated(
     assert matcher.find_most_similar(FingerprintMethod.A2, "svc_usage_service hikari") is None
 
 
+def test_find_similar_returns_top_k_with_time_and_run_filters(connection):
+    first = _resolved(connection, "r-a", 0, "svc_usage_service hikari pool connection timeout")
+    second = _resolved(connection, "r-b", 5, "svc_usage_service hikari pool connection timeout")
+    third = _resolved(connection, "r-c", 10, "svc_usage_service hikari pool connection timeout")
+    matcher = PostgresFullTextIncidentMatcher(connection)
+    document = "svc_usage_service hikari pool connection timeout"
+
+    assert len(matcher.find_similar(FingerprintMethod.A4, document, limit=2)) == 2
+
+    before_third = matcher.find_similar(
+        FingerprintMethod.A4, document, limit=5, before=third.resolved_at, exclude_run="r-a"
+    )
+    assert [match.incident.run_id for match in before_third] == ["r-b"]
+    assert matcher.find_similar(FingerprintMethod.A4, "   ") == []
+    assert first.incident_id != second.incident_id
+
+
 def test_classify_a4_with_postgres_stores_documents_and_match_scores(connection):
     ingest_fixture_runs(PostgresEventRepository(connection))
     use_case = ClassifyEvents(
