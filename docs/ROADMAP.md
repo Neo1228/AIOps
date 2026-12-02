@@ -37,6 +37,7 @@ flowchart LR
 | **사전 승인 runbook 자율 조치** | 완료 | Phase 14, EXP-0020 |
 | **시험 사전 점검·클라이언트 오류 정밀도** | 완료 | Phase 15, EXP-0021 |
 | **기술 게이트 재평가** | 완료 | ADR-0016, EXP-0022 |
+| **검색 Recall@10 측정** | 완료 | EXP-0023, ADR-0017 |
 
 ## 규칙
 
@@ -664,7 +665,7 @@ flowchart LR
 
 ## 이후 Phase (ADR-0015 방향)
 
-- 다음 Phase는 Phase 15와 기술 게이트 재평가(ADR-0016) 기준으로 결정. 1순위: 검색 Recall@10 측정 — Top-10 조회·평가셋을 먼저 만들고 PostgreSQL 전문 검색의 한계 판정. 2순위: runbook 원인 확장과 조치 가능 원인의 자기 해소 판정
+- 다음 Phase는 검색 Recall@10 측정(EXP-0023) 기준으로 결정. 1순위: 검색 순위 개선(재정렬) — 정답이 상위 50에 99.3% 존재하므로 상위 10 선정 개선 후 교체 재판단. 2순위: runbook 원인 확장
 - 인프라 고도화(초기 계획의 Phase 8 항목, 현 Phase 8은 조치 자동화): 측정 근거 기반으로 각 Phase 안에서 판단 (기술 게이트 표 상향 조건)
 - 장애 재현 검증(초기 계획의 Phase 7 D 항목): 검증 단계의 선택 기능으로 Phase 9 측정에 필요 시 포함
 
@@ -688,7 +689,7 @@ flowchart LR
 | intelligence 저장: PostgreSQL `intelligence` DB(psycopg), 자체 SQL 마이그레이션 실행기 | 채택 | ADR-0013 | 마이그레이션 파일 20개 초과·backfill·분기 병합 필요 시(Alembic), P1-08 Recall@k·False Merge Rate 한계 확인 시(검색 L1) |
 | Testcontainers | 게이트 (ADR-0004 미도입) | — | ADR-0016: CI 미사용, 통합 시험 간섭 0건 |
 | Kafka, Redis | 게이트 | — | ADR-0016: 알림 2,000건/s 유실 0·Worker 재개 성공(EXP-0011). 측정 범위에서 미충족 |
-| Elasticsearch, pgvector, Milvus | 게이트 | — | ADR-0016: 검색 Recall@10 미측정(Top-10 조회·평가셋 선행). 분류 Recall(0.987)과 별개 지표 |
+| Elasticsearch, pgvector, Milvus | 게이트 | — | ADR-0016·0017(EXP-0023): 전문 Recall@10 0.813·임베딩 0.819, 후보 기준 0.911·0.918 → 순위 병목. 교체 보류, 재정렬 후 재측정 |
 | Neo4j | 게이트 | — | ADR-0016: 그래프 질의 요구 미측정(모델·시험 없음) |
 | LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 4 완료(EXP-0010): PostgreSQL 실행 상태로 운영(§11.2 기준 미충족). 해당 기준 충족 시 |
 | Temporal | 게이트 | — | ADR-0016: 강제 종료 후 재개 성공(EXP-0010). 장기 타이머 요구 미측정 |
