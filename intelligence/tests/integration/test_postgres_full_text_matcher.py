@@ -1,5 +1,7 @@
 """V0005: Incident 문서 전문 검색(tsvector + ts_rank_cd)과 a4 판정 저장."""
 
+import io
+import json
 from datetime import timedelta
 from uuid import uuid4
 
@@ -75,6 +77,29 @@ def test_find_similar_returns_top_k_with_time_and_run_filters(connection):
     assert [match.incident.run_id for match in before_third] == ["r-b"]
     assert matcher.find_similar(FingerprintMethod.A4, "   ") == []
     assert first.incident_id != second.incident_id
+
+
+def test_search_cli_prints_top_k_for_text(connection, schema, monkeypatch):
+    from psycopg.conninfo import make_conninfo
+
+    from incident_intelligence.cli import main
+    from incident_intelligence.persistence.database import database_url
+
+    first = _resolved(connection, "r-search", 0, "svc_usage_service hikari pool connection timeout")
+    _resolved(connection, "r-other", 5, "svc_llm_gateway provider read timeout")
+    monkeypatch.setenv(
+        "INTELLIGENCE_DATABASE_URL", make_conninfo(database_url(), options=f"-c search_path={schema}")
+    )
+    out = io.StringIO()
+
+    assert (
+        main(["search", "--text", "svc_usage_service hikari pool connection timeout", "--k", "1"], stdout=out)
+        == 0
+    )
+
+    rows = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
+    assert [row["incident_id"] for row in rows] == [str(first.incident_id)]
+    assert rows[0]["run_id"] == "r-search" and rows[0]["score"] > 0
 
 
 def test_classify_a4_with_postgres_stores_documents_and_match_scores(connection):

@@ -35,6 +35,7 @@
 make intel ARGS="ingest --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"
 make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"  # a7 선행, 실행별 교체
 make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a4 | a7, --reset: 재판정, a4 --text-min-score: 임계값 실험
+make intel ARGS="search --text \"usage-service quota timeout\" --k 10 [--run-id <제외 run>]"  # 과거 Incident 전문 검색 Top-k (JSONL)
 make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"
 make intel ARGS="review decide <judgment_id>"     # 근거 표시 → outcome·reason 입력, 소요 시간 기록

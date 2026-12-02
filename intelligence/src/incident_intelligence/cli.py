@@ -179,6 +179,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"a4 REPEAT 최소 전문 검색 점수 (기본 {DEFAULT_TEXT_MIN_SCORE}, 임계값 실험용)",
     )
 
+    search = commands.add_parser("search", help="과거 Incident 유사 검색 (전문 검색 Top-k)")
+    search.add_argument("--text", required=True, help="검색할 Incident 문서 텍스트")
+    search.add_argument("--k", type=int, default=10)
+    search.add_argument("--run-id", help="이 실행의 Incident 제외 (같은 실행 누출 방지)")
+    search.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
+
     export = commands.add_parser("export", help="판정 JSONL 내보내기 (평가기 공유 계약)")
     export.add_argument("--method", choices=METHODS, required=True)
     export.add_argument("--out", type=Path, required=True)
@@ -346,6 +352,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _classify(args, connection, out)
         case "export":
             return _export(args, connection, out)
+        case "search":
+            return _search(args, connection, out)
         case "review":
             return _review(args, connection, stdin, out)
         case "collect-changes":
@@ -365,6 +373,30 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
         case "remediation":
             return run_remediation_command(args, connection, out)
     raise AssertionError(args.command)
+
+
+def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    matcher = PostgresFullTextIncidentMatcher(connection)
+    matches = matcher.find_similar(
+        FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+    )
+    for match in matches:
+        print(
+            json.dumps(
+                {
+                    "incident_id": str(match.incident.incident_id),
+                    "run_id": match.incident.run_id,
+                    "fingerprint": match.incident.fingerprint,
+                    "resolved_at": match.incident.resolved_at.isoformat()
+                    if match.incident.resolved_at
+                    else None,
+                    "score": round(match.score, 6),
+                },
+                ensure_ascii=False,
+            ),
+            file=out,
+        )
+    return 0
 
 
 def _alerts(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
