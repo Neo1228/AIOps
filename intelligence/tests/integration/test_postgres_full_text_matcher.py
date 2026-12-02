@@ -47,7 +47,7 @@ def test_find_most_similar_ranks_resolved_documents_and_skips_open_or_unrelated(
     PostgresEventRepository(connection).save_run(make_run("r-4", 20))
     open_incident = Incident.detect(uuid4(), FingerprintMethod.A4, "f", "r-4", T0 + timedelta(minutes=20))
     PostgresIncidentRepository(connection).add(open_incident, "test")
-    matcher.index(open_incident, "svc_usage_service hikari pool connection timeout")
+    matcher.index(open_incident, "alpha hikari pool")
 
     match = matcher.find_most_similar(
         FingerprintMethod.A4,
@@ -63,11 +63,11 @@ def test_find_most_similar_ranks_resolved_documents_and_skips_open_or_unrelated(
 
 
 def test_find_similar_returns_top_k_with_time_and_run_filters(connection):
-    first = _resolved(connection, "r-a", 0, "svc_usage_service hikari pool connection timeout")
-    second = _resolved(connection, "r-b", 5, "svc_usage_service hikari pool connection timeout")
-    third = _resolved(connection, "r-c", 10, "svc_usage_service hikari pool connection timeout")
+    first = _resolved(connection, "r-a", 0, "alpha hikari pool")
+    second = _resolved(connection, "r-b", 5, "alpha hikari pool")
+    third = _resolved(connection, "r-c", 10, "alpha hikari pool")
     matcher = PostgresFullTextIncidentMatcher(connection)
-    document = "svc_usage_service hikari pool connection timeout"
+    document = "alpha hikari pool"
 
     assert len(matcher.find_similar(FingerprintMethod.A4, document, limit=2)) == 2
 
@@ -79,23 +79,93 @@ def test_find_similar_returns_top_k_with_time_and_run_filters(connection):
     assert first.incident_id != second.incident_id
 
 
+def _search_env(schema: str, monkeypatch) -> None:
+    from psycopg.conninfo import make_conninfo
+
+    from incident_intelligence.persistence.database import database_url
+
+    monkeypatch.setenv(
+        "INTELLIGENCE_DATABASE_URL", make_conninfo(database_url(), options=f"-c search_path={schema}")
+    )
+
+
+def _set_embedding(connection, incident_id, vector: list[float]) -> None:
+    connection.execute(
+        "UPDATE incident_document SET embedding = %s::public.vector WHERE incident_id = %s",
+        (vector, incident_id),
+    )
+
+
+def _run_search(args: list[str], out) -> int:
+    from incident_intelligence.cli import main
+
+    return main(["search", *args], stdout=out)
+
+
+def test_search_hybrid_merges_vector_hits_without_ollama(connection, schema, monkeypatch):
+    from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
+
+    text_hit = _resolved(connection, "r-h1", 0, "alpha hikari pool")
+    vector_hit = _resolved(connection, "r-h2", 5, "zulu beta gamma")
+    query_vector = [1.0] + [0.0] * 767
+    monkeypatch.setattr(OllamaEmbedding, "embed", lambda self, text: query_vector)
+    _set_embedding(connection, text_hit.incident_id, [0.0, 1.0] + [0.0] * 766)
+    _set_embedding(connection, vector_hit.incident_id, query_vector)
+    _search_env(schema, monkeypatch)
+
+    hybrid = io.StringIO()
+    assert _run_search(["--text", "alpha hikari pool", "--k", "10", "--matcher", "hybrid"], hybrid) == 0
+    hybrid_ids = [json.loads(line)["incident_id"] for line in hybrid.getvalue().splitlines() if line.strip()]
+
+    fulltext = io.StringIO()
+    assert _run_search(["--text", "alpha hikari pool", "--k", "10"], fulltext) == 0
+    fulltext_ids = [
+        json.loads(line)["incident_id"] for line in fulltext.getvalue().splitlines() if line.strip()
+    ]
+
+    assert str(text_hit.incident_id) in hybrid_ids
+    assert str(vector_hit.incident_id) in hybrid_ids  # 전문 검색에 없는 후보를 벡터가 보완
+    assert str(vector_hit.incident_id) not in fulltext_ids
+
+
+def test_search_hybrid_falls_back_when_embeddings_absent(connection, schema, monkeypatch):
+    hit = _resolved(connection, "r-n1", 0, "alpha hikari pool")
+    _resolved(connection, "r-n2", 5, "zulu beta gamma")
+    _search_env(schema, monkeypatch)
+
+    out = io.StringIO()
+    assert _run_search(["--text", "alpha hikari pool", "--k", "10", "--matcher", "hybrid"], out) == 0
+    ids = [json.loads(line)["incident_id"] for line in out.getvalue().splitlines() if line.strip()]
+    assert ids == [str(hit.incident_id)]  # 임베딩 NULL = 벡터 후보 0, 전문 검색과 동일
+
+
+def test_search_hybrid_falls_back_without_embedding_column(connection, schema, monkeypatch, capsys):
+    hit = _resolved(connection, "r-c1", 0, "alpha hikari pool")
+    _resolved(connection, "r-c2", 5, "zulu beta gamma")
+    connection.execute("ALTER TABLE incident_document DROP COLUMN embedding")
+    _search_env(schema, monkeypatch)
+
+    out = io.StringIO()
+    assert _run_search(["--text", "alpha hikari pool", "--k", "10", "--matcher", "hybrid"], out) == 0
+    ids = [json.loads(line)["incident_id"] for line in out.getvalue().splitlines() if line.strip()]
+    assert ids == [str(hit.incident_id)]
+    assert "전문 검색으로 대체" in capsys.readouterr().err
+
+
 def test_search_cli_prints_top_k_for_text(connection, schema, monkeypatch):
     from psycopg.conninfo import make_conninfo
 
     from incident_intelligence.cli import main
     from incident_intelligence.persistence.database import database_url
 
-    first = _resolved(connection, "r-search", 0, "svc_usage_service hikari pool connection timeout")
+    first = _resolved(connection, "r-search", 0, "alpha hikari pool")
     _resolved(connection, "r-other", 5, "svc_llm_gateway provider read timeout")
     monkeypatch.setenv(
         "INTELLIGENCE_DATABASE_URL", make_conninfo(database_url(), options=f"-c search_path={schema}")
     )
     out = io.StringIO()
 
-    assert (
-        main(["search", "--text", "svc_usage_service hikari pool connection timeout", "--k", "1"], stdout=out)
-        == 0
-    )
+    assert main(["search", "--text", "alpha hikari pool", "--k", "1"], stdout=out) == 0
 
     rows = [json.loads(line) for line in out.getvalue().splitlines() if line.strip()]
     assert [row["incident_id"] for row in rows] == [str(first.incident_id)]
