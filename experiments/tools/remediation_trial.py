@@ -347,6 +347,25 @@ def evaluate(
         first_detected = min(detected, default=None)
         executed_at = at(verified[0]["executed_at"]) if verified else None
         harness_first = bool(removed and executed_at and executed_at > removed)
+        validity_flags: list[str] = []
+        mttr_seconds: float | None = None
+        if verified and not harness_first:
+            finished = at(verified[0]["finished_at"])
+            if finished < start:
+                validity_flags.append("mttr_invalid_prestart")
+            elif removed and finished >= removed:
+                validity_flags.append("mttr_after_harness_removal")
+            else:
+                mttr_seconds = (finished - start).total_seconds()
+        if len(mine) + len(my_deferred) > 1:
+            validity_flags.append("multiple_incidents")
+        if any(
+            at(incidents[d["incident_id"]]["first_onset"]) < start
+            for key in mine
+            for d in groups[key]
+            if d["incident_id"] in incidents
+        ):
+            validity_flags.append("incident_before_fault_start")
         per_fault.append(
             {
                 **fault,
@@ -383,11 +402,8 @@ def evaluate(
                 "human_interventions": pages + approvals,
                 "auto_resolved": bool(verified) and pages + approvals == 0,
                 "mttd_seconds": (first_detected - start).total_seconds() if first_detected else None,
-                "mttr_seconds": (
-                    (at(verified[0]["finished_at"]) - start).total_seconds()
-                    if verified and not harness_first
-                    else None
-                ),
+                "mttr_seconds": mttr_seconds,
+                "validity_flags": validity_flags,
                 "action_seconds_after_start": (executed_at - start).total_seconds() if executed_at else None,
                 "harness_removed_before_action": harness_first,
                 "wrong_actions": sum(
@@ -402,6 +418,12 @@ def evaluate(
         "faults": per_fault,
         "fault_count": count,
         "incidents_per_fault": [f["fault_incidents"] for f in per_fault],
+        "validity_flags": sorted({flag for f in per_fault for flag in f["validity_flags"]}),
+        "invalid_mttr_faults": sum(
+            1
+            for f in per_fault
+            if {"mttr_invalid_prestart", "mttr_after_harness_removal"} & set(f["validity_flags"])
+        ),
         "human_interventions_total": sum(f["human_interventions"] for f in per_fault),
         "auto_resolved": auto,
         "auto_resolved_ratio": auto / count if count else None,
