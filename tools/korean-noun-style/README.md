@@ -5,6 +5,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `check.py` | 원본 검사기 사본. 수정 금지 |
+| `kns/` | 검사기 엔진(문맥·텍스트 계층). 수정 금지 |
 | `allow.txt` | 저장소 전용 허용 목록(오탐 명사). 낱말마다 사유 주석 필수 |
 
 ## 원본
@@ -13,7 +14,7 @@
 | --- | --- |
 | 원본 위치 | `~/.claude/skills/korean-noun-style/scripts/check.py` |
 | 규칙 설명 | 원본 스킬의 `SKILL.md`, `references/01-principles.md` |
-| 사본 기준 SHA-256 | `680ace33f4a32a1cd689d2d7e10ddcbaa5b43edc1df6735fcf8531e3fd9f075f` |
+| 사본 기준 SHA-256 | `3b5c7e829aeacbca2d179f4af6b881d7513d087914f449be9bcb39085ffefba3` |
 
 ## 원본 동기화
 

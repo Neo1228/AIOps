@@ -21,6 +21,9 @@
 import re
 import sys
 
+from kns.context import iter_lines
+from kns.text import last_word, segments, strip_noise
+
 # 받침 ㅁ·ㄻ으로 끝나도 원래 명사인 말(사전 등재 명사, 외래어)
 NOUN_ALLOW = set("""
 시험 실험 점검 경험 위험 보험 처음 다음 마음 소음 잡음 녹음 발음 이름 사람 그림 느낌 기쁨 슬픔 움직임 죽음 삶 꿈 잠 힘 몸 밤
@@ -83,28 +86,6 @@ def jong(ch):
 JONG_M = {16, 10}  # ㅁ, ㄻ
 
 
-def strip_noise(line):
-    line = re.sub(r"`[^`]*`", " CODE ", line)
-    line = re.sub(r"!\[\[[^\]]*\]\]", " ", line)
-    line = re.sub(r"\[([^\]\s]*-[^\]\s]*)\]\([^)]*\)", " LINK ", line)  # 파일 이름 링크
-    line = re.sub(r"\]\([^)]*\)", "]", line)
-    line = re.sub(r"\"[^\"]*\"|“[^”]*”|‘[^’]*’|(?<![가-힣A-Za-z])'[^']+'", " QUOTE ", line)  # 인용(로그 문구, 화면 문구)은 원문 유지
-    line = re.sub(r"https?://\S+", " URL ", line)
-    line = re.sub(r"<!--.*?-->", " ", line)
-    line = re.sub(r"<[^>]+>", " ", line)
-    return line
-
-
-def last_word(seg):
-    s = seg.strip()
-    # 끝의 괄호 보충, 강조, 문장 부호 걷어 냄
-    for _ in range(3):
-        s = re.sub(r"\s*\([^()]*\)\s*$", "", s)
-        s = re.sub(r"[\s*_~:.,;!?\"'\]\[…→←↔·]+$", "", s)
-    m = re.search(r"([가-힣A-Za-z0-9]+)$", s)
-    return m.group(1) if m else ""
-
-
 def ending_issue(word, extra_allow):
     if not word or not re.search(r"[가-힣]$", word):
         return None
@@ -121,44 +102,14 @@ def ending_issue(word, extra_allow):
     return None
 
 
-def segments(line):
-    cells = [c for c in line.split("|")] if line.lstrip().startswith("|") else [line]
-    for c in cells:
-        if re.fullmatch(r"\s*:?-{3,}:?\s*", c):
-            continue
-        for part in re.split(r"(?<=[가-힣A-Za-z0-9)\]])[.;]\s+", c):
-            if part.strip():
-                yield part
-
-
 def check_text(name, text, extra_allow, commit=False):
     issues = []
-    lines = text.splitlines()
-    in_code = False
-    skip = False
-    in_front = bool(lines) and lines[0].strip() == "---"
-    for i, raw in enumerate(lines, 1):
-        st = raw.strip()
-        if in_front:
-            if i > 1 and st == "---":
-                in_front = False
-            continue
-        if st.startswith("```") or st.startswith("~~~"):
-            in_code = not in_code
-            continue
-        if st.startswith("<!-- style-check: off"):
-            skip = True
-            continue
-        if st.startswith("<!-- style-check: on"):
-            skip = False
-            continue
-        if skip or in_code or not st or st.startswith(("<!--", "#!")):
-            continue
+    for line in iter_lines(text):
+        i, raw, st = line.no, line.raw, line.raw.strip()
         if commit and st.startswith("#"):
             continue
-        line = strip_noise(raw)
-        body = re.sub(r"^\s*(#{1,6}\s|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)", "", line)
-        is_item = bool(re.match(r"^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|)", raw))
+        body = re.sub(r"^\s*(#{1,6}\s|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)", "", strip_noise(raw))
+        is_item = line.kind in ("heading", "table", "item")
         if commit and i == 1:
             m = CONV_TITLE.match(st)
             if not m:
@@ -173,6 +124,7 @@ def check_text(name, text, extra_allow, commit=False):
                     if TITLE_PARTICLE.search(w) and w not in NOUN_ALLOW and len(w) > 2:
                         issues.append((name, i, "warn", "C4", "제목 조사: 빼도 뜻이 같으면 빼기", w))
                 body = subj
+                is_item = True
         for seg in segments(body):
             if SLUG.fullmatch(seg.strip()):  # 파일 이름·식별자(예: 03-1차-S3-끊김)
                 continue
