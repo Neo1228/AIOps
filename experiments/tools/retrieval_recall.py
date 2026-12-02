@@ -62,14 +62,31 @@ def main(argv: list[str] | None = None) -> int:
                     FingerprintMethod.A4, document, limit=args.k, before=resolved_at, exclude_run=run_id
                 )
             if args.matcher == "hybrid":
-                merged: dict[object, object] = {}
-                for match in fulltext.find_similar(
-                    FingerprintMethod.A4, document, limit=args.k, before=resolved_at, exclude_run=run_id
-                ) + vector.find_similar(
-                    FingerprintMethod.A4, document, limit=args.k, before=resolved_at, exclude_run=run_id
+                # Reciprocal Rank Fusion (RRF, k=60): 전문·임베딩 순위를 합침 (점수 스케일 차이 제거)
+                scores: dict[object, float] = {}
+                matches_by_id: dict[object, object] = {}
+                for ranked in (
+                    fulltext.find_similar(
+                        FingerprintMethod.A4,
+                        document,
+                        limit=args.k * 5,
+                        before=resolved_at,
+                        exclude_run=run_id,
+                    ),
+                    vector.find_similar(
+                        FingerprintMethod.A4,
+                        document,
+                        limit=args.k * 5,
+                        before=resolved_at,
+                        exclude_run=run_id,
+                    ),
                 ):
-                    merged.setdefault(match.incident.incident_id, match)
-                return list(merged.values())[: args.k]
+                    for rank, match in enumerate(ranked, start=1):
+                        key = match.incident.incident_id
+                        scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
+                        matches_by_id.setdefault(key, match)
+                ordered = sorted(scores, key=lambda key: scores[key], reverse=True)
+                return [matches_by_id[key] for key in ordered[: args.k]]
             return fulltext.find_similar(
                 FingerprintMethod.A4, document, limit=args.k, before=resolved_at, exclude_run=run_id
             )
