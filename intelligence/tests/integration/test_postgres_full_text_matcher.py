@@ -128,6 +128,23 @@ def test_search_hybrid_merges_vector_hits_without_ollama(connection, schema, mon
     assert str(vector_hit.incident_id) not in fulltext_ids
 
 
+def test_search_vector_returns_embedding_nearest_first(connection, schema, monkeypatch):
+    from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
+
+    text_hit = _resolved(connection, "r-v1", 0, "alpha hikari pool")
+    vector_hit = _resolved(connection, "r-v2", 5, "zulu beta gamma")
+    query_vector = [1.0] + [0.0] * 767
+    monkeypatch.setattr(OllamaEmbedding, "embed", lambda self, text: query_vector)
+    _set_embedding(connection, text_hit.incident_id, [0.0, 1.0] + [0.0] * 766)
+    _set_embedding(connection, vector_hit.incident_id, query_vector)
+    _search_env(schema, monkeypatch)
+
+    out = io.StringIO()
+    assert _run_search(["--text", "alpha hikari pool", "--k", "10", "--matcher", "vector"], out) == 0
+    ids = [json.loads(line)["incident_id"] for line in out.getvalue().splitlines() if line.strip()]
+    assert ids[0] == str(vector_hit.incident_id)
+
+
 def test_search_hybrid_falls_back_when_embeddings_absent(connection, schema, monkeypatch):
     hit = _resolved(connection, "r-n1", 0, "alpha hikari pool")
     _resolved(connection, "r-n2", 5, "zulu beta gamma")

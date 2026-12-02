@@ -190,9 +190,9 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
     search.add_argument(
         "--matcher",
-        choices=("fulltext", "hybrid"),
+        choices=("fulltext", "vector", "hybrid"),
         default="fulltext",
-        help="hybrid = 전문+임베딩 RRF(임베딩 필요)",
+        help="vector = 임베딩 단독, hybrid = 전문+임베딩 RRF (hybrid는 전문 검색 비용 포함)",
     )
     embedding = commands.add_parser("embed-documents", help="Incident 문서 임베딩 채우기 (pgvector, Ollama)")
     embedding.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
@@ -440,7 +440,16 @@ def _rrf_merge(fulltext: list, vector: list, k: int) -> list:
 def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
     matcher = PostgresFullTextIncidentMatcher(connection)
     try:
-        if args.matcher == "hybrid":
+        if args.matcher == "vector":
+            from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
+            from incident_intelligence.retrieval.adapters.postgres_full_text_incident_matcher import (
+                PostgresVectorIncidentMatcher,
+            )
+
+            matches = PostgresVectorIncidentMatcher(connection, OllamaEmbedding().embed).find_similar(
+                FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+            )
+        elif args.matcher == "hybrid":
             from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
             from incident_intelligence.retrieval.adapters.postgres_full_text_incident_matcher import (
                 PostgresVectorIncidentMatcher,
@@ -458,7 +467,7 @@ def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextI
                 FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
             )
     except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedObject):
-        if args.matcher == "hybrid":
+        if args.matcher in ("hybrid", "vector"):
             print("warning: 임베딩 컬럼/스키마 부재 — 전문 검색으로 대체", file=sys.stderr)
             try:
                 matches = matcher.find_similar(
