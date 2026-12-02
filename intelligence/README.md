@@ -35,7 +35,7 @@
 make intel ARGS="ingest --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"
 make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"  # a7 선행, 실행별 교체
 make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a4 | a7, --reset: 재판정, a4 --text-min-score: 임계값 실험
-make intel ARGS="search --text \"usage-service quota timeout\" --k 10 [--matcher fulltext|hybrid] [--run-id <제외 run>]"  # a4 문서 코퍼스 Top-k (JSONL). hybrid = 전문+임베딩 RRF(임베딩 필요, 실패 시 전문)
+make intel ARGS="search --text \"usage-service quota timeout\" --k 10 [--matcher fulltext|vector|hybrid] [--run-id <제외 run>]"  # a4 문서 코퍼스 Top-k (JSONL). hybrid = 전문+임베딩 RRF(임베딩 필요, 실패 시 전문). 10k에서 fulltext 0.7~1.0초(짧은 질의)·vector 0.3~0.6초·hybrid는 전문 비용 포함
 make intel ARGS="embed-documents [--limit N]"  # a4 문서 임베딩 채우기 (pgvector, Ollama nomic-embed-text)
 make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"

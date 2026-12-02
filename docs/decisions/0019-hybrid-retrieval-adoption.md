@@ -83,6 +83,15 @@ supersedes:
 - 임베딩 모델 1종·768차원. 파인튜닝·교차부호화는 미측정.
 - Elasticsearch 비교는 문서 질의 기준. 짧은 질의에서 ES 비교는 미측정.
 
+## 도입 후 측정 (2026-12-02, EXP-0030)
+
+- 10,000 Incident(실제 문서 복제)에서 전문 검색 p50 2,135 ms·p95 4,032 ms, HNSW p50 5.1 ms·p95 15.0 ms, 인덱스 39.1MB·생성 2.2초.
+- 독립 난수 10,000건에서 HNSW Recall@10 1.000(ef_search=40), 지연 p50 16.4 ms.
+- 복제 코퍼스의 Recall 0.219는 중복 ID 아티팩트로 근사 품질 지표와 별개.
+- 결론: ef_search=40 유지, 10만 건 이상에서 재측정.
+- 10k CLI 실측: fulltext 0.67~1.04초(중앙 0.77), vector 0.31~0.65초(중앙 0.46), hybrid 0.72~2.80초(중앙 1.06). **hybrid = 전문 top-50 비용 포함**.
+- 권장: 대화형 대규모 검색 = `--matcher vector`(짧은 질의 품질 0.764), 정확도 우선 = hybrid(0.826), 소규모 = 기본 fulltext. 기본값은 호환성 위해 fulltext 유지.
+
 ## 재현 조건
 
 - EXP-0023·0028 재현 명령. 코퍼스 `retrieval_eval2`, 결과 `experiments/runs/retrieval-recall/`(git 제외).
