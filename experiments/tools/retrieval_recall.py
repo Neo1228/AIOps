@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out", type=Path, help="질의별 결과 JSON (기본 experiments/runs/retrieval-recall/<schema>.json)"
     )
+    parser.add_argument("--skip-empty", action="store_true", help="빈 문서 질의 제외 (모집단 고정)")
     args = parser.parse_args(argv)
 
     labels = scenario_labels(args.ground_truth_dir)
@@ -98,6 +99,8 @@ def main(argv: list[str] | None = None) -> int:
             (FingerprintMethod.A4.value,),
         ).fetchall()
         for incident_id, run_id, resolved_at, document in rows:
+            if args.skip_empty and not document.strip():
+                continue
             expected = labels.get(run_id)
             matches = find(document, resolved_at, run_id)
             hits = [labels.get(match.incident.run_id) for match in matches]
