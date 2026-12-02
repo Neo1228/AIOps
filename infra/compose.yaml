@@ -66,7 +66,8 @@ services:
   # 분리 근거: 공유 PostgreSQL의 분석 작업과 실험 실행 시간 중첩 → 원인 미상 무효 실행 14회 (EXP-0008)
   # 대상 서비스 depends_on 없음: 분석 DB 상태와 실험 대상 기동 무관
   intelligence-db:
-    image: postgres:17
+    # pgvector: Incident 검색 하이브리드(ADR-0019). 확장은 public, 마이그레이션 V0014
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: intelligence
       POSTGRES_PASSWORD: intelligence

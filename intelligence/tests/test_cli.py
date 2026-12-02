@@ -104,6 +104,18 @@ def test_parser_exits_2_before_connecting_when_arguments_are_invalid(argv, monke
     assert exited.value.code == 2
 
 
+def test_rrf_merge_ranks_documents_in_both_lists_first():
+    from types import SimpleNamespace
+
+    from incident_intelligence.cli import _rrf_merge
+
+    def match(key: str):
+        return SimpleNamespace(incident=SimpleNamespace(incident_id=key))
+
+    merged = _rrf_merge([match("a"), match("b")], [match("b"), match("c")], 2)
+    assert [item.incident.incident_id for item in merged] == ["b", "a"]
+
+
 def test_parser_collects_run_ids_when_flag_is_repeated():
     args = cli.build_parser().parse_args(["ingest", "--runs-dir", "d", "--run-id", "a", "b", "--run-id", "c"])
 

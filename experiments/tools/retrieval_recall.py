@@ -48,6 +48,12 @@ def main(argv: list[str] | None = None) -> int:
         "--out", type=Path, help="질의별 결과 JSON (기본 experiments/runs/retrieval-recall/<schema>.json)"
     )
     parser.add_argument("--skip-empty", action="store_true", help="빈 문서 질의 제외 (모집단 고정)")
+    parser.add_argument(
+        "--query-mode",
+        choices=("document", "first-line"),
+        default="document",
+        help="질의 텍스트: 문서 전체 또는 첫 줄(짧은 검색어 모사)",
+    )
     args = parser.parse_args(argv)
 
     labels = scenario_labels(args.ground_truth_dir)
@@ -102,7 +108,10 @@ def main(argv: list[str] | None = None) -> int:
             if args.skip_empty and not document.strip():
                 continue
             expected = labels.get(run_id)
-            matches = find(document, resolved_at, run_id)
+            query = document.splitlines()[0][:200] if args.query_mode == "first-line" else document
+            if args.query_mode == "first-line" and not query.strip():
+                continue
+            matches = find(query, resolved_at, run_id)
             hits = [labels.get(match.incident.run_id) for match in matches]
             results.append(
                 {

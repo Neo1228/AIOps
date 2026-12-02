@@ -179,11 +179,24 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"a4 REPEAT 최소 전문 검색 점수 (기본 {DEFAULT_TEXT_MIN_SCORE}, 임계값 실험용)",
     )
 
-    search = commands.add_parser("search", help="과거 Incident 유사 검색 (전문 검색 Top-k)")
+    search = commands.add_parser(
+        "search",
+        help="a4 문서 코퍼스의 과거 Incident 유사 검색 (전문 검색 Top-k). "
+        "INTELLIGENCE_DATABASE_URL search_path가 a4 분류를 적재한 스키마여야 함",
+    )
     search.add_argument("--text", required=True, help="검색할 Incident 문서 텍스트")
     search.add_argument("--k", type=int, default=10)
     search.add_argument("--run-id", help="이 실행의 Incident 제외 (같은 실행 누출 방지)")
     search.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
+    search.add_argument(
+        "--matcher",
+        choices=("fulltext", "hybrid"),
+        default="fulltext",
+        help="hybrid = 전문+임베딩 RRF(임베딩 필요)",
+    )
+    embedding = commands.add_parser("embed-documents", help="Incident 문서 임베딩 채우기 (pgvector, Ollama)")
+    embedding.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
+    embedding.add_argument("--limit", type=int, help="최대 처리 건수")
 
     export = commands.add_parser("export", help="판정 JSONL 내보내기 (평가기 공유 계약)")
     export.add_argument("--method", choices=METHODS, required=True)
@@ -354,6 +367,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _export(args, connection, out)
         case "search":
             return _search(args, connection, out)
+        case "embed-documents":
+            return _embed_documents(args, connection, out)
         case "review":
             return _review(args, connection, stdin, out)
         case "collect-changes":
@@ -375,11 +390,100 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
     raise AssertionError(args.command)
 
 
+def _embed_documents(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
+
+    embedding = OllamaEmbedding()
+    query = (
+        "SELECT incident_id, document FROM incident_document WHERE embedding IS NULL AND length(document) > 0"
+    )
+    parameters: tuple[object, ...] = ()
+    if args.limit is not None:
+        query += " LIMIT %s"
+        parameters = (args.limit,)
+    try:
+        rows = connection.execute(query, parameters).fetchall()
+    except psycopg.errors.UndefinedColumn:
+        print(
+            "error: embedding 컬럼이 없습니다. 마이그레이션 V0014(pgvector 이미지)를 적용하세요.",
+            file=sys.stderr,
+        )
+        return 2
+    count = 0
+    for incident_id, document in rows:
+        try:
+            vector = embedding.embed(document)
+        except (OSError, ValueError) as error:
+            print(f"error: 임베딩 실패 ({error}). make llm-up·모델 nomic-embed-text 확인", file=sys.stderr)
+            return 3
+        connection.execute(
+            "UPDATE incident_document SET embedding = %s::public.vector WHERE incident_id = %s",
+            (vector, incident_id),
+        )
+        count += 1
+    print(f"embedded {count}", file=out)
+    return 0
+
+
+def _rrf_merge(fulltext: list, vector: list, k: int) -> list:
+    """Reciprocal Rank Fusion(k=60): 두 순위 목록을 합쳐 상위 k."""
+    scores: dict[object, float] = {}
+    by_id: dict[object, object] = {}
+    for ranked in (fulltext, vector):
+        for rank, match in enumerate(ranked, start=1):
+            key = match.incident.incident_id
+            scores[key] = scores.get(key, 0.0) + 1.0 / (60 + rank)
+            by_id.setdefault(key, match)
+    return [by_id[key] for key in sorted(scores, key=scores.__getitem__, reverse=True)[:k]]
+
+
 def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
     matcher = PostgresFullTextIncidentMatcher(connection)
-    matches = matcher.find_similar(
-        FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
-    )
+    try:
+        if args.matcher == "hybrid":
+            from incident_intelligence.retrieval.adapters.ollama_embedding import OllamaEmbedding
+            from incident_intelligence.retrieval.adapters.postgres_full_text_incident_matcher import (
+                PostgresVectorIncidentMatcher,
+            )
+
+            fulltext = matcher.find_similar(
+                FingerprintMethod(args.method), args.text, limit=args.k * 5, exclude_run=args.run_id
+            )
+            vector_hits = PostgresVectorIncidentMatcher(connection, OllamaEmbedding().embed).find_similar(
+                FingerprintMethod(args.method), args.text, limit=args.k * 5, exclude_run=args.run_id
+            )
+            matches = _rrf_merge(fulltext, vector_hits, args.k)
+        else:
+            matches = matcher.find_similar(
+                FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+            )
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn, psycopg.errors.UndefinedObject):
+        if args.matcher == "hybrid":
+            print("warning: 임베딩 컬럼/스키마 부재 — 전문 검색으로 대체", file=sys.stderr)
+            try:
+                matches = matcher.find_similar(
+                    FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+                )
+            except psycopg.errors.UndefinedTable:
+                matches = None
+        else:
+            matches = None
+    except (OSError, ValueError) as error:
+        print(f"warning: 임베딩 검색 실패 ({error}) — 전문 검색으로 대체", file=sys.stderr)
+        try:
+            matches = matcher.find_similar(
+                FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+            )
+        except psycopg.errors.UndefinedTable:
+            matches = None
+    if matches is None:
+        print(
+            "error: a4 문서 코퍼스가 없습니다. INTELLIGENCE_DATABASE_URL의 search_path를 "
+            "a4 분류(incident_document 적재)를 실행한 스키마로 지정하세요. "
+            "예: postgresql://...?options=-c%20search_path%3D<스키마>",
+            file=sys.stderr,
+        )
+        return 2
     for match in matches:
         print(
             json.dumps(
