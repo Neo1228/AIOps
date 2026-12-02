@@ -131,7 +131,7 @@ def segments(line):
                 yield part
 
 
-def check_text(name, text, extra_allow, commit=False, profile="standard"):
+def check_text(name, text, extra_allow, commit=False):
     issues = []
     lines = text.splitlines()
     in_code = False
@@ -158,7 +158,7 @@ def check_text(name, text, extra_allow, commit=False, profile="standard"):
             continue
         line = strip_noise(raw)
         body = re.sub(r"^\s*(#{1,6}\s|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)", "", line)
-        is_item = True
+        is_item = bool(re.match(r"^\s*(#{1,6}\s|[-*+]\s|\d+[.)]\s|>\s|\|)", raw))
         if commit and i == 1:
             m = CONV_TITLE.match(st)
             if not m:
@@ -179,8 +179,7 @@ def check_text(name, text, extra_allow, commit=False, profile="standard"):
             w = last_word(seg)
             iss = ending_issue(w, extra_allow) if is_item else None
             if iss:
-                level = "warn" if profile == "light" and iss[0] in ("E2", "E3") else "error"
-                issues.append((name, i, level, iss[0], iss[1], seg.strip()[-40:]))
+                issues.append((name, i, "error", iss[0], iss[1], seg.strip()[-40:]))
         for rx, code, msg in PHRASES:
             for m in rx.finditer(body):
                 issues.append((name, i, "warn", code, msg, body[max(0, m.start() - 12):m.end() + 6].strip()))
@@ -190,7 +189,6 @@ def check_text(name, text, extra_allow, commit=False, profile="standard"):
 def main(argv):
     commit = False
     extra = set()
-    profile = "standard"
     files = []
     it = iter(argv)
     for a in it:
@@ -198,11 +196,7 @@ def main(argv):
             commit = True
         elif a == "--allow":
             extra |= set(next(it).split(","))
-        elif a == "--profile":
-            profile = next(it)
-            if profile not in ("light", "standard"):
-                print("--profile: light 또는 standard", file=sys.stderr)
-                return 2
+
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -213,7 +207,7 @@ def main(argv):
     all_issues = []
     for f in files:
         text = sys.stdin.read() if f == "-" else open(f, encoding="utf-8").read()
-        all_issues += check_text("<stdin>" if f == "-" else f, text, extra, commit, profile)
+        all_issues += check_text("<stdin>" if f == "-" else f, text, extra, commit)
     for name, ln, lvl, code, msg, snip in all_issues:
         print(f"{name}:{ln}: {lvl} {code} {msg} | {snip}")
     e = sum(1 for x in all_issues if x[2] == "error")
