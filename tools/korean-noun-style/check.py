@@ -61,6 +61,7 @@ PHRASES = [
     (r"하도록\s?하", "T13", "'~하도록 하다': '~하다'"),
     (r"필요로\s?하|요구되|불구하고|에\s?위치", "T14", "번역·행정 투: '필요', '~지만', '~에 있다'"),
     (r"\S+적\s(인|으로)", "T15", "'-적' 군더더기: 빼도 뜻이 같으면 빼기(\"기술적 문제\" → \"기술 문제\")"),
+
 ]
 PHRASES = [(re.compile(p), c, m) for p, c, m in PHRASES]
 
@@ -111,7 +112,7 @@ def ending_issue(word, extra_allow):
         return None
     if word.endswith(STATEMENT_ENDINGS) or (word.endswith("다") and len(word) >= 2 and word not in DA_NOUNS):
         return ("E1", "서술형 종결(-다/-요). 명사로 끝맺기(\"확인했다\" → \"확인\")")
-    if jong(word[-1]) in JONG_M:
+    if word.endswith(('함', '됨', '음', '임', '슴')) and len(word) >= 2:
         if word.endswith(NOUN_SUFFIX_ALLOW) or any(word.endswith(a) and len(a) >= 2 for a in extra_allow):
             return None
         return ("E2", "명사형 어미(-ㅁ/-음/-함/-임) 종결. 한자어·명사로 끝맺기(\"멈춤\" → \"정지\", \"없음\" → \"0건\"/\"미해당\")")
@@ -130,7 +131,7 @@ def segments(line):
                 yield part
 
 
-def check_text(name, text, extra_allow, commit=False):
+def check_text(name, text, extra_allow, commit=False, profile="standard"):
     issues = []
     lines = text.splitlines()
     in_code = False
@@ -157,6 +158,7 @@ def check_text(name, text, extra_allow, commit=False):
             continue
         line = strip_noise(raw)
         body = re.sub(r"^\s*(#{1,6}\s|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)", "", line)
+        is_item = True
         if commit and i == 1:
             m = CONV_TITLE.match(st)
             if not m:
@@ -175,9 +177,10 @@ def check_text(name, text, extra_allow, commit=False):
             if SLUG.fullmatch(seg.strip()):  # 파일 이름·식별자(예: 03-1차-S3-끊김)
                 continue
             w = last_word(seg)
-            iss = ending_issue(w, extra_allow)
+            iss = ending_issue(w, extra_allow) if is_item else None
             if iss:
-                issues.append((name, i, "error", iss[0], iss[1], seg.strip()[-40:]))
+                level = "warn" if profile == "light" and iss[0] in ("E2", "E3") else "error"
+                issues.append((name, i, level, iss[0], iss[1], seg.strip()[-40:]))
         for rx, code, msg in PHRASES:
             for m in rx.finditer(body):
                 issues.append((name, i, "warn", code, msg, body[max(0, m.start() - 12):m.end() + 6].strip()))
@@ -187,6 +190,7 @@ def check_text(name, text, extra_allow, commit=False):
 def main(argv):
     commit = False
     extra = set()
+    profile = "standard"
     files = []
     it = iter(argv)
     for a in it:
@@ -194,6 +198,11 @@ def main(argv):
             commit = True
         elif a == "--allow":
             extra |= set(next(it).split(","))
+        elif a == "--profile":
+            profile = next(it)
+            if profile not in ("light", "standard"):
+                print("--profile: light 또는 standard", file=sys.stderr)
+                return 2
         elif a in ("-h", "--help"):
             print(__doc__)
             return 0
@@ -204,7 +213,7 @@ def main(argv):
     all_issues = []
     for f in files:
         text = sys.stdin.read() if f == "-" else open(f, encoding="utf-8").read()
-        all_issues += check_text("<stdin>" if f == "-" else f, text, extra, commit)
+        all_issues += check_text("<stdin>" if f == "-" else f, text, extra, commit, profile)
     for name, ln, lvl, code, msg, snip in all_issues:
         print(f"{name}:{ln}: {lvl} {code} {msg} | {snip}")
     e = sum(1 for x in all_issues if x[2] == "error")
