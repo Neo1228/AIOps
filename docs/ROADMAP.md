@@ -36,6 +36,7 @@ flowchart LR
 | **자기 해소 호출 억제·감시 재연결** | 완료 | Phase 13, EXP-0019 |
 | **사전 승인 runbook 자율 조치** | 완료 | Phase 14, EXP-0020 |
 | **시험 사전 점검·클라이언트 오류 정밀도** | 완료 | Phase 15, EXP-0021 |
+| **기술 게이트 재평가** | 완료 | ADR-0016, EXP-0022 |
 
 ## 규칙
 
@@ -663,7 +664,7 @@ flowchart LR
 
 ## 이후 Phase (ADR-0015 방향)
 
-- 다음 Phase는 Phase 15까지의 병목 기준으로 결정. 1순위: runbook이 덮는 원인 확장 — 사전 승인 자율 조치를 다른 조치로 넓히고 승인 대기 원인의 범위 판단. 2순위: 조치 가능 원인의 자기 해소 판정(현재 runbook 없는 원인만)
+- 다음 Phase는 Phase 15와 기술 게이트 재평가(ADR-0016) 기준으로 결정. 1순위: 검색 Recall@10 측정 — Top-10 조회·평가셋을 먼저 만들고 PostgreSQL 전문 검색의 한계 판정. 2순위: runbook 원인 확장과 조치 가능 원인의 자기 해소 판정
 - 인프라 고도화(초기 계획의 Phase 8 항목, 현 Phase 8은 조치 자동화): 측정 근거 기반으로 각 Phase 안에서 판단 (기술 게이트 표 상향 조건)
 - 장애 재현 검증(초기 계획의 Phase 7 D 항목): 검증 단계의 선택 기능으로 Phase 9 측정에 필요 시 포함
 
@@ -682,16 +683,16 @@ flowchart LR
 | 로컬 LLM(호스트 Ollama) + llm-provider 프록시 | 채택 | ADR-0003 | 에이전트 정답 품질 실험 착수 시: 툴 호출 성공률 0.9 미만(EXP-0001 2차: 0.67) 또는 출력 일치율 1.0 미만 |
 | usage-service 저장: Spring `JdbcClient`, Flyway | 채택 | ADR-0004 | 쿼터 행 잠금 대기 p95 측정 시 (S04) |
 | llm-gateway 제공자 호출(JDK `HttpClient`), 시작 시 SSM 1회 조회, SQS 직접 발행, 이벤트 스키마 검증(networknt, 테스트 한정) | 채택 | ADR-0006 | SSM 값 변경 실험 등재 시(주기 갱신), 발행 실패가 실험 해석을 바꾸는 경우(Outbox, Phase 5) |
-| Trace 저장소 (Collector file / Jaeger / Tempo) | Collector file exporter (L0) | ADR-0005 accepted | Jaeger(L1) 상향 조건 충족 시: S06·S07 측정 run에서 부모 링크 누락 span, jq 외 수작업 대조, trace 1건 재구성 10분 이상 중 1건 이상 |
+| Trace 저장소 (Collector file / Jaeger / Tempo) | Collector file exporter (L0) | ADR-0005·0016 | ADR-0016(EXP-0022): 누락 0·재구성 5.5 s·890MB 검색 23 s로 조건 미충족. 다중 사용자·보존 요구 측정 시 |
 | Java 계측: OpenTelemetry Java agent 자동 계측 + 수동 GenAI·SQS span | 채택 | ADR-0011 | agent의 messaging semconv 새 이름 기본 지원 시(수동 SQS span 제거), agent 기동 지연·메모리의 실험 지표 영향 측정 시 |
 | intelligence 저장: PostgreSQL `intelligence` DB(psycopg), 자체 SQL 마이그레이션 실행기 | 채택 | ADR-0013 | 마이그레이션 파일 20개 초과·backfill·분기 병합 필요 시(Alembic), P1-08 Recall@k·False Merge Rate 한계 확인 시(검색 L1) |
-| Testcontainers | 게이트 (ADR-0004 미도입) | — | CI의 Compose 기동 불가 또는 테스트 간 DB 상태 간섭 확인 시 |
-| Kafka, Redis | 게이트 | — | Phase 5 완료(EXP-0011): 상향 조건 미충족. 조건은 §인프라 고도화 검토 표 |
-| Elasticsearch, pgvector, Milvus | 게이트 | — | Phase 2 완료(EXP-0008): PostgreSQL 전문 검색으로 보류. 조건은 §인프라 고도화 검토 표 |
-| Neo4j | 게이트 | — | Recursive CTE·BFS 기준선의 한계 측정 시 |
+| Testcontainers | 게이트 (ADR-0004 미도입) | — | ADR-0016: CI 미사용, 통합 시험 간섭 0건 |
+| Kafka, Redis | 게이트 | — | ADR-0016: 알림 2,000건/s 유실 0·Worker 재개 성공(EXP-0011). 측정 범위에서 미충족 |
+| Elasticsearch, pgvector, Milvus | 게이트 | — | ADR-0016: 검색 Recall@10 미측정(Top-10 조회·평가셋 선행). 분류 Recall(0.987)과 별개 지표 |
+| Neo4j | 게이트 | — | ADR-0016: 그래프 질의 요구 미측정(모델·시험 없음) |
 | LangGraph, Multi-Agent, MCP SDK, LLM SDK | 게이트 | — | Phase 4 완료(EXP-0010): PostgreSQL 실행 상태로 운영(§11.2 기준 미충족). 해당 기준 충족 시 |
-| Temporal | 게이트 | — | Agent Run 사가의 재개·타이머 한계 측정 후 |
+| Temporal | 게이트 | — | ADR-0016: 강제 종료 후 재개 성공(EXP-0010). 장기 타이머 요구 미측정 |
 | Langfuse, DeepEval | 게이트 | — | 자체 기록·평가 방식의 한계 확인 후 |
-| Toxiproxy, Chaos Mesh | 게이트 | — | llm-provider 장애 주입으로 재현 불가한 장애 확인 시 (Phase 7·8은 기존 주입으로 측정) |
-| k6 | 게이트 | — | 간단한 부하 스크립트의 한계 확인 후 |
+| Toxiproxy, Chaos Mesh | 게이트 | — | ADR-0016: 네트워크 수준 장애(패킷 손실·DNS) 미시도. 해당 재현 요구 시 |
+| k6 | 게이트 | — | ADR-0016: 자체 생성기 2,000건/s 수신 유지(EXP-0011). 채팅 경로 처리량 상한 미측정 |
 | Kubernetes, Helm, Debezium, Terraform, Argo CD | 게이트 | — | Phase 8 완료(EXP-0014): 미도입. 단일 호스트 Compose 한계 측정 시 |
