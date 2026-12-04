@@ -8,6 +8,19 @@
 - 검증: 직접 만든 분산 AI 서비스(테스트베드)에 장애를 주입해 자동화가 실제로 사람 개입을 줄이는지 측정
 - 방향 결정 근거: [ADR-0015](docs/decisions/0015-ax-operations-direction.md)
 
+## 아키텍처
+
+![AIOps 아키텍처: 장애 유입부터 감지·원인 분석·자동 복구까지](docs/architecture/aiops-overview.png)
+
+| 구간 | 핵심 스택 | 역할 |
+| --- | --- | --- |
+| AI 채팅·에이전트 서비스 | Spring Boot(Java 21) 서비스 5개, Ollama, PostgreSQL, SQS·SSM(Floci) | 사용자 요청 처리. 지연·오류·설정 변경 장애의 유입 지점 |
+| 관측 | OpenTelemetry, Prometheus, Grafana | trace·지표 수집 |
+| Incident Intelligence | Python, PostgreSQL + pgvector | 장애 감지 → 원인 분석 Agent → runbook 자동 조치·원복. 담당자는 승인·예외만 |
+
+- 원본: [`docs/architecture/aiops-overview.drawio`](docs/architecture/aiops-overview.drawio). draw.io 편집 후 PNG 재생성: `drawio -x -f png -s 2 -b 20 -o docs/architecture/aiops-overview.png docs/architecture/aiops-overview.drawio`
+- 서비스 상세 흐름·상태 모델: [`docs/architecture/target-system.md`](docs/architecture/target-system.md)
+
 ## 구성
 
 | 영역 | 위치 | 역할 |
@@ -40,7 +53,7 @@ flowchart LR
 
 ## 진행 결과
 
-자동화 구성 요소별 검증 결과. Phase 9(장애 전체 흐름의 사람 개입 지표)는 미측정 ([ROADMAP](docs/ROADMAP.md)).
+자동화 구성 요소별 검증 결과. Phase 9 이후는 장애 전체 흐름의 통합 지표 ([ROADMAP](docs/ROADMAP.md)).
 
 | Phase | 자동화 구성 요소 | 핵심 결과 | 보고서 |
 | --- | --- | --- | --- |
@@ -53,6 +66,16 @@ flowchart LR
 | 6 | 학습: 운영 경험 재사용 | 조사 전략 재사용으로 도구 호출 4.0 → 1.7 (학습한 원인 한정) | EXP-0012 |
 | 7 | 감지: 상시 감시 | 사람 명령 0건으로 장애 감지, MTTD 46.8 s, 사람 호출 3·자동 종료 7 | EXP-0013 |
 | 8 | 조치: 자율도별 자동 조치 | S03 반복 서명 L3 자동 조치로 사람 개입 0·MTTR 92 s, S06 오조치 0(사람 호출) | EXP-0014 |
+| 9 | 통합: 사람 개입 최소화 | 사람 개입 장애당 0.67회(수동 기준 2회), 자동 처리율 0.33, 오조치 0, 무장애 오탐 0 | EXP-0015 |
+| 10 | 조치: 설정 드리프트 복원 | S10 복원 2회 확인 완료, 같은 신호의 상향 runbook과 충돌 0, 오조치 0 | EXP-0016 |
+| 11 | 감지: 대표 원인 안정성 | S03 2회 모두 포화 근거가 대표, 반복 S03 L3 사람 개입 0 | EXP-0017 |
+| 12 | 조치: runbook 정의 지문 | 신규 L2 승인 → 반복 L3 자율 경로 유지, 정의 변경 시 L2 회귀 | EXP-0018 |
+| 13 | 호출: 자기 해소 억제 | 자기 해소 60초 장애 호출 0, 지속 150초 장애 호출 1 | EXP-0019 |
+| 14 | 조치: 사전 승인 runbook | 신규 S03 승인 요청 0·사람 개입 0, 오조치 0 | EXP-0020 |
+| 15 | 호출: 클라이언트 오류 정밀도 | 4xx 장애 알림·Incident·사람 호출 0 | EXP-0021 |
+| 16 | 통합: 10장애 연속 배치 | 사람 개입 0.20/장애, 조치 대상 6건 중 자동 4·호출 2, MTTR 중앙 123.2 s, 오조치 0 | EXP-0029 |
+
+검색 품질(EXP-0023~0028, 0030)과 승인 경로(EXP-0031) 측정: [`docs/experiments/`](docs/experiments/)
 
 현재 Phase와 다음 작업: [`docs/STATUS.md`](docs/STATUS.md)
 
