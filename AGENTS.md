@@ -86,7 +86,7 @@ AGENTS.md                   에이전트 규칙 (저장소 기준)
 docs/
   PROJECT.md                원본 기획서 (읽기 전용, R7)
   ROADMAP.md, STATUS.md     Phase 작업과 현재 상태
-  architecture/             장애 대상 시스템 설계
+  architecture/             장애 대상 시스템 설계, 전체 아키텍처 그림(aiops-overview.drawio·png)
   decisions/                ADR (PROJECT.md §18 항목)
   experiments/              실험 보고서 (원시 데이터 링크 필수)
   guides/                   설계 규칙, 명명 기준, 품질 게이트, 기술 도입, 실험 가이드
