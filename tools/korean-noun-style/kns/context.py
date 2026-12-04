@@ -3,8 +3,9 @@
 front matter, 코드 펜스, style-check off 구간은 검사 대상에서 제외한다.
 나머지는 제목, 표, 목록 항목, 설명 문단으로 구분한다.
 """
-from dataclasses import dataclass
+
 import re
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
