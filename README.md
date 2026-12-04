@@ -14,7 +14,7 @@
 
 | 구간 | 핵심 스택 | 역할 |
 | --- | --- | --- |
-| AI 채팅·에이전트 서비스 | Spring Boot(Java 21) 서비스 5개, Ollama, PostgreSQL, SQS·SSM(Floci) | 사용자 요청 처리. 지연·오류·설정 변경 장애의 유입 지점 |
+| AI 채팅·에이전트 서비스 | Spring Boot(Java 21) 서비스 5개, Ollama, PostgreSQL, SQS·SSM | 사용자 요청 처리. 지연·오류·설정 변경 장애의 유입 지점 |
 | 관측 | OpenTelemetry, Prometheus, Grafana | trace·지표 수집 |
 | Incident Intelligence | Python, PostgreSQL + pgvector | 장애 감지 → 원인 분석 Agent → runbook 자동 조치·원복. 담당자는 승인·예외만 |
 
@@ -30,7 +30,7 @@
 | 테스트베드: 장애 주입 | `experiments/` | 부하 생성, 장애 주입 실행기, 반복 실행, 결과 요약 |
 | 평가 | `evaluation/` | 장애 시나리오 정의, 정답 데이터, 평가기 (운영 자동화 시스템 접근 금지) |
 | 계약 | `contracts/` | 서비스 API(OpenAPI), 이벤트·내보내기 JSON Schema |
-| 로컬 인프라 | `infra/` | Docker Compose, PostgreSQL, Floci(SQS·SSM), OpenTelemetry Collector, Prometheus, Grafana |
+| 인프라 | `infra/` | Docker Compose, PostgreSQL, SQS·SSM, OpenTelemetry Collector, Prometheus, Grafana |
 
 ```mermaid
 flowchart LR
@@ -86,8 +86,8 @@ flowchart LR
 | 필요 도구 | JDK 21, uv, Bun, Docker, Ollama |
 | git 신원 설정 | `make git-identity` |
 | 전체 검사 | `make check` |
-| 로컬 실험 환경 | `make up` / `make down` |
-| 로컬 LLM | `make llm-up` / `make llm-down` (프로젝트 전용 포트 11435) |
+| 실험 환경 | `make up` / `make down` |
+| LLM | `make llm-up` / `make llm-down` (프로젝트 전용 포트 11435) |
 
 ## 문서
 
