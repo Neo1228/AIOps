@@ -64,6 +64,13 @@ def check_upstream() -> tuple[bool, str]:
     except json.JSONDecodeError:
         return False, "응답 아님"
     status = body.get("status")
+    fallbacks = body.get("fallbacks") or []
+    if fallbacks:
+        print(
+            f"WARN fallback active: default={body.get('default_provider')} fallbacks={','.join(fallbacks)}"
+            " — 장애 시험은 LLM_PROVIDER_FALLBACKS=로 비활성 권장",
+            file=sys.stderr,
+        )
     if status == "UP":
         return True, "UP"
     return False, str(body.get("detail") or body.get("missing_models") or status)

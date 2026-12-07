@@ -33,6 +33,7 @@ from llm_provider.telemetry import instrument_app, instrument_client, tracer_pro
 
 DROP_POLL_SECONDS = 1.0
 UPSTREAM_MODEL_HEADER = "X-Upstream-Model"
+PROVIDER_HEADER = "X-Provider"
 
 
 class ChatCompletionRequest(BaseModel):
@@ -141,7 +142,12 @@ def create_app(
         status = "UP" if not missing else "DOWN"
         return JSONResponse(
             status_code=200 if not missing else 503,
-            content={"status": status, "missing_models": missing},
+            content={
+                "status": status,
+                "missing_models": missing,
+                "default_provider": settings.default_provider,
+                "fallbacks": list(settings.fallbacks),
+            },
         )
 
     @app.get("/v1/models")
@@ -202,6 +208,7 @@ def create_app(
             if upstream.status_code >= 500 and attempt + 1 < len(candidates):
                 last_failure = "upstream_error"
                 continue
+            provider = candidate_provider
             upstream_model = candidate_model
             break
         if upstream is None:
@@ -218,7 +225,7 @@ def create_app(
                 502, "upstream returned invalid response", "server_error", "upstream_invalid_response"
             )
 
-        headers: dict[str, str] = {}
+        headers: dict[str, str] = {"X-Provider": provider.name}
         if upstream.is_success and isinstance(content, dict):
             reported = content.get("model")
             # 업스트림 응답의 모델 이름 우선, 부재·비문자열이면 매핑 대상 모델 이름

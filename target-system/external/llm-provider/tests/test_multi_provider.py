@@ -44,6 +44,7 @@ def test_alias_routes_to_declared_provider_with_auth_header() -> None:
     assert upstream.requests[-1].headers["Authorization"] == "Bearer test-key"
     assert json.loads(upstream.requests[-1].content)["model"] == "gpt-4o"
     assert response.headers["X-Upstream-Model"] == "gpt-4o"
+    assert response.headers["X-Provider"] == "openai"
 
 
 def test_default_provider_wins_when_alias_exists_in_both() -> None:
@@ -68,7 +69,9 @@ def test_health_checks_every_provider() -> None:
     with TestClient(app) as client:
         response = client.get("/health/upstream")
     assert response.status_code == 503
-    assert response.json()["missing_models"] == ["local:qwen2.5:3b"]
+    body = response.json()
+    assert body["missing_models"] == ["local:qwen2.5:3b"]
+    assert body["default_provider"] == "openai"
 
 
 def test_settings_from_env_registers_providers_and_default_route() -> None:
@@ -124,6 +127,7 @@ def test_primary_5xx_falls_back_to_local() -> None:
     assert response.status_code == 200
     assert str(upstream.requests[-1].url).startswith("http://local.test")
     assert response.headers["X-Upstream-Model"] == "qwen2.5:1.5b"
+    assert response.headers["X-Provider"] == "local"
 
 
 def test_primary_connect_error_falls_back_to_local() -> None:

@@ -192,7 +192,10 @@ def test_health_is_up_without_upstream(client: TestClient, upstream: RecordingUp
 def test_upstream_health_reports_models(client: TestClient) -> None:
     response = client.get("/health/upstream")
     assert response.status_code == 200
-    assert response.json() == {"status": "UP", "missing_models": []}
+    body = response.json()
+    assert (body["status"], body["missing_models"]) == ("UP", [])
+    assert body["default_provider"] == "ollama"
+    assert body["fallbacks"] == []
 
 
 def test_upstream_health_reports_missing_model(client: TestClient, upstream: RecordingUpstream) -> None:
