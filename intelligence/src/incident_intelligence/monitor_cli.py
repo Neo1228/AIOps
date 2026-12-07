@@ -44,7 +44,10 @@ from incident_intelligence.remediation.adapters.postgres_remediation_repository 
 from incident_intelligence.remediation.adapters.prometheus_probe import PrometheusSignalProbe
 from incident_intelligence.remediation.adapters.runbook_catalog import load_catalog
 from incident_intelligence.remediation.adapters.target_actions import TargetActions
-from incident_intelligence.remediation.application.run_remediation import RunRemediation
+from incident_intelligence.remediation.application.run_remediation import (
+    DEFAULT_EVIDENCE_WINDOW,
+    RunRemediation,
+)
 from incident_intelligence.remediation.domain.remediation import Remediation, Transition
 
 # 저장소 루트 기준 Collector 출력 (infra/compose.yaml bind mount)
@@ -99,7 +102,10 @@ def add_monitor_parser(commands: "argparse._SubParsersAction[argparse.ArgumentPa
         "--approval-timeout-seconds", type=float, default=300.0, help="승인 대기 상한 → 사람 호출"
     )
     work.add_argument(
-        "--evidence-window-seconds", type=float, default=60.0, help="근거 부족 장애의 조치 계획 보류 상한"
+        "--evidence-window-seconds",
+        type=float,
+        default=DEFAULT_EVIDENCE_WINDOW.total_seconds(),
+        help="근거 부족 장애의 조치 계획 보류 상한 (기본 = DEFAULT_EVIDENCE_WINDOW)",
     )
     work.add_argument(
         "--resolution-window-seconds",
