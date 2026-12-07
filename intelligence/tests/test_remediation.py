@@ -568,7 +568,7 @@ def test_latency_only_lead_waits_for_stronger_evidence():
     assert loop.run() == []  # 지연 근거만 → 포화·오류 근거 대기
     clock.advance(59)
     assert loop.run() == []
-    clock.advance(61)  # 포화 근거 대기·자기 해소 확인 상한 경과 → 계획 (runbook 없음 = L1 호출)
+    clock.advance(91)  # 포화 근거 대기(90초)·자기 해소 확인 상한 경과 → 계획 (runbook 없음 = L1 호출)
     loop.run()
     (item,) = store.items.values()
     assert (item.level, item.state) == (Level.L1, State.PAGED)
@@ -607,7 +607,7 @@ def test_self_resolved_fault_closes_without_page():
     )
     loop, notices = make(store, runner, probe, clock)
     assert loop.run() == []  # 포화 근거 대기
-    clock.advance(60)
+    clock.advance(90)
     loop.run()
     (item,) = store.items.values()
     assert (item.state, item.reason) == (State.VERIFIED, Reason.SIGNALS_NORMAL)
@@ -744,7 +744,7 @@ def test_insufficient_evidence_caps_at_l1_even_with_runbook():
     store, clock = InMemoryRemediations([fault(support=1)]), Clock()
     loop, notices = make(store, FakeRunner(), FakeProbe(NORMAL), clock)
     loop.run()
-    clock.advance(59)
+    clock.advance(89)
     loop.run()
     assert store.items == {}
     clock.advance(1)
