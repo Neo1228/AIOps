@@ -165,8 +165,8 @@ def create_app(
                 )
 
         alias = body.model
-        route = settings.route(alias)
-        if route is None:
+        candidates = settings.candidates(alias)
+        if not candidates:
             return openai_error(
                 404,
                 f"The model '{alias}' does not exist",
@@ -174,26 +174,42 @@ def create_app(
                 "model_not_found",
                 "model",
             )
-        provider, upstream_model = route
         if body.stream:
             return openai_error(
                 400, "stream is not supported", "invalid_request_error", "invalid_request", "stream"
             )
 
-        payload: dict[str, Any] = dict(await request.json())  # 원문 그대로 전달 (null 필드 보존)
-        payload["model"] = upstream_model
-        if payload.get("temperature") is None:
-            payload["temperature"] = settings.default_temperature
-        if payload.get("seed") is None:
-            payload["seed"] = settings.default_seed
-
-        client: httpx.AsyncClient = request.app.state.upstreams[provider.name]
-        try:
-            upstream = await client.post("chat/completions", json=payload)
-        except httpx.TimeoutException:
-            return openai_error(504, "upstream request timed out", "server_error", "upstream_timeout")
-        except httpx.TransportError:
-            return openai_error(502, "upstream connection failed", "server_error", "upstream_unavailable")
+        original: dict[str, Any] = dict(await request.json())
+        last_failure: str | None = None
+        upstream = None
+        _, upstream_model = candidates[0]
+        for attempt, (candidate_provider, candidate_model) in enumerate(candidates):
+            payload = dict(original)
+            payload["model"] = candidate_model
+            if payload.get("temperature") is None:
+                payload["temperature"] = settings.default_temperature
+            if payload.get("seed") is None:
+                payload["seed"] = settings.default_seed
+            client = request.app.state.upstreams[candidate_provider.name]
+            try:
+                upstream = await client.post("chat/completions", json=payload)
+            except httpx.TimeoutException:
+                last_failure = "upstream_timeout"
+                continue
+            except httpx.TransportError:
+                last_failure = "upstream_unavailable"
+                continue
+            if upstream.status_code >= 500 and attempt + 1 < len(candidates):
+                last_failure = "upstream_error"
+                continue
+            upstream_model = candidate_model
+            break
+        if upstream is None:
+            if last_failure == "upstream_timeout":
+                return openai_error(504, "upstream request timed out", "server_error", last_failure)
+            return openai_error(
+                502, "upstream connection failed", "server_error", last_failure or "upstream_unavailable"
+            )
 
         try:
             content = upstream.json()

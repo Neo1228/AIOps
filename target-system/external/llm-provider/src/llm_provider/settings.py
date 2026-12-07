@@ -39,6 +39,7 @@ class Settings:
     fault_seed: int | None = None
     providers: Mapping[str, Provider] = field(default_factory=dict)
     default_provider: str = DEFAULT_PROVIDER
+    fallbacks: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.providers:
@@ -57,6 +58,9 @@ class Settings:
             )
         if self.default_provider not in self.providers:
             raise ValueError(f"default provider not found: {self.default_provider}")
+        unknown = set(self.fallbacks) - set(self.providers)
+        if unknown:
+            raise ValueError(f"fallback providers not found: {', '.join(sorted(unknown))}")
         if not self.model_map:
             object.__setattr__(self, "model_map", self.providers[self.default_provider].model_map)
 
@@ -65,13 +69,25 @@ class Settings:
         return sorted({alias for provider in self.providers.values() for alias in provider.model_map})
 
     def route(self, alias: str) -> tuple[Provider, str] | None:
-        """별칭 → 제공자·모델. 기본 제공자 우선, 나머지는 선언 순서."""
+        """별칭 → 기본 제공자·모델. 기본 제공자에 없으면 다른 제공자 선언 순서."""
         order = [self.default_provider, *sorted(set(self.providers) - {self.default_provider})]
         for name in order:
             model = self.providers[name].model_map.get(alias)
             if model is not None:
                 return self.providers[name], model
         return None
+
+    def candidates(self, alias: str) -> list[tuple[Provider, str]]:
+        """시도 순서: 기본 제공자 → fallback 목록 중 별칭 보유 제공자."""
+        primary = self.route(alias)
+        if primary is None:
+            return []
+        ordered = [primary]
+        for name in self.fallbacks:
+            model = self.providers[name].model_map.get(alias)
+            if model is not None and self.providers[name].name != primary[0].name:
+                ordered.append((self.providers[name], model))
+        return ordered
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> Settings:
@@ -99,6 +115,9 @@ class Settings:
             fault_seed=int(env["LLM_PROVIDER_FAULT_SEED"]) if env.get("LLM_PROVIDER_FAULT_SEED") else None,
             providers=providers,
             default_provider=primary.name,
+            fallbacks=tuple(
+                name.strip() for name in (env.get("LLM_PROVIDER_FALLBACKS") or "").split(",") if name.strip()
+            ),
         )
 
 

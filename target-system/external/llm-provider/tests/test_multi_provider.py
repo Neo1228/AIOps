@@ -96,3 +96,67 @@ def test_settings_from_env_requires_base_url() -> None:
         assert "LLM_PROVIDER_OPENAI_BASE_URL" in str(exc)
     else:
         raise AssertionError("ValueError expected")
+
+
+def fallback_settings() -> Settings:
+    settings = multi_settings()
+    return Settings(
+        model_map=settings.model_map,
+        providers=settings.providers,
+        default_provider="openai",
+        fallbacks=("local",),
+    )
+
+
+def test_primary_5xx_falls_back_to_local() -> None:
+    upstream = RecordingUpstream()
+    original = upstream.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "openai.test":
+            return httpx.Response(503, json={"error": {"message": "down"}})
+        return original(request)
+
+    upstream.handler = handler
+    app = create_app(fallback_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        response = chat(client, model="aiops-chat-small")
+    assert response.status_code == 200
+    assert str(upstream.requests[-1].url).startswith("http://local.test")
+    assert response.headers["X-Upstream-Model"] == "qwen2.5:1.5b"
+
+
+def test_primary_connect_error_falls_back_to_local() -> None:
+    upstream = RecordingUpstream()
+    original = upstream.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "openai.test":
+            raise httpx.ConnectError("boom", request=request)
+        return original(request)
+
+    upstream.handler = handler
+    app = create_app(fallback_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        response = chat(client, model="aiops-chat-small")
+    assert response.status_code == 200
+    assert str(upstream.requests[-1].url).startswith("http://local.test")
+
+
+def test_client_error_does_not_fall_back() -> None:
+    upstream = RecordingUpstream()
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host or "")
+        return httpx.Response(400, json={"error": {"message": "bad"}})
+
+    upstream.handler = handler
+    app = create_app(fallback_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/chat/completions",
+            json={"model": "aiops-chat-small", "messages": [{"role": "user", "content": "hi"}]},
+        )
+    assert response.status_code == 400
+    assert calls == ["openai.test"]
