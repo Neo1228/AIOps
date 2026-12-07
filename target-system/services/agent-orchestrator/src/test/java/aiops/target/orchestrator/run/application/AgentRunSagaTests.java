@@ -193,6 +193,27 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void reusesIdenticalToolCallWithoutExecutingAgain() {
+        ToolCall repeated = new ToolCall("call_2", "calculator", Map.of("expression", "12*7"));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(100, 10), repeated))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(toolAgent);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        List<ModelMessage> third = models.invocations.get(2).prompt().messages();
+        assertThat(third)
+                .filteredOn(message -> message.role() == ModelMessageRole.TOOL)
+                .extracting(ModelMessage::toolCallId, ModelMessage::content)
+                .containsExactly(
+                        tuple("call_1", "{\"expression\":\"12*7\",\"result\":\"84\"}"),
+                        tuple("call_2", "{\"expression\":\"12*7\",\"result\":\"84\"}"));
+    }
+
+    @Test
     void marksRunIncompleteAndCapturesUsageWhenMaxStepsExceeded() {
         AgentDefinition limited = agents.put(agent(List.of("calculator"), 3));
         models.respondAlways(toolCalls(new TokenUsage(100, 10), CALCULATE));

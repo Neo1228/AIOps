@@ -86,6 +86,13 @@ def tool_spans(path: Path, offset: int) -> tuple[list[str], int]:
         except json.JSONDecodeError:
             continue
         for resource in document.get("resourceSpans", []):
+            service = {
+                attribute.get("key"): next(iter(attribute.get("value", {}).values()))
+                for attribute in resource.get("resource", {}).get("attributes", [])
+                if attribute.get("value")
+            }.get("service.name")
+            if service != "tool-runtime":
+                continue
             for scope in resource.get("scopeSpans", []):
                 for span in scope.get("spans", []):
                     attributes = {

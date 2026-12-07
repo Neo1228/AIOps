@@ -35,8 +35,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -178,6 +180,7 @@ public class AgentRunSaga {
         private final PropagationContext context;
         private final Instant deadline;
         private final List<ModelMessage> messages = new ArrayList<>();
+        private final Map<String, String> toolOutputs = new HashMap<>();
         private List<ModelTool> modelTools = List.of();
 
         Execution(AgentRun run, AgentDefinition agent, CreateAgentRunCommand command) {
@@ -330,6 +333,12 @@ public class AgentRunSaga {
             }
             messages.add(ModelMessage.assistantToolCalls(completion.toolCalls()));
             for (ToolCall toolCall : completion.toolCalls()) {
+                String cached = cachedToolOutput(toolCall);
+                if (cached != null) {
+                    log.info("tool call reused run={} tool={}", run.id(), toolCall.toolName());
+                    messages.add(ModelMessage.toolResult(toolCall.toolCallId(), cached));
+                    continue;
+                }
                 Optional<AgentRun> concluded = checkBudget().or(() -> toolStep(toolCall));
                 if (concluded.isPresent()) {
                     return concluded;
@@ -357,6 +366,7 @@ public class AgentRunSaga {
             try {
                 ToolResult result = tools.executeTool(
                         run.workspaceId(), run.id(), toolCall, step.id().toString(), context, remaining());
+                toolOutputs.put(toolKey(toolCall), result.output());
                 step.completeToolCall(result.invocationId(), now());
                 saveStep(step, EXECUTE_TOOL);
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), result.output()));
@@ -372,6 +382,40 @@ public class AgentRunSaga {
                 ErrorDetail error = e.toErrorDetail();
                 recordStepFailure(step, e.failure(), error);
                 return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
+            }
+        }
+
+        private String cachedToolOutput(ToolCall toolCall) {
+            return agent.allowsTool(toolCall.toolName()) ? toolOutputs.get(toolKey(toolCall)) : null;
+        }
+
+        private static String toolKey(ToolCall toolCall) {
+            StringBuilder builder = new StringBuilder(toolCall.toolName()).append('\u0000');
+            appendCanonical(builder, toolCall.arguments());
+            return builder.toString();
+        }
+
+        private static void appendCanonical(StringBuilder out, Object value) {
+            if (value instanceof Map<?, ?> map) {
+                out.append('{');
+                map.entrySet().stream()
+                        .sorted((left, right) ->
+                                String.valueOf(left.getKey()).compareTo(String.valueOf(right.getKey())))
+                        .forEach(entry -> {
+                            out.append(entry.getKey()).append('=');
+                            appendCanonical(out, entry.getValue());
+                            out.append(',');
+                        });
+                out.append('}');
+            } else if (value instanceof List<?> list) {
+                out.append('[');
+                list.forEach(item -> {
+                    appendCanonical(out, item);
+                    out.append(',');
+                });
+                out.append(']');
+            } else {
+                out.append(value);
             }
         }
 
