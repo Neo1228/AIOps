@@ -267,9 +267,10 @@ class FakeRunner:
             return StepResult(False, "503")
         if step.kind is StepKind.SSM_PUT:
             previous, self.setting = self.setting, step.value or ""
-            return StepResult(True, "put", {"previous:/p": previous})
+            assert step.parameter is not None
+            return StepResult(True, "put", {f"previous:{step.parameter}": previous})
         if step.kind is StepKind.SSM_RESTORE:
-            self.setting = saved["previous:/p"]
+            self.setting = saved[f"previous:{step.parameter}"]
         return StepResult(True, "ok")
 
     def check(self, check: Check) -> bool:
@@ -797,13 +798,18 @@ def test_plan_waits_for_evidence_and_uses_late_strong_root():
 def test_testbed_catalog_prefers_drift_restore_then_raise():
     catalog = load_catalog(DEFAULT_CATALOG)
     restore, raise_pool = catalog.candidates("usage-service", {"POOL_PENDING"})
-    assert (restore.name, restore.check.below, restore.action.value) == ("restore-db-pool-size", "10", "10")
+    assert (restore.name, restore.check.below, restore.actions[0].value) == (
+        "restore-db-pool-size",
+        "10",
+        "10",
+    )
     assert (raise_pool.name, raise_pool.autonomy) == ("raise-db-pool-size", Level.L3)
     assert raise_pool.requires_approval is False and restore.requires_approval is False
-    assert raise_pool.action.kind is StepKind.SSM_PUT and raise_pool.rollback is not None
-    assert catalog.candidates("llm-provider", {"TIMEOUT"}) == []  # 운영 기능 없음 → 사람 호출
+    assert raise_pool.actions[0].kind is StepKind.SSM_PUT and raise_pool.rollback is not None
+    (provider,) = catalog.candidates("llm-provider", {"TIMEOUT"})
+    assert provider.name == "raise-provider-timeout-chain" and len(provider.actions) == 2
     assert all(
-        step.kind is not StepKind.HTTP for r in catalog.runbooks for step in (r.action, r.rollback) if step
+        step.kind is not StepKind.HTTP for r in catalog.runbooks for step in (*r.actions, *(r.rollback or ()))
     )
 
 
@@ -851,3 +857,45 @@ def test_target_actions_reports_failure_without_raising():
         Step(StepKind.HTTP, endpoint="svc", method="DELETE", path="/x"), {}
     )
     assert not result.ok and "connection refused" in result.detail
+
+
+def test_multi_step_actions_apply_in_order_and_rollback_in_reverse():
+    catalog = parse_catalog(
+        {
+            "endpoints": {"ssm": "http://ssm"},
+            "runbook": [
+                {
+                    "name": "raise-chain",
+                    "service": "usage-service",
+                    "signals": ["POOL_PENDING", "POOL_TIMEOUT"],
+                    "autonomy": "L3",
+                    "blast_radius": "service",
+                    "reversible": True,
+                    "verify_seconds": 60,
+                    "requires_approval": False,
+                    "actions": [
+                        {"kind": "ssm-put", "parameter": "/p", "value": "10"},
+                        {"kind": "ssm-put", "parameter": "/q", "value": "20"},
+                    ],
+                    "rollbacks": [
+                        {"kind": "ssm-restore", "parameter": "/p"},
+                        {"kind": "ssm-restore", "parameter": "/q"},
+                    ],
+                }
+            ],
+        }
+    )
+    clock = Clock()
+    store = InMemoryRemediations([fault()])
+    runner = FakeRunner(setting="1")
+    loop, _ = make(store, runner, FakeProbe({"POOL_PENDING": {"usage-service": 1.0}}), clock, catalog)
+    loop.run()
+    assert runner.calls == ["ssm-put /p=10", "ssm-put /q=20"]
+    (item,) = store.items.values()
+    assert item.saved == {"previous:/p": "1", "previous:/q": "10"}
+    clock.advance(61)
+    loop.run()
+    assert runner.calls[-2:] == ["ssm-restore /q", "ssm-restore /p"]
+    (rolled,) = store.items.values()
+    assert rolled.state is State.PAGED
+    assert (State.ROLLED_BACK, State.PAGED, Reason.VERIFICATION_FAILED) in store.reasons()

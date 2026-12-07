@@ -44,3 +44,26 @@ requires_approval = false
 check = { parameter = "/aiops/target/usage-service/db-max-pool-size", differs_from = "20" }
 action = { kind = "ssm-put", parameter = "/aiops/target/usage-service/db-max-pool-size", value = "20" }
 rollback = { kind = "ssm-restore", parameter = "/aiops/target/usage-service/db-max-pool-size" }
+
+# 제공자 지연 완화: 게이트웨이 read timeout 17s + 오케스트레이터 llm-gateway 호출 상한 18s 동시 상향.
+# 15초 지연 > 게이트웨이 10s, 오케스트레이터 12s 사슬을 함께 넘겨야 한다 (EXP-0033).
+# 두 클라이언트 모두 5초 주기로 SSM을 다시 읽는다(ADR-0020). 확인은 timeout·error 신호만 본다.
+[[runbook]]
+name = "raise-provider-timeout-chain"
+description = "게이트웨이 17s + 오케스트레이터 18s 상향 (실행 중 반영, 원인 서비스 = llm-provider)"
+service = "llm-provider"
+signals = ["TIMEOUT", "ERROR_RATIO"]
+verify_signals = ["TIMEOUT", "ERROR_RATIO"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 180
+requires_approval = false
+actions = [
+ { kind = "ssm-put", parameter = "/aiops/target/llm-gateway/llm-provider-read-timeout", value = "17s" },
+ { kind = "ssm-put", parameter = "/aiops/target/agent-orchestrator/llm-gateway-read-timeout", value = "18s" },
+]
+rollbacks = [
+ { kind = "ssm-restore", parameter = "/aiops/target/llm-gateway/llm-provider-read-timeout" },
+ { kind = "ssm-restore", parameter = "/aiops/target/agent-orchestrator/llm-gateway-read-timeout" },
+]

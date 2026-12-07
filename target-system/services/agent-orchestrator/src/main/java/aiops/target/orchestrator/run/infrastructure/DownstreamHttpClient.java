@@ -16,6 +16,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,17 +35,22 @@ final class DownstreamHttpClient {
 
     private final Downstream downstream;
     private final String baseUrl;
-    private final Duration readTimeout;
+    private final Supplier<Duration> readTimeout;
     private final HttpClient httpClient;
     private final JsonMapper jsonMapper;
 
     DownstreamHttpClient(Downstream downstream, URI baseUrl, Duration connectTimeout, Duration readTimeout) {
+        this(downstream, baseUrl, connectTimeout, () -> readTimeout);
+    }
+
+    DownstreamHttpClient(Downstream downstream, URI baseUrl, Duration connectTimeout, Supplier<Duration> readTimeout) {
         this.downstream = Objects.requireNonNull(downstream, "downstream must not be null");
         this.baseUrl = Objects.requireNonNull(baseUrl, "baseUrl must not be null")
                 .toString()
                 .replaceAll("/+$", "");
         requirePositive(connectTimeout, "connectTimeout");
-        this.readTimeout = requirePositive(readTimeout, "readTimeout");
+        Objects.requireNonNull(readTimeout, "readTimeout must not be null");
+        this.readTimeout = readTimeout;
         this.httpClient = JdkHttpClients.create(connectTimeout);
         this.jsonMapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -57,7 +63,7 @@ final class DownstreamHttpClient {
 
     /** 적용 중인 read timeout. */
     Duration readTimeout() {
-        return readTimeout;
+        return requirePositive(readTimeout.get(), "readTimeout");
     }
 
     JsonMapper jsonMapper() {
@@ -108,7 +114,8 @@ final class DownstreamHttpClient {
         if (timeout.isNegative() || timeout.isZero()) {
             throw new DownstreamFailedException(downstream, DownstreamFailure.TIMED_OUT, "agent run deadline exceeded");
         }
-        return timeout.compareTo(readTimeout) < 0 ? timeout : readTimeout;
+        Duration limit = readTimeout();
+        return timeout.compareTo(limit) < 0 ? timeout : limit;
     }
 
     private <T> T exchange(HttpRequest request, Duration timeout, Class<T> responseType) {

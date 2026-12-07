@@ -97,25 +97,34 @@ class Runbook:
     description: str
     service: str
     signals: frozenset[str]
-    action: Step
+    actions: tuple[Step, ...]
     autonomy: Level
     blast_radius: str  # 영향 범위 (예: service = 서비스 1개, instance = 인스턴스 1개)
     reversible: bool  # 조치 되돌림 가능 여부
     verify_seconds: float
-    rollback: Step | None = None
+    rollback: tuple[Step, ...] | None = None
     check: Check | None = None
     requires_approval: bool = True  # false = 사전 승인 runbook (되돌림 가능·서비스 범위 조건)
+    verify_signals: frozenset[str] = frozenset()  # 확인 대상 신호 한정. 빈 값 = 장애 신호 전부
 
     def __post_init__(self) -> None:
-        if self.reversible and self.rollback is None:
+        if not self.actions:
+            raise ValueError(f"{self.name}: actions 1개 이상")
+        if self.reversible and not self.rollback:
             raise ValueError(f"{self.name}: 되돌림 가능 표시에는 rollback 필수")
+        if self.rollback:
+            put_parameters = {step.parameter for step in self.actions if step.kind is StepKind.SSM_PUT}
+            restore_parameters = {
+                step.parameter for step in self.rollback if step.kind is StepKind.SSM_RESTORE
+            }
+            if not restore_parameters <= put_parameters:
+                raise ValueError(f"{self.name}: rollback ssm-restore는 같은 파라미터 ssm-put 조치만")
         if not self.signals:
             raise ValueError(f"{self.name}: signals 1개 이상")
+        if self.verify_signals - self.signals:
+            raise ValueError(f"{self.name}: verify_signals는 signals의 부분집합")
         if self.verify_seconds <= 0:
             raise ValueError(f"{self.name}: verify_seconds는 0 초과")
-        if self.rollback is not None and self.rollback.kind is StepKind.SSM_RESTORE:
-            if self.action.kind is not StepKind.SSM_PUT or self.action.parameter != self.rollback.parameter:
-                raise ValueError(f"{self.name}: ssm-restore는 같은 파라미터 ssm-put 조치만")
 
     def fingerprint(self) -> str:
         """정의 지문: 이름·서비스·신호·단계·적용 조건·등급·확인 시간. 값이 바뀌면 지문도 바뀜."""
@@ -123,8 +132,9 @@ class Runbook:
             "name": self.name,
             "service": self.service,
             "signals": sorted(self.signals),
-            "action": _step_payload(self.action),
-            "rollback": _step_payload(self.rollback),
+            "verify_signals": sorted(self.verify_signals),
+            "actions": [_step_payload(step) for step in self.actions],
+            "rollback": None if self.rollback is None else [_step_payload(step) for step in self.rollback],
             "check": None
             if self.check is None
             else {
@@ -167,7 +177,7 @@ class Catalog:
         if len(names) != len(set(names)):
             raise ValueError("runbook 이름 중복")
         for runbook in self.runbooks:
-            for step in (runbook.action, runbook.rollback):
+            for step in (*runbook.actions, *(runbook.rollback or ())):
                 if step is not None and step.kind is StepKind.HTTP and step.endpoint not in self.endpoints:
                     raise ValueError(f"{runbook.name}: endpoint 미정의 {step.endpoint}")
 
