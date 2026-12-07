@@ -15,6 +15,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** usage-service 쿼터 예약 HTTP 클라이언트 (계약 contracts/http/usage-service.openapi.yaml). */
 public final class HttpQuotaClient implements QuotaClient {
@@ -22,6 +23,10 @@ public final class HttpQuotaClient implements QuotaClient {
     private final DownstreamHttpClient http;
 
     public HttpQuotaClient(URI baseUrl, Duration connectTimeout, Duration readTimeout) {
+        this(baseUrl, connectTimeout, () -> readTimeout);
+    }
+
+    public HttpQuotaClient(URI baseUrl, Duration connectTimeout, Supplier<Duration> readTimeout) {
         this.http = new DownstreamHttpClient(Downstream.USAGE_SERVICE, baseUrl, connectTimeout, readTimeout);
     }
 

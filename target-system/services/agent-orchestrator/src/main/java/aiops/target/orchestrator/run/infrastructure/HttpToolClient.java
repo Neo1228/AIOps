@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** tool-runtime HTTP 클라이언트 (계약 contracts/http/tool-runtime.openapi.yaml). */
 public final class HttpToolClient implements ToolClient {
@@ -24,6 +25,10 @@ public final class HttpToolClient implements ToolClient {
     private final DownstreamHttpClient http;
 
     public HttpToolClient(URI baseUrl, Duration connectTimeout, Duration readTimeout) {
+        this(baseUrl, connectTimeout, () -> readTimeout);
+    }
+
+    public HttpToolClient(URI baseUrl, Duration connectTimeout, Supplier<Duration> readTimeout) {
         this.http = new DownstreamHttpClient(Downstream.TOOL_RUNTIME, baseUrl, connectTimeout, readTimeout);
     }
 

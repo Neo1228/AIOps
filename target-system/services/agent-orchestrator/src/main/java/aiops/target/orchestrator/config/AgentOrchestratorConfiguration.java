@@ -32,7 +32,7 @@ import software.amazon.awssdk.services.ssm.SsmClient;
 /**
  * 유스케이스 조립: 하위 서비스별 HTTP 클라이언트(격벽), SSM 클라이언트, 저장소 포트 구현(JDBC), 트랜잭션, 시계.
  *
- * <p>시간 설정: 시작 시 SSM {@code /aiops/target/agent-orchestrator/<key>} 1회 조회, 실패·부재·해석 불가 시 {@code aip.*} 대체값 (ADR-0008).
+ * <p>시간 설정: 시작 시 SSM {@code /aiops/target/agent-orchestrator/<key>} 조회 후 5초 주기 갱신, 실패·부재·해석 불가 시 마지막 값(시작 시 {@code aip.*} 대체값) 유지 (ADR-0020).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AgentOrchestratorProperties.class)
@@ -68,7 +68,7 @@ public class AgentOrchestratorConfiguration {
         return new HttpQuotaClient(
                 service.baseUrl(),
                 service.connectTimeout(),
-                timeouts.resolve("usage-service-read-timeout", service.readTimeout()));
+                timeouts.supplier("usage-service-read-timeout", service.readTimeout()));
     }
 
     @Bean
@@ -77,7 +77,7 @@ public class AgentOrchestratorConfiguration {
         return new HttpModelClient(
                 service.baseUrl(),
                 service.connectTimeout(),
-                timeouts.resolve("llm-gateway-read-timeout", service.readTimeout()));
+                timeouts.supplier("llm-gateway-read-timeout", service.readTimeout()));
     }
 
     @Bean
@@ -86,7 +86,7 @@ public class AgentOrchestratorConfiguration {
         return new HttpToolClient(
                 service.baseUrl(),
                 service.connectTimeout(),
-                timeouts.resolve("tool-runtime-read-timeout", service.readTimeout()));
+                timeouts.supplier("tool-runtime-read-timeout", service.readTimeout()));
     }
 
     @Bean

@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.DeserializationFeature;
@@ -55,14 +56,19 @@ public final class HttpModelProvider implements ModelProvider {
     private static final TypeReference<Map<String, Object>> JSON_OBJECT = new TypeReference<>() {};
 
     private final URI endpoint;
-    private final Duration readTimeout;
+    private final Supplier<Duration> readTimeout;
     private final HttpClient httpClient;
     private final JsonMapper jsonMapper;
 
     public HttpModelProvider(URI baseUrl, Duration connectTimeout, Duration readTimeout) {
+        this(baseUrl, connectTimeout, () -> readTimeout);
+    }
+
+    public HttpModelProvider(URI baseUrl, Duration connectTimeout, Supplier<Duration> readTimeout) {
         Objects.requireNonNull(baseUrl, "baseUrl must not be null");
         requirePositive(connectTimeout, "connectTimeout");
-        this.readTimeout = requirePositive(readTimeout, "readTimeout");
+        Objects.requireNonNull(readTimeout, "readTimeout must not be null");
+        this.readTimeout = readTimeout;
         this.endpoint = URI.create(baseUrl.toString().replaceAll("/+$", "") + CHAT_COMPLETIONS_PATH);
         this.httpClient = JdkHttpClients.create(connectTimeout);
         this.jsonMapper = JsonMapper.builder()
@@ -72,18 +78,19 @@ public final class HttpModelProvider implements ModelProvider {
 
     /** 적용 중인 read timeout. */
     public Duration readTimeout() {
-        return readTimeout;
+        return requirePositive(readTimeout.get(), "readTimeout");
     }
 
     @Override
     public ModelCompletion complete(ModelPrompt prompt, Optional<Traceparent> traceparent) {
+        Duration timeout = readTimeout();
         HttpRequest.Builder request = HttpRequest.newBuilder(endpoint)
-                .timeout(readTimeout)
+                .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofByteArray(jsonMapper.writeValueAsBytes(toRequest(prompt))));
         traceparent.ifPresent(value -> request.header(HeaderNames.TRACEPARENT, value.value()));
-        HttpResponse<byte[]> response = send(request.build());
+        HttpResponse<byte[]> response = send(request.build(), timeout);
         int status = response.statusCode();
         if (status >= 200 && status < 300) {
             return toCompletion(response.body(), upstreamModel(prompt, response));
@@ -95,9 +102,9 @@ public final class HttpModelProvider implements ModelProvider {
      * 요청 전체(연결·헤더·본문 수신) 상한 = read timeout. 상한 경과 시 교환 취소 후 TIMED_OUT. 헤더 이후 본문 정체의 무기한
      * 스레드 점유 방지.
      */
-    private HttpResponse<byte[]> send(HttpRequest request) {
+    private HttpResponse<byte[]> send(HttpRequest request, Duration timeout) {
         try {
-            return JdkHttpClients.send(httpClient, request, readTimeout);
+            return JdkHttpClients.send(httpClient, request, timeout);
         } catch (OutboundFailure e) {
             throw failureOf(e);
         }

@@ -11,6 +11,13 @@ SSM_ENDPOINT = "ssm"
 DEFAULT_CATALOG = Path(__file__).resolve().parents[4] / "runbooks" / "testbed.toml"
 
 
+def _steps(raw: Any) -> tuple[Step, ...]:
+    if raw is None:
+        return ()
+    items = raw if isinstance(raw, list) else [raw]
+    return tuple(step for item in items if (step := _step(item)) is not None)
+
+
 def _step(raw: Mapping[str, Any] | None) -> Step | None:
     if raw is None:
         return None
@@ -35,8 +42,7 @@ def _check(raw: Mapping[str, Any]) -> Check:
 def parse_catalog(document: Mapping[str, Any]) -> Catalog:
     runbooks = []
     for raw in document.get("runbook", []):
-        action = _step(raw["action"])
-        assert action is not None
+        actions = _steps(raw.get("actions", raw.get("action")))
         check = raw.get("check")
         runbooks.append(
             Runbook(
@@ -44,14 +50,15 @@ def parse_catalog(document: Mapping[str, Any]) -> Catalog:
                 description=raw.get("description", ""),
                 service=raw["service"],
                 signals=frozenset(raw["signals"]),
-                action=action,
+                actions=actions,
                 autonomy=Level.parse(raw["autonomy"]),
                 blast_radius=raw["blast_radius"],
                 reversible=bool(raw["reversible"]),
                 verify_seconds=float(raw["verify_seconds"]),
-                rollback=_step(raw.get("rollback")),
+                rollback=_steps(raw.get("rollbacks", raw.get("rollback"))) or None,
                 check=_check(check) if check else None,
                 requires_approval=bool(raw.get("requires_approval", True)),
+                verify_signals=frozenset(raw.get("verify_signals", [])),
             )
         )
     endpoints = {str(name): str(url) for name, url in document.get("endpoints", {}).items()}
@@ -59,7 +66,7 @@ def parse_catalog(document: Mapping[str, Any]) -> Catalog:
     uses_ssm = any(
         step is not None and step.kind is not StepKind.HTTP
         for runbook in catalog.runbooks
-        for step in (runbook.action, runbook.rollback)
+        for step in (*runbook.actions, *(runbook.rollback or ()))
     ) or any(runbook.check for runbook in catalog.runbooks)
     if uses_ssm and SSM_ENDPOINT not in endpoints:
         raise ValueError("SSM 단계·적용 조건 사용 시 [endpoints] ssm 필수")

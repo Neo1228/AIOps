@@ -48,9 +48,11 @@ DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=90)
 DEFAULT_RESOLUTION_WINDOW = timedelta(seconds=120)
 
 
-def targets_of(fault: Fault) -> tuple[Target, ...]:
+def targets_of(fault: Fault, verify_signals: frozenset[str] = frozenset()) -> tuple[Target, ...]:
     seen: dict[tuple[str, str], Target] = {}
     for alert in fault.alerts:
+        if verify_signals and alert.signal not in verify_signals:
+            continue
         if alert.threshold is not None and math.isfinite(alert.threshold):
             seen.setdefault(
                 (alert.signal, alert.service), Target(alert.signal, alert.service, alert.threshold)
@@ -164,7 +166,7 @@ class RunRemediation:
             novelty=novelty,
             state=State.PROPOSED,
             proposed_at=now,
-            targets=targets_of(fault),
+            targets=targets_of(fault, runbook.verify_signals if runbook else frozenset()),
             runbook_fingerprint=fingerprint,
         )
         created = Transition(
@@ -178,7 +180,7 @@ class RunRemediation:
                 "root_cause": lead.root_cause,
                 "triage_root_cause": fault.primary.root_cause,
                 "alerts": [alert.alert_key for alert in fault.alerts],
-                "action": runbook.action.describe() if runbook else None,
+                "action": ", ".join(step.describe() for step in runbook.actions) if runbook else None,
                 "blast_radius": runbook.blast_radius if runbook else None,
                 "reversible": runbook.reversible if runbook else None,
             },
@@ -225,13 +227,20 @@ class RunRemediation:
         with self._store.transaction():
             if not self._store.claim_start(claimed):
                 return []
-        result = self._runner.run(runbook.action, {})
-        detail = {"step": runbook.action.describe(), "ok": result.ok, "result": result.detail}
-        if result.saved:
-            claimed = replace(claimed, saved=dict(result.saved))
+        saved: dict[str, str] = {}
+        results = []
+        for step in runbook.actions:
+            result = self._runner.run(step, saved)
+            saved.update(result.saved)
+            results.append({"step": step.describe(), "ok": result.ok, "result": result.detail})
+            if not result.ok:
+                break
+        detail = {"steps": results, "ok": all(item["ok"] for item in results)}
+        if saved:
+            claimed = replace(claimed, saved=saved)
             with self._store.transaction():
                 self._store.save_rollback_input(claimed.remediation_id, claimed.saved)
-        if not result.ok:
+        if not detail["ok"]:
             return self._move(claimed, State.PAGED, Reason.ACTION_FAILED, detail)
         note = claimed.note(REMEDIATION_ACTOR, Reason.ACTION_EXECUTED, self._clock(), detail)
         with self._store.transaction():
@@ -258,8 +267,11 @@ class RunRemediation:
             return self._move(
                 remediation, State.PAGED, Reason.VERIFICATION_FAILED, {**detail, "rollback": None}
             )
-        result = self._runner.run(runbook.rollback, remediation.saved)
-        rollback = {"step": runbook.rollback.describe(), "ok": result.ok, "result": result.detail}
+        steps = []
+        for step in reversed(runbook.rollback):
+            result = self._runner.run(step, remediation.saved)
+            steps.append({"step": step.describe(), "ok": result.ok, "result": result.detail})
+        rollback = {"steps": steps, "ok": all(item["ok"] for item in steps)}
         moved = self._move(
             remediation, State.ROLLED_BACK, Reason.ROLLBACK_EXECUTED, {**detail, "rollback": rollback}
         )

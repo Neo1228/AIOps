@@ -20,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /** llm-gateway 모델 호출 HTTP 클라이언트 (계약 contracts/http/llm-gateway.openapi.yaml). 재시도 없음. */
 public final class HttpModelClient implements ModelClient {
@@ -27,6 +28,10 @@ public final class HttpModelClient implements ModelClient {
     private final DownstreamHttpClient http;
 
     public HttpModelClient(URI baseUrl, Duration connectTimeout, Duration readTimeout) {
+        this(baseUrl, connectTimeout, () -> readTimeout);
+    }
+
+    public HttpModelClient(URI baseUrl, Duration connectTimeout, Supplier<Duration> readTimeout) {
         this.http = new DownstreamHttpClient(Downstream.LLM_GATEWAY, baseUrl, connectTimeout, readTimeout);
     }
 
