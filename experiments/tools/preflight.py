@@ -4,6 +4,7 @@
 종료 코드 0 = 전부 정상, 1 = 하나 이상 실패. 실패 항목은 조치 힌트를 함께 출력한다.
 
 사용: uv run --project intelligence python experiments/tools/preflight.py [--prometheus-url URL]
+제공자 점검은 llm-provider /health/upstream 기준(로컬·외부 다중 제공자 공통).
 """
 
 import argparse
@@ -22,7 +23,7 @@ HEALTH = [
     ("llm-provider", "http://localhost:8090/health"),
 ]
 SOCKETS = [("postgres", "localhost", 5432), ("intelligence-db", "localhost", 5433)]
-OLLAMA = "http://localhost:11435/api/tags"
+UPSTREAM = "http://localhost:8090/health/upstream"
 MODELS = "http://localhost:8090/v1/models"
 MODEL_PREFIX = "aiops-chat-"
 
@@ -54,15 +55,18 @@ def check_prometheus(url: str) -> tuple[bool, str]:
     return (True, f"up {len(targets)}개") if targets else (False, "up 시리즈 0건")
 
 
-def check_ollama() -> tuple[bool, str]:
+def check_upstream() -> tuple[bool, str]:
+    """설정된 제공자 전체(로컬·외부)의 모델 존재 확인. 단일 Ollama 전용 검사 대체."""
     try:
-        body = json.loads(_get(OLLAMA))
+        body = json.loads(_get(UPSTREAM))
     except OSError as error:
         return False, type(error).__name__
     except json.JSONDecodeError:
         return False, "응답 아님"
-    models = [m.get("name", "") for m in body.get("models", [])]
-    return (True, f"모델 {len(models)}개") if models else (False, "모델 0개 (make llm-up)")
+    status = body.get("status")
+    if status == "UP":
+        return True, "UP"
+    return False, str(body.get("detail") or body.get("missing_models") or status)
 
 
 def check_models() -> tuple[bool, str]:
@@ -93,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         *((name, (lambda url=url: check_http(url))) for name, url in HEALTH),
         *((name, (lambda host=host, port=port: check_port(host, port))) for name, host, port in SOCKETS),
         ("prometheus", lambda: check_prometheus(args.prometheus_url)),
-        ("ollama", check_ollama),
+        ("llm-provider upstream", check_upstream),
         ("llm-provider models", check_models),
     ]
     failed = 0
@@ -106,7 +110,10 @@ def main(argv: list[str] | None = None) -> int:
             "안내: 장기 시험은 caffeinate -dimsu로 감싸 절전을 막는다 (EXP-0017 시험 1: 절전으로 78분 지연)"
         )
     if failed:
-        print(f"사전 점검 실패 {failed}건. `make up`·`make llm-up` 후 재점검", file=sys.stderr)
+        print(
+            f"사전 점검 실패 {failed}건. `make up`과 LLM_PROVIDERS·키 설정을 확인한다.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

@@ -65,7 +65,8 @@ supersedes:
 - `LLM_PROVIDERS`·`LLM_PROVIDER_DEFAULT`·`LLM_PROVIDER_<NAME>_{BASE_URL,API_KEY,MODEL_MAP,TIMEOUT_SECONDS}` 지원
 - 별칭은 기본 제공자 우선, 나머지 선언 순서. `/v1/models`는 합집합, `/health/upstream`은 제공자별 모델 확인
 - 기존 단일 Ollama 설정은 `LLM_PROVIDERS` 미설정 시 유지
-- 외부 제공자 실측·실험 결과는 키 수령 후 별도 보고서
+- 2026-12-07 OpenAI 제공자 연결 확인: `/v1/models` 별칭 2개, `/health/upstream` UP, chat-api→orchestrator→gateway→provider 대화 COMPLETED, preflight 전 항목 PASS
+- 제공자 품질·지연 비교 실험은 별도 보고서
 
 ## 트레이드오프
 
