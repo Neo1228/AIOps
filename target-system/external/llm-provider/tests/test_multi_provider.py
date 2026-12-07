@@ -164,3 +164,26 @@ def test_client_error_does_not_fall_back() -> None:
         )
     assert response.status_code == 400
     assert calls == ["openai.test"]
+
+
+def test_parallel_requests_fall_back_without_shared_state() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    upstream = RecordingUpstream()
+    original = upstream.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "openai.test":
+            return httpx.Response(503, json={"error": {"message": "down"}})
+        return original(request)
+
+    upstream.handler = handler
+    app = create_app(fallback_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+
+        def send() -> str:
+            return chat(client, model="aiops-chat-small").headers["X-Provider"]
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            providers = list(pool.map(lambda _: send(), range(12)))
+    assert providers == ["local"] * 12

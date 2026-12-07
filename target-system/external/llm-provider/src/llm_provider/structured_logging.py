@@ -148,9 +148,12 @@ class AccessLogMiddleware:
             status_code = 500
             raise
         finally:
-            self._log(scope["method"], path, status_code, (time.perf_counter() - started) * 1000)
+            provider = scope.get("state", {}).get("provider")
+            self._log(scope["method"], path, status_code, (time.perf_counter() - started) * 1000, provider)
 
-    def _log(self, method: str, path: str, status_code: int, duration_ms: float) -> None:
+    def _log(
+        self, method: str, path: str, status_code: int, duration_ms: float, provider: str | None = None
+    ) -> None:
         level, error_code = access_log_level_and_error_code(status_code)
         key_values: dict[str, Any] = {
             "event": "http_request_completed",
@@ -161,6 +164,8 @@ class AccessLogMiddleware:
         }
         if error_code is not None:
             key_values["error_code"] = error_code
+        if provider:
+            key_values["provider"] = provider
         self.logger.log(
             level,
             "%s %s %d %dms",
