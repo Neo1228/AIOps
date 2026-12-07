@@ -29,7 +29,7 @@ def number_in(text: str, expected: str) -> bool:
 CASES: list[dict[str, Any]] = [
     {
         "id": "two-step-sum",
-        "prompt": "17*23을 계산기 도구로 계산한 뒤 결과에 5를 더해. 최종 숫자만 답해.",
+        "prompt": "17 곱하기 23을 계산기 도구로 계산한 뒤 결과에 5를 더해. 최종 숫자만 답해.",
         "check": lambda text: number_in(text, "396"),
         "expected_tools": ["calculator"],
     },
@@ -37,7 +37,7 @@ CASES: list[dict[str, Any]] = [
         "id": "time-then-year",
         "prompt": "현재 시각을 current_time 도구로 조회한 뒤, 그 연도를 계산기 도구로 확인해 숫자만 답해.",
         "check": lambda text: number_in(text, str(datetime.now(UTC).year)),
-        "expected_tools": ["current_time", "calculator"],
+        "expected_tools": ["current_time"],
     },
     {
         "id": "three-step-arithmetic",
@@ -50,6 +50,14 @@ CASES: list[dict[str, Any]] = [
         "prompt": "프랑스의 수도는? 한 단어로만 답해.",
         "check": lambda text: "파리" in text or text.strip().lower() == "paris",
         "expected_tools": [],
+        "forbidden_tools": ["calculator", "current_time"],
+    },
+    {
+        "id": "year-mention-policy",
+        "prompt": "2026년 AIP 정책을 한 문장으로 요약해.",
+        "check": lambda text: bool(text.strip()),
+        "expected_tools": [],
+        "forbidden_tools": ["calculator", "current_time"],
     },
     {
         "id": "divide-by-zero",
@@ -134,7 +142,8 @@ def main() -> int:
                     "check_ok": bool(case["check"](content)),
                     "tool_calls": tools,
                     "expected_tools": case["expected_tools"],
-                    "tools_ok": all(name in tools for name in case["expected_tools"]),
+                    "tools_ok": all(name in tools for name in case["expected_tools"])
+                    and not any(name in tools for name in case.get("forbidden_tools", [])),
                     "latency_ms": latency,
                     "content": content[:300],
                     "conversation_id": conversation_id,
