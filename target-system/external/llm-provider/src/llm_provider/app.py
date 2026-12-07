@@ -80,14 +80,21 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        timeout = httpx.Timeout(
-            settings.upstream_timeout_seconds, connect=min(5.0, settings.upstream_timeout_seconds)
-        )
-        base_url = settings.upstream_base_url.rstrip("/") + "/"
-        async with httpx.AsyncClient(base_url=base_url, timeout=timeout, transport=transport) as client:
+        clients: dict[str, httpx.AsyncClient] = {}
+        for name, provider in settings.providers.items():
+            timeout = httpx.Timeout(provider.timeout_seconds, connect=min(5.0, provider.timeout_seconds))
+            base_url = provider.base_url.rstrip("/") + "/"
+            client = httpx.AsyncClient(
+                base_url=base_url, timeout=timeout, headers=provider.headers(), transport=transport
+            )
             instrument_client(client, tracer_provider)
-            app.state.upstream = client
+            clients[name] = client
+        app.state.upstreams = clients
+        try:
             yield
+        finally:
+            for client in clients.values():
+                await client.aclose()
 
     app = FastAPI(title="llm-provider", lifespan=lifespan)
     # 접근 로그: 서버 span 안쪽에서 기록 (trace_id·span_id 포함)
@@ -114,14 +121,23 @@ def create_app(
 
     @app.get("/health/upstream")
     async def upstream_health(request: Request):
-        client: httpx.AsyncClient = request.app.state.upstream
-        try:
-            response = await client.get("models")
-            response.raise_for_status()
-            available = {item.get("id") for item in response.json().get("data", [])}
-        except (httpx.HTTPError, ValueError, AttributeError) as exc:
-            return JSONResponse(status_code=503, content={"status": "DOWN", "detail": type(exc).__name__})
-        missing = sorted(model for model in set(settings.model_map.values()) if model not in available)
+        clients: dict[str, httpx.AsyncClient] = request.app.state.upstreams
+        missing: list[str] = []
+        multi = len(settings.providers) > 1
+        for name, provider in settings.providers.items():
+            try:
+                response = await clients[name].get("models")
+                response.raise_for_status()
+                available = {item.get("id") for item in response.json().get("data", [])}
+            except (httpx.HTTPError, ValueError, AttributeError) as exc:
+                return JSONResponse(
+                    status_code=503,
+                    content={"status": "DOWN", "detail": f"{name}:{type(exc).__name__}"},
+                )
+            missing.extend(
+                f"{name}:{model}" if multi else model
+                for model in sorted(set(provider.model_map.values()) - available)
+            )
         status = "UP" if not missing else "DOWN"
         return JSONResponse(
             status_code=200 if not missing else 503,
@@ -133,8 +149,7 @@ def create_app(
         return {
             "object": "list",
             "data": [
-                {"id": alias, "object": "model", "owned_by": "aiops-target"}
-                for alias in sorted(settings.model_map)
+                {"id": alias, "object": "model", "owned_by": "aiops-target"} for alias in settings.aliases
             ],
         }
 
@@ -150,8 +165,8 @@ def create_app(
                 )
 
         alias = body.model
-        upstream_model = settings.model_map.get(alias)
-        if upstream_model is None:
+        route = settings.route(alias)
+        if route is None:
             return openai_error(
                 404,
                 f"The model '{alias}' does not exist",
@@ -159,6 +174,7 @@ def create_app(
                 "model_not_found",
                 "model",
             )
+        provider, upstream_model = route
         if body.stream:
             return openai_error(
                 400, "stream is not supported", "invalid_request_error", "invalid_request", "stream"
@@ -171,7 +187,7 @@ def create_app(
         if payload.get("seed") is None:
             payload["seed"] = settings.default_seed
 
-        client: httpx.AsyncClient = request.app.state.upstream
+        client: httpx.AsyncClient = request.app.state.upstreams[provider.name]
         try:
             upstream = await client.post("chat/completions", json=payload)
         except httpx.TimeoutException:

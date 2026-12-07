@@ -114,9 +114,19 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      # 다중 제공자 (docs/guides/llm-provider.md). LLM_PROVIDERS 비우면 기존 단일 Ollama 설정
+      LLM_PROVIDERS: ${LLM_PROVIDERS:-}
+      LLM_PROVIDER_DEFAULT: ${LLM_PROVIDER_DEFAULT:-ollama}
       LLM_PROVIDER_UPSTREAM_BASE_URL: ${LLM_PROVIDER_UPSTREAM_BASE_URL:-http://host.docker.internal:11435/v1}
       LLM_PROVIDER_MODEL_MAP: ${LLM_PROVIDER_MODEL_MAP:-aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b}
       LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS: ${LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS:-9}
+      LLM_PROVIDER_OLLAMA_BASE_URL: ${LLM_PROVIDER_OLLAMA_BASE_URL:-http://host.docker.internal:11435/v1}
+      LLM_PROVIDER_OLLAMA_MODEL_MAP: ${LLM_PROVIDER_OLLAMA_MODEL_MAP:-aiops-chat-small=qwen2.5:1.5b,aiops-chat-large=qwen2.5:3b}
+      LLM_PROVIDER_OLLAMA_TIMEOUT_SECONDS: ${LLM_PROVIDER_OLLAMA_TIMEOUT_SECONDS:-9}
+      LLM_PROVIDER_OPENAI_BASE_URL: ${LLM_PROVIDER_OPENAI_BASE_URL:-https://api.openai.com/v1}
+      LLM_PROVIDER_OPENAI_API_KEY: ${LLM_PROVIDER_OPENAI_API_KEY:-}
+      LLM_PROVIDER_OPENAI_MODEL_MAP: ${LLM_PROVIDER_OPENAI_MODEL_MAP:-aiops-chat-small=gpt-4o-mini,aiops-chat-large=gpt-4o}
+      LLM_PROVIDER_OPENAI_TIMEOUT_SECONDS: ${LLM_PROVIDER_OPENAI_TIMEOUT_SECONDS:-30}
       LLM_PROVIDER_DEFAULT_SEED: ${LLM_PROVIDER_DEFAULT_SEED:-42}
       # trace (ADR-0011): FastAPI 서버·httpx 업스트림 span. 엔드포인트 미설정 시 미기록
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
