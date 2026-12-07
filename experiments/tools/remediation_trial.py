@@ -78,6 +78,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--attribution-grace-seconds", type=float, default=60.0)
     parser.add_argument("--approval-delay-seconds", type=float, default=0.0)
     parser.add_argument("--approval-timeout-seconds", type=float, default=120.0)
+    parser.add_argument("--evidence-window-seconds", type=float, default=90.0)
     parser.add_argument("--prometheus-url", default="http://127.0.0.1:19090")
     parser.add_argument("--traces-dir", type=Path, default=ROOT / "infra" / "otel" / "output")
     parser.add_argument("--runbooks", type=Path, default=ROOT / "intelligence" / "runbooks" / "testbed.toml")
@@ -479,6 +480,8 @@ def main(argv: list[str] | None = None) -> int:
             args.prometheus_url,
             "--approval-timeout-seconds",
             str(args.approval_timeout_seconds),
+            "--evidence-window-seconds",
+            str(args.evidence_window_seconds),
         ],
         env,
         out_dir / "work.log",
