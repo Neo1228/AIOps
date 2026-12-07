@@ -39,10 +39,14 @@ from typing import Any
 
 import psycopg
 from detection_trial import EXPERIMENTS, INTEL, ROOT, RUN_ID, Service, at
+
+sys.path.insert(0, str(ROOT / "experiments" / "src"))
 from incident_intelligence.persistence.database import connect, database_url
 from incident_intelligence.persistence.schema_migrator import migrate
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+
+from aiops_experiments.runner.parameters import reset_parameter_names  # noqa: E402
 
 PHASES = re.compile(r"\[phases\]\n(?:[a-z_]+\s*=\s*[0-9.]+\n)+")
 PRIMARY_ACTIONS = {"PAGE", "AUTO_CLOSE", "REMEDIATE"}
@@ -486,9 +490,8 @@ def main(argv: list[str] | None = None) -> int:
         env,
         out_dir / "work.log",
     )
-    original = {
-        name: parameter(args.ssm_endpoint_url, name) for name in (args.reset_parameter or [POOL_PARAMETER])
-    }
+    reset_names = reset_parameter_names(args.reset_parameter, POOL_PARAMETER)
+    original = {name: parameter(args.ssm_endpoint_url, name) for name in reset_names}
     resets: list[dict[str, Any]] = []
     approver = Approver(conninfo, env, args.approval_delay_seconds, out_dir / "approvals.log")
     approver.start()

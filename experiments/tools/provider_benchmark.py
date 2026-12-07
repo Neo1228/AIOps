@@ -10,6 +10,7 @@ llm-provider의 OpenAI 호환 경로(`/v1/chat/completions`)만 사용한다. �
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import time
 import urllib.request
@@ -122,29 +123,37 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="llm-provider 별칭")
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--concurrency", type=int, default=1, help="동시 요청 수")
     parser.add_argument("--base-url", default=BASE_URL)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
 
-    results: list[dict[str, Any]] = []
-    for run in range(args.runs):
-        for prompt in PROMPTS:
-            outcome = call(args.base_url, args.model, prompt["text"])
-            check = outcome.pop("ok") and bool(prompt["check"](outcome.get("content", "")))
-            results.append(
-                {
-                    "run": run + 1,
-                    "prompt": prompt["id"],
-                    "check_ok": check,
-                    **outcome,
-                    "content": (outcome.get("content") or "")[:200],
-                }
-            )
+    jobs = [(run + 1, prompt) for run in range(args.runs) for prompt in PROMPTS]
+    started = time.monotonic()
+
+    def execute(job: tuple[int, dict[str, Any]]) -> dict[str, Any]:
+        run, prompt = job
+        outcome = call(args.base_url, args.model, prompt["text"])
+        check = outcome.pop("ok") and bool(prompt["check"](outcome.get("content", "")))
+        return {
+            "run": run,
+            "prompt": prompt["id"],
+            "check_ok": check,
+            **outcome,
+            "content": (outcome.get("content") or "")[:200],
+        }
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+        results = list(pool.map(execute, jobs))
+    wall_seconds = round(time.monotonic() - started, 2)
 
     latencies = [item["latency_ms"] for item in results if "error" not in item]
     prompt_tokens = sum(item.get("prompt_tokens") or 0 for item in results)
     completion_tokens = sum(item.get("completion_tokens") or 0 for item in results)
     summary = {
+        "concurrency": args.concurrency,
+        "wall_seconds": wall_seconds,
+        "requests_per_second": round(len(results) / wall_seconds, 2) if wall_seconds else 0.0,
         "model": args.model,
         "requests": len(results),
         "errors": sum(1 for item in results if "error" in item),
@@ -159,6 +168,7 @@ def main() -> int:
     document = {
         "started_at": datetime.now(UTC).isoformat(),
         "runs_per_prompt": args.runs,
+        "concurrency": args.concurrency,
         "summary": summary,
         "results": results,
     }
