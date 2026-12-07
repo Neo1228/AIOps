@@ -63,6 +63,7 @@ supersedes:
 
 - `LLM_PROVIDER_FALLBACKS=ollama`, 기본 OpenAI. 5xx·timeout·연결 실패에서 로컬 시도
 - 단위 테스트 3건: 5xx 폴백, 연결 실패 폴백, 4xx 비폴백
+- 성공 응답 `X-Provider`, `/health/upstream`의 `default_provider`·`fallbacks`, preflight 폴백 경고
 - 실제 외부 장애 폴백 시험은 미실시
 
 ## 트레이드오프

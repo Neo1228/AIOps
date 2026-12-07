@@ -36,6 +36,12 @@ LLM_PROVIDER_OPENAI_MODEL_MAP=aiops-chat-small=gpt-4o-mini,aiops-chat-large=gpt-
 
 키는 `.env`에만 두고 커밋하지 않는다. `.env.example`에는 빈 값만 둔다.
 
+## 실험 모드
+
+- 장애 시험은 폴백을 끈다: `LLM_PROVIDER_FALLBACKS=` (빈 값). 폴백이 켜져 있으면 외부 제공자 장애가 로컬 응답으로 가려져 장애 관측 오염.
+- `make exp-preflight`는 폴백이 켜져 있으면 `WARN fallback active` 출력.
+- 폴백 지연·오류율 측정은 별도 시험으로 분리.
+
 ## 상한 정합
 
 - OpenAI 응답 10초 초과 시 llm-gateway 제공자 상한(`/aiops/target/llm-gateway/llm-provider-read-timeout`)과 agent-orchestrator의 llm-gateway 상한 동시 상향. 둘은 5초 주기 SSM 재조회(ADR-0020).
