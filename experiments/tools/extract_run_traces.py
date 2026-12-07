@@ -32,7 +32,12 @@ from aiops_experiments.timestamps import parse_timestamp
 
 
 def run_times(run_dir: Path, ground_truth_dir: Path) -> tuple[datetime, datetime] | None:
-    for path in (run_dir / "run.json", ground_truth_dir / f"{run_dir.name}.json"):
+    candidates = (
+        run_dir / "run.json",
+        run_dir / f"{run_dir.name}.json",
+        ground_truth_dir / f"{run_dir.name}.json",
+    )
+    for path in candidates:
         if not path.is_file():
             continue
         document = json.loads(path.read_text(encoding="utf-8"))
