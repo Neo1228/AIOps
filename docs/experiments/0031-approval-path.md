@@ -49,9 +49,9 @@
 
 | 시험 | 문제 | 표시 |
 | --- | --- | --- |
-| p18 (S03+S10, 지연 60·hold 150) | S03 확인 완료가 해제 이후(+182.7 s > +161 s) | `mttr_after_harness_removal` |
-| p18b (S03, 지연 30·hold 300) | 장애 전 잔여 신호 Incident가 귀속, 확인 완료가 시작 이전 | `mttr_invalid_prestart`, `incident_before_fault_start` |
-| p18c (S03) | 선행 지연 신호가 대표를 선점, 근거 부족으로 호출(승인 측정 불가) | `multiple_incidents` |
+| p18 (S03+S10, 지연 60·hold 150) | S03 확인 완료가 해제 이후(+182.7 s > +161 s). S10 확인 완료가 시작 이전 | `mttr_after_harness_removal`, `mttr_invalid_prestart`, `incident_before_fault_start` (S10) |
+| p18b (S03, 지연 30·hold 300) | 장애 전 잔여 신호 Incident가 귀속, 확인 완료가 시작 이전 | `mttr_invalid_prestart`, `multiple_incidents`, `incident_before_fault_start` |
+| p18c (S03) | 선행 지연 신호가 대표를 선점, 근거 부족으로 호출(승인 측정 불가) | `multiple_incidents`, `incident_before_fault_start` |
 
 ## 해석
 

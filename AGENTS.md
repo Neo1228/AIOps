@@ -38,7 +38,7 @@ AIOps 저장소: 장애 대응 업무(감지 → 분류 → 원인 분석 → �
 | # | 규칙 | 기계적 검사 |
 | --- | --- | --- |
 | R1 | **현재 Phase 범위만 작업.** 이후 Phase 기능의 선행 구현 금지. 장애 대상 시스템(target)은 실험에 필요한 수준까지만 구현 | 리뷰 |
-| R2 | **게이트 기술은 채택(accepted) ADR 없이 도입 금지.** 목록: `tools/guardrails/guardrails.py`의 `GATED_TECH`. AWS 서비스는 `ALLOWED_AWS_SERVICES`(현재 SQS, SSM)만 허용 | `make lint-guardrails` |
+| R2 | **게이트 기술은 채택(accepted) ADR 없이 도입 금지.** 목록: `tools/guardrails/guardrails.py`의 `GATED_TECH`. AWS 서비스는 `ALLOWED_AWS_SERVICES`(현재 SQS, SSM)만 허용. 인프라 서비스는 `infra/inventory.toml` 등재와 이미지 해시 일치 필수 | `make lint-guardrails` |
 | R3 | **수치 날조 금지.** 문서·커밋·답변의 측정값에는 원시 결과 경로와 재현 명령 필수. 미측정 값은 "가정"·"목표"로 표시. 같은 조건의 전후 비교 없는 "개선" 표현 금지 | 실험 보고서 형식 검사 |
 | R4 | **정답 데이터 격리.** `evaluation/`(시나리오 정의·주입 조건·정답)을 `intelligence/` 코드에서 읽기·import·경로 참조 금지. `target-system/`, `contracts/`의 코드·로그·헤더·지표 라벨에 시나리오 ID(S01~S14)와 원인 라벨 금지. 장애 주입 스위치는 **메커니즘** 이름 사용(`provider.latency`, `db.connection-hold`) | `make lint-guardrails` |
 | R5 | **규칙·알고리즘으로 풀리는 판단은 일반 코드로 처리.** 정규화, 중복 제거, 권한 검증, 근거 ID 검증, 그래프 탐색에 LLM 호출 금지 (PROJECT.md §11.1) | 리뷰 |

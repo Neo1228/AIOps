@@ -32,6 +32,7 @@ import hashlib
 import re
 import shlex
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -1012,9 +1013,137 @@ def check_experiment_reports(root: Path) -> list[Violation]:
     return violations
 
 
+INFRA_COMPOSE_PATH = "infra/compose.yaml"
+INFRA_INVENTORY_PATH = "infra/inventory.toml"
+INFRA_REQUIRED_KEYS = ("kind", "purpose", "decision", "remove_when")
+
+
+def parse_compose_services(text: str) -> dict[str, dict[str, str]]:
+    """compose services의 이름과 image/build 여부만 읽는다."""
+    services: dict[str, dict[str, str]] = {}
+    current = None
+    in_services = False
+    for line in text.splitlines():
+        if line.strip() == "services:":
+            in_services = True
+            continue
+        if in_services and line and not line.startswith(" "):
+            in_services = False
+        if not in_services:
+            continue
+        name = re.match(r"^  ([a-z0-9-]+):\s*$", line)
+        if name:
+            current = name.group(1)
+            services[current] = {}
+            continue
+        if current is None:
+            continue
+        image = re.match(r"^    image:\s*(\S+)", line)
+        if image:
+            services[current]["image"] = image.group(1)
+        if re.match(r"^    build:", line):
+            services[current]["build"] = "true"
+    return services
+
+
+def adr_is_accepted(root: Path, decision: str) -> bool:
+    if not re.fullmatch(r"ADR-\d{4}", decision):
+        return False
+    matches = sorted((root / "docs/decisions").glob(f"{decision[4:]}-*.md"))
+    if not matches:
+        return False
+    head = "\n".join((read_text(matches[0]) or "").splitlines()[:20])
+    return re.search(r"^status:\s*accepted\s*$", head, re.MULTILINE) is not None
+
+
+def check_infra_admission(root: Path) -> list[Violation]:
+    """인프라 서비스는 인벤토리 등재 + 근거(ADR) 없이 추가·교체할 수 없다 (R2, R13)."""
+    compose_path = root / INFRA_COMPOSE_PATH
+    inventory_path = root / INFRA_INVENTORY_PATH
+    if not compose_path.exists():
+        return []
+    if not inventory_path.exists():
+        return [
+            Violation(
+                "R2", INFRA_INVENTORY_PATH, "인프라 인벤토리가 없다. infra/inventory.toml 등재 후 변경한다."
+            )
+        ]
+    try:
+        inventory = tomllib.loads(read_text(inventory_path) or "")
+    except tomllib.TOMLDecodeError as error:
+        return [Violation("R2", INFRA_INVENTORY_PATH, f"TOML 파싱 실패: {error}")]
+    services = inventory.get("services", {})
+    composed = parse_compose_services(read_text(compose_path) or "")
+    violations: list[Violation] = []
+    for name, definition in sorted(composed.items()):
+        entry = services.get(name)
+        if entry is None:
+            violations.append(
+                Violation(
+                    "R2",
+                    INFRA_COMPOSE_PATH,
+                    f"서비스 '{name}'가 인벤토리에 없다. 목적·근거·제거 조건과 ADR을 먼저 기록한다.",
+                )
+            )
+            continue
+        missing = [key for key in INFRA_REQUIRED_KEYS if not str(entry.get(key, "")).strip()]
+        if missing:
+            violations.append(
+                Violation("R2", INFRA_INVENTORY_PATH, f"[services.{name}] 필수 키 누락: {', '.join(missing)}")
+            )
+            continue
+        if entry["kind"] not in {"external", "code"}:
+            violations.append(
+                Violation("R2", INFRA_INVENTORY_PATH, f"[services.{name}] kind는 external 또는 code다.")
+            )
+        if "image" in definition:
+            if entry["kind"] != "external":
+                violations.append(
+                    Violation(
+                        "R2", INFRA_INVENTORY_PATH, f"[services.{name}] 이미지 서비스는 kind = external이다."
+                    )
+                )
+            expected = hashlib.sha256(definition["image"].encode()).hexdigest()
+            if entry.get("image_sha256") != expected:
+                violations.append(
+                    Violation(
+                        "R2",
+                        INFRA_INVENTORY_PATH,
+                        f"[services.{name}] 이미지가 인벤토리와 다르다. 교체 근거와 ADR을 기록하고 image_sha256을 갱신한다.",
+                    )
+                )
+            if not adr_is_accepted(root, str(entry["decision"])):
+                violations.append(
+                    Violation(
+                        "R2",
+                        INFRA_INVENTORY_PATH,
+                        f"[services.{name}] decision '{entry['decision']}'이 accepted ADR이 아니다.",
+                    )
+                )
+        elif "build" in definition:
+            if entry["kind"] != "code":
+                violations.append(
+                    Violation("R2", INFRA_INVENTORY_PATH, f"[services.{name}] 빌드 서비스는 kind = code다.")
+                )
+        else:
+            violations.append(
+                Violation("R2", INFRA_COMPOSE_PATH, f"[services.{name}] image 또는 build 정의가 없다.")
+            )
+    for name in sorted(set(services) - set(composed)):
+        violations.append(
+            Violation(
+                "R2",
+                INFRA_INVENTORY_PATH,
+                f"[services.{name}]가 compose에 없다. 제거했으면 인벤토리에서도 제거한다.",
+            )
+        )
+    return violations
+
+
 CHECKS = [
     check_spec_integrity,
     check_gated_tech,
+    check_infra_admission,
     check_aws_services,
     check_ground_truth_isolation,
     check_fault_channel_isolation,
