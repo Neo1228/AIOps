@@ -113,12 +113,12 @@ def main() -> int:
     parser.add_argument("--trace-settle-seconds", type=float, default=3.0)
     args = parser.parse_args()
 
-    conversation = post("/v1/conversations", {"workspace_id": WORKSPACE, "agent_id": AGENT})
-    conversation_id = conversation["conversation_id"]
     offset = TRACES.stat().st_size if TRACES.exists() else 0
     results: list[dict[str, Any]] = []
     for run in range(args.runs):
         for case in CASES:
+            conversation = post("/v1/conversations", {"workspace_id": WORKSPACE, "agent_id": AGENT})
+            conversation_id = conversation["conversation_id"]
             started = time.monotonic()
             response = post(f"/v1/conversations/{conversation_id}/messages", {"content": case["prompt"]})
             latency = round((time.monotonic() - started) * 1000, 1)

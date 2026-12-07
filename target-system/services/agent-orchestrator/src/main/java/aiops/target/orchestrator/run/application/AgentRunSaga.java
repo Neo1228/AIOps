@@ -36,12 +36,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionOperations;
@@ -179,8 +181,13 @@ public class AgentRunSaga {
         private final AgentDefinition agent;
         private final PropagationContext context;
         private final Instant deadline;
+        private static final Pattern ARITHMETIC = Pattern.compile("\\d\\s*[+\\-*/×÷]\\s*\\d");
+
         private final List<ModelMessage> messages = new ArrayList<>();
         private final Map<String, String> toolOutputs = new HashMap<>();
+        private final Set<String> executedTools = new HashSet<>();
+        private final String userInput;
+        private boolean toolReminderSent;
         private List<ModelTool> modelTools = List.of();
 
         Execution(AgentRun run, AgentDefinition agent, CreateAgentRunCommand command) {
@@ -188,6 +195,9 @@ public class AgentRunSaga {
             this.agent = agent;
             this.context = new PropagationContext(command.traceparent(), run.workspaceId());
             this.deadline = run.createdAt().plus(runTimeout);
+            this.userInput = command.request().inputMessages().stream()
+                    .map(InputMessage::content)
+                    .reduce("", (left, right) -> left + " " + right);
             messages.add(ModelMessage.system(agent.systemPrompt()));
             for (InputMessage message : command.request().inputMessages()) {
                 messages.add(ModelMessage.of(message));
@@ -327,6 +337,13 @@ public class AgentRunSaga {
                         finish(from, AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED.name(), QuotaAction.CAPTURE));
             }
             if (completion.isFinalAnswer()) {
+                if (requiresCalculatorReminder(completion)) {
+                    toolReminderSent = true;
+                    log.info("calculator reminder run={}", run.id());
+                    messages.add(ModelMessage.system(
+                            "You must call the calculator tool for arithmetic. Do not compute mentally."));
+                    return Optional.empty();
+                }
                 AgentRunStatus from = run.status();
                 run.complete(completion.content(), now());
                 return Optional.of(finish(from, INVOKE_MODEL, QuotaAction.CAPTURE));
@@ -367,6 +384,7 @@ public class AgentRunSaga {
                 ToolResult result = tools.executeTool(
                         run.workspaceId(), run.id(), toolCall, step.id().toString(), context, remaining());
                 toolOutputs.put(toolKey(toolCall), result.output());
+                executedTools.add(toolCall.toolName());
                 step.completeToolCall(result.invocationId(), now());
                 saveStep(step, EXECUTE_TOOL);
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), result.output()));
@@ -383,6 +401,14 @@ public class AgentRunSaga {
                 recordStepFailure(step, e.failure(), error);
                 return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
             }
+        }
+
+        private boolean requiresCalculatorReminder(ModelCompletion completion) {
+            return !toolReminderSent
+                    && agent.allowsTool("calculator")
+                    && !executedTools.contains("calculator")
+                    && completion.content() != null
+                    && ARITHMETIC.matcher(userInput).find();
         }
 
         private String cachedToolOutput(ToolCall toolCall) {
