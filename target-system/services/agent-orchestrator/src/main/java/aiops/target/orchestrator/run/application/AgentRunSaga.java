@@ -181,7 +181,10 @@ public class AgentRunSaga {
         private final AgentDefinition agent;
         private final PropagationContext context;
         private final Instant deadline;
-        private static final Pattern ARITHMETIC = Pattern.compile("\\d\\s*[+\\-*/×÷]\\s*\\d");
+        private static final Pattern ARITHMETIC =
+                Pattern.compile("\\d\\s*(?:[+\\-*/×÷]|곱하기|더하기|빼기|나누기|곱|더|빼|나누)\\s*\\d");
+        private static final Pattern TIME_QUERY = Pattern.compile(
+                "(현재\\s*시각|지금\\s*(?:시간|몇\\s*시)|오늘\\s*날짜|current\\s+(?:time|date))", Pattern.CASE_INSENSITIVE);
 
         private final List<ModelMessage> messages = new ArrayList<>();
         private final Map<String, String> toolOutputs = new HashMap<>();
@@ -337,11 +340,11 @@ public class AgentRunSaga {
                         finish(from, AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED.name(), QuotaAction.CAPTURE));
             }
             if (completion.isFinalAnswer()) {
-                if (requiresCalculatorReminder(completion)) {
+                String reminder = toolReminder(completion);
+                if (reminder != null) {
                     toolReminderSent = true;
-                    log.info("calculator reminder run={}", run.id());
-                    messages.add(ModelMessage.system(
-                            "You must call the calculator tool for arithmetic. Do not compute mentally."));
+                    log.info("tool reminder run={} message={}", run.id(), reminder);
+                    messages.add(ModelMessage.system(reminder));
                     return Optional.empty();
                 }
                 AgentRunStatus from = run.status();
@@ -403,12 +406,21 @@ public class AgentRunSaga {
             }
         }
 
-        private boolean requiresCalculatorReminder(ModelCompletion completion) {
-            return !toolReminderSent
-                    && agent.allowsTool("calculator")
+        private String toolReminder(ModelCompletion completion) {
+            if (toolReminderSent || completion.content() == null) {
+                return null;
+            }
+            if (agent.allowsTool("calculator")
                     && !executedTools.contains("calculator")
-                    && completion.content() != null
-                    && ARITHMETIC.matcher(userInput).find();
+                    && ARITHMETIC.matcher(userInput).find()) {
+                return "You must call the calculator tool for arithmetic. Do not compute mentally.";
+            }
+            if (agent.allowsTool("current_time")
+                    && !executedTools.contains("current_time")
+                    && TIME_QUERY.matcher(userInput).find()) {
+                return "You must call the current_time tool for the current time or date. Do not guess.";
+            }
+            return null;
         }
 
         private String cachedToolOutput(ToolCall toolCall) {

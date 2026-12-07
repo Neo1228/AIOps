@@ -209,6 +209,46 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void remindsCalculatorForKoreanArithmetic() {
+        models.respond(finalAnswer("84", new TokenUsage(50, 5)))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(request(toolAgent, "12 곱하기 7은?"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        assertThat(models.invocations).hasSize(3);
+    }
+
+    @Test
+    void remindsCurrentTimeToolForTimeQuestion() {
+        ToolCall currentTime = new ToolCall("call_time", "current_time", Map.of());
+        models.respond(finalAnswer("2026-12-08T00:00:00Z", new TokenUsage(50, 5)))
+                .respond(toolCalls(new TokenUsage(100, 10), currentTime))
+                .respond(finalAnswer("2026-12-08T00:00:00Z", new TokenUsage(50, 5)));
+        tools.respond("{\"time\":\"2026-12-08T00:00:00Z\"}");
+
+        AgentRun run = create(request(toolAgent, "현재 시각 알려줘"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        assertThat(tools.executions.getFirst().toolCall().toolName()).isEqualTo("current_time");
+    }
+
+    @Test
+    void doesNotRemindWhenUserMentionsYearWithoutTimeQuestion() {
+        models.respond(finalAnswer("정책 문서를 확인하세요", new TokenUsage(50, 5)));
+
+        AgentRun run = create(request(toolAgent, "2026년 정책 알려줘"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(models.invocations).hasSize(1);
+        assertThat(tools.executions).isEmpty();
+    }
+
+    @Test
     void reusesIdenticalToolCallWithoutExecutingAgain() {
         ToolCall repeated = new ToolCall("call_2", "calculator", Map.of("expression", "12*7"));
         models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
