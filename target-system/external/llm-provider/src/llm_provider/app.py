@@ -210,6 +210,7 @@ def create_app(
                 continue
             provider = candidate_provider
             upstream_model = candidate_model
+            request.state.provider = provider.name
             break
         if upstream is None:
             if last_failure == "upstream_timeout":

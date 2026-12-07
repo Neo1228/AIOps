@@ -227,3 +227,10 @@ def test_access_log_records_499_when_request_is_cancelled_before_response(access
     assert document["http.response.status_code"] == 499
     assert document["level"] == "INFO"
     assert "error_code" not in document
+
+
+def test_access_log_records_serving_provider(client: TestClient, access_lines: io.StringIO) -> None:
+    chat(client)
+    document = documents(access_lines)[-1]
+    assert document["provider"] == "ollama"
+    assert document["http.response.status_code"] == 200
