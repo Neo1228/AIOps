@@ -193,6 +193,22 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void remindsModelToUseCalculatorForArithmeticAnswer() {
+        models.respond(finalAnswer("84", new TokenUsage(50, 5)))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(request(toolAgent, "12*7"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        assertThat(models.invocations).hasSize(3);
+        assertThat(models.invocations.get(1).prompt().messages())
+                .anySatisfy(message -> assertThat(message.role()).isEqualTo(ModelMessageRole.SYSTEM));
+    }
+
+    @Test
     void reusesIdenticalToolCallWithoutExecutingAgain() {
         ToolCall repeated = new ToolCall("call_2", "calculator", Map.of("expression", "12*7"));
         models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
