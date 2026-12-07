@@ -41,8 +41,9 @@ from incident_intelligence.remediation.domain.runbook import Catalog, Runbook
 
 REMEDIATION_ACTOR = "remediation"
 DEFAULT_APPROVAL_TIMEOUT = timedelta(minutes=5)
-# 근거 부족 장애의 계획 보류 상한: 같은 장애 후속 알림(포화 신호 등)이 늦게 도착 (EXP-0014 1차 시험: 첫 결정 후 약 50초)
-DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=60)
+# 근거 부족 장애의 계획 보류 상한: 같은 장애 후속 알림(포화 신호 등)이 늦게 도착.
+# EXP-0032: 상관 정착 지연 64초(대표 감지 → 포화 2번째 알림 편입) 관측 → 90초로 상향
+DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=90)
 # 조치 없는 원인의 자기 해소 확인 상한: 지연 지표 창(60초)이 비워질 때까지 재확인 (EXP-0019)
 DEFAULT_RESOLUTION_WINDOW = timedelta(seconds=120)
 
