@@ -1,0 +1,98 @@
+from __future__ import annotations
+
+import json
+
+import httpx
+from conftest import RecordingUpstream, chat
+from fastapi.testclient import TestClient
+
+from llm_provider.app import create_app
+from llm_provider.faults import FaultState
+from llm_provider.settings import Provider, Settings, parse_model_map
+
+
+def multi_settings() -> Settings:
+    return Settings(
+        model_map=parse_model_map("aiops-chat-small=gpt-4o-mini"),
+        providers={
+            "openai": Provider(
+                "openai",
+                "https://openai.test/v1",
+                parse_model_map("aiops-chat-small=gpt-4o-mini,aiops-chat-large=gpt-4o"),
+                "test-key",
+                9.0,
+            ),
+            "local": Provider(
+                "local",
+                "http://local.test:11434/v1",
+                parse_model_map("aiops-chat-small=qwen2.5:1.5b,local-only=qwen2.5:3b"),
+                None,
+                9.0,
+            ),
+        },
+        default_provider="openai",
+    )
+
+
+def test_alias_routes_to_declared_provider_with_auth_header() -> None:
+    upstream = RecordingUpstream()
+    app = create_app(multi_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        response = chat(client, model="aiops-chat-large")
+    assert response.status_code == 200
+    assert str(upstream.requests[-1].url) == "https://openai.test/v1/chat/completions"
+    assert upstream.requests[-1].headers["Authorization"] == "Bearer test-key"
+    assert json.loads(upstream.requests[-1].content)["model"] == "gpt-4o"
+    assert response.headers["X-Upstream-Model"] == "gpt-4o"
+
+
+def test_default_provider_wins_when_alias_exists_in_both() -> None:
+    upstream = RecordingUpstream()
+    app = create_app(multi_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        chat(client, model="aiops-chat-small")
+        listing = client.get("/v1/models").json()["data"]
+    assert str(upstream.requests[-1].url).startswith("https://openai.test/")
+    assert [item["id"] for item in listing] == ["aiops-chat-large", "aiops-chat-small", "local-only"]
+
+
+def test_health_checks_every_provider() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "local.test":
+            return httpx.Response(200, json={"data": [{"id": "qwen2.5:1.5b"}]})
+        return httpx.Response(200, json={"data": [{"id": "gpt-4o-mini"}, {"id": "gpt-4o"}]})
+
+    upstream = RecordingUpstream()
+    upstream.handler = handler
+    app = create_app(multi_settings(), FaultState(), transport=upstream)
+    with TestClient(app) as client:
+        response = client.get("/health/upstream")
+    assert response.status_code == 503
+    assert response.json()["missing_models"] == ["local:qwen2.5:3b"]
+
+
+def test_settings_from_env_registers_providers_and_default_route() -> None:
+    settings = Settings.from_env(
+        {
+            "LLM_PROVIDERS": "openai,ollama",
+            "LLM_PROVIDER_DEFAULT": "openai",
+            "LLM_PROVIDER_OPENAI_BASE_URL": "https://openai.test/v1",
+            "LLM_PROVIDER_OPENAI_API_KEY": "test-key",
+            "LLM_PROVIDER_OPENAI_MODEL_MAP": "chat=gpt-4o-mini",
+            "LLM_PROVIDER_OLLAMA_BASE_URL": "http://ollama.test/v1",
+            "LLM_PROVIDER_OLLAMA_MODEL_MAP": "chat=qwen2.5:1.5b",
+        }
+    )
+    provider, model = settings.route("chat")
+    assert (provider.name, model) == ("openai", "gpt-4o-mini")
+    assert provider.headers() == {"Authorization": "Bearer test-key"}
+    assert settings.aliases == ["chat"]
+
+
+def test_settings_from_env_requires_base_url() -> None:
+    try:
+        Settings.from_env({"LLM_PROVIDERS": "openai"})
+    except ValueError as exc:
+        assert "LLM_PROVIDER_OPENAI_BASE_URL" in str(exc)
+    else:
+        raise AssertionError("ValueError expected")
