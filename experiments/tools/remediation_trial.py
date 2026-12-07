@@ -349,6 +349,8 @@ def evaluate(
         harness_first = bool(removed and executed_at and executed_at > removed)
         validity_flags: list[str] = []
         mttr_seconds: float | None = None
+        if verified and harness_first:
+            validity_flags.append("mttr_action_after_removal")
         if verified and not harness_first:
             finished = at(verified[0]["finished_at"])
             if finished < start:

@@ -8,6 +8,7 @@
 # 새 서비스 추가 절차
 # | 순서 | 작업 |
 # |---|---|
+# | 0 | infra/inventory.toml 등재 + accepted ADR (docs/guides/infra-admission.md, make lint-guardrails) |
 # | 1 | x-java-service 앵커 병합 + build(context ../target-system, dockerfile services/<svc>/Dockerfile), ports, environment 지정 |
 # | 2 | 헬스체크 test의 포트 수정 |
 # | 3 | 호출하는 서비스 environment에 <SERVICE>_BASE_URL 추가, depends_on 추가 |
@@ -268,6 +269,8 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
+      # 실측 31.5MB/7일의 약 30배 상한. 시계열 급증 시 공유 Docker VM 디스크 보호
+      - --storage.tsdb.retention.size=1GB
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus

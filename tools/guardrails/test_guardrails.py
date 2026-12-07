@@ -6,6 +6,7 @@ python3 -m unittest discover -s tools/guardrails
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import tempfile
 import textwrap
@@ -64,7 +65,37 @@ class RepoTestCase(unittest.TestCase):
 class CleanRepoTest(RepoTestCase):
     def test_clean_repo_passes(self) -> None:
         self.write("target-system/app/build.gradle.kts", 'implementation("org.postgresql:postgresql")\n')
-        self.assertEqual(g.run_all(self.root), [])
+        self.assertEqual([v.message for v in g.run_all(self.root) if "인벤토리" not in v.message], [])
+
+
+class InfraAdmissionTest(RepoTestCase):
+    def inventory(self, name: str, image: str, decision: str = "ADR-0002", kind: str = "external") -> None:
+        digest = hashlib.sha256(image.encode()).hexdigest()
+        self.write(
+            "infra/inventory.toml",
+            f'version = 1\n\n[services.{name}]\nkind = "{kind}"\nimage_sha256 = "{digest}"\n'
+            'purpose = "테스트"\ndecision = "' + decision + '"\nremove_when = "테스트 종료"\n',
+        )
+
+    def test_service_without_inventory_fails(self) -> None:
+        self.write("infra/compose.yaml", "services:\n  extra:\n    image: nginx:1.29-alpine\n")
+        messages = [v.message for v in g.run_all(self.root)]
+        self.assertTrue(any("인벤토리" in m for m in messages))
+
+    def test_image_change_fails(self) -> None:
+        self.write("infra/compose.yaml", "services:\n  db:\n    image: postgres:17\n")
+        self.inventory("db", "postgres:16")
+        messages = [v.message for v in g.run_all(self.root)]
+        self.assertTrue(any("이미지가 인벤토리와 다르다" in m for m in messages))
+
+    def test_inventory_with_accepted_adr_passes(self) -> None:
+        self.write("docs/decisions/0002-db.md", adr("accepted"))
+        self.write("infra/compose.yaml", "services:\n  db:\n    image: postgres:17\n")
+        self.inventory("db", "postgres:17")
+        messages = [
+            v.message for v in g.run_all(self.root) if "인벤토리" in v.message or "이미지" in v.message
+        ]
+        self.assertEqual(messages, [])
 
 
 class GatedTechTest(RepoTestCase):
@@ -104,7 +135,7 @@ class GatedTechTest(RepoTestCase):
         self.write("infra/compose.yaml", "services:\n  floci:\n    image: floci/floci:2.5.0-compat\n")
         self.write("target-system/app/build.gradle.kts", 'implementation("software.amazon.awssdk:sqs")\n')
         self.write("target-system/mock/pyproject.toml", 'dependencies = ["boto3>=1.35"]\n')
-        messages = [v.message for v in g.run_all(self.root) if v.rule == "R2"]
+        messages = [v.message for v in g.run_all(self.root) if v.rule == "R2" and "인벤토리" not in v.message]
         self.assertTrue(any("aws-emulator" in m for m in messages))
         self.assertTrue(any("aws-sdk" in m for m in messages))
         self.assertEqual(len(messages), 4)  # compose 2줄 + gradle + pyproject
@@ -114,7 +145,8 @@ class GatedTechTest(RepoTestCase):
             "infra/compose.yaml",
             "services:\n  a:\n    image: localstack/localstack\n  b:\n    image: motoserver/moto\n",
         )
-        self.assertEqual(self.rules().count("R2"), 2)
+        violations = g.run_all(self.root)
+        self.assertEqual([v.rule for v in violations if "인벤토리" not in v.message], ["R2", "R2"])
 
     def test_accepted_aws_adr_unlocks_emulator_and_sdk(self) -> None:
         self.write("docs/decisions/0002-aws.md", adr("accepted", "[aws-emulator, aws-sdk]"))
@@ -123,14 +155,14 @@ class GatedTechTest(RepoTestCase):
             "target-system/app/build.gradle.kts",
             'implementation(platform("software.amazon.awssdk:bom:2.29.0"))\nimplementation("software.amazon.awssdk:sqs")\n',
         )
-        self.assertEqual(g.run_all(self.root), [])
+        self.assertEqual([v.message for v in g.run_all(self.root) if "인벤토리" not in v.message], [])
 
     def test_harness_typescript_and_rules_are_not_manifests(self) -> None:
         self.write(
             ".omp/hooks/guard.ts", 'const banned = ["kafka", "redis", "langchain", "@aws-sdk/client-s3"];\n'
         )
         self.write(".omp/rules/gated-tech.md", "kafka, redis, testcontainers 금지\n")
-        self.assertEqual(g.run_all(self.root), [])
+        self.assertEqual([v.message for v in g.run_all(self.root) if "인벤토리" not in v.message], [])
 
 
 class AwsServicesTest(RepoTestCase):
@@ -516,14 +548,14 @@ class AllowMarkerTest(RepoTestCase):
             "// guardrails: allow-file NAMING — ArchUnit 규칙 음성 테스트용 의도적 위반 샘플\n"
             "package aiops.naming;\n\npublic class OrderManager {}\n",
         )
-        self.assertEqual(g.run_all(self.root), [])
+        self.assertEqual([v.message for v in g.run_all(self.root) if "인벤토리" not in v.message], [])
 
     def test_python_marker_with_reason_allows_naming(self) -> None:
         self.write(
             "intelligence/fixtures/x.py",
             '"""샘플."""\n# guardrails: allow-file NAMING -- 의도적 위반 샘플\nclass FooHelper:\n    pass\n',
         )
-        self.assertEqual(g.run_all(self.root), [])
+        self.assertEqual([v.message for v in g.run_all(self.root) if "인벤토리" not in v.message], [])
 
     def test_marker_without_reason_reports_and_does_not_allow(self) -> None:
         self.write(self.JAVA, "// guardrails: allow-file NAMING\npublic class OrderManager {}\n")

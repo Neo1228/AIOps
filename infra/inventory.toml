@@ -1,0 +1,79 @@
+version = 1
+
+[services.agent-orchestrator]
+kind = "code"
+purpose = "Agent Run 사가와 실행 상태"
+decision = "ADR-0008"
+remove_when = "대상 시스템 폐기 시"
+
+[services.chat-api]
+kind = "code"
+purpose = "사용자 대화 API"
+decision = "ADR-0009"
+remove_when = "대상 시스템 폐기 시"
+
+[services.floci]
+kind = "external"
+image_sha256 = "849ca5c112e1c4c2ce1babd0a8cf5f3bf5b1950e79cb1b3fdb0a5ad0e1af71f9"
+purpose = "AWS 에뮬레이션(SQS·SSM) 로컬 제공"
+decision = "ADR-0002"
+remove_when = "AWS 실제 연결 또는 에뮬레이션 교체 시"
+
+[services.grafana]
+kind = "external"
+image_sha256 = "005d65de343c557200174c24d8d81a9f71c688cb05db147dc92080beba8384f7"
+purpose = "지표 대시보드"
+decision = "ADR-0001"
+remove_when = "관측 도구 교체 시"
+
+[services.intelligence-db]
+kind = "external"
+image_sha256 = "4a9950d517ec5dc9864b688b7ceef50380355706c8b758c253f148c55facf770"
+purpose = "Incident 상태 저장과 검색 인덱스"
+decision = "ADR-0013"
+remove_when = "검색 저장 방식 교체 시"
+
+[services.llm-gateway]
+kind = "code"
+purpose = "모델 호출·사용량 이벤트 발행"
+decision = "ADR-0006"
+remove_when = "대상 시스템 폐기 시"
+
+[services.llm-provider]
+kind = "code"
+purpose = "호스트 LLM 호출 프록시와 장애 주입 경로"
+decision = "ADR-0003"
+remove_when = "LLM 백엔드 교체 시"
+
+[services.otel-collector]
+kind = "external"
+image_sha256 = "a0cd81ff57c41aa0cfce80dd9a67173a574af42e342c6e24ca578ca055aad1a8"
+purpose = "trace 수집과 파일 기록"
+decision = "ADR-0005"
+remove_when = "trace 저장 방식 상향 시"
+
+[services.postgres]
+kind = "external"
+image_sha256 = "ac7b95aaabf6ded1812325edeeba23ce08a22b7a63592aebf5f5ef2a981303b7"
+purpose = "장애 대상 시스템 주문·재고·사용량 영속 저장"
+decision = "ADR-0002"
+remove_when = "대상 시스템 폐기 시"
+
+[services.prometheus]
+kind = "external"
+image_sha256 = "90a9bbfed2c62f7eb109da2840a5a2123f43f4f08a9cfb0e1861b167f665dd46"
+purpose = "지표 수집과 7일 보관"
+decision = "ADR-0005"
+remove_when = "지표 저장 방식 교체 시"
+
+[services.tool-runtime]
+kind = "code"
+purpose = "도구 실행과 검색"
+decision = "ADR-0007"
+remove_when = "대상 시스템 폐기 시"
+
+[services.usage-service]
+kind = "code"
+purpose = "사용량 예약·정산과 이벤트 소비"
+decision = "ADR-0004"
+remove_when = "대상 시스템 폐기 시"
