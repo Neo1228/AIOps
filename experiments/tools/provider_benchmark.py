@@ -97,6 +97,7 @@ def call(base_url: str, model: str, prompt: str) -> dict[str, Any]:
             "ok": False,
             "latency_ms": round((time.monotonic() - started) * 1000, 1),
             "error": type(error).__name__,
+            "error_detail": str(error)[:200],
             "content": "",
         }
     latency = round((time.monotonic() - started) * 1000, 1)
