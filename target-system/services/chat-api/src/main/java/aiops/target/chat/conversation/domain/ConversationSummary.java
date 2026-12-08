@@ -1,5 +1,6 @@
 package aiops.target.chat.conversation.domain;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,7 +29,7 @@ public final class ConversationSummary {
             if (text.isEmpty()) {
                 continue;
             }
-            String clipped = text.length() <= perMessage ? text : text.substring(0, perMessage) + "...";
+            String clipped = extract(text, perMessage);
             String line = message.role().name() + ": " + clipped + '\n';
             if (summary.length() + line.length() > MAX_SUMMARY_CHARS) {
                 break;
@@ -36,5 +37,61 @@ public final class ConversationSummary {
             summary.append(line);
         }
         return summary.length() == HEADER.length() ? "" : summary.toString().strip();
+    }
+
+    /**
+     * 문장 선택: 첫 문장, 마지막 문장, 숫자가 있는 문장을 우선하고 남는 예산을 앞쪽 문장으로 채운다.
+     *
+     * <p>고정 앞부분 절단과 달리 메시지 끝·중간의 수치·사실 표식을 보존한다.
+     */
+    static String extract(String text, int budget) {
+        if (text.length() <= budget) {
+            return text;
+        }
+        String[] sentences = text.split("(?<=[.!?。？！])\\s+");
+        if (sentences.length <= 1) {
+            return clip(text, budget);
+        }
+        List<Integer> priority = new ArrayList<>();
+        priority.add(0);
+        priority.add(sentences.length - 1);
+        for (int index = 1; index < sentences.length - 1; index++) {
+            if (sentences[index].chars().anyMatch(Character::isDigit)) {
+                priority.add(index);
+            }
+        }
+        for (int index = 1; index < sentences.length - 1; index++) {
+            if (!priority.contains(index)) {
+                priority.add(index);
+            }
+        }
+        boolean[] selected = new boolean[sentences.length];
+        int used = 0;
+        for (int index : priority) {
+            if (selected[index]) {
+                continue;
+            }
+            int cost = sentences[index].length() + 1;
+            if (used + cost > budget) {
+                continue;
+            }
+            selected[index] = true;
+            used += cost;
+        }
+        StringBuilder result = new StringBuilder();
+        for (int index = 0; index < sentences.length; index++) {
+            if (!selected[index]) {
+                continue;
+            }
+            if (!result.isEmpty()) {
+                result.append(' ');
+            }
+            result.append(sentences[index]);
+        }
+        return clip(result.toString(), budget);
+    }
+
+    private static String clip(String text, int budget) {
+        return text.length() <= budget ? text : text.substring(0, budget) + "...";
     }
 }
