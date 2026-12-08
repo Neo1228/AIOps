@@ -9,14 +9,17 @@
 
 Tool Executor: 권한 목록 밖 도구·인자 스키마 위반 → REJECTED(미실행). 호출마다 시간 상한(스레드 대기), timeout·오류는
 제한된 재시도(기본 시도 2회). 데이터 부재(ToolDataAbsentError) → NOT_FOUND, 재시도 없음.
+
+Tool Hook: 호출 전(before)·결과 확정 후(after) 훅. REJECTED·TIMEOUT 포함 모든 실행 결과에 after 적용.
 """
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any
+from typing import Any, Protocol
 
 from incident_intelligence.change_tracking.application.ports import ChangeRepository
 from incident_intelligence.change_tracking.domain.ranking import (
@@ -287,6 +290,39 @@ class ToolExecution:
         return {"attempts": self.attempts, "findings": [finding.to_dict() for finding in self.findings]}
 
 
+logger = logging.getLogger(__name__)
+
+
+class ToolHook(Protocol):
+    """도구 호출 전후 훅.
+
+    Attribution: concept adapted from Agno tool hooks (Apache-2.0). No source
+    code copied; before/after synchronous shape is this repository's own.
+
+    before는 호출 직전 1회, after는 실행 결과 확정 직후 1회(REJECTED·TIMEOUT 포함).
+    두 단계 모두 등록 순서대로 호출.
+
+    훅 예외 정책: 예외는 WARNING 로그로 남기고 삼킨다. 훅 오류가 도구 실행·결과 기록을 깨지 않는다.
+    BaseException(KeyboardInterrupt, SystemExit)은 격리 대상이 아니며 그대로 전파한다.
+    두 메서드 모두 no-op 기본 구현이므로 하위 클래스는 필요한 단계만 재정의한다 (Protocol 구조적 구현 시
+    두 메서드를 모두 제공해야 함).
+    """
+
+    def before(self, context: InvestigationContext, call: ToolCall) -> None:
+        """호출 직전. 기본 no-op."""
+
+    def after(self, context: InvestigationContext, call: ToolCall, execution: ToolExecution) -> None:
+        """결과 확정 직후. 기본 no-op."""
+
+
+def _notify_hooks(hooks: Sequence[ToolHook], phase: str, *args: Any) -> None:
+    for hook in hooks:
+        try:
+            getattr(hook, phase)(*args)
+        except Exception:  # noqa: BLE001 — 훅 오류는 도구 실행을 깨지 않는다
+            logger.warning("tool hook %s failed in %s", type(hook).__name__, phase, exc_info=True)
+
+
 class ToolTimeoutError(Exception):
     pass
 
@@ -316,6 +352,7 @@ class ToolExecutor:
         tools: Sequence[Tool],
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
+        hooks: Sequence[ToolHook] = (),
         perf_counter: Callable[[], float] = time.perf_counter,
     ) -> None:
         if max_attempts < 1 or timeout_seconds <= 0:
@@ -323,6 +360,7 @@ class ToolExecutor:
         self._tools = {tool.name: tool for tool in tools}
         self._timeout = timeout_seconds
         self._max_attempts = max_attempts
+        self._hooks = tuple(hooks)
         self._perf_counter = perf_counter
 
     @property
@@ -333,6 +371,12 @@ class ToolExecutor:
         return [{"tool": name, "description": tool.description} for name, tool in sorted(self._tools.items())]
 
     def execute(self, context: InvestigationContext, call: ToolCall, faults: FaultInjector) -> ToolExecution:
+        _notify_hooks(self._hooks, "before", context, call)
+        execution = self._execute(context, call, faults)
+        _notify_hooks(self._hooks, "after", context, call, execution)
+        return execution
+
+    def _execute(self, context: InvestigationContext, call: ToolCall, faults: FaultInjector) -> ToolExecution:
         started = self._perf_counter()
         tool = self._tools.get(call.tool)
         if tool is None:
