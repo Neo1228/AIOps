@@ -51,3 +51,5 @@ aiops:
       idempotency-max-entries: 10000
       # 외부 MCP 서버 예: [{name: demo, url: "http://127.0.0.1:9000/mcp", tool-prefix: "mcp_demo_", timeout: 5s}]
       mcp-clients: []
+      # 원격 MCP 툴 재발견 주기. 실패 시 기존 목록 유지
+      mcp-refresh-interval: 60s

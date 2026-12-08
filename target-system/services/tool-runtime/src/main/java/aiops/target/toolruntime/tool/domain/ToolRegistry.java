@@ -1,6 +1,7 @@
 package aiops.target.toolruntime.tool.domain;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -14,12 +15,34 @@ import java.util.TreeMap;
  */
 public final class ToolRegistry {
 
-    private final Map<ToolName, RegisteredTool> tools;
+    private final List<Tool> localTools;
+    private final Duration defaultTimeout;
+    private final Map<ToolName, Duration> timeouts;
+    private volatile Map<ToolName, RegisteredTool> tools;
 
     public ToolRegistry(List<Tool> tools, Duration defaultTimeout, Map<ToolName, Duration> timeouts) {
         Objects.requireNonNull(defaultTimeout, "defaultTimeout must not be null");
+        this.localTools = List.copyOf(tools);
+        this.defaultTimeout = defaultTimeout;
+        this.timeouts = Map.copyOf(timeouts);
+        for (ToolName name : timeouts.keySet()) {
+            if (localTools.stream().noneMatch(tool -> tool.name().equals(name))) {
+                throw new IllegalArgumentException("timeout configured for unregistered tool: " + name);
+            }
+        }
+        this.tools = build(List.of());
+    }
+
+    /** 원격 MCP 툴 목록 교체. 원격 목록은 이미 관측 장식이 적용된 상태여야 한다. */
+    public synchronized void replaceRemote(List<Tool> remoteTools) {
+        this.tools = build(remoteTools);
+    }
+
+    private Map<ToolName, RegisteredTool> build(List<Tool> remoteTools) {
         Map<ToolName, RegisteredTool> registered = new TreeMap<>();
-        for (Tool tool : tools) {
+        List<Tool> all = new ArrayList<>(localTools);
+        all.addAll(remoteTools);
+        for (Tool tool : all) {
             Duration timeout = timeouts.getOrDefault(tool.name(), defaultTimeout);
             ToolDefinition definition =
                     new ToolDefinition(tool.name(), tool.description(), tool.inputSchema(), timeout);
@@ -27,12 +50,7 @@ public final class ToolRegistry {
                 throw new IllegalArgumentException("duplicate tool name: " + tool.name());
             }
         }
-        for (ToolName name : timeouts.keySet()) {
-            if (!registered.containsKey(name)) {
-                throw new IllegalArgumentException("timeout configured for unregistered tool: " + name);
-            }
-        }
-        this.tools = Collections.unmodifiableMap(registered);
+        return Collections.unmodifiableMap(registered);
     }
 
     /** 등록 툴 정의 목록 (이름 오름차순). */

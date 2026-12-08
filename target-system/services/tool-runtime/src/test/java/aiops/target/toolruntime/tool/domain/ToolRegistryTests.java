@@ -36,6 +36,21 @@ class ToolRegistryTests {
     }
 
     @Test
+    void replacesRemoteToolsWithoutLosingLocalTools() {
+        ToolRegistry registry = new ToolRegistry(List.of(echo), DEFAULT_TIMEOUT, Map.of());
+        Tool remote = new FixedOutputTool("remote_echo", Map.of("ok", true));
+
+        registry.replaceRemote(List.of(remote));
+
+        assertThat(registry.getTool(new ToolName("echo")).tool()).isSameAs(echo);
+        assertThat(registry.getTool(new ToolName("remote_echo")).tool()).isSameAs(remote);
+
+        registry.replaceRemote(List.of());
+
+        assertThat(registry.listTools()).extracting(ToolDefinition::name).containsExactly(new ToolName("echo"));
+    }
+
+    @Test
     void rejectsToolOutsideAllowlist() {
         ToolRegistry registry = new ToolRegistry(List.of(echo), DEFAULT_TIMEOUT, Map.of());
 
