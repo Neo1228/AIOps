@@ -22,6 +22,15 @@ paths:
           required: true
           schema:
             $ref: './common.yaml#/components/schemas/Uuid'
+        - name: q
+          in: query
+          description: 제목·메시지 본문 부분 일치
+          schema:
+            type: string
+        - name: page_token
+          in: query
+          schema:
+            type: string
         - name: limit
           in: query
           schema:
@@ -76,6 +85,19 @@ paths:
           $ref: './common.yaml#/components/responses/UnprocessableContent'
         '500':
           $ref: './common.yaml#/components/responses/InternalError'
+
+  /v1/conversations/{conversation_id}:
+    delete:
+      tags: [conversations]
+      operationId: deleteConversation
+      summary: 대화 소프트 삭제
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '204':
+          description: 삭제 완료
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
 
   /v1/conversations/{conversation_id}/messages:
     parameters:
@@ -262,3 +284,5 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Conversation'
+        next_page_token:
+          type: [string, 'null']

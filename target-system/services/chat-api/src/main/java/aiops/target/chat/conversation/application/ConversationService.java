@@ -9,6 +9,8 @@ import aiops.target.chat.conversation.domain.AgentRunRequest;
 import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
+import aiops.target.chat.conversation.domain.ConversationPage;
+import aiops.target.chat.conversation.domain.ConversationPageToken;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummary;
 import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
@@ -123,9 +125,18 @@ public class ConversationService {
         throw new IdempotencyRequestInProgressException(command.idempotencyKey());
     }
 
-    /** 워크스페이스 대화 목록. 최신 생성 순. */
-    public List<Conversation> listConversations(WorkspaceId workspaceId, int limit) {
-        return conversations.listByWorkspace(workspaceId, limit);
+    /** 워크스페이스 대화 검색. 제목·메시지 본문 부분 일치, 생성 시각 내림차순. */
+    public ConversationPage searchConversations(
+            WorkspaceId workspaceId, String query, Optional<String> pageToken, int limit) {
+        Optional<ConversationPageToken> cursor = pageToken.map(ConversationPageToken::decode);
+        return conversations.search(workspaceId, query, cursor, limit);
+    }
+
+    /** 대화 소프트 삭제. 부재·이미 삭제면 404. */
+    public void deleteConversation(ConversationId conversationId) {
+        if (!conversations.softDelete(conversationId)) {
+            throw new ConversationNotFoundException(conversationId);
+        }
     }
 
     /** 대화 조회. 부재 시 {@link ConversationNotFoundException}. */

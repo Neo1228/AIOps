@@ -3,6 +3,8 @@ package aiops.target.chat.conversation.infrastructure;
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
+import aiops.target.chat.conversation.domain.ConversationPage;
+import aiops.target.chat.conversation.domain.ConversationPageToken;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.shared.kernel.IdempotencyKey;
@@ -10,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,7 +37,7 @@ public class JdbcConversationRepository implements ConversationRepository {
     @Override
     public Optional<Conversation> findById(ConversationId id) {
         return jdbcClient
-                .sql(SELECT_COLUMNS + "WHERE conversation_id = :id")
+                .sql(SELECT_COLUMNS + "WHERE conversation_id = :id AND deleted_at IS NULL")
                 .param("id", id.value())
                 .query((rs, rowNum) -> toConversation(rs))
                 .optional();
@@ -43,20 +46,59 @@ public class JdbcConversationRepository implements ConversationRepository {
     @Override
     public Optional<Conversation> findByIdempotencyKey(IdempotencyKey idempotencyKey) {
         return jdbcClient
-                .sql(SELECT_COLUMNS + "WHERE idempotency_key = :idempotencyKey")
+                .sql(SELECT_COLUMNS + "WHERE idempotency_key = :idempotencyKey AND deleted_at IS NULL")
                 .param("idempotencyKey", idempotencyKey.value())
                 .query((rs, rowNum) -> toConversation(rs))
                 .optional();
     }
 
     @Override
-    public List<Conversation> listByWorkspace(WorkspaceId workspaceId, int limit) {
-        return jdbcClient
-                .sql(SELECT_COLUMNS + "WHERE workspace_id = :workspaceId ORDER BY created_at DESC LIMIT :limit")
+    public ConversationPage search(
+            WorkspaceId workspaceId, String query, Optional<ConversationPageToken> cursor, int limit) {
+        StringBuilder sql =
+                new StringBuilder(SELECT_COLUMNS).append("WHERE workspace_id = :workspaceId AND deleted_at IS NULL");
+        if (query != null && !query.isBlank()) {
+            sql.append("""
+                     AND (title ILIKE :pattern OR EXISTS (
+                         SELECT 1 FROM message m
+                         WHERE m.conversation_id = conversation.conversation_id
+                           AND m.content ILIKE :pattern))
+                    """);
+        }
+        cursor.ifPresent(token -> sql.append(" AND (created_at, conversation_id) < (:cursorAt, :cursorId)"));
+        sql.append(" ORDER BY created_at DESC, conversation_id DESC LIMIT :limit");
+        var spec = jdbcClient
+                .sql(sql.toString())
                 .param("workspaceId", workspaceId.value())
-                .param("limit", limit)
-                .query((rs, rowNum) -> toConversation(rs))
-                .list();
+                .param("limit", limit + 1);
+        if (query != null && !query.isBlank()) {
+            spec = spec.param("pattern", "%" + query + "%");
+        }
+        if (cursor.isPresent()) {
+            spec = spec.param("cursorAt", cursor.get().createdAt().atOffset(ZoneOffset.UTC))
+                    .param("cursorId", cursor.get().conversationId().value());
+        }
+        List<Conversation> found =
+                new ArrayList<>(spec.query((rs, rowNum) -> toConversation(rs)).list());
+        if (found.size() <= limit) {
+            return new ConversationPage(found, Optional.empty());
+        }
+        Conversation last = found.get(limit - 1);
+        String next = new ConversationPageToken(last.createdAt(), last.id()).encode();
+        return new ConversationPage(found.subList(0, limit), Optional.of(next));
+    }
+
+    @Override
+    public boolean softDelete(ConversationId conversationId) {
+        return jdbcClient
+                        .sql("""
+                                UPDATE conversation SET deleted_at = :deletedAt
+                                WHERE conversation_id = :id AND deleted_at IS NULL
+                                """)
+                        .param("deletedAt", OffsetDateTime.now(ZoneOffset.UTC))
+                        .param("id", conversationId.value())
+                        .update()
+                == 1;
     }
 
     @Override
