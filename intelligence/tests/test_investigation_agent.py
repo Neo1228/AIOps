@@ -371,6 +371,95 @@ def test_executor_times_out_slow_tool_and_retries_limited_times(world: World) ->
     assert result.outcome is StepOutcome.TIMEOUT and result.attempts == 2 and len(calls) == 2
 
 
+class _RecordingHook:
+    """호출 단계·등록 라벨 기록 훅."""
+
+    def __init__(self, events: list[tuple[str, str]], label: str) -> None:
+        self._events = events
+        self._label = label
+
+    def before(self, context, call) -> None:
+        self._events.append(("before", self._label))
+
+    def after(self, context, call, execution) -> None:
+        self._events.append(("after", self._label))
+
+
+def test_tool_hooks_run_in_registration_order_around_execution(world: World) -> None:
+    from incident_intelligence.investigation.application.fault_injection import FaultInjector
+    from incident_intelligence.investigation.domain.finding import ToolCall
+
+    events: list[tuple[str, str]] = []
+    executor = ToolExecutor(
+        [LogSearchTool(world.events)],
+        hooks=[_RecordingHook(events, "a"), _RecordingHook(events, "b")],
+    )
+
+    result = executor.execute(
+        world.contexts().build(world.incident_id),
+        ToolCall(LOGS_SEARCH, {"service": "usage-service"}),
+        FaultInjector(None, "k", 1),
+    )
+
+    assert result.outcome is StepOutcome.OK
+    assert events == [("before", "a"), ("before", "b"), ("after", "a"), ("after", "b")]
+
+
+def test_tool_hook_after_runs_for_rejected_and_timeout_calls(world: World) -> None:
+    from incident_intelligence.investigation.application.fault_injection import FaultInjector
+    from incident_intelligence.investigation.domain.fault_profile import ToolFault
+    from incident_intelligence.investigation.domain.finding import ToolCall
+
+    outcomes: list[StepOutcome] = []
+
+    class _OutcomeHook:
+        def before(self, context, call) -> None:
+            return None
+
+        def after(self, context, call, execution) -> None:
+            outcomes.append(execution.outcome)
+
+    executor = ToolExecutor([LogSearchTool(world.events)], hooks=[_OutcomeHook()])
+    context = world.contexts().build(world.incident_id)
+
+    rejected = executor.execute(context, ToolCall("shell.exec"), FaultInjector(None, "k", 1))
+    timeout_profile = FaultProfile(name="tool-timeout", tools={"*": ToolFault(timeout_rate=1.0)})
+    timed_out = executor.execute(
+        context,
+        ToolCall(LOGS_SEARCH, {"service": "usage-service"}),
+        FaultInjector(timeout_profile, "k", 1),
+    )
+
+    assert rejected.outcome is StepOutcome.REJECTED and rejected.attempts == 0
+    assert timed_out.outcome is StepOutcome.TIMEOUT
+    assert outcomes == [StepOutcome.REJECTED, StepOutcome.TIMEOUT]
+
+
+def test_tool_hook_exception_is_isolated_from_execution(
+    world: World, caplog: pytest.LogCaptureFixture
+) -> None:
+    from incident_intelligence.investigation.application.fault_injection import FaultInjector
+    from incident_intelligence.investigation.domain.finding import ToolCall
+
+    class _BrokenHook:
+        def before(self, context, call) -> None:
+            raise RuntimeError("before boom")
+
+        def after(self, context, call, execution) -> None:
+            raise RuntimeError("after boom")
+
+    executor = ToolExecutor([LogSearchTool(world.events)], hooks=[_BrokenHook()])
+    with caplog.at_level("WARNING", logger="incident_intelligence.investigation.application.tools"):
+        result = executor.execute(
+            world.contexts().build(world.incident_id),
+            ToolCall(LOGS_SEARCH, {"service": "usage-service"}),
+            FaultInjector(None, "k", 1),
+        )
+
+    assert result.outcome is StepOutcome.OK and result.findings
+    assert "failed in before" in caplog.text and "failed in after" in caplog.text
+
+
 def test_safe_completes_with_verified_evidence_and_records_steps(world: World) -> None:
     model = FixedResponseLanguageModel(plan_json())
 
