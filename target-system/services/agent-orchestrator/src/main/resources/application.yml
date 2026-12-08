@@ -76,6 +76,10 @@ aiops:
     agent-orchestrator:
       # 결과 미확인(OUTCOME_UNKNOWN) Run 대사(reconciliation). 모델 호출 결과 조회 API 부재로 기준 시간 경과 시
       # FAILED(OUTCOME_UNRESOLVED) 확정 + 쿼터 예약 해제
+      summary:
+        model: aiops-chat-small
+        max-output-tokens: 512
+        timeout: 20s
       reconcile:
         # OUTCOME_UNKNOWN 진입(updated_at) 후 실패 확정까지 대기 시간. usage-service 예약 TTL(5m)보다 짧은 값
         after: 2m
