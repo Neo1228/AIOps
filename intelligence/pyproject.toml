@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Incident Intelligence: 실행 산출물 오류 Event 수집, 지문, 과거 Incident 검색, 담당자 검토"
 requires-python = ">=3.12"
 dependencies = [
+    "boto3>=1.35",
     "psycopg[binary]>=3.2",
 ]
 
