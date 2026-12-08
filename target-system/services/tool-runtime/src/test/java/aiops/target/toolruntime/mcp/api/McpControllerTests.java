@@ -1,11 +1,13 @@
 package aiops.target.toolruntime.mcp.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import aiops.target.toolruntime.config.InMemoryApplicationConfiguration;
+import aiops.target.toolruntime.mcp.application.McpSubscriptionService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -19,6 +21,9 @@ class McpControllerTests {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    McpSubscriptionService subscriptions;
 
     private String request(String id, String method, String params) {
         return """
@@ -110,6 +115,37 @@ class McpControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.contents[0].mimeType").value("text/markdown"))
                 .andExpect(jsonPath("$.result.contents[0].text").value(containsString("#")));
+    }
+
+    @Test
+    void subscribesAndUnsubscribesToResource() throws Exception {
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("11", "resources/subscribe", """
+                                {"uri":"aiops://knowledge/tool-catalog"}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result").exists());
+        assertThat(subscriptions.subscribed("aiops://knowledge/tool-catalog")).isTrue();
+
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("12", "resources/unsubscribe", """
+                                {"uri":"aiops://knowledge/tool-catalog"}
+                                """)))
+                .andExpect(status().isOk());
+        assertThat(subscriptions.subscribed("aiops://knowledge/tool-catalog")).isFalse();
+    }
+
+    @Test
+    void rejectsSubscriptionToUnknownResource() throws Exception {
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("13", "resources/subscribe", """
+                                {"uri":"aiops://knowledge/missing"}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.error.code").value(-32602));
     }
 
     @Test
