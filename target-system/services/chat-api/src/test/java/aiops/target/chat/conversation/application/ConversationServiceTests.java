@@ -26,6 +26,7 @@ import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
+import aiops.target.chat.conversation.infrastructure.InMemoryConversationSummaryRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryMessageRepository;
 import aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
 import aiops.target.shared.kernel.IdempotencyKey;
@@ -53,10 +54,12 @@ class ConversationServiceTests {
 
     private final RecordingAgentOrchestratorServer server = new RecordingAgentOrchestratorServer();
     private final InMemoryConversationRepository conversations = new InMemoryConversationRepository();
+    private final InMemoryConversationSummaryRepository summaries = new InMemoryConversationSummaryRepository();
     private final InMemoryMessageRepository messages = new InMemoryMessageRepository();
     private final ConversationService service = new ConversationService(
             conversations,
             messages,
+            summaries,
             new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
             TransactionOperations.withoutTransaction(),
             Clock.fixed(NOW, ZoneOffset.UTC));
@@ -380,6 +383,44 @@ class ConversationServiceTests {
 
         assertThat(summaryFacts).isEqualTo(dropped);
         assertThat(prefixFacts).isZero();
+    }
+
+    @Test
+    void storedSummaryReplacesCoveredMessages() {
+        ConversationId id = conversation.id();
+        Message first = Message.accept(MessageId.newId(), id, new MessageContent("old question"), NOW);
+        Message second = Message.accept(MessageId.newId(), id, new MessageContent("new question"), NOW);
+        Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
+        summaries.save(new aiops.target.chat.conversation.domain.ConversationSummaryRecord(
+                id, "Earlier conversation summary (extractive):\nUSER: old", first.id(), NOW));
+
+        List<InputMessage> inputs = service.contextMessages(id, List.of(first, second, current), current);
+
+        assertThat(inputs.getFirst().role()).isEqualTo(MessageRole.ASSISTANT);
+        assertThat(inputs.getFirst().content()).contains("old");
+        assertThat(inputs)
+                .extracting(InputMessage::content)
+                .doesNotContain("old question")
+                .contains("new question");
+    }
+
+    @Test
+    void budgetOverflowPersistsSummaryThroughDroppedMessage() {
+        ConversationId id = conversation.id();
+        List<Message> history = new java.util.ArrayList<>();
+        for (int index = 0; index < 20; index++) {
+            String fact = "FACT-" + String.format("%02d", index) + " ";
+            history.add(Message.accept(MessageId.newId(), id, new MessageContent(fact + "x".repeat(2500)), NOW));
+        }
+        Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
+        history.add(current);
+
+        List<InputMessage> inputs = service.contextMessages(id, history, current);
+
+        assertThat(inputs.getFirst().role()).isEqualTo(MessageRole.ASSISTANT);
+        assertThat(summaries.find(id)).isPresent();
+        assertThat(summaries.find(id).orElseThrow().content()).contains("FACT-00");
+        assertThat(summaries.find(id).orElseThrow().throughMessageId()).isNotNull();
     }
 
     @Test

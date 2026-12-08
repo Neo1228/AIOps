@@ -2,6 +2,7 @@ package aiops.target.chat.config;
 
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.shared.ssm.SsmClients;
@@ -48,10 +49,12 @@ public class ChatApiConfiguration {
     ConversationService conversationService(
             ConversationRepository conversations,
             MessageRepository messages,
+            ConversationSummaryRepository summaries,
             HttpAgentOrchestrator agentOrchestrator,
             TransactionOperations transactionOperations,
             Clock clock) {
-        return new ConversationService(conversations, messages, agentOrchestrator, transactionOperations, clock);
+        return new ConversationService(
+                conversations, messages, summaries, agentOrchestrator, transactionOperations, clock);
     }
 
     /** 시작 시 1회 조회 전용 SSM 클라이언트. 조회 후 닫음 (상시 보유 불필요). */
