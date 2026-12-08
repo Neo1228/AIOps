@@ -97,6 +97,19 @@ def test_connection_failure_is_unreachable() -> None:
     assert run(probe, "chat-api")["status"] == "UNREACHABLE"
 
 
+def test_unknown_service_history_is_empty_without_network() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("unknown service history must not call network")
+
+    probe = StatusProbe(targets={"chat-api": "http://chat-api:8080"}, transport=httpx.MockTransport(handler))
+    history = asyncio.run(probe.history("missing", 10))
+
+    assert history["samples"] == []
+    assert history["samples_total"] == 0
+    assert history["uptime"] == 0.0
+    assert history["last_status"] == "UNKNOWN"
+
+
 def test_unknown_service_is_catalog_unknown_without_network() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise AssertionError("unknown service must not call network")

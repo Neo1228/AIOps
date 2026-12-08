@@ -140,3 +140,24 @@ curl -s -X POST http://127.0.0.1:8091/mcp \
 - REST 조회는 MCP와 같은 요청 제한을 공유
 - 미등록 REST 서비스는 404
 - `/metrics`는 인증 없이 공개
+
+## API 계약
+
+REST 조회 계약은 `contracts/http/mcp-catalog.openapi.yaml`에 있다. MCP JSON-RPC 표면은 OpenAPI가 아니라 MCP 프로토콜을 따른다.
+
+### 계약 범위
+
+OpenAPI 계약은 REST 조회·health·metrics만 다룬다. MCP `tools/list`·`tools/call`·리소스·프롬프트는 JSON-RPC 표면이며 tool-runtime MCP 클라이언트 시험으로 검증한다.
+
+- OpenAPI 계약 파일은 `contracts/http/mcp-catalog.openapi.yaml`
+- REST는 bearer token·요청 제한 적용
+- `/health`·`/metrics`는 인증 예외
+- 상태 코드는 `UP`·`DEGRADED`·`DOWN`·`UNREACHABLE`·`UNKNOWN`
+- uptime은 표본 기준
+- 이력은 재기동 시 초기화
+- OpenAPI 서버 URL 기본값은 로컬 8091
+- REST 계약은 `services`·`observability` 태그로 구분
+- bearerAuth는 전역 보안 스킴
+- OpenAPI 경로는 `/v1/services` 하위
+- `/metrics`는 `text/plain`
+- `/health`는 `application/json`

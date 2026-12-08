@@ -1,0 +1,181 @@
+openapi: 3.1.0
+info:
+  title: mcp-catalog
+  version: 0.1.0
+  description: |
+    외부 MCP 카탈로그의 REST 조회 API. MCP `/mcp`는 tool-runtime.openapi.yaml이 아니라 MCP JSON-RPC 계약을 따른다.
+    - 상태는 Actuator `/actuator/health`를 2초 캐시로 조회
+    - `/health`·`/metrics`는 인증 없이 공개
+    - 나머지는 `CATALOG_API_TOKEN` 설정 시 bearer token 필수
+servers:
+  - url: http://127.0.0.1:8091
+tags:
+  - name: services
+    description: 서비스 상태·이력
+  - name: observability
+    description: health·Prometheus 지표
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [observability]
+      operationId: health
+      summary: 컨테이너 health
+      security: []
+      responses:
+        '200':
+          description: UP
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [UP]
+  /metrics:
+    get:
+      tags: [observability]
+      operationId: metrics
+      summary: Prometheus 지표
+      security: []
+      responses:
+        '200':
+          description: 텍스트 지표
+          content:
+            text/plain:
+              schema:
+                type: string
+  /v1/services:
+    get:
+      tags: [services]
+      operationId: listServices
+      summary: 전체 서비스 상태
+      responses:
+        '200':
+          description: 서비스 상태 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServiceStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/services/{service}:
+    parameters:
+      - $ref: '#/components/parameters/Service'
+    get:
+      tags: [services]
+      operationId: getService
+      summary: 서비스 상태
+      responses:
+        '200':
+          description: 서비스 상태
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 미등록 서비스
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/services/{service}/history:
+    parameters:
+      - $ref: '#/components/parameters/Service'
+    get:
+      tags: [services]
+      operationId: getServiceHistory
+      summary: 서비스 상태 이력·가동률
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 10
+      responses:
+        '200':
+          description: 상태 이력
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: 미등록 서비스
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    Service:
+      name: service
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+  responses:
+    Unauthorized:
+      description: token 누락·불일치
+    TooManyRequests:
+      description: 분당 요청 상한 초과
+  schemas:
+    ServiceStatus:
+      type: object
+      required: [service, status, source]
+      properties:
+        service:
+          type: string
+        status:
+          type: string
+          enum: [UP, DEGRADED, DOWN, UNREACHABLE, UNKNOWN]
+        source:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+    ServiceHistory:
+      type: object
+      required: [service, status, samples, samples_total, uptime, last_status]
+      properties:
+        service:
+          type: string
+        status:
+          type: string
+        samples:
+          type: array
+          items:
+            type: object
+            required: [status, checked_at]
+            properties:
+              status:
+                type: string
+              checked_at:
+                type: string
+                format: date-time
+        samples_total:
+          type: integer
+        uptime:
+          type: number
+          minimum: 0
+          maximum: 1
+        last_status:
+          type: string
