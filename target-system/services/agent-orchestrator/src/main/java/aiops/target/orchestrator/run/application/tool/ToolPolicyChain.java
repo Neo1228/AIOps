@@ -22,7 +22,7 @@ public final class ToolPolicyChain {
     }
 
     public static ToolPolicyChain defaults() {
-        return new ToolPolicyChain(List.of(new ArithmeticToolPolicy()));
+        return new ToolPolicyChain(List.of(new ArithmeticToolPolicy(), new ToolSelectionPolicy()));
     }
 
     public Optional<ErrorDetail> check(ToolCall call, String userInput) {

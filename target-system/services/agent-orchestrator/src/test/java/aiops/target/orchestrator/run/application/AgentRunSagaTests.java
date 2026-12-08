@@ -165,6 +165,7 @@ class AgentRunSagaTests {
     @Test
     void sendsCombinedToolReminderForArithmeticAndCurrentTime() {
         models.respond(finalAnswer("계산 전 확인", new TokenUsage(100, 10)))
+                .respond(finalAnswer("완료", new TokenUsage(100, 10)))
                 .respond(finalAnswer("완료", new TokenUsage(100, 10)));
 
         AgentRun run = create(request(toolAgent, "현재 시각과 12*7 계산"));
@@ -535,6 +536,7 @@ class AgentRunSagaTests {
     @Test
     void returnsToolRejectionToModelAndContinues() {
         models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("cannot compute", new TokenUsage(120, 5)))
                 .respond(finalAnswer("cannot compute", new TokenUsage(120, 5)));
         tools.fail(new DownstreamRejectedException(
                 Downstream.TOOL_RUNTIME, "INVALID_TOOL_INPUT", 422, "expression: division by zero"));
@@ -553,7 +555,9 @@ class AgentRunSagaTests {
     @Test
     void refusesToolOutsideAgentDefinitionWithoutCallingToolRuntime() {
         ToolCall search = new ToolCall("call_9", "knowledge_search", Map.of("query", "quota"));
-        models.respond(toolCalls(new TokenUsage(100, 10), search)).respond(finalAnswer("ok", new TokenUsage(1, 1)));
+        models.respond(toolCalls(new TokenUsage(100, 10), search))
+                .respond(finalAnswer("ok", new TokenUsage(1, 1)))
+                .respond(finalAnswer("ok", new TokenUsage(1, 1)));
 
         AgentRun run = create(toolAgent);
 
