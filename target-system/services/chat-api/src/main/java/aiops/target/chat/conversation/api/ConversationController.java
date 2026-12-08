@@ -62,12 +62,21 @@ public class ConversationController {
             @RequestParam("workspace_id") UUID workspaceId,
             @RequestParam(name = "q", required = false) String query,
             @RequestParam(name = "page_token", required = false) String pageToken,
+            @RequestParam(name = "trash", defaultValue = "false") boolean trash,
             @RequestParam(name = "limit", defaultValue = "20") @Min(1) @Max(100) int limit) {
         return ConversationListResponse.from(service.searchConversations(
                 new WorkspaceId(workspaceId),
                 query,
                 Optional.ofNullable(pageToken).filter(value -> !value.isBlank()),
-                limit));
+                limit,
+                trash));
+    }
+
+    /** operationId {@code restoreConversation}. 삭제된 대화 복구. */
+    @PostMapping("/{conversation_id}/restore")
+    public ResponseEntity<Void> restoreConversation(@PathVariable("conversation_id") UUID conversationId) {
+        service.restoreConversation(new ConversationId(conversationId));
+        return ResponseEntity.noContent().build();
     }
 
     /** operationId {@code deleteConversation}. 소프트 삭제. 부재·이미 삭제면 404. */

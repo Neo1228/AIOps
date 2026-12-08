@@ -36,9 +36,13 @@ public final class InMemoryConversationRepository implements ConversationReposit
 
     @Override
     public ConversationPage search(
-            WorkspaceId workspaceId, String query, Optional<ConversationPageToken> cursor, int limit) {
+            WorkspaceId workspaceId,
+            String query,
+            Optional<ConversationPageToken> cursor,
+            int limit,
+            boolean includeDeleted) {
         List<Conversation> matches = byId.values().stream()
-                .filter(conversation -> !deleted.contains(conversation.id()))
+                .filter(conversation -> includeDeleted || !deleted.contains(conversation.id()))
                 .filter(conversation -> conversation.workspaceId().equals(workspaceId))
                 .filter(conversation -> query == null
                         || query.isBlank()
@@ -69,6 +73,11 @@ public final class InMemoryConversationRepository implements ConversationReposit
     @Override
     public boolean softDelete(ConversationId conversationId) {
         return byId.containsKey(conversationId) && deleted.add(conversationId);
+    }
+
+    @Override
+    public boolean restore(ConversationId conversationId) {
+        return deleted.remove(conversationId);
     }
 
     @Override

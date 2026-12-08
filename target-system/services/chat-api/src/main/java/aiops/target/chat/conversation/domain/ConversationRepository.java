@@ -18,8 +18,16 @@ public interface ConversationRepository {
     boolean add(Conversation conversation);
 
     /** 워크스페이스 대화 검색. 제목·메시지 본문 부분 일치, 생성 시각 내림차순. */
-    ConversationPage search(WorkspaceId workspaceId, String query, Optional<ConversationPageToken> cursor, int limit);
+    ConversationPage search(
+            WorkspaceId workspaceId,
+            String query,
+            Optional<ConversationPageToken> cursor,
+            int limit,
+            boolean includeDeleted);
 
     /** 대화 소프트 삭제. 이미 삭제됐거나 없으면 false. */
     boolean softDelete(ConversationId conversationId);
+
+    /** 삭제된 대화 복구. 삭제 상태가 아니면 false. */
+    boolean restore(ConversationId conversationId);
 }

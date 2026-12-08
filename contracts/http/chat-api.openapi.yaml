@@ -31,6 +31,12 @@ paths:
           in: query
           schema:
             type: string
+        - name: trash
+          in: query
+          description: 삭제된 대화 포함
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           schema:
@@ -96,6 +102,19 @@ paths:
       responses:
         '204':
           description: 삭제 완료
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
+  /v1/conversations/{conversation_id}/restore:
+    post:
+      tags: [conversations]
+      operationId: restoreConversation
+      summary: 삭제된 대화 복구
+      parameters:
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '204':
+          description: 복구 완료
         '404':
           $ref: './common.yaml#/components/responses/NotFound'
 

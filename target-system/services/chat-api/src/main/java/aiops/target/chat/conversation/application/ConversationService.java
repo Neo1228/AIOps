@@ -127,14 +127,21 @@ public class ConversationService {
 
     /** 워크스페이스 대화 검색. 제목·메시지 본문 부분 일치, 생성 시각 내림차순. */
     public ConversationPage searchConversations(
-            WorkspaceId workspaceId, String query, Optional<String> pageToken, int limit) {
+            WorkspaceId workspaceId, String query, Optional<String> pageToken, int limit, boolean includeDeleted) {
         Optional<ConversationPageToken> cursor = pageToken.map(ConversationPageToken::decode);
-        return conversations.search(workspaceId, query, cursor, limit);
+        return conversations.search(workspaceId, query, cursor, limit, includeDeleted);
     }
 
     /** 대화 소프트 삭제. 부재·이미 삭제면 404. */
     public void deleteConversation(ConversationId conversationId) {
         if (!conversations.softDelete(conversationId)) {
+            throw new ConversationNotFoundException(conversationId);
+        }
+    }
+
+    /** 삭제된 대화 복구. 부재·삭제 상태 아님은 404. */
+    public void restoreConversation(ConversationId conversationId) {
+        if (!conversations.restore(conversationId)) {
             throw new ConversationNotFoundException(conversationId);
         }
     }
