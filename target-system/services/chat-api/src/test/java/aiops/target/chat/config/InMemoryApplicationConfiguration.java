@@ -1,5 +1,6 @@
 package aiops.target.chat.config;
 
+import aiops.target.chat.conversation.application.ConversationExportService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
@@ -39,6 +40,19 @@ public class InMemoryApplicationConfiguration {
     @Bean
     InMemoryConversationSummaryRepository inMemoryConversationSummaryRepository() {
         return new InMemoryConversationSummaryRepository();
+    }
+
+    @Bean
+    ConversationExportService conversationExportService(
+            InMemoryConversationRepository conversations,
+            InMemoryMessageRepository messages,
+            InMemoryConversationSummaryRepository summaries) {
+        return new ConversationExportService(
+                conversations,
+                messages,
+                summaries,
+                TransactionOperations.withoutTransaction(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Bean
