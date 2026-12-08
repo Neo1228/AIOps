@@ -98,6 +98,7 @@ class HttpAgentOrchestratorTests {
         assertThat(reply.content()).isEmpty();
         assertThat(reply.error()).isNotNull();
         assertThat(reply.error().code().name()).isEqualTo("AGENT_RUN_INCOMPLETE");
+        assertThat(reply.error().message()).contains("split the request");
     }
 
     @Test
