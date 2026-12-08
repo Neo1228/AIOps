@@ -3,6 +3,7 @@ package aiops.target.chat.conversation.infrastructure;
 import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
 import aiops.target.chat.conversation.domain.InputMessage;
 import aiops.target.chat.conversation.domain.MessageRole;
+import aiops.target.chat.conversation.domain.SummaryGeneration;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.shared.web.HeaderNames;
 import aiops.target.shared.web.client.JdkHttpClients;
@@ -38,7 +39,7 @@ public final class HttpConversationSummaryGenerator implements ConversationSumma
     }
 
     @Override
-    public String summarize(WorkspaceId workspaceId, List<InputMessage> messages) {
+    public SummaryGeneration summarize(WorkspaceId workspaceId, List<InputMessage> messages) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("workspace_id", workspaceId.value());
         body.put(
@@ -70,7 +71,8 @@ public final class HttpConversationSummaryGenerator implements ConversationSumma
             if (!(summary instanceof String text) || text.isBlank()) {
                 throw new IllegalStateException("summary response has no summary");
             }
-            return text;
+            int promptVersion = document.get("prompt_version") instanceof Number number ? number.intValue() : 1;
+            return SummaryGeneration.llm(text, promptVersion);
         } catch (OutboundFailure e) {
             throw new IllegalStateException("summary request failed", e);
         }

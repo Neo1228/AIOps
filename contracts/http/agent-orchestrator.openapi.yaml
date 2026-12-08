@@ -321,7 +321,7 @@ components:
           minimum: 1
     ConversationSummaryResponse:
       type: object
-      required: [summary, model, input_tokens, output_tokens]
+      required: [summary, model, input_tokens, output_tokens, prompt_version]
       properties:
         summary:
           type: string
@@ -333,3 +333,6 @@ components:
         output_tokens:
           type: integer
           minimum: 0
+        prompt_version:
+          type: integer
+          minimum: 1

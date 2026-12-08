@@ -26,6 +26,7 @@ public final class SummarizeConversation {
             "You summarize conversations for another assistant. Keep decisions, constraints, names, numbers, "
                     + "and unresolved questions. Use the same language as the conversation. Return only the summary.";
     private static final int REQUESTED_TOKENS = 8_000;
+    private static final int PROMPT_VERSION = 1;
 
     private final ModelClient models;
     private final QuotaClient quotas;
@@ -65,12 +66,13 @@ public final class SummarizeConversation {
             if (content == null || content.isBlank()) {
                 throw new IllegalStateException("summary model returned empty content");
             }
-            return new Summary(content, completion.model(), completion.usage(), clock.instant());
+            return new Summary(content, completion.model(), completion.usage(), clock.instant(), PROMPT_VERSION);
         } catch (RuntimeException e) {
             quotas.releaseReservation(reservation, context);
             throw e;
         }
     }
 
-    public record Summary(String content, String model, TokenUsage usage, java.time.Instant createdAt) {}
+    public record Summary(
+            String content, String model, TokenUsage usage, java.time.Instant createdAt, int promptVersion) {}
 }
