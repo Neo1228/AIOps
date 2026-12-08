@@ -2,7 +2,10 @@ package aiops.target.chat.conversation.application;
 
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.AgentRunId;
+import aiops.target.chat.conversation.domain.AttachmentId;
 import aiops.target.chat.conversation.domain.Conversation;
+import aiops.target.chat.conversation.domain.ConversationAttachment;
+import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
@@ -31,6 +34,7 @@ public final class ConversationExportService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final ConversationSummaryRepository summaries;
+    private final ConversationAttachmentRepository attachments;
     private final TransactionOperations transactions;
     private final Clock clock;
 
@@ -38,11 +42,13 @@ public final class ConversationExportService {
             ConversationRepository conversations,
             MessageRepository messages,
             ConversationSummaryRepository summaries,
+            ConversationAttachmentRepository attachments,
             TransactionOperations transactions,
             Clock clock) {
         this.conversations = conversations;
         this.messages = messages;
         this.summaries = summaries;
+        this.attachments = attachments;
         this.transactions = transactions;
         this.clock = clock;
     }
@@ -79,6 +85,10 @@ public final class ConversationExportService {
                         record.generator(),
                         record.promptVersion()))
                 .orElse(null);
+        List<ConversationExportResponse.Attachment> exportedAttachments = attachments.list(conversationId).stream()
+                .map(attachment -> new ConversationExportResponse.Attachment(
+                        attachment.filename(), attachment.mediaType(), attachment.content(), attachment.createdAt()))
+                .toList();
         return new ConversationExportResponse(
                 ConversationExportResponse.FORMAT,
                 now(),
@@ -88,6 +98,7 @@ public final class ConversationExportService {
                         conversation.title().orElse(null),
                         conversation.createdAt()),
                 exported,
+                exportedAttachments,
                 summary);
     }
 
@@ -103,6 +114,19 @@ public final class ConversationExportService {
                     now());
             if (!conversations.add(conversation)) {
                 throw new IllegalStateException("conversation import conflict");
+            }
+            for (ConversationImportRequest.Attachment attachment : request.attachments() == null
+                    ? List.<ConversationImportRequest.Attachment>of()
+                    : request.attachments()) {
+                if (!attachments.add(new ConversationAttachment(
+                        AttachmentId.newId(),
+                        conversation.id(),
+                        attachment.filename(),
+                        attachment.mediaType(),
+                        attachment.content(),
+                        now()))) {
+                    throw new IllegalStateException("attachment import conflict");
+                }
             }
             for (MessagePair pair : pairs) {
                 Message user = Message.accept(MessageId.newId(), conversation.id(), pair.user(), now());

@@ -6,12 +6,17 @@ import aiops.target.chat.conversation.domain.ConversationAttachment;
 import aiops.target.chat.conversation.domain.ConversationId;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +41,44 @@ public class ConversationAttachmentController {
         return ResponseEntity.created(
                         URI.create("/v1/conversations/" + conversationId + "/attachments/" + attachment.id()))
                 .body(AttachmentResponse.from(attachment));
+    }
+
+    /** operationId {@code getAttachment}. 본문 포함 조회. */
+    @GetMapping("/{attachment_id}")
+    public AttachmentContentResponse getAttachment(
+            @PathVariable("conversation_id") UUID conversationId, @PathVariable("attachment_id") UUID attachmentId) {
+        return AttachmentContentResponse.from(
+                service.get(new ConversationId(conversationId), new AttachmentId(attachmentId)));
+    }
+
+    /** operationId {@code downloadAttachment}. 원문 다운로드. */
+    @GetMapping("/{attachment_id}/content")
+    public ResponseEntity<byte[]> downloadAttachment(
+            @PathVariable("conversation_id") UUID conversationId, @PathVariable("attachment_id") UUID attachmentId) {
+        ConversationAttachment attachment =
+                service.get(new ConversationId(conversationId), new AttachmentId(attachmentId));
+        byte[] body = attachment.content().getBytes(StandardCharsets.UTF_8);
+        ContentDisposition disposition = ContentDisposition.attachment()
+                .filename(attachment.filename(), StandardCharsets.UTF_8)
+                .build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(attachment.mediaType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .body(body);
+    }
+
+    /** operationId {@code updateAttachment}. 파일명·미디어 타입·내용 교체. */
+    @PutMapping("/{attachment_id}")
+    public AttachmentResponse updateAttachment(
+            @PathVariable("conversation_id") UUID conversationId,
+            @PathVariable("attachment_id") UUID attachmentId,
+            @Valid @RequestBody UploadAttachmentRequest request) {
+        return AttachmentResponse.from(service.update(
+                new ConversationId(conversationId),
+                new AttachmentId(attachmentId),
+                request.filename(),
+                request.mediaType(),
+                request.content()));
     }
 
     /** operationId {@code listAttachments}. 대화 첨부 목록. */

@@ -50,11 +50,13 @@ public class InMemoryApplicationConfiguration {
     ConversationExportService conversationExportService(
             InMemoryConversationRepository conversations,
             InMemoryMessageRepository messages,
-            InMemoryConversationSummaryRepository summaries) {
+            InMemoryConversationSummaryRepository summaries,
+            InMemoryConversationAttachmentRepository attachments) {
         return new ConversationExportService(
                 conversations,
                 messages,
                 summaries,
+                attachments,
                 TransactionOperations.withoutTransaction(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }

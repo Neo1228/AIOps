@@ -6,6 +6,7 @@ import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
 import aiops.target.chat.conversation.domain.ConversationId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** 테스트 대역 첨부 저장소. */
@@ -22,8 +23,21 @@ public final class InMemoryConversationAttachmentRepository implements Conversat
     }
 
     @Override
+    public Optional<ConversationAttachment> find(ConversationId conversationId, AttachmentId attachmentId) {
+        return attachments.stream()
+                .filter(attachment -> attachment.conversationId().equals(conversationId)
+                        && attachment.id().equals(attachmentId))
+                .findFirst();
+    }
+
+    @Override
     public boolean add(ConversationAttachment attachment) {
         return attachments.add(attachment);
+    }
+
+    @Override
+    public boolean update(ConversationAttachment attachment) {
+        return attachments.removeIf(existing -> existing.id().equals(attachment.id())) && attachments.add(attachment);
     }
 
     @Override

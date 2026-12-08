@@ -92,9 +92,10 @@ public class ChatApiConfiguration {
             aiops.target.chat.conversation.domain.ConversationRepository conversations,
             aiops.target.chat.conversation.domain.MessageRepository messages,
             ConversationSummaryRepository summaries,
+            ConversationAttachmentRepository attachments,
             TransactionOperations transactions,
             Clock clock) {
-        return new ConversationExportService(conversations, messages, summaries, transactions, clock);
+        return new ConversationExportService(conversations, messages, summaries, attachments, transactions, clock);
     }
 
     @Bean

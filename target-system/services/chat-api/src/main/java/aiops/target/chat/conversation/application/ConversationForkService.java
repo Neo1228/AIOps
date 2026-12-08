@@ -90,8 +90,16 @@ public final class ConversationForkService {
         if (title.length() > 200) {
             title = title.substring(0, 200);
         }
+        List<ConversationImportRequest.Attachment> copiedAttachments = source.attachments().stream()
+                .map(attachment -> new ConversationImportRequest.Attachment(
+                        attachment.filename(), attachment.mediaType(), attachment.content()))
+                .toList();
         ConversationId childId = exportService.importConversation(new ConversationImportRequest(
-                source.conversation().workspaceId(), source.conversation().agentId(), title, selected));
+                source.conversation().workspaceId(),
+                source.conversation().agentId(),
+                title,
+                selected,
+                copiedAttachments));
         Map<UUID, UUID> copiedIds = copiedMessageIds(childId, sourceMessageIds);
         UUID childThrough = copiedIds.get(throughMessageId);
         if (childThrough == null) {
