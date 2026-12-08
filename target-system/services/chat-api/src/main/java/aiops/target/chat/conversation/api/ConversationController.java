@@ -2,9 +2,11 @@ package aiops.target.chat.conversation.api;
 
 import aiops.target.chat.conversation.application.ConversationExportResponse;
 import aiops.target.chat.conversation.application.ConversationExportService;
+import aiops.target.chat.conversation.application.ConversationForkService;
 import aiops.target.chat.conversation.application.ConversationImportRequest;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.application.CreateConversationCommand;
+import aiops.target.chat.conversation.application.ForkConversationRequest;
 import aiops.target.chat.conversation.application.SendMessageCommand;
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.Conversation;
@@ -40,10 +42,13 @@ public class ConversationController {
 
     private final ConversationService service;
     private final ConversationExportService exportService;
+    private final ConversationForkService forkService;
 
-    public ConversationController(ConversationService service, ConversationExportService exportService) {
+    public ConversationController(
+            ConversationService service, ConversationExportService exportService, ConversationForkService forkService) {
         this.service = service;
         this.exportService = exportService;
+        this.forkService = forkService;
     }
 
     /** operationId {@code createConversation}. 같은 멱등 키·같은 본문 재요청은 같은 201 응답. */
@@ -75,6 +80,16 @@ public class ConversationController {
                 Optional.ofNullable(pageToken).filter(value -> !value.isBlank()),
                 limit,
                 trash));
+    }
+
+    /** operationId {@code forkConversation}. 지정 메시지까지 새 대화로 분기. */
+    @PostMapping("/{conversation_id}/fork")
+    public ResponseEntity<ConversationResponse> forkConversation(
+            @PathVariable("conversation_id") UUID conversationId, @Valid @RequestBody ForkConversationRequest request) {
+        Conversation conversation = service.getConversation(
+                forkService.fork(new ConversationId(conversationId), request.throughMessageId()));
+        return ResponseEntity.created(URI.create("/v1/conversations/" + conversation.id()))
+                .body(ConversationResponse.from(conversation));
     }
 
     /** operationId {@code exportConversation}. 메시지·요약 JSON 내보내기. */

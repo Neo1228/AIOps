@@ -22,6 +22,7 @@ public record ConversationExportResponse(
             @JsonProperty("created_at") Instant createdAt) {}
 
     public record Message(
+            @JsonProperty("message_id") UUID messageId,
             String role,
             String status,
             String content,

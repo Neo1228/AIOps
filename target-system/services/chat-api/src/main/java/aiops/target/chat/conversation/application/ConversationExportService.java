@@ -63,6 +63,7 @@ public final class ConversationExportService {
                 .filter(message ->
                         message.status() == MessageStatus.ACCEPTED || message.status() == MessageStatus.COMPLETED)
                 .map(message -> new ConversationExportResponse.Message(
+                        message.id().value(),
                         message.role().name(),
                         message.status().name(),
                         message.content().orElse(""),

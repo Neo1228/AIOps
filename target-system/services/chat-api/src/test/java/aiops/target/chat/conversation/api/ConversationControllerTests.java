@@ -115,6 +115,20 @@ class ConversationControllerTests {
                 .getContentAsString();
         String workspaceId = JsonPath.read(exported, "$.conversation.workspace_id");
         String agentId = JsonPath.read(exported, "$.conversation.agent_id");
+        String throughMessageId = JsonPath.read(exported, "$.messages[1].message_id");
+
+        String forked = mockMvc.perform(post("/v1/conversations/{id}/fork", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"through_message_id\":\"" + throughMessageId + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value(org.hamcrest.Matchers.containsString("(fork)")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String forkedId = JsonPath.read(forked, "$.conversation_id");
+        mockMvc.perform(get("/v1/conversations/{id}/messages", forkedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
 
         String imported = mockMvc.perform(post("/v1/conversations/import")
                         .contentType(MediaType.APPLICATION_JSON)

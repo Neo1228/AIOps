@@ -29,6 +29,7 @@
     .user { align-self:flex-end; background:var(--accent); color:#07111d; border-bottom-right-radius:4px; }
     .assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
     .meta { color:var(--muted); font-size:11px; margin-top:4px; }
+    .fork { margin-top:6px; padding:2px 7px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
     form { display:flex; gap:10px; padding:16px 24px 24px; border-top:1px solid var(--line); }
     textarea { flex:1; resize:none; min-height:48px; max-height:160px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; }
     button { padding:0 20px; border:0; border-radius:12px; background:var(--accent); color:#07111d; font-weight:650; cursor:pointer; }
@@ -81,10 +82,18 @@
   let conversations = [];
   let nextToken = null;
 
-  const add = (role, text, meta) => {
+  const add = (role, text, meta, messageId) => {
     const node = document.createElement("div");
     node.className = `message ${role}`;
     node.textContent = text;
+    if (role === "assistant" && messageId) {
+      const fork = document.createElement("button");
+      fork.className = "fork";
+      fork.type = "button";
+      fork.textContent = "분기";
+      fork.onclick = () => forkConversation(messageId).catch(showInitError);
+      node.appendChild(fork);
+    }
     if (meta) {
       const m = document.createElement("div");
       m.className = "meta";
@@ -147,9 +156,21 @@
     status.textContent = `대화 ${id.slice(0, 8)}`;
     const page = await json(`/v1/conversations/${id}/messages?page_size=100`);
     for (const message of page.items) {
-      if (message.content) add(message.role.toLowerCase(), message.content, message.status);
+      if (message.content) {
+        add(message.role.toLowerCase(), message.content, message.status, message.message_id);
+      }
     }
     renderConversations();
+  }
+
+  async function forkConversation(messageId) {
+    const conversation = await json(`/v1/conversations/${conversationId}/fork`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ through_message_id: messageId }),
+    });
+    await loadConversations();
+    await selectConversation(conversation.conversation_id);
   }
 
   async function exportConversation() {
