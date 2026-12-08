@@ -62,7 +62,20 @@ class McpClientTests {
                 .containsEntry("echoed", "x");
         assertThat(tools.get(1).inputSchema().properties())
                 .extracting(property -> property.type().jsonSchemaType())
-                .containsExactlyInAnyOrder("number", "boolean", "array", "object");
+                .containsExactlyInAnyOrder("number", "boolean", "array", "array", "object");
+        aiops.target.toolruntime.tool.domain.InputProperty rows = tools.get(1).inputSchema().properties().stream()
+                .filter(property -> property.name().equals("rows"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(rows.itemProperties())
+                .extracting(property -> property.name())
+                .containsExactlyInAnyOrder("name", "scores");
+        assertThat(tools.get(1)
+                        .inputSchema()
+                        .validate(Map.of("rows", List.of(Map.of("name", "a", "scores", List.of(1.5, 2))))))
+                .isNotNull();
+        assertThatThrownBy(() -> tools.get(1).inputSchema().validate(Map.of("rows", List.of(Map.of()))))
+                .hasMessage("arguments.rows[0].name: is required");
     }
 
     @Test
@@ -135,7 +148,27 @@ class McpClientTests {
                                                                 "properties",
                                                                 Map.of("name", Map.of("type", "string")),
                                                                 "required",
-                                                                List.of("name"))))),
+                                                                List.of("name")),
+                                                        "rows",
+                                                        Map.of(
+                                                                "type",
+                                                                "array",
+                                                                "items",
+                                                                Map.of(
+                                                                        "type",
+                                                                        "object",
+                                                                        "properties",
+                                                                        Map.of(
+                                                                                "name",
+                                                                                Map.of("type", "string"),
+                                                                                "scores",
+                                                                                Map.of(
+                                                                                        "type",
+                                                                                        "array",
+                                                                                        "items",
+                                                                                        Map.of("type", "number"))),
+                                                                        "required",
+                                                                        List.of("name")))))),
                                 Map.of(
                                         "name",
                                         "bad",

@@ -26,7 +26,13 @@ class ToolControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(header().exists("X-Request-Id"))
                 .andExpect(jsonPath("$.items[*].tool_name")
-                        .value(contains("broken", "calculator", "current_time", "knowledge_search", "slow")))
+                        .value(contains(
+                                "broken",
+                                "calculator",
+                                "current_time",
+                                "evaluate_expressions",
+                                "knowledge_search",
+                                "slow")))
                 .andExpect(jsonPath("$.items[1].description").isString())
                 .andExpect(jsonPath("$.items[1].timeout_ms").value(1000))
                 .andExpect(jsonPath("$.items[1].input_schema.type").value("object"))
@@ -37,8 +43,8 @@ class ToolControllerTests {
                         .value("string"))
                 .andExpect(jsonPath("$.items[1].input_schema.properties.expression.maxLength")
                         .value(256))
-                .andExpect(jsonPath("$.items[3].input_schema.properties.top_k.default")
+                .andExpect(jsonPath("$.items[4].input_schema.properties.top_k.default")
                         .value(3))
-                .andExpect(jsonPath("$.items[4].timeout_ms").value(200));
+                .andExpect(jsonPath("$.items[5].timeout_ms").value(200));
     }
 }

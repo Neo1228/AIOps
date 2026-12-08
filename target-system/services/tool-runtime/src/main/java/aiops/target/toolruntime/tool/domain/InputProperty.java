@@ -22,7 +22,8 @@ public record InputProperty(
         Double numericMinimum,
         Double numericMaximum,
         InputType itemType,
-        List<InputProperty> nestedProperties) {
+        List<InputProperty> nestedProperties,
+        List<InputProperty> itemProperties) {
 
     public InputProperty {
         Objects.requireNonNull(name, "name must not be null");
@@ -38,12 +39,44 @@ public record InputProperty(
             throw new IllegalArgumentException("numericMinimum must not exceed numericMaximum");
         }
         nestedProperties = nestedProperties == null ? List.of() : List.copyOf(nestedProperties);
-        if (type == InputType.ARRAY && itemType == null) {
-            throw new IllegalArgumentException("array property requires itemType");
+        itemProperties = itemProperties == null ? List.of() : List.copyOf(itemProperties);
+        if (type == InputType.ARRAY) {
+            boolean primitiveItems = itemType != null;
+            boolean objectItems = !itemProperties.isEmpty();
+            if (primitiveItems == objectItems) {
+                throw new IllegalArgumentException("array property requires exactly one of itemType or itemProperties");
+            }
+        } else if (itemType != null || !itemProperties.isEmpty()) {
+            throw new IllegalArgumentException("itemType and itemProperties are only allowed for array properties");
         }
-        if (type != InputType.ARRAY && itemType != null) {
-            throw new IllegalArgumentException("itemType is only allowed for array properties");
-        }
+    }
+
+    /** 기존 11개 인자 생성 경로. 객체 배열이 아닌 속성. */
+    public InputProperty(
+            String name,
+            InputType type,
+            String description,
+            boolean required,
+            long lowerBound,
+            long upperBound,
+            Object defaultValue,
+            Double numericMinimum,
+            Double numericMaximum,
+            InputType itemType,
+            List<InputProperty> nestedProperties) {
+        this(
+                name,
+                type,
+                description,
+                required,
+                lowerBound,
+                upperBound,
+                defaultValue,
+                numericMinimum,
+                numericMaximum,
+                itemType,
+                nestedProperties,
+                List.of());
     }
 
     /** 기존 문자열·정수 속성 생성 경로. 소수·불리언 범위는 미설정. */
@@ -132,5 +165,35 @@ public record InputProperty(
             String name, String description, List<InputProperty> properties, Object defaultValue) {
         return new InputProperty(
                 name, InputType.OBJECT, description, false, 0, 0, defaultValue, null, null, null, properties);
+    }
+
+    /** 필수 객체 배열 속성. 각 항목은 properties 스키마의 객체. */
+    public static InputProperty requiredObjectArray(
+            String name, String description, List<InputProperty> properties, int minItems, int maxItems) {
+        return new InputProperty(
+                name, InputType.ARRAY, description, true, minItems, maxItems, null, null, null, null, null, properties);
+    }
+
+    /** 선택 객체 배열 속성. 생략 시 defaultValue. */
+    public static InputProperty optionalObjectArray(
+            String name,
+            String description,
+            List<InputProperty> properties,
+            int minItems,
+            int maxItems,
+            List<?> defaultValue) {
+        return new InputProperty(
+                name,
+                InputType.ARRAY,
+                description,
+                false,
+                minItems,
+                maxItems,
+                defaultValue,
+                null,
+                null,
+                null,
+                null,
+                properties);
     }
 }

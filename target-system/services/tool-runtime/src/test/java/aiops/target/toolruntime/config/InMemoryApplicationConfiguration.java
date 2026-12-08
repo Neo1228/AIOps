@@ -1,6 +1,7 @@
 package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
+import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
@@ -26,7 +27,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
 /**
- * API slice 테스트용 유스케이스 조립: 실제 툴 3종 + 테스트 대역 툴({@code slow}: timeout 초과, {@code broken}: 내부 오류), 고정 시계,
+ * API slice 테스트용 유스케이스 조립: 실제 툴 4종 + 테스트 대역 툴({@code slow}: timeout 초과, {@code broken}: 내부 오류), 고정 시계,
  * 메모리 멱등 기록.
  */
 @TestConfiguration(proxyBeanMethods = false)
@@ -41,6 +42,7 @@ public class InMemoryApplicationConfiguration {
         return new ToolRegistry(
                 List.of(
                         new CalculatorTool(),
+                        new ExpressionBatchTool(),
                         new KnowledgeSearchTool(KnowledgeIndex.build(
                                 new ClasspathKnowledgeDocumentSource(ClasspathKnowledgeDocumentSource.DEFAULT_LOCATION)
                                         .loadDocuments())),

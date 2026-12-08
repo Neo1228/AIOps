@@ -37,6 +37,45 @@ paths:
         '500':
           $ref: './common.yaml#/components/responses/InternalError'
 
+  /v1/tools/{tool_name}/validate:
+    post:
+      tags: [tools]
+      operationId: validateToolInput
+      summary: 툴 입력 검증
+      description: |
+        실행 없이 입력 스키마를 검증하고 기본값을 적용한다.
+        - 미등록 툴: 404 TOOL_NOT_FOUND
+        - 스키마 위반: 422 INVALID_TOOL_INPUT
+      parameters:
+        - name: tool_name
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidateToolInputRequest'
+      responses:
+        '200':
+          description: 검증·기본값 적용 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolInputValidation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
   /v1/tool-executions:
     post:
       tags: [tool-executions]
@@ -207,3 +246,19 @@ components:
               type: integer
             message:
               type: string
+    ValidateToolInputRequest:
+      type: object
+      required: [arguments]
+      properties:
+        arguments:
+          type: object
+          additionalProperties: true
+    ToolInputValidation:
+      type: object
+      required: [tool_name, arguments]
+      properties:
+        tool_name:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
