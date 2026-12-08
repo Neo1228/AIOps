@@ -97,3 +97,10 @@ supersedes:
 - 요구사항 "실행별 trace 파일을 run_id 디렉터리에 저장"의 미구현 확인: Collector 설정 주석의 실행기 복사 주장과 달리 복사 코드 0건, 전역 파일은 회전 상한 약 1 GB(약 170회분) 초과 시 과거 실행 삭제
 - 구현: 실행 종료 시 실행 구간 span만 `experiments/runs/<run_id>/traces.jsonl.gz`로 추출, 기존 실행 보충 도구, Collector 설정 주석 정정 → [ADR-0014](0014-run-artifact-retention.md)
 - 2단계(Jaeger) 판정 유지: 실행별 파일 적재 0.06 s(ADR-0014 도입 결과)
+
+## 개정 (2026-12-08): Tempo 조회 보강
+
+- 판정: 파일 exporter(L0) 유지 + Tempo(L2) 조회 경로 추가 (ADR-0045)
+- 근거: trace 1건 조회 Tempo 0.18초 vs 파일 1.18초(124MB), OTLP 수신·`/ready` 확인
+- 유지: 실행별 `traces.jsonl.gz` 산출물은 파일 exporter 의존
+- 재검토: 실제 서비스 trace p95·보존 기간이 요구를 넘으면 파일 exporter 단일화 또는 Tempo 저장소 확장

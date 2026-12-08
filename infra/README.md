@@ -277,3 +277,9 @@ docker compose -f infra/compose.yaml ps
 | 3 | 이 문서 SSM 표 갱신, timeout이면 timeout 예산(하위 합 < 상위) 재확인 |
 
 - V8: `assistant-basic`에 `mcp_catalog_*` 4종 허용. 외부 MCP 서버 미설정 시 툴 목록에서 제외.
+
+## Tempo
+
+- trace 조회 저장소: `grafana/tempo:2.6.1`, 127.0.0.1:3200, ADR-0045
+- Collector가 file exporter와 Tempo에 동시 기록
+- 운영·조회·한계: `infra/tempo/README.md`

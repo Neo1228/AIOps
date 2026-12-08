@@ -59,3 +59,26 @@ python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-
 
 - `./gradlew :services:<svc>:bootRun`: agent 자동 부착(`build/otel/opentelemetry-javaagent.jar`), 기본 Collector `http://localhost:4318`. `OTEL_*` 환경 변수로 덮어쓰기
 - Collector 미가동 시 서비스 동작 동일, agent 내보내기 실패 경고만 기록
+
+### Tempo 조회
+
+| 작업 | 명령 |
+| --- | --- |
+| trace_id | `make trace-query TRACE_ID=<32자 hex>` |
+| 서비스 검색 | `make trace-search SERVICE=chat-api` |
+| 기간 검색 | `make trace-search SERVICE=chat-api START=<unix> END=<unix>` |
+| 원본 API | `curl -H 'Accept: application/json' http://127.0.0.1:3200/api/traces/<id>` |
+| Grafana | <http://127.0.0.1:13000> → AIOps / Tempo traces |
+
+- Tempo는 24시간 보존, 실행별 장기 보관은 `experiments/runs/<run_id>/traces.jsonl.gz`.
+- 파일 exporter와 Tempo 동시 기록, 한쪽 실패의 다른 쪽 영향 0건
+- 검색 CLI 지원 조건: `service.name`·기간·limit
+
+### Tempo 설정
+
+- 서비스: `grafana/tempo:2.6.1`, 127.0.0.1:3200, ADR-0045
+- 저장: local block `/var/tempo/blocks`, WAL `/var/tempo/wal`, 24h retention
+- Collector: `otlp/tempo` exporter, `file/traces`와 동시 기록
+- Grafana: datasource `uid: tempo`, dashboard `tempo.json`
+- 스모크: `make tempo-smoke`
+- 파일 exporter 장애와 Tempo 장애는 서로 독립

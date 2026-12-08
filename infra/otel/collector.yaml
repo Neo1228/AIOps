@@ -34,6 +34,11 @@ processors:
     timeout: 1s
 
 exporters:
+  # 실행별 trace 파일은 계속 남기고, 조회용 사본을 Tempo로 전송한다 (ADR-0045).
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
   file/traces:
     path: /output/traces.jsonl
     format: json
@@ -59,4 +64,4 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, filter/noise, batch]
-      exporters: [file/traces, debug]
+      exporters: [file/traces, otlp/tempo, debug]

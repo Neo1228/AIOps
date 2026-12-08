@@ -26,6 +26,7 @@
 | --- | --- | --- |
 | 2026-12-08 | 외부 MCP 카탈로그 서버: Streamable HTTP, `catalog_search`·`service_status`·`service_list`, 리소스·프롬프트, Actuator 상태 2초 캐시, bearer token·요청 제한·감사 로그, 상태 이력·가동률·Prometheus 지표, Compose 8091, fail-open | ADR-0039, EXP-0068 |
 | 2026-12-08 | MCP 세션 복구·연결 재사용·병렬 발견: 목록 404 재초기화 1회, 동시 호출 16건 초기화 1회, 갱신 지표 | ADR-0038, EXP-0067 |
+| 2026-12-08 | Tempo trace 저장·조회: Collector dual write, trace_id 0.18초 vs 파일 1.18초(124MB), Grafana datasource | ADR-0045, EXP-0074 |
 | 2026-12-08 | Bedrock Knowledge Base 검색 백엔드: `search` Bedrock 런타임·`search-pg` 오프라인, metadata→Incident, PG 한계 문서화 | ADR-0044, EXP-0073 |
 | 2026-12-08 | assistant-basic 외부 MCP 카탈로그 툴: `mcp_catalog_*` 4종 허용, 툴 부재 시 자동 제외, 사가 38건 | ADR-0043, EXP-0072 |
 | 2026-12-08 | 첨부 본문 검색: V8 `content_search` tsvector·GIN, `plainto_tsquery`·`ts_rank_cd`·`ts_headline`, 대화 격리 | ADR-0040, EXP-0069 |

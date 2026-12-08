@@ -297,8 +297,22 @@ services:
       <<: *actuator-healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
 
-  # 관측 (ADR-0005, ADR-0011): trace = Collector file exporter(jsonl), 지표 = Prometheus scrape, 화면 = Grafana
-  # trace 화면 조회 백엔드 미사용 (게이트 기술, ADR-0005 상향 조건 미충족)
+  # 조회용 trace 저장소 (ADR-0045). 실행별 산출물은 Collector file exporter 유지
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3200/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 관측 (ADR-0005, ADR-0011, ADR-0045): trace = Collector file exporter + Tempo, 지표 = Prometheus scrape, 화면 = Grafana
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol/collector.yaml"]
@@ -310,6 +324,9 @@ services:
       # 호스트 실행 서비스(bootRun)용 OTLP 수신
       - "127.0.0.1:4317:4317"
       - "127.0.0.1:4318:4318"
+    depends_on:
+      tempo:
+        condition: service_started
 
   prometheus:
     image: prom/prometheus:v3.16.0
@@ -347,3 +364,4 @@ volumes:
   postgres-data:
   intelligence-db-data:
   prometheus-data:
+  tempo-data:
