@@ -3,6 +3,7 @@ package aiops.target.toolruntime.mcp.api;
 import aiops.target.toolruntime.mcp.application.McpProtocolException;
 import aiops.target.toolruntime.mcp.application.McpToolService;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class McpController {
 
     static final String PROTOCOL_VERSION = "2026-07-28";
+    static final List<String> SUPPORTED_PROTOCOL_VERSIONS =
+            List.of("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05");
     static final String SERVER_NAME = "aiops-tool-runtime";
     static final String SERVER_VERSION = "1.0.0";
 
@@ -52,7 +55,7 @@ public class McpController {
 
     private Object dispatch(McpRequest request) {
         return switch (request.method()) {
-            case "initialize" -> initialize();
+            case "initialize" -> initialize(request.params());
             case "ping" -> Map.of();
             case "tools/list" -> Map.of("tools", service.listTools());
             case "tools/call" -> call(request.params());
@@ -60,11 +63,15 @@ public class McpController {
         };
     }
 
-    private static Map<String, Object> initialize() {
+    private static Map<String, Object> initialize(Map<String, Object> params) {
+        Object requested = params == null ? null : params.get("protocolVersion");
+        String negotiated = requested instanceof String version && SUPPORTED_PROTOCOL_VERSIONS.contains(version)
+                ? version
+                : PROTOCOL_VERSION;
         Map<String, Object> capabilities = Map.of("tools", Map.of("listChanged", false));
         Map<String, Object> serverInfo = Map.of("name", SERVER_NAME, "version", SERVER_VERSION);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("protocolVersion", PROTOCOL_VERSION);
+        result.put("protocolVersion", negotiated);
         result.put("capabilities", capabilities);
         result.put("serverInfo", serverInfo);
         return result;

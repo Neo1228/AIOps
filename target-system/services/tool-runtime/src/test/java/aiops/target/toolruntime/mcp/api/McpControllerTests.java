@@ -40,6 +40,15 @@ class McpControllerTests {
     }
 
     @Test
+    void negotiatesClientSupportedProtocolVersion() throws Exception {
+        mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(request("6", "initialize", """
+                                {"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"sdk","version":"2.3.0"}}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.protocolVersion").value("2025-11-25"));
+    }
+
+    @Test
     void listsToolsWithInputSchema() throws Exception {
         mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(request("2", "tools/list", "{}")))
                 .andExpect(status().isOk())
