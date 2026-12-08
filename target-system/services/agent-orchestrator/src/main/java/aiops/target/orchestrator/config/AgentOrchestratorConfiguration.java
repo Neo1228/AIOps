@@ -10,9 +10,12 @@ import aiops.target.orchestrator.run.application.AgentRunReconciliation;
 import aiops.target.orchestrator.run.application.AgentRunSaga;
 import aiops.target.orchestrator.run.application.AgentRunService;
 import aiops.target.orchestrator.run.domain.AgentRunRepository;
+import aiops.target.orchestrator.run.domain.ModelClient;
+import aiops.target.orchestrator.run.domain.QuotaClient;
 import aiops.target.orchestrator.run.infrastructure.HttpModelClient;
 import aiops.target.orchestrator.run.infrastructure.HttpQuotaClient;
 import aiops.target.orchestrator.run.infrastructure.HttpToolClient;
+import aiops.target.orchestrator.summary.application.SummarizeConversation;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -20,6 +23,7 @@ import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -114,6 +118,17 @@ public class AgentOrchestratorConfiguration {
                 timeouts.resolve("agent-run-timeout", properties.agentRun().timeout()),
                 tracer,
                 meterRegistry);
+    }
+
+    @Bean
+    SummarizeConversation summarizeConversation(
+            ModelClient modelClient,
+            QuotaClient quotaClient,
+            Clock clock,
+            @Value("${aiops.target.agent-orchestrator.summary.model:aiops-chat-small}") String model,
+            @Value("${aiops.target.agent-orchestrator.summary.max-output-tokens:512}") int maxOutputTokens,
+            @Value("${aiops.target.agent-orchestrator.summary.timeout:20s}") Duration timeout) {
+        return new SummarizeConversation(modelClient, quotaClient, clock, model, maxOutputTokens, timeout);
     }
 
     @Bean
