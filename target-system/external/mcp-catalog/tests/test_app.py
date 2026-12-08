@@ -19,6 +19,16 @@ class FakeProbe:
         value = "UP" if service != "missing" else "UNKNOWN"
         return {"service": service, "status": value, "source": "test"}
 
+    async def history(self, service: str, limit: int = 10) -> dict:
+        samples = [{"status": "UP", "checked_at": "2026-12-08T00:00:00+00:00"}][:limit]
+        return {
+            "service": service,
+            "samples": samples,
+            "samples_total": 1,
+            "uptime": 1.0,
+            "last_status": "UP",
+        }
+
 
 @pytest.fixture(autouse=True)
 def fake_probe():
@@ -66,7 +76,12 @@ def test_notification_is_accepted_without_body() -> None:
 def test_lists_catalog_tools_with_object_schema() -> None:
     result = rpc("tools/list")["result"]
 
-    assert [tool["name"] for tool in result["tools"]] == ["catalog_search", "service_status", "service_list"]
+    assert [tool["name"] for tool in result["tools"]] == [
+        "catalog_search",
+        "service_status",
+        "service_list",
+        "service_history",
+    ]
     schema = result["tools"][0]["inputSchema"]
     assert schema["type"] == "object"
     assert schema["additionalProperties"] is False
@@ -90,6 +105,43 @@ def test_catalog_search_includes_live_status() -> None:
     assert result["structuredContent"]["items"][0]["service"] == "usage-service"
     assert result["structuredContent"]["items"][0]["status"] == "UP"
     assert result["structuredContent"]["items"][0]["source"] == "test"
+
+
+def test_service_history_returns_samples_and_uptime() -> None:
+    result = rpc("tools/call", {"name": "service_history", "arguments": {"service": "chat-api"}})["result"]
+
+    assert result["structuredContent"]["uptime"] == 1.0
+    assert result["structuredContent"]["samples"][0]["status"] == "UP"
+
+
+def test_rest_service_endpoints_reuse_probe() -> None:
+    listed = client.get("/v1/services")
+    status = client.get("/v1/services/chat-api")
+    history = client.get("/v1/services/chat-api/history?limit=5")
+    missing = client.get("/v1/services/missing")
+
+    assert listed.status_code == 200
+    assert listed.json()["items"][0]["status"] == "UP"
+    assert status.json()["service"] == "chat-api"
+    assert history.json()["uptime"] == 1.0
+    assert missing.status_code == 404
+
+
+def test_rest_unknown_service_and_history_limit() -> None:
+    missing = client.get("/v1/services/missing")
+    history = client.get("/v1/services/chat-api/history?limit=100")
+
+    assert missing.status_code == 404
+    assert history.status_code == 200
+    assert len(history.json()["samples"]) <= 20
+
+
+def test_metrics_exposes_request_counter() -> None:
+    rpc("tools/list")
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "mcp_catalog_requests_total" in response.text
 
 
 def test_service_list_returns_all_statuses() -> None:
