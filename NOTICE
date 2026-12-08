@@ -3,8 +3,10 @@ AIOps
 
 This product includes an adaptation of concepts from AgentScope Java
 (https://github.com/agentscope-ai/agentscope-java), licensed under the
-Apache License, Version 2.0. See third_party/agentscope-java/NOTICE.
+Apache License, Version 2.0. The license text is in LICENSES/Apache-2.0.txt.
+Attribution is recorded in the source headers under:
+- target-system/services/agent-orchestrator/src/main/java/aiops/target/orchestrator/run/application/tool/
 
 Other frameworks (Agno, Spring AI Alibaba, LangGraph, LibreChat, Dify,
 Open WebUI, Mastra) were evaluated for design comparison only; no source code
-was copied. See third_party/README.md.
+was copied. See docs/decisions/0027-agent-framework-reuse.md.

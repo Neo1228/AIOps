@@ -39,6 +39,29 @@ def adr(status: str, tech: str = "[]", body: str = FULL_ADR_BODY, adr_id: str = 
     )
 
 
+class ForbiddenDirectoryTests(unittest.TestCase):
+    def test_third_party_directory_is_reported(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / "third_party" / "vendor").mkdir(parents=True)
+            (root / "third_party" / "vendor" / "LICENSE").write_text("x", encoding="utf-8")
+            (root / "src").mkdir()
+            (root / "src" / "Main.java").write_text("class Main {}", encoding="utf-8")
+
+            violations = g.check_forbidden_directories(root)
+
+            self.assertTrue(violations)
+            self.assertTrue(all(v.rule == "STRUCTURE" for v in violations))
+
+    def test_no_forbidden_directory_is_clean(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            (root / "src").mkdir()
+            (root / "src" / "Main.java").write_text("class Main {}", encoding="utf-8")
+
+            self.assertEqual(g.check_forbidden_directories(root), [])
+
+
 class RepoTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

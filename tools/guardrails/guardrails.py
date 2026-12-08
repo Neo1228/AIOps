@@ -14,6 +14,7 @@
          Java `I` 접두사 인터페이스. Python 금지 패키지 이름(support·common·util(s)·helper(s)·misc)
 - ADR    ADR 형식 (front matter, 필수 절)
 - R3     실험 보고서의 원시 데이터·재현 명령 절
+- STRUCTURE `third_party` 같은 외부 코드 보관 디렉터리 금지 (출처는 NOTICE·소스 헤더)
 - ALLOW  파일 단위 허용 표식 형식 (앞 20줄 안, 사유 필수, ALLOW_FILE_RULES만)
          `// guardrails: allow-file NAMING — <사유>` 또는 `# guardrails: allow-file NAMING — <사유>`
 
@@ -279,6 +280,8 @@ PYTHON_CLASS_DECLARATION = re.compile(r"^\s*class\s+([A-Za-z_]\w*)")
 FORBIDDEN_PYTHON_PACKAGES: frozenset[str] = frozenset(
     {"common", "commons", "util", "utils", "helper", "helpers", "misc", "support"}
 )
+# 외부 코드 보관 디렉터리. 출처·라이선스는 NOTICE와 소스 헤더에 기록한다.
+FORBIDDEN_DIRECTORY_NAMES: frozenset[str] = frozenset({"third_party"})
 NAMING_EXCLUDED_PATHS = ("tools/",)
 
 
@@ -831,6 +834,31 @@ def forbidden_python_packages(rel: str) -> list[str]:
     ]
 
 
+def check_forbidden_directories(root: Path) -> list[Violation]:
+    """STRUCTURE: 외부 코드 보관 디렉터리를 만들지 않는다. 출처는 NOTICE·소스 헤더에 기록한다."""
+    violations = []
+    for name in sorted(FORBIDDEN_DIRECTORY_NAMES):
+        candidate = root / name
+        if candidate.is_dir():
+            violations.append(
+                Violation(
+                    "STRUCTURE",
+                    name,
+                    f"금지 디렉터리 '{name}'. 외부 코드 출처는 NOTICE와 소스 헤더에 기록한다.",
+                )
+            )
+    for path in iter_files(root):
+        parts = path.relative_to(root).parts
+        if any(part in FORBIDDEN_DIRECTORY_NAMES for part in parts):
+            violations.append(
+                Violation(
+                    "STRUCTURE", _rel(root, path), "금지 디렉터리 경로. 외부 코드 출처는 NOTICE에 기록한다."
+                )
+            )
+            break
+    return violations
+
+
 def check_naming(root: Path) -> list[Violation]:
     """NAMING: 책임이 드러나지 않는 타입·Python 패키지 이름을 쓰지 않는지 검사한다 (design-conventions §2.2, §3.2)."""
     violations = []
@@ -1149,6 +1177,7 @@ CHECKS = [
     check_fault_channel_isolation,
     check_scenario_leak,
     check_naming,
+    check_forbidden_directories,
     check_adrs,
     check_experiment_reports,
     check_allow_markers,

@@ -37,7 +37,7 @@ CASES: list[dict[str, Any]] = [
         "id": "time-then-year",
         "prompt": "현재 시각을 current_time 도구로 조회한 뒤, 그 연도를 계산기 도구로 확인해 숫자만 답해.",
         "check": lambda text: number_in(text, str(datetime.now(UTC).year)),
-        "expected_tools": ["current_time"],
+        "expected_tools": ["current_time", "calculator"],
     },
     {
         "id": "three-step-arithmetic",
@@ -69,6 +69,11 @@ CASES: list[dict[str, Any]] = [
         "expected_tools": ["calculator"],
     },
 ]
+
+
+def tools_ok(tools: list[str], expected: list[str], forbidden: list[str] | None = None) -> bool:
+    """기대 도구가 모두 있고 금지 도구가 없으면 True. 호출 횟수는 판정하지 않는다."""
+    return all(name in tools for name in expected) and not any(name in tools for name in (forbidden or []))
 
 
 def post(path: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -142,8 +147,7 @@ def main() -> int:
                     "check_ok": bool(case["check"](content)),
                     "tool_calls": tools,
                     "expected_tools": case["expected_tools"],
-                    "tools_ok": all(name in tools for name in case["expected_tools"])
-                    and not any(name in tools for name in case.get("forbidden_tools", [])),
+                    "tools_ok": tools_ok(tools, case["expected_tools"], case.get("forbidden_tools")),
                     "latency_ms": latency,
                     "content": content[:300],
                     "conversation_id": conversation_id,
