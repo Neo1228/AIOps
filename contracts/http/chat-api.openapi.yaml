@@ -221,7 +221,9 @@ paths:
       operationId: createChatCompletion
       summary: OpenAI 호환 Chat Completions
       description: |
-        외부 채팅 UI가 target 에이전트를 모델처럼 사용한다. `stream=true`는 400.
+        외부 채팅 UI가 target 에이전트를 모델처럼 사용한다.
+        `stream=true`면 `text/event-stream`으로 `chat.completion.chunk`와 `[DONE]`을 전송한다.
+        Agent Run은 동기 완료 후 본문을 나눠 전송하며 토큰 단위 스트리밍은 아니다.
         system 메시지는 대상 에이전트 시스템 프롬프트로 대체하고 무시한다.
       requestBody:
         required: true
