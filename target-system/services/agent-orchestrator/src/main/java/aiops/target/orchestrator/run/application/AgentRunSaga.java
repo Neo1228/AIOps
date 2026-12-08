@@ -14,6 +14,7 @@ import aiops.target.orchestrator.run.domain.AgentRunStatus;
 import aiops.target.orchestrator.run.domain.AgentStep;
 import aiops.target.orchestrator.run.domain.AgentStepId;
 import aiops.target.orchestrator.run.domain.AgentStepStatus;
+import aiops.target.orchestrator.run.domain.Downstream;
 import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
@@ -27,8 +28,11 @@ import aiops.target.orchestrator.run.domain.ModelTool;
 import aiops.target.orchestrator.run.domain.PropagationContext;
 import aiops.target.orchestrator.run.domain.QuotaClient;
 import aiops.target.orchestrator.run.domain.ReservationId;
+import aiops.target.orchestrator.run.domain.ToolBatchResult;
+import aiops.target.orchestrator.run.domain.ToolBatchStatus;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.domain.ToolClient;
+import aiops.target.orchestrator.run.domain.ToolInvocation;
 import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
@@ -367,8 +371,12 @@ public class AgentRunSaga {
                 run.complete(completion.content(), now());
                 return Optional.of(finish(from, INVOKE_MODEL, QuotaAction.CAPTURE));
             }
-            messages.add(ModelMessage.assistantToolCalls(completion.toolCalls()));
-            for (ToolCall toolCall : completion.toolCalls()) {
+            List<ToolCall> toolCalls = completion.toolCalls();
+            messages.add(ModelMessage.assistantToolCalls(toolCalls));
+            if (toolCalls.size() > 1 && canBatch(toolCalls)) {
+                return toolSteps(toolCalls);
+            }
+            for (ToolCall toolCall : toolCalls) {
                 String cached = cachedToolOutput(toolCall);
                 if (cached != null) {
                     log.info("tool call reused run={} tool={}", run.id(), toolCall.toolName());
@@ -383,8 +391,163 @@ public class AgentRunSaga {
             return Optional.empty();
         }
 
-        /**
-         * TOOL_CALL 스텝 하나. 허용 목록 밖 툴·툴 실행 정책 거절(404·422 등)은 스텝 FAILED + 모델에 오류 결과 전달 후 계속. 툴 실행 시스템
+        /** 일괄 실행 가능 조건: API 상한 16건, 스텝 여유, Run 마감 전. 불가하면 기존 순차 경로. */
+        private boolean canBatch(List<ToolCall> toolCalls) {
+            return toolCalls.size() <= 16
+                    && run.stepCount() + toolCalls.size() <= agent.maxSteps()
+                    && clock.instant().isBefore(deadline);
+        }
+
+        /** 여러 TOOL_CALL을 스텝으로 준비한 뒤 tool-runtime 일괄 API로 병렬 실행한다. */
+        private Optional<AgentRun> toolSteps(List<ToolCall> toolCalls) {
+            Optional<AgentRun> budget = checkBudget();
+            if (budget.isPresent()) {
+                return budget;
+            }
+            List<PreparedCall> prepared = new ArrayList<>();
+            for (ToolCall toolCall : toolCalls) {
+                String cached = cachedToolOutput(toolCall);
+                if (cached != null) {
+                    log.info("tool call reused run={} tool={}", run.id(), toolCall.toolName());
+                    prepared.add(new CachedToolCall(toolCall, cached));
+                    continue;
+                }
+                Optional<AgentRun> aborted = prepareBatchCall(toolCall, prepared);
+                if (aborted.isPresent()) {
+                    return aborted;
+                }
+            }
+            List<ExecutableToolCall> executable = prepared.stream()
+                    .filter(ExecutableToolCall.class::isInstance)
+                    .map(ExecutableToolCall.class::cast)
+                    .toList();
+            if (executable.isEmpty()) {
+                appendCachedAndRejected(prepared);
+                return Optional.empty();
+            }
+            return executeBatch(prepared, executable);
+        }
+
+        /** 스텝 시작·허용·정책까지 수행하고 실행 대기 목록에 넣는다. 거절은 스텝 FAILED로 기록. */
+        private Optional<AgentRun> prepareBatchCall(ToolCall toolCall, List<PreparedCall> prepared) {
+            AgentStep step = run.startToolCall(AgentStepId.newId(), toolCall.toolName(), toolCall.toolCallId(), now());
+            if (!saveWithStep(step, EXECUTE_TOOL)) {
+                return Optional.of(reloaded());
+            }
+            String stepId = step.id().toString();
+            toolExecutionStarted(toolCall, stepId);
+            if (!agent.allowsTool(toolCall.toolName())) {
+                ErrorDetail error = new ErrorDetail(ErrorDetail.TOOL_NOT_FOUND, "tool is not allowed for this agent");
+                step.fail(error, now());
+                saveStep(step, error.code());
+                toolExecutionFinished(toolCall, stepId, false, error.code());
+                prepared.add(new RejectedToolCall(toolCall, error));
+                return Optional.empty();
+            }
+            Optional<ErrorDetail> policyViolation = toolPolicies.check(toolCall, userInput);
+            if (policyViolation.isPresent()) {
+                ErrorDetail error = policyViolation.get();
+                step.fail(error, now());
+                saveStep(step, error.code());
+                toolExecutionFinished(toolCall, stepId, false, error.code());
+                log.info("tool selection rejected run={} tool={}", run.id(), toolCall.toolName());
+                prepared.add(new RejectedToolCall(toolCall, error));
+                return Optional.empty();
+            }
+            prepared.add(new ExecutableToolCall(toolCall, step));
+            return Optional.empty();
+        }
+
+        private Optional<AgentRun> executeBatch(List<PreparedCall> prepared, List<ExecutableToolCall> executable) {
+            List<ToolInvocation> invocations = executable.stream()
+                    .map(call ->
+                            new ToolInvocation(call.toolCall(), call.step().id().toString()))
+                    .toList();
+            List<ToolBatchResult> results;
+            try {
+                results = tools.executeTools(run.workspaceId(), run.id(), invocations, context, remaining());
+            } catch (DownstreamFailedException e) {
+                logFailed(e);
+                ErrorDetail error = e.toErrorDetail();
+                for (ExecutableToolCall call : executable) {
+                    recordStepFailure(call.step(), e.failure(), error);
+                    toolExecutionFinished(call.toolCall(), call.step().id().toString(), false, error.code());
+                }
+                appendCachedAndRejected(prepared);
+                return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
+            }
+            if (results.size() != executable.size()) {
+                DownstreamFailedException e = new DownstreamFailedException(
+                        Downstream.TOOL_RUNTIME, DownstreamFailure.ERROR_RESPONSE, "batch result size mismatch");
+                for (ExecutableToolCall call : executable) {
+                    recordStepFailure(call.step(), e.failure(), e.toErrorDetail());
+                    toolExecutionFinished(
+                            call.toolCall(),
+                            call.step().id().toString(),
+                            false,
+                            e.toErrorDetail().code());
+                }
+                appendCachedAndRejected(prepared);
+                return Optional.of(conclude(AgentRun::fail, e.toErrorDetail(), QuotaAction.RELEASE));
+            }
+            int executableIndex = 0;
+            for (PreparedCall call : prepared) {
+                if (call instanceof CachedToolCall cached) {
+                    messages.add(ModelMessage.toolResult(cached.toolCall().toolCallId(), cached.output()));
+                } else if (call instanceof RejectedToolCall rejected) {
+                    messages.add(
+                            ModelMessage.toolResult(rejected.toolCall().toolCallId(), toolError(rejected.error())));
+                } else if (call instanceof ExecutableToolCall running) {
+                    ToolBatchResult result = results.get(executableIndex++);
+                    String stepId = running.step().id().toString();
+                    if (result.status() == ToolBatchStatus.COMPLETED) {
+                        ToolResult toolResult = Objects.requireNonNull(result.result(), "completed batch result");
+                        toolOutputs.put(toolKey(running.toolCall()), toolResult.output());
+                        executedTools.add(running.toolCall().toolName());
+                        running.step().completeToolCall(toolResult.invocationId(), now());
+                        saveStep(running.step(), EXECUTE_TOOL);
+                        toolExecutionFinished(running.toolCall(), stepId, true, toolResult.output());
+                        messages.add(ModelMessage.toolResult(running.toolCall().toolCallId(), toolResult.output()));
+                    } else if (result.status() == ToolBatchStatus.REJECTED) {
+                        ErrorDetail error = Objects.requireNonNull(result.error(), "rejected batch error");
+                        running.step().fail(error, now());
+                        saveStep(running.step(), error.code());
+                        toolExecutionFinished(running.toolCall(), stepId, false, error.code());
+                        messages.add(ModelMessage.toolResult(running.toolCall().toolCallId(), toolError(error)));
+                    } else {
+                        ErrorDetail error = Objects.requireNonNull(result.error(), "failed batch error");
+                        DownstreamFailure failure = result.status() == ToolBatchStatus.TIMED_OUT
+                                ? DownstreamFailure.TIMED_OUT
+                                : DownstreamFailure.ERROR_RESPONSE;
+                        recordStepFailure(running.step(), failure, error);
+                        toolExecutionFinished(running.toolCall(), stepId, false, error.code());
+                        return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
+                    }
+                }
+            }
+            return Optional.empty();
+        }
+
+        private void appendCachedAndRejected(List<PreparedCall> prepared) {
+            for (PreparedCall call : prepared) {
+                if (call instanceof CachedToolCall cached) {
+                    messages.add(ModelMessage.toolResult(cached.toolCall().toolCallId(), cached.output()));
+                } else if (call instanceof RejectedToolCall rejected) {
+                    messages.add(
+                            ModelMessage.toolResult(rejected.toolCall().toolCallId(), toolError(rejected.error())));
+                }
+            }
+        }
+
+        private sealed interface PreparedCall permits CachedToolCall, RejectedToolCall, ExecutableToolCall {}
+
+        private record CachedToolCall(ToolCall toolCall, String output) implements PreparedCall {}
+
+        private record RejectedToolCall(ToolCall toolCall, ErrorDetail error) implements PreparedCall {}
+
+        private record ExecutableToolCall(ToolCall toolCall, AgentStep step) implements PreparedCall {}
+
+        /** TOOL_CALL 스텝 하나. 허용 목록 밖 툴·툴 실행 정책 거절(404·422 등)은 스텝 FAILED + 모델에 오류 결과 전달 후 계속. 툴 실행 시스템
          * 장애는 Run FAILED + 해제.
          */
         private Optional<AgentRun> toolStep(ToolCall toolCall) {
