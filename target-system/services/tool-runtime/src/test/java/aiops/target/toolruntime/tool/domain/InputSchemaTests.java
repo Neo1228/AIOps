@@ -122,6 +122,40 @@ class InputSchemaTests {
     }
 
     @Test
+    void validatesNumberAndBooleanProperties() {
+        InputSchema extended = InputSchema.of(
+                InputProperty.requiredNumber("ratio", "ratio", 0.0, 1.0),
+                InputProperty.optionalBoolean("enabled", "enabled", true));
+
+        ToolArguments arguments = extended.validate(Map.of("ratio", 0.25));
+
+        assertThat(arguments.number("ratio")).isEqualTo(0.25);
+        assertThat(arguments.booleanValue("enabled")).isTrue();
+        assertThat(extended.validate(Map.of("ratio", 1, "enabled", false)).booleanValue("enabled"))
+                .isFalse();
+        assertThat(extended.toJsonSchema().get("properties"))
+                .asString()
+                .contains("number")
+                .contains("boolean")
+                .contains("minimum")
+                .contains("maximum");
+    }
+
+    @Test
+    void rejectsInvalidNumberAndBooleanValues() {
+        InputSchema extended = InputSchema.of(
+                InputProperty.requiredNumber("ratio", "ratio", 0.0, 1.0),
+                InputProperty.optionalBoolean("enabled", "enabled", true));
+
+        assertThatThrownBy(() -> extended.validate(Map.of("ratio", "0.5")))
+                .hasMessage("arguments.ratio: must be a number");
+        assertThatThrownBy(() -> extended.validate(Map.of("ratio", 2.0)))
+                .hasMessage("arguments.ratio: must be between 0.0 and 1.0");
+        assertThatThrownBy(() -> extended.validate(Map.of("ratio", 0.5, "enabled", "true")))
+                .hasMessage("arguments.enabled: must be a boolean");
+    }
+
+    @Test
     void rejectsDuplicatePropertyNames() {
         assertThatThrownBy(() -> InputSchema.of(
                         InputProperty.requiredString("q", "a", 1, 2), InputProperty.requiredString("q", "b", 1, 2)))

@@ -13,7 +13,8 @@ import java.util.Set;
  * 툴 입력 스키마: JSON 객체 하나, 정의된 속성만 허용({@code additionalProperties: false}).
  *
  * <p>검증 범위: 현재 툴이 쓰는 JSON Schema 부분 집합(type, required, minLength·maxLength, minimum·maximum,
- * additionalProperties)만. 범용 JSON Schema 검증기 대신 이 부분 집합의 직접 구현 (ADR-0007).
+ * additionalProperties)만. 타입은 string, integer, number, boolean. 범용 JSON Schema 검증기 대신 이 부분 집합의 직접 구현
+ * (ADR-0007).
  */
 public record InputSchema(List<InputProperty> properties) {
 
@@ -81,6 +82,8 @@ public record InputSchema(List<InputProperty> properties) {
                     switch (property.type()) {
                         case STRING -> checkString(path, property, value);
                         case INTEGER -> checkInteger(path, property, value);
+                        case NUMBER -> checkNumber(path, property, value);
+                        case BOOLEAN -> checkBoolean(path, value);
                     });
         }
         return new ToolArguments(values);
@@ -98,6 +101,17 @@ public record InputSchema(List<InputProperty> properties) {
             case INTEGER -> {
                 schema.put("minimum", property.lowerBound());
                 schema.put("maximum", property.upperBound());
+            }
+            case NUMBER -> {
+                if (property.numericMinimum() != null) {
+                    schema.put("minimum", property.numericMinimum());
+                }
+                if (property.numericMaximum() != null) {
+                    schema.put("maximum", property.numericMaximum());
+                }
+            }
+            case BOOLEAN -> {
+                // 범위 없음
             }
         }
         if (property.defaultValue() != null) {
@@ -129,6 +143,29 @@ public record InputSchema(List<InputProperty> properties) {
                     path + ": must be between " + property.lowerBound() + " and " + property.upperBound());
         }
         return integer.longValueExact();
+    }
+
+    private static Double checkNumber(String path, InputProperty property, Object value) {
+        if (!(value instanceof Number number)) {
+            throw new InvalidToolInputException(path + ": must be a number");
+        }
+        double decimal = number.doubleValue();
+        if (!Double.isFinite(decimal)) {
+            throw new InvalidToolInputException(path + ": must be a finite number");
+        }
+        if ((property.numericMinimum() != null && decimal < property.numericMinimum())
+                || (property.numericMaximum() != null && decimal > property.numericMaximum())) {
+            throw new InvalidToolInputException(
+                    path + ": must be between " + property.numericMinimum() + " and " + property.numericMaximum());
+        }
+        return decimal;
+    }
+
+    private static Boolean checkBoolean(String path, Object value) {
+        if (!(value instanceof Boolean bool)) {
+            throw new InvalidToolInputException(path + ": must be a boolean");
+        }
+        return bool;
     }
 
     /** JSON Schema integer 판정: 소수부 0인 수 포함 (예: 3.0). 정수가 아니면 null. */

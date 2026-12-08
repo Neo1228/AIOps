@@ -23,6 +23,16 @@ public final class ToolArguments {
         return (Long) values.get(name);
     }
 
+    /** 소수 속성 값. 생략·기본값 부재 시 null. */
+    public Double number(String name) {
+        return (Double) values.get(name);
+    }
+
+    /** 불리언 속성 값. 생략·기본값 부재 시 null. */
+    public Boolean booleanValue(String name) {
+        return (Boolean) values.get(name);
+    }
+
     public Map<String, Object> asMap() {
         return values;
     }

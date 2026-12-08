@@ -1,9 +1,11 @@
 package aiops.target.toolruntime.tool.domain;
 
-/** 툴 입력 속성의 JSON Schema 타입. 현재 툴에 필요한 타입만 보유. */
+/** 툴 입력 속성의 JSON Schema 타입. 로컬 툴과 외부 MCP 툴의 공통 부분집합. */
 public enum InputType {
     STRING("string"),
-    INTEGER("integer");
+    INTEGER("integer"),
+    NUMBER("number"),
+    BOOLEAN("boolean");
 
     private final String jsonSchemaType;
 
