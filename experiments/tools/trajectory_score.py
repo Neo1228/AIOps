@@ -28,6 +28,7 @@ import glob
 import json
 import math
 import sys
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,6 +58,18 @@ def load_documents(paths: Iterable[Path]) -> list[Any]:
     return documents
 
 
+def excess_tool_calls(tool_calls: Any, expected_calls: Any) -> int | None:
+    """기대 호출 횟수를 넘긴 호출 수. 기대 횟수 정보가 없으면 None."""
+    if not isinstance(expected_calls, dict):
+        return None
+    actual = Counter(str(name) for name in tool_calls) if isinstance(tool_calls, list) else Counter()
+    extra = 0
+    for name, expected in expected_calls.items():
+        if isinstance(expected, int) and not isinstance(expected, bool) and expected >= 0:
+            extra += max(0, actual.get(str(name), 0) - expected)
+    return extra
+
+
 def percentile(values: Sequence[float], percent: float) -> float | None:
     """nearest-rank 백분위수. 값이 없으면 None."""
     if not values:
@@ -79,6 +92,8 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
     adherence: list[bool] = []
     latencies: list[float] = []
     calls = 0
+    excess_calls = 0
+    expected_calls_samples = 0
     for result in results:
         check_ok = result.get("check_ok")
         if isinstance(check_ok, bool):
@@ -92,6 +107,10 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
         tool_calls = result.get("tool_calls")
         if isinstance(tool_calls, list):
             calls += len(tool_calls)
+        excess = excess_tool_calls(tool_calls, result.get("expected_calls"))
+        if excess is not None:
+            excess_calls += excess
+            expected_calls_samples += 1
     correctness_rate, correctness_samples = _rate(correctness)
     adherence_rate, adherence_samples = _rate(adherence)
     row = {
@@ -102,6 +121,8 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
         "adherence": adherence_rate,
         "adherence_samples": adherence_samples,
         "tool_calls": calls,
+        "excess_calls": excess_calls,
+        "expected_calls_samples": expected_calls_samples,
         "latency_p50_ms": percentile(latencies, 50),
         "latency_p95_ms": percentile(latencies, 95),
         "latency_samples": len(latencies),
@@ -115,6 +136,12 @@ def _overall(rows: Sequence[dict[str, Any]], latencies: Sequence[float]) -> dict
     adherence_total = sum(row["adherence_samples"] for row in rows)
     adherence_pass = sum(round((row["adherence"] or 0.0) * row["adherence_samples"]) for row in rows)
     calls = sum(row["tool_calls"] for row in rows)
+    expected_calls_samples = sum(row["expected_calls_samples"] for row in rows)
+    excess_calls = (
+        sum(row["excess_calls"] for row in rows)
+        if expected_calls_samples == sum(row["requests"] for row in rows)
+        else None
+    )
 
     correctness = round(correctness_pass / correctness_total, 4) if correctness_total else None
     adherence = round(adherence_pass / adherence_total, 4) if adherence_total else None
@@ -136,6 +163,8 @@ def _overall(rows: Sequence[dict[str, Any]], latencies: Sequence[float]) -> dict
         "adherence": adherence,
         "adherence_samples": adherence_total,
         "tool_calls": calls,
+        "excess_calls": excess_calls,
+        "expected_calls_samples": expected_calls_samples,
         "score": score,
         "weights": dict(WEIGHTS),
         "effective_weights": {name: round(WEIGHTS[name] / weight_total, 4) for name in components},
