@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import uuid
 from typing import Any
 
@@ -10,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from mcp_catalog import catalog
 from mcp_catalog.health import StatusProbe
+from mcp_catalog.security import RateLimiter, SecuritySettings, check_request
 
 PROTOCOL_VERSION = "2025-11-25"
 
@@ -46,6 +48,11 @@ TOOLS = [
 
 app = FastAPI(title="AIOps MCP Catalog", version="0.1.0")
 app.state.probe = StatusProbe.from_env()
+app.state.security = SecuritySettings(
+    token=os.getenv("CATALOG_API_TOKEN", "").strip(),
+    requests_per_minute=int(os.getenv("CATALOG_RATE_LIMIT_PER_MINUTE", "120")),
+)
+app.state.rate_limiter = RateLimiter(app.state.security.requests_per_minute)
 
 
 @app.get("/health")
@@ -55,6 +62,9 @@ def health() -> dict[str, str]:
 
 @app.post("/mcp")
 async def mcp(request: Request) -> Response:
+    rejected = check_request(request, app.state.security, app.state.rate_limiter)
+    if rejected is not None:
+        return rejected
     body: dict[str, Any] = await request.json()
     method = body.get("method")
     request_id = body.get("id")

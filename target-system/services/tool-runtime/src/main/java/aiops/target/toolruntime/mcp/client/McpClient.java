@@ -26,6 +26,7 @@ public final class McpClient {
     private final URI endpoint;
     private final Duration timeout;
     private final ObjectMapper mapper;
+    private final String authorization;
     private final HttpClient http;
     private final Object initialization = new Object();
     private volatile String sessionId;
@@ -33,9 +34,14 @@ public final class McpClient {
     private volatile int initializations;
 
     public McpClient(URI endpoint, Duration timeout, ObjectMapper mapper) {
+        this(endpoint, timeout, mapper, null);
+    }
+
+    public McpClient(URI endpoint, Duration timeout, ObjectMapper mapper, String authorization) {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.mapper = mapper;
+        this.authorization = authorization == null || authorization.isBlank() ? null : authorization;
         this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
@@ -188,6 +194,7 @@ public final class McpClient {
         if (session != null) {
             request.header("Mcp-Session-Id", session);
         }
+        applyAuthorization(request);
         try {
             HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             response.headers().firstValue("Mcp-Session-Id").ifPresent(value -> sessionId = value);
@@ -227,6 +234,7 @@ public final class McpClient {
         if (session != null) {
             request.header("Mcp-Session-Id", session);
         }
+        applyAuthorization(request);
         try {
             http.send(request.build(), HttpResponse.BodyHandlers.discarding());
         } catch (IOException e) {
@@ -234,6 +242,12 @@ public final class McpClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("MCP notification interrupted", e);
+        }
+    }
+
+    private void applyAuthorization(HttpRequest.Builder request) {
+        if (authorization != null) {
+            request.header("Authorization", authorization);
         }
     }
 

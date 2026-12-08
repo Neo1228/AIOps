@@ -28,6 +28,7 @@ class McpClientTests {
     private final AtomicInteger initializeCount = new AtomicInteger();
     private final AtomicInteger listCount = new AtomicInteger();
     private final AtomicBoolean expireNextList = new AtomicBoolean();
+    private volatile String lastAuthorization;
     private HttpServer server;
     private URI endpoint;
 
@@ -85,6 +86,15 @@ class McpClientTests {
                 .isNotNull();
         assertThatThrownBy(() -> tools.get(1).inputSchema().validate(Map.of("rows", List.of(Map.of()))))
                 .hasMessage("arguments.rows[0].name: is required");
+    }
+
+    @Test
+    void sendsConfiguredAuthorizationHeader() {
+        McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper, "Bearer test-token");
+
+        client.initialize();
+
+        assertThat(lastAuthorization).isEqualTo("Bearer test-token");
     }
 
     @Test
@@ -207,6 +217,7 @@ class McpClientTests {
     }
 
     private void handle(HttpExchange exchange) throws IOException {
+        lastAuthorization = exchange.getRequestHeaders().getFirst("Authorization");
         Map<?, ?> request = mapper.readValue(exchange.getRequestBody().readAllBytes(), Map.class);
         String method = String.valueOf(request.get("method"));
         Object id = request.get("id");

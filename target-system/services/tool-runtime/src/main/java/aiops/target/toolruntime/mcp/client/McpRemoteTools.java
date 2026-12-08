@@ -80,7 +80,8 @@ public final class McpRemoteTools {
 
     private Discovery discoverOne(McpClientProperties properties) {
         McpClient client = connections.computeIfAbsent(
-                properties.name(), name -> new McpClient(properties.url(), properties.timeout(), mapper));
+                properties.name(),
+                name -> new McpClient(properties.url(), properties.timeout(), mapper, properties.authorization()));
         try {
             client.initialize();
             List<Tool> tools = new ArrayList<>();
