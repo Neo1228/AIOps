@@ -11,10 +11,15 @@
     .layout { display:grid; grid-template-columns: 260px 1fr; min-height:100vh; }
     aside { border-right:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:10px; background:#0b1016; }
     aside h2 { font-size:13px; color:var(--muted); margin:0; letter-spacing:.04em; text-transform:uppercase; }
-    #new { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); cursor:pointer; text-align:left; }
+    #new, #more { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); cursor:pointer; text-align:left; }
+    #search { width:100%; padding:9px 10px; border-radius:9px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; font-size:13px; }
+    #more { display:none; text-align:center; color:var(--muted); }
     #conversations { display:flex; flex-direction:column; gap:6px; overflow-y:auto; }
-    .conversation { padding:9px 10px; border-radius:9px; color:var(--muted); cursor:pointer; border:1px solid transparent; font-size:13px; }
+    .conversation { padding:9px 10px; border-radius:9px; color:var(--muted); cursor:pointer; border:1px solid transparent; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .conversation:hover, .conversation.active { color:var(--text); background:var(--panel); border-color:var(--line); }
+    .conversation .label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .conversation .delete { padding:2px 5px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:12px; }
+    .conversation .delete:hover { color:#ff9b9b; background:#2a1b1b; }
     main { max-width:900px; width:100%; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
     header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
     h1 { font-size:18px; margin:0; letter-spacing:-.02em; }
@@ -37,7 +42,9 @@
   <aside>
     <h2>대화</h2>
     <button id="new" type="button">+ 새 대화</button>
+    <input id="search" type="search" placeholder="대화 검색" aria-label="대화 검색">
     <div id="conversations"></div>
+    <button id="more" type="button">더 보기</button>
   </aside>
   <main>
     <header>
@@ -59,7 +66,11 @@
   const content = document.getElementById("content");
   const send = document.getElementById("send");
   const list = document.getElementById("conversations");
+  const search = document.getElementById("search");
+  const more = document.getElementById("more");
   let conversationId = null;
+  let conversations = [];
+  let nextToken = null;
 
   const add = (role, text, meta) => {
     const node = document.createElement("div");
@@ -81,21 +92,43 @@
     return response.json();
   }
 
-  function renderConversations(items) {
+  function renderConversations() {
     list.replaceChildren();
-    for (const item of items) {
+    for (const item of conversations) {
       const node = document.createElement("div");
       node.className = "conversation" + (item.conversation_id === conversationId ? " active" : "");
-      node.textContent = item.title || `대화 ${item.conversation_id.slice(0, 8)}`;
-      node.onclick = () => selectConversation(item.conversation_id);
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = item.title || `대화 ${item.conversation_id.slice(0, 8)}`;
+      label.onclick = () => selectConversation(item.conversation_id);
+      const remove = document.createElement("button");
+      remove.className = "delete";
+      remove.type = "button";
+      remove.textContent = "삭제";
+      remove.title = "대화 삭제";
+      remove.onclick = (event) => {
+        event.stopPropagation();
+        deleteConversation(item.conversation_id).catch(showInitError);
+      };
+      node.append(label, remove);
       list.appendChild(node);
     }
+    more.style.display = nextToken ? "block" : "none";
   }
 
-  async function loadConversations() {
-    const body = await json(`/v1/conversations?workspace_id=${WORKSPACE}&limit=30`);
-    renderConversations(body.items);
-    return body.items;
+  async function loadConversations(reset = true) {
+    if (reset) {
+      conversations = [];
+      nextToken = null;
+    }
+    const params = new URLSearchParams({ workspace_id: WORKSPACE, limit: "20" });
+    if (search.value.trim()) params.set("q", search.value.trim());
+    if (nextToken) params.set("page_token", nextToken);
+    const body = await json(`/v1/conversations?${params}`);
+    conversations.push(...body.items);
+    nextToken = body.next_page_token;
+    renderConversations();
+    return conversations;
   }
 
   async function selectConversation(id) {
@@ -106,7 +139,22 @@
     for (const message of page.items) {
       if (message.content) add(message.role.toLowerCase(), message.content, message.status);
     }
-    await loadConversations();
+    renderConversations();
+  }
+
+  async function deleteConversation(id) {
+    const response = await fetch(`/v1/conversations/${id}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+    conversations = conversations.filter((item) => item.conversation_id !== id);
+    if (conversationId === id) {
+      conversationId = null;
+      messages.replaceChildren();
+      status.textContent = "대화 삭제";
+      if (conversations.length > 0) await selectConversation(conversations[0].conversation_id);
+      else await createConversation();
+    } else {
+      renderConversations();
+    }
   }
 
   async function createConversation() {
@@ -120,6 +168,12 @@
   }
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
+  document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  let searchTimer;
+  search.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadConversations().catch(showInitError), 250);
+  });
   document.getElementById("composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = content.value.trim();

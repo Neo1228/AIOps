@@ -1,7 +1,6 @@
 package aiops.target.chat.conversation.domain;
 
 import aiops.target.shared.kernel.IdempotencyKey;
-import java.util.List;
 import java.util.Optional;
 
 /** 대화 저장소 포트. */
@@ -18,6 +17,9 @@ public interface ConversationRepository {
      */
     boolean add(Conversation conversation);
 
-    /** 워크스페이스 대화 목록. 최신 생성 순, 최대 {@code limit}건. */
-    List<Conversation> listByWorkspace(WorkspaceId workspaceId, int limit);
+    /** 워크스페이스 대화 검색. 제목·메시지 본문 부분 일치, 생성 시각 내림차순. */
+    ConversationPage search(WorkspaceId workspaceId, String query, Optional<ConversationPageToken> cursor, int limit);
+
+    /** 대화 소프트 삭제. 이미 삭제됐거나 없으면 false. */
+    boolean softDelete(ConversationId conversationId);
 }

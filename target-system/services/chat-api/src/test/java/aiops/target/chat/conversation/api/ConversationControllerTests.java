@@ -102,6 +102,61 @@ class ConversationControllerTests {
     }
 
     @Test
+    void paginatesSearchesAndDeletesConversations() throws Exception {
+        UUID workspaceId = UUID.randomUUID();
+        for (String title : java.util.List.of("alpha", "beta", "gamma")) {
+            mockMvc.perform(post("/v1/conversations")
+                            .header("Idempotency-Key", "page-" + UUID.randomUUID())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"workspace_id": "%s", "agent_id": "%s", "title": "%s"}
+                                    """.formatted(workspaceId, UUID.randomUUID(), title)))
+                    .andExpect(status().isCreated());
+        }
+
+        String first = mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("limit", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.next_page_token").isNotEmpty())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String token = JsonPath.read(first, "$.next_page_token");
+
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("limit", "2")
+                        .param("page_token", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("q", "beta"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("beta"));
+
+        String listed = mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("q", "alpha"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String deletedId = JsonPath.read(listed, "$.items[0].conversation_id");
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                        "/v1/conversations/{id}", deletedId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("q", "alpha"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+    }
+
+    @Test
     void createConversationReturnsCreatedWithLocation() throws Exception {
         mockMvc.perform(post("/v1/conversations")
                         .header("Idempotency-Key", "c-" + UUID.randomUUID())

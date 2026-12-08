@@ -20,6 +20,7 @@ import java.net.URI;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -59,8 +60,21 @@ public class ConversationController {
     @GetMapping
     public ConversationListResponse listConversations(
             @RequestParam("workspace_id") UUID workspaceId,
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "page_token", required = false) String pageToken,
             @RequestParam(name = "limit", defaultValue = "20") @Min(1) @Max(100) int limit) {
-        return ConversationListResponse.from(service.listConversations(new WorkspaceId(workspaceId), limit));
+        return ConversationListResponse.from(service.searchConversations(
+                new WorkspaceId(workspaceId),
+                query,
+                Optional.ofNullable(pageToken).filter(value -> !value.isBlank()),
+                limit));
+    }
+
+    /** operationId {@code deleteConversation}. 소프트 삭제. 부재·이미 삭제면 404. */
+    @DeleteMapping("/{conversation_id}")
+    public ResponseEntity<Void> deleteConversation(@PathVariable("conversation_id") UUID conversationId) {
+        service.deleteConversation(new ConversationId(conversationId));
+        return ResponseEntity.noContent().build();
     }
 
     /**
