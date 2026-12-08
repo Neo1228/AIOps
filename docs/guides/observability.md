@@ -170,3 +170,7 @@ Sentinel은 master 장애 시 replica를 승격한다. 비동기 복제이므로
 | 검증 | `infra/otel/README.md` |
 
 trace에서 파생한 RED 지표다. 기존 HTTP 서버 지표와 별도로 내부 span·DB·LLM 호출을 본다.
+
+### 인프라 증거 캡처
+
+Grafana 지표·Tempo trace 실제 화면을 PNG로 남긴다. 절차·보안·한계는 `docs/guides/evidence-capture.md`, 실행은 `make evidence-capture`.

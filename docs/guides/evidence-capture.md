@@ -1,0 +1,69 @@
+# 인프라 증거 캡처
+
+장애 분석 결과를 실제 Grafana·Tempo 화면 PNG로 남기는 절차. 근거: ADR-0056.
+
+## 언제 사용
+
+- 장애 원인 분석에 지표·trace 화면을 붙일 때
+- 채팅 답변에 실제 지표/trace 이미지를 보여 줄 때
+- PR·실험 보고서에 실제 GUI 증거를 넣을 때
+- 텍스트 요약만으로 근거가 부족할 때
+
+## 준비
+
+| 항목 | 값 |
+| --- | --- |
+| Grafana | `http://127.0.0.1:13000` |
+| Tempo datasource | `uid: tempo` |
+| dashboard | `aiops-target-system` |
+| Chrome | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` |
+| 인증 | `GRAFANA_USER`·`GRAFANA_PASSWORD` (기본 admin) |
+
+## 절차
+
+- trace ID·time range 결정
+- time range: trace 시작 전후 포함 **epoch ms** 고정
+- 캡처 실행
+
+```bash
+make evidence-capture \
+  TRACE_ID=<32자 hex> \
+  FROM=<epoch_ms> TO=<epoch_ms> OUT=docs/evidence/<날짜>
+```
+
+- 결과 확인
+
+| 파일 | 내용 |
+| --- | --- |
+| `metrics.png` | Grafana dashboard 전체 |
+| `trace.png` | Tempo Explore waterfall |
+| `evidence.json` | URL·time range·trace ID·경로 |
+| `evidence.md` | 채팅·PR용 Markdown |
+
+- PNG 축·범례·데이터 유무 확인
+- 채팅: `evidence.md` 이미지 링크 첨부
+
+## 에이전트 규칙
+
+- 인프라 이상 설명 시 실제 화면 첨부 우선
+- 빈 time range 캡처 게시 금지
+- trace 부재 시 `trace.span_path` 근거와 "trace 화면 없음" 명시
+- 합성 차트·HTML 표의 실제 화면 대체 금지
+- 캡처 실패 시 원인(로그인·Chrome·Grafana·trace) 공개
+
+## 보안
+
+- Grafana admin 세션 사용
+- 캡처의 사용자 프롬프트·토큰 포함 가능성
+- 외부 공유 전 민감정보 마스킹 필요.
+- PNG·JSON: `docs/evidence/<날짜>/` 한정
+- 인증 정보: 환경 변수로만 전달
+
+## 한계
+
+- 호스트 Chrome 경로 의존
+- Docker 격리 0건
+- 다중 테넌트 0건
+- 자동 재시도 0건
+- 민감정보 마스킹 0건
+- CI 실행 0건
