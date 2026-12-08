@@ -55,6 +55,14 @@ public class ConversationController {
                 .body(ConversationResponse.from(conversation));
     }
 
+    /** operationId {@code listConversations}. 워크스페이스 대화 목록, 최신 생성 순. */
+    @GetMapping
+    public ConversationListResponse listConversations(
+            @RequestParam("workspace_id") UUID workspaceId,
+            @RequestParam(name = "limit", defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return ConversationListResponse.from(service.listConversations(new WorkspaceId(workspaceId), limit));
+    }
+
     /**
      * operationId {@code sendMessage}. 동기 처리: 어시스턴트 메시지 종료 후 201. Location은 이번 사용자 메시지 경로.
      */

@@ -123,6 +123,11 @@ public class ConversationService {
         throw new IdempotencyRequestInProgressException(command.idempotencyKey());
     }
 
+    /** 워크스페이스 대화 목록. 최신 생성 순. */
+    public List<Conversation> listConversations(WorkspaceId workspaceId, int limit) {
+        return conversations.listByWorkspace(workspaceId, limit);
+    }
+
     /** 대화 조회. 부재 시 {@link ConversationNotFoundException}. */
     public Conversation getConversation(ConversationId id) {
         return conversations.findById(id).orElseThrow(() -> new ConversationNotFoundException(id));

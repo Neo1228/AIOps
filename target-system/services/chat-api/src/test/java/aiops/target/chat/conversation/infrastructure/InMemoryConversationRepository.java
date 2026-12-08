@@ -3,7 +3,10 @@ package aiops.target.chat.conversation.infrastructure;
 import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.shared.kernel.IdempotencyKey;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,6 +25,15 @@ public final class InMemoryConversationRepository implements ConversationReposit
     @Override
     public Optional<Conversation> findByIdempotencyKey(IdempotencyKey idempotencyKey) {
         return Optional.ofNullable(byKey.get(idempotencyKey));
+    }
+
+    @Override
+    public List<Conversation> listByWorkspace(WorkspaceId workspaceId, int limit) {
+        return byId.values().stream()
+                .filter(conversation -> conversation.workspaceId().equals(workspaceId))
+                .sorted(Comparator.comparing(Conversation::createdAt).reversed())
+                .limit(limit)
+                .toList();
     }
 
     @Override
