@@ -187,3 +187,15 @@ Grafana 지표·Tempo trace 실제 화면을 PNG로 남긴다. 절차·보안·�
 | 결정 | ADR-0055 |
 
 백업 존재만으로 복구 가능성을 보장하지 않는다. 최신 dump의 임시 DB 복원과 table 수 비교를 함께 수행한다.
+
+### OTel Tempo 큐
+
+| 항목 | 값 |
+| --- | --- |
+| file_storage | `/output/queue` |
+| queue_size | 1000 |
+| retry | 최대 300초 |
+| 지표 | `otelcol_exporter_queue_size` |
+| 알림 | `OtelExporterQueueHigh`, `OtelExporterFailedSpans` |
+
+Tempo 일시 장애 중 trace 조회용 span을 디스크 큐에 보관한다. file exporter·spanmetrics는 별도 유지.

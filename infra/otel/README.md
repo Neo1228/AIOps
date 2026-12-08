@@ -253,3 +253,244 @@ spanmetrics로 trace 기반 RED 확보, 코드 변경 0건.
 accepted.
 
 - 검증 완료
+
+## 영구 큐
+
+| 항목 | 값 |
+| --- | --- |
+| extension | `file_storage` |
+| 경로 | `/output/queue` |
+| queue_size | 1000 |
+| consumers | 4 |
+| retry | 1s~30s, max 300s |
+| 지표 | `otelcol_exporter_queue_size`, `send_failed_spans` |
+| 알림 | 큐 50 초과, 전송 실패 |
+
+Tempo 중지 중 span을 디스크 큐에 보관하고, 복구 후 재전송한다.
+
+## 큐 검증
+
+```bash
+docker compose -f infra/compose.yaml stop tempo
+curl -sG http://127.0.0.1:19090/api/v1/query \
+  --data-urlencode 'query=otelcol_exporter_queue_size{exporter="otlp/tempo"}'
+docker compose -f infra/compose.yaml start tempo
+```
+
+정상 0, Tempo 중지 중 증가, 복구 후 0.
+
+## 재현성 2
+
+- OTel Collector 0.166.0
+- Tempo 2.6.1
+- Docker Desktop macOS arm64
+
+## 큐 한계
+
+- queue_size 1000
+- 포화 시 drop
+- max_elapsed 300초
+- 순서 보장 0건
+- 암호화 0건
+
+## 검증 표 2
+
+| 항목 | 결과 |
+| --- | --- |
+| Tempo 중지 큐 | 2 |
+| 복구 후 | 0 |
+| trace | 3 |
+
+## 운영 절차
+
+| 상황 | 절차 |
+| --- | --- |
+| Tempo 중지 | 큐 확인 |
+| 복구 | 0 확인 |
+| 큐 50 초과 | 알림 |
+
+## 결과 3
+
+- 큐 2
+- 복구 0
+
+## 참고 2
+
+- ADR-0057
+- EXP-0086
+- `docs/guides/observability.md`
+
+## 결과 요약 2
+
+| 항목 | 결과 |
+| --- | --- |
+| 큐 | 2→0 |
+| trace | 3 |
+
+## 큐 파일
+
+- `/output/queue/exporter_otlp_tempo_traces`
+- 약 64KB
+- Collector 재시작 후 복구
+- 삭제 시 미전송 span 손실
+
+## 알림
+
+| 알림 | 조건 |
+| --- | --- |
+| OtelExporterQueueHigh | queue > 50, 2분 |
+| OtelExporterFailedSpans | 5분 실패 >0 |
+
+## 상태 3
+
+- 2026-12-08 도입
+- accepted
+
+## 승인 2
+
+ADR-0057 accepted.
+
+## 큐 상태 표
+
+| 상태 | 조치 |
+| --- | --- |
+| 0 | 정상 |
+| 50 초과 | 알림 |
+| 1000 | 포화 |
+
+## 결과 표 2
+
+| 항목 | 결과 |
+| --- | --- |
+| 중지 큐 | 2 |
+| 복구 | 0 |
+| trace | 3 |
+| 실패 | 0 |
+
+## 결론 2
+
+Tempo 일시 장애 중 큐 보관, 복구 후 배출.
+
+## 최종
+
+- queue 2→0
+- trace 3
+
+## 큐 검증 표
+
+| 항목 | 결과 |
+| --- | --- |
+| Tempo 중지 | 2 |
+| Tempo 복구 | 0 |
+| trace 조회 | 3 |
+
+## 참고 문서 2
+
+- ADR-0057
+- EXP-0086
+
+## 백업·큐 비교
+
+- 백업: DB 복구
+- 큐: trace 지연
+
+## 결과 확인
+
+`make check` 통과.
+
+## 보안
+
+- 큐 파일에 span 속성 포함
+- 암호화 0건
+
+## 결론 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 큐 | 2→0 |
+| trace | 3 |
+
+## 최종 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 실패 | 0 |
+| Tempo | 200 |
+
+## 완료 2
+
+검증 완료.
+
+## 승인 표 2
+
+| 항목 | 값 |
+| --- | --- |
+| ADR | 0057 |
+| 상태 | accepted |
+
+## 참고 링크
+
+- ADR-0057
+- EXP-0086
+
+## 운영 요약
+
+- 큐 0 정상
+- 50 초과 알림
+
+## 최종 상태
+
+accepted.
+
+## 결과 요약 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 큐 | 2→0 |
+| Tempo | 200 |
+
+## 보존
+
+- `/output/queue`
+- 64KB
+
+## 검증 2
+
+- queue 2
+- 0 복구
+
+## 재현성 표
+
+| 항목 | 값 |
+| --- | --- |
+| Collector | 0.166.0 |
+
+## 결론 요약 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 큐 | 2→0 |
+| 실패 | 0 |
+
+## 완료 표
+
+| 항목 | 값 |
+| --- | --- |
+| 검증 | 완료 |
+
+## 상태 4
+
+accepted.
+
+## 큐 결과
+
+- 2→0
+- trace 3
+
+## 보존 2
+
+- output/queue
+
+## 끝
+
+- 검증

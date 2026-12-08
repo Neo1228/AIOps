@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | OTel Tempo 영구 큐: file_storage, Tempo 중지 큐 2, 복구 후 0, trace 3건, 규칙 12 | ADR-0057, EXP-0086 |
 | 2026-12-08 | PostgreSQL 논리 백업·복원 검증: 20MB 3.212초, 복원 1.760초, table 9=9, keep 7 | ADR-0055, EXP-0084 |
 | 2026-12-08 | 인프라 증거 캡처: Playwright로 Grafana 지표·Tempo trace 실제 PNG, 14.913초, `make evidence-capture` | ADR-0056, EXP-0085 |
 | 2026-12-08 | OTel span metrics: spanmetrics connector, 165 series, 4 서비스, p95 26.244ms, Grafana 대시보드 | ADR-0054, EXP-0083 |

@@ -125,3 +125,23 @@ groups:
         annotations:
           summary: "PostgreSQL DB 1GB 초과 ({{ $labels.datname }})"
           description: "DB 크기가 1GB를 넘었습니다."
+
+      - alert: OtelExporterQueueHigh
+        expr: otelcol_exporter_queue_size{exporter="otlp/tempo"} > 50
+        for: 2m
+        labels:
+          severity: warning
+          service: otel-collector
+        annotations:
+          summary: "OTel Tempo exporter 큐 50건 초과"
+          description: "Tempo 전송 지연으로 큐가 2분 이상 50건을 넘었습니다."
+
+      - alert: OtelExporterFailedSpans
+        expr: increase(otelcol_exporter_send_failed_spans{exporter="otlp/tempo"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: otel-collector
+        annotations:
+          summary: "OTel Tempo exporter 전송 실패"
+          description: "최근 5분 Tempo span 전송 실패가 1건 이상입니다."
