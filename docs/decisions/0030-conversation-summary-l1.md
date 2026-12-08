@@ -55,7 +55,7 @@ supersedes:
 - `ConversationSummary`: 역할·앞부분 160자, 전체 2,000자 상한, 모든 제거 메시지에 비례 할당
 - `inputMessages`: 예산 초과 시 요약 1건 + 최근 메시지, 최대 100건 유지
 - `ConversationServiceTests` 예산·요약 시험, `ConversationSummaryTests` 3건 통과
-- 장기 사실 보존율·응답 품질: 미측정
+- 합성 표식 보존 9/9, 기존 절단 0/9 (`EXP-0047`). 의미 보존·응답 품질: 미측정
 
 ## 트레이드오프
 
