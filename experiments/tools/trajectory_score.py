@@ -10,14 +10,11 @@
 지표 정의:
 - 정확도(correctness): `check_ok`가 true인 요청 비율. 값이 없는 요청은 분모에서 제외.
 - 도구 준수(adherence): `tools_ok`가 true인 요청 비율. 값이 없는 요청은 분모에서 제외.
-- 중복 도구 호출(duplicate calls): 한 요청에서 같은 도구의 호출 횟수가
-  `max(1, expected_tools에 나온 횟수)`를 넘는 부분의 합. 인자 정보가 없으므로
-  같은 이름의 반복을 중복의 대용 신호로 쓴다. 기대에 없는 도구의 첫 호출은
-  중복이 아니라 준수 실패로만 센다.
+- 도구 호출 수(tool calls): 요청별 `tool_calls` 길이의 합. 기대 도구 목록은
+  도구 집합만 표현하므로 정당한 반복 호출과 중복 호출을 구분할 수 없다.
 - 지연(latency): `latency_ms`의 p50·p95 (nearest-rank).
 
-전체 점수 = 0.6 * 정확도 + 0.3 * 도구 준수 + 0.1 * 효율.
-효율 = max(0, 1 - 중복 호출 / max(1, 전체 도구 호출)).
+전체 점수 = 0.65 * 정확도 + 0.35 * 도구 준수.
 정확도나 도구 준수 표본이 하나도 없으면 전체 점수는 내지 않는다(None).
 
 개념 참고: Mastra/LangGraph 평가 하네스(사건별 지표 + 가중 전체 점수, 도구 궤적).
@@ -31,13 +28,12 @@ import glob
 import json
 import math
 import sys
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-WEIGHTS = {"correctness": 0.6, "adherence": 0.3, "efficiency": 0.1}
+WEIGHTS = {"correctness": 0.65, "adherence": 0.35}
 DEFAULT_INPUTS = ["experiments/runs/tool-quality-*.json"]
 
 
@@ -61,15 +57,6 @@ def load_documents(paths: Iterable[Path]) -> list[Any]:
     return documents
 
 
-def duplicate_tool_calls(tool_calls: Any, expected_tools: Any) -> int:
-    """기대 횟수를 넘긴 같은 도구 호출 수. 기대에 없는 도구는 첫 1회를 허용한다."""
-    actual = Counter(str(name) for name in tool_calls) if isinstance(tool_calls, list) else Counter()
-    expected = (
-        Counter(str(name) for name in expected_tools) if isinstance(expected_tools, list) else Counter()
-    )
-    return sum(max(0, count - max(expected.get(name, 0), 1)) for name, count in actual.items())
-
-
 def percentile(values: Sequence[float], percent: float) -> float | None:
     """nearest-rank 백분위수. 값이 없으면 None."""
     if not values:
@@ -91,7 +78,6 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
     correctness: list[bool] = []
     adherence: list[bool] = []
     latencies: list[float] = []
-    duplicates = 0
     calls = 0
     for result in results:
         check_ok = result.get("check_ok")
@@ -106,7 +92,6 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
         tool_calls = result.get("tool_calls")
         if isinstance(tool_calls, list):
             calls += len(tool_calls)
-        duplicates += duplicate_tool_calls(tool_calls, result.get("expected_tools"))
     correctness_rate, correctness_samples = _rate(correctness)
     adherence_rate, adherence_samples = _rate(adherence)
     row = {
@@ -116,7 +101,6 @@ def _case_row(case: str, results: Sequence[dict[str, Any]]) -> tuple[dict[str, A
         "correctness_samples": correctness_samples,
         "adherence": adherence_rate,
         "adherence_samples": adherence_samples,
-        "duplicates": duplicates,
         "tool_calls": calls,
         "latency_p50_ms": percentile(latencies, 50),
         "latency_p95_ms": percentile(latencies, 95),
@@ -130,13 +114,11 @@ def _overall(rows: Sequence[dict[str, Any]], latencies: Sequence[float]) -> dict
     correctness_pass = sum(round((row["correctness"] or 0.0) * row["correctness_samples"]) for row in rows)
     adherence_total = sum(row["adherence_samples"] for row in rows)
     adherence_pass = sum(round((row["adherence"] or 0.0) * row["adherence_samples"]) for row in rows)
-    duplicates = sum(row["duplicates"] for row in rows)
     calls = sum(row["tool_calls"] for row in rows)
 
     correctness = round(correctness_pass / correctness_total, 4) if correctness_total else None
     adherence = round(adherence_pass / adherence_total, 4) if adherence_total else None
-    efficiency = round(max(0.0, 1 - duplicates / max(1, calls)), 4)
-    components: dict[str, float] = {"efficiency": efficiency}
+    components: dict[str, float] = {}
     if correctness is not None:
         components["correctness"] = correctness
     if adherence is not None:
@@ -153,9 +135,7 @@ def _overall(rows: Sequence[dict[str, Any]], latencies: Sequence[float]) -> dict
         "correctness_samples": correctness_total,
         "adherence": adherence,
         "adherence_samples": adherence_total,
-        "duplicates": duplicates,
         "tool_calls": calls,
-        "efficiency": efficiency,
         "score": score,
         "weights": dict(WEIGHTS),
         "effective_weights": {name: round(WEIGHTS[name] / weight_total, 4) for name in components},
@@ -205,31 +185,24 @@ def _number(value: float | None) -> str:
 
 def render_markdown(score: dict[str, Any]) -> str:
     lines = [
-        "| case | requests | correctness | adherence | duplicates | calls | p50 ms | p95 ms |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| case | requests | correctness | adherence | calls | p50 ms | p95 ms |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in score["cases"]:
         lines.append(
             f"| {row['case']} | {row['requests']} | {_percent(row['correctness'])} | "
-            f"{_percent(row['adherence'])} | {row['duplicates']} | {row['tool_calls']} | "
+            f"{_percent(row['adherence'])} | {row['tool_calls']} | "
             f"{_number(row['latency_p50_ms'])} | {_number(row['latency_p95_ms'])} |"
         )
     overall = score["overall"]
     lines.append(
         f"| **overall** | {overall['requests']} | {_percent(overall['correctness'])} | "
-        f"{_percent(overall['adherence'])} | {overall['duplicates']} | {overall['tool_calls']} | "
+        f"{_percent(overall['adherence'])} | {overall['tool_calls']} | "
         f"{_number(overall['latency_p50_ms'])} | {_number(overall['latency_p95_ms'])} |"
     )
     score_text = "n/a" if overall["score"] is None else f"{overall['score']:.4f}"
     lines.append("")
-    lines.append(
-        f"Overall score: {score_text} "
-        "(correctness 0.6, adherence 0.3, efficiency 0.1; needs correctness and adherence samples)"
-    )
-    lines.append(
-        f"Efficiency: {overall['efficiency']:.4f} "
-        f"(duplicates {overall['duplicates']} / calls {overall['tool_calls']})"
-    )
+    lines.append(f"Overall score: {score_text} (correctness 0.65, adherence 0.35; needs both samples)")
     return "\n".join(lines)
 
 
