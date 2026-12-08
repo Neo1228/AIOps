@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | OpenAI 호환 SSE 스트리밍: 8줄, role/content/finish/[DONE], 약 2.97 s | EXP-0059 |
 | 2026-12-08 | OpenAI 호환 API: `/v1/models` 2개, 비스트리밍 chat completion 3,068.3 ms·usage 12 | ADR-0033, EXP-0058 |
 | 2026-12-08 | 대화 휴지통·복구: `trash=true` 목록, `POST /restore`, 삭제 후 1건·복구 후 1건 | EXP-0057 |
 | 2026-12-08 | 대화 검색·페이지네이션·소프트 삭제: 커서 `(created_at,id)`, 제목·본문 ILIKE, 삭제 204 | EXP-0056, `ConversationControllerTests` |
@@ -92,6 +93,7 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-12-08 — OpenAI 호환 SSE 스트리밍 추가, [DONE]까지 확인
 - 2026-12-08 — OpenAI 호환 Chat Completions·모델 목록 추가, 외부 UI 연동 경로 확보
 - 2026-12-08 — 대화 휴지통·복구 API/UI 추가
 - 2026-12-08 — 대화 검색·페이지네이션·삭제 추가, 검색 1건·active 표시 확인
