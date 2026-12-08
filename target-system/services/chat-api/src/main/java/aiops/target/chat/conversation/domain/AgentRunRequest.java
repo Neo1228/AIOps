@@ -17,6 +17,8 @@ public record AgentRunRequest(
         List<InputMessage> inputMessages) {
 
     public static final int MAX_INPUT_MESSAGES = 100;
+    /** 입력 맥락 문자 예산(대략 4자/토큰). 오래된 메시지부터 제외한다. */
+    public static final int MAX_INPUT_CHARS = 32_000;
 
     public AgentRunRequest {
         Objects.requireNonNull(workspaceId, "workspaceId must not be null");

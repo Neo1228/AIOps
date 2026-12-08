@@ -318,6 +318,13 @@ public class ConversationService {
         }
         inputs.add(new InputMessage(MessageRole.USER, user.content().orElseThrow()));
         int from = Math.max(0, inputs.size() - AgentRunRequest.MAX_INPUT_MESSAGES);
+        int chars = inputs.subList(from, inputs.size()).stream()
+                .mapToInt(input -> input.content().length())
+                .sum();
+        while (from < inputs.size() - 1 && chars > AgentRunRequest.MAX_INPUT_CHARS) {
+            chars -= inputs.get(from).content().length();
+            from++;
+        }
         return List.copyOf(inputs.subList(from, inputs.size()));
     }
 
