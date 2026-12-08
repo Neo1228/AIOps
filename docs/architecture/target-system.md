@@ -35,7 +35,7 @@ flowchart LR
 | 구성 요소 | 책임 | 소유 데이터 | 책임 밖 |
 | --- | --- | --- | --- |
 | `chat-api` | 엣지/BFF. 워크스페이스·대화·메시지 API, 입력 검증, 멱등성(Idempotency-Key), 맥락 문자 예산·추출 요약·대화별 요약 저장(ADR-0030), 정적 채팅 UI(`/index.html`) | chat DB: 대화, 메시지 | 에이전트 로직, LLM 직접 호출 |
-| `agent-orchestrator` | Agent Run 실행. 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정/보상. Run·Step 상태 머신 | orchestrator DB: 에이전트 정의, Agent Run, Agent Step | 토큰 계산, 툴 구현 |
+| `agent-orchestrator` | Agent Run 실행. 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정/보상. Run·Step 상태 머신. `POST /v1/conversation-summaries`로 L2 대화 요약 | orchestrator DB: 에이전트 정의, Agent Run, Agent Step | 토큰 계산, 툴 구현 |
 | `llm-gateway` | LLM 게이트웨이. 모델 별칭 → 배포 라우팅, 제공자 호출(timeout·재시도), 토큰 사용량 측정, 사용량 이벤트 발행 | 미보유 (설정은 SSM) | 쿼터 판단 |
 | `usage-service` | 워크스페이스 토큰 쿼터. 예약·확정·해제, 사용량 이벤트 소비 | usage DB: 쿼터, 예약, 처리 이벤트 ID | 요청 흐름 조율 |
 | `tool-runtime` | 툴 레지스트리와 실행. 허용 목록, 입력 스키마 검증, 실행 timeout. 실제 동작 툴: `calculator`(산술식 계산), `knowledge_search`(번들 문서 키워드 검색), `current_time`. MCP `POST /mcp`로 `tools/list`·`tools/call` 노출. 설정된 외부 MCP 서버 툴을 레지스트리로 가져오기 (ADR-0029) | 미보유 (문서 묶음은 이미지에 포함) | 툴 사용 판단 (오케스트레이터 담당) |
