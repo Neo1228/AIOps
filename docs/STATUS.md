@@ -25,6 +25,7 @@
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
 | 2026-12-08 | OpenAI 호환 SSE 스트리밍: 8줄, role/content/finish/[DONE], 약 2.97 s | EXP-0059 |
+| 2026-12-08 | 분기 계보: `conversation_fork` V6, 부모/자식 lineage API, UI 이동 버튼, 요약 복제 | EXP-0062 |
 | 2026-12-08 | 대화 분기: assistant 메시지까지 복제, 201, 메시지 2·제목 `(fork)` | EXP-0061 |
 | 2026-12-08 | 대화 JSON 내보내기·가져오기: 형식 `aiops.conversation.v1`, 2메시지 왕복, FAILED 제외 | EXP-0060 |
 | 2026-12-08 | OpenAI 호환 API: `/v1/models` 2개, 비스트리밍 chat completion 3,068.3 ms·usage 12 | ADR-0033, EXP-0058 |
