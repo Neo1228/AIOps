@@ -159,10 +159,9 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
                     null);
         }
         if (run.output() == null || run.output().content() == null) {
-            throw failure(
-                    DownstreamFailure.ERROR_RESPONSE, Optional.of(runId), "upstream response misses output", null);
+            return AgentReply.incomplete(runId, run.incompleteReason() == null ? "UNKNOWN" : run.incompleteReason());
         }
-        return new AgentReply(runId, run.output().content());
+        return AgentReply.completed(runId, run.output().content());
     }
 
     private static AgentRunBodies.CreateAgentRunRequest toBody(AgentRunRequest request) {

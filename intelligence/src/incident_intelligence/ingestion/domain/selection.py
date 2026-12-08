@@ -42,6 +42,7 @@ POLICY_REJECTION_CODES = frozenset(
 )
 SYSTEM_FAILURE_CODES = frozenset(
     {
+        "AGENT_RUN_INCOMPLETE",
         "INTERNAL_ERROR",
         "UPSTREAM_UNAVAILABLE",
         "TOOL_EXECUTION_FAILED",

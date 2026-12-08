@@ -26,6 +26,7 @@ final class AgentRunBodies {
     record AgentRun(
             @JsonProperty("run_id") UUID runId,
             @JsonProperty("status") String status,
+            @JsonProperty("incomplete_reason") String incompleteReason,
             @JsonProperty("output") Output output) {}
 
     /** 계약 {@code AgentRunOutput}. */
