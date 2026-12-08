@@ -3,6 +3,8 @@ package aiops.target.orchestrator.run.application;
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
 import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
+import aiops.target.orchestrator.run.application.tool.ToolPolicyChain;
+import aiops.target.orchestrator.run.application.tool.ToolUseHeuristics;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.AgentRunIncompleteReason;
@@ -43,7 +45,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionOperations;
@@ -181,14 +182,11 @@ public class AgentRunSaga {
         private final AgentDefinition agent;
         private final PropagationContext context;
         private final Instant deadline;
-        private static final Pattern ARITHMETIC = Pattern.compile("\\d\\s*(?:[+\\-*/×÷]|곱하기|더하기|빼기|나누기|곱|더|빼|나누)\\s*\\d"
-                + "|\\d+\\s*(?:을|를)?\\s*\\d+\\s*(?:으로|로)\\s*(?:나누|곱하|더하|빼)");
-        private static final Pattern TIME_QUERY = Pattern.compile(
-                "(현재\\s*시각|지금\\s*(?:시간|몇\\s*시)|오늘\\s*날짜|current\\s+(?:time|date))", Pattern.CASE_INSENSITIVE);
 
         private final List<ModelMessage> messages = new ArrayList<>();
         private final Map<String, String> toolOutputs = new HashMap<>();
         private final Set<String> executedTools = new HashSet<>();
+        private final ToolPolicyChain toolPolicies = ToolPolicyChain.defaults();
         private final String userInput;
         private boolean toolReminderSent;
         private List<ModelTool> modelTools = List.of();
@@ -383,9 +381,9 @@ public class AgentRunSaga {
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));
                 return Optional.empty();
             }
-            if (misselectedCalculator(toolCall)) {
-                ErrorDetail error =
-                        new ErrorDetail(ErrorDetail.TOOL_SELECTION_REJECTED, "use calculator for arithmetic input");
+            Optional<ErrorDetail> policyViolation = toolPolicies.check(toolCall, userInput);
+            if (policyViolation.isPresent()) {
+                ErrorDetail error = policyViolation.get();
                 step.fail(error, now());
                 saveStep(step, error.code());
                 log.info("tool selection rejected run={} tool={}", run.id(), toolCall.toolName());
@@ -415,24 +413,18 @@ public class AgentRunSaga {
             }
         }
 
-        private boolean misselectedCalculator(ToolCall toolCall) {
-            return !"calculator".equals(toolCall.toolName())
-                    && agent.allowsTool("calculator")
-                    && ARITHMETIC.matcher(userInput).find();
-        }
-
         private String toolReminder(ModelCompletion completion) {
             if (toolReminderSent || completion.content() == null) {
                 return null;
             }
             if (agent.allowsTool("calculator")
                     && !executedTools.contains("calculator")
-                    && ARITHMETIC.matcher(userInput).find()) {
+                    && ToolUseHeuristics.requiresCalculator(userInput)) {
                 return "You must call the calculator tool for arithmetic. Do not compute mentally.";
             }
             if (agent.allowsTool("current_time")
                     && !executedTools.contains("current_time")
-                    && TIME_QUERY.matcher(userInput).find()) {
+                    && ToolUseHeuristics.requiresCurrentTime(userInput)) {
                 return "You must call the current_time tool for the current time or date. Do not guess.";
             }
             return null;
