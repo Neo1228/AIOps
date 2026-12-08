@@ -34,7 +34,7 @@ flowchart LR
 
 | 구성 요소 | 책임 | 소유 데이터 | 책임 밖 |
 | --- | --- | --- | --- |
-| `chat-api` | 엣지/BFF. 워크스페이스·대화·메시지 API, 입력 검증, 멱등성(Idempotency-Key), 맥락 문자 예산·추출 요약·대화별 요약 저장(ADR-0030), 정적 채팅 UI(`/index.html`) 대화 목록·검색·페이지네이션·소프트 삭제·휴지통 복구·JSON 내보내기/가져오기 사이드바, OpenAI 호환 `/v1/models`·`/v1/chat/completions` | chat DB: 대화, 메시지 | 에이전트 로직, LLM 직접 호출 |
+| `chat-api` | 엣지/BFF. 워크스페이스·대화·메시지 API, 입력 검증, 멱등성(Idempotency-Key), 맥락 문자 예산·추출 요약·대화별 요약 저장(ADR-0030), 정적 채팅 UI(`/index.html`) 대화 목록·검색·페이지네이션·소프트 삭제·휴지통 복구·JSON 내보내기/가져오기·분기 사이드바, OpenAI 호환 `/v1/models`·`/v1/chat/completions` | chat DB: 대화, 메시지 | 에이전트 로직, LLM 직접 호출 |
 | `agent-orchestrator` | Agent Run 실행. 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정/보상. Run·Step 상태 머신. `POST /v1/conversation-summaries`로 L2 대화 요약 | orchestrator DB: 에이전트 정의, Agent Run, Agent Step | 토큰 계산, 툴 구현 |
 | `llm-gateway` | LLM 게이트웨이. 모델 별칭 → 배포 라우팅, 제공자 호출(timeout·재시도), 토큰 사용량 측정, 사용량 이벤트 발행 | 미보유 (설정은 SSM) | 쿼터 판단 |
 | `usage-service` | 워크스페이스 토큰 쿼터. 예약·확정·해제, 사용량 이벤트 소비 | usage DB: 쿼터, 예약, 처리 이벤트 ID | 요청 흐름 조율 |
