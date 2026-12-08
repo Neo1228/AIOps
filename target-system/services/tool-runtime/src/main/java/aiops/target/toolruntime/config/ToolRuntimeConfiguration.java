@@ -130,9 +130,23 @@ public class ToolRuntimeConfiguration {
                 clock);
     }
 
+    @Bean(destroyMethod = "shutdownNow")
+    ExecutorService mcpDiscoveryExecutor(ToolRuntimeProperties properties) {
+        int threads = properties.mcpDiscoveryThreads();
+        return new ThreadPoolExecutor(
+                threads,
+                threads,
+                0,
+                TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(),
+                Thread.ofPlatform().name("mcp-discovery-", 1).daemon(true).factory(),
+                new ThreadPoolExecutor.AbortPolicy());
+    }
+
     @Bean
-    McpRemoteTools mcpRemoteTools(ToolRuntimeProperties properties, ObjectMapper objectMapper) {
-        return new McpRemoteTools(properties.mcpClients(), objectMapper);
+    McpRemoteTools mcpRemoteTools(
+            ToolRuntimeProperties properties, ObjectMapper objectMapper, ExecutorService mcpDiscoveryExecutor) {
+        return new McpRemoteTools(properties.mcpClients(), objectMapper, mcpDiscoveryExecutor);
     }
 
     @Bean

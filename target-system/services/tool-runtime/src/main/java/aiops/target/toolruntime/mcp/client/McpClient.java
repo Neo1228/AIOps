@@ -27,7 +27,10 @@ public final class McpClient {
     private final Duration timeout;
     private final ObjectMapper mapper;
     private final HttpClient http;
-    private String sessionId;
+    private final Object initialization = new Object();
+    private volatile String sessionId;
+    private volatile boolean initialized;
+    private volatile int initializations;
 
     public McpClient(URI endpoint, Duration timeout, ObjectMapper mapper) {
         this.endpoint = endpoint;
@@ -36,17 +39,45 @@ public final class McpClient {
         this.http = HttpClient.newBuilder().connectTimeout(timeout).build();
     }
 
+    /** 세션 초기화. 이미 초기화됐으면 아무 것도 하지 않는다 (동시 호출 안전). */
     public void initialize() {
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("protocolVersion", PROTOCOL_VERSION);
-        params.put("capabilities", Map.of());
-        params.put("clientInfo", Map.of("name", "aiops-tool-runtime", "version", "1.0.0"));
-        send("initialize", params);
-        sendNotification("notifications/initialized");
+        ensureInitialized();
+    }
+
+    private void ensureInitialized() {
+        if (initialized) {
+            return;
+        }
+        synchronized (initialization) {
+            if (initialized) {
+                return;
+            }
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("protocolVersion", PROTOCOL_VERSION);
+            params.put("capabilities", Map.of());
+            params.put("clientInfo", Map.of("name", "aiops-tool-runtime", "version", "1.0.0"));
+            send("initialize", params);
+            sendNotification("notifications/initialized");
+            initialized = true;
+            initializations++;
+        }
+    }
+
+    /** 세션 만료 시 재초기화 후 목록을 1회 재시도한다. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> listTools() {
+        ensureInitialized();
+        try {
+            return listToolsOnce();
+        } catch (McpSessionExpiredException e) {
+            invalidateSession();
+            ensureInitialized();
+            return listToolsOnce();
+        }
     }
 
     @SuppressWarnings("unchecked")
-    public List<Map<String, Object>> listTools() {
+    private List<Map<String, Object>> listToolsOnce() {
         Map<String, Object> result = send("tools/list", Map.of());
         Object tools = result.get("tools");
         if (!(tools instanceof List<?> list)) {
@@ -58,8 +89,10 @@ public final class McpClient {
                 .toList();
     }
 
+    /** 툴 실행. 부수 효과 가능성이 있어 세션 만료 시 자동 재시도하지 않는다. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> callTool(String name, Map<String, Object> arguments) {
+        ensureInitialized();
         Map<String, Object> result = send("tools/call", Map.of("name", name, "arguments", arguments));
         String text = textContent(result.get("content"));
         if (Boolean.TRUE.equals(result.get("isError"))) {
@@ -96,12 +129,17 @@ public final class McpClient {
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json, text/event-stream")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
-        if (sessionId != null) {
-            request.header("Mcp-Session-Id", sessionId);
+        String session = sessionId;
+        if (session != null) {
+            request.header("Mcp-Session-Id", session);
         }
         try {
             HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             response.headers().firstValue("Mcp-Session-Id").ifPresent(value -> sessionId = value);
+            if (response.statusCode() == 404 && session != null) {
+                invalidateSession();
+                throw new McpSessionExpiredException(method);
+            }
             if (response.statusCode() >= 300) {
                 throw new IllegalStateException("MCP " + method + " HTTP " + response.statusCode());
             }
@@ -130,8 +168,9 @@ public final class McpClient {
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
-        if (sessionId != null) {
-            request.header("Mcp-Session-Id", sessionId);
+        String session = sessionId;
+        if (session != null) {
+            request.header("Mcp-Session-Id", session);
         }
         try {
             http.send(request.build(), HttpResponse.BodyHandlers.discarding());
@@ -141,6 +180,16 @@ public final class McpClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("MCP notification interrupted", e);
         }
+    }
+
+    private void invalidateSession() {
+        sessionId = null;
+        initialized = false;
+    }
+
+    /** 지금까지 성공한 초기화 횟수 (관측·시험). */
+    public int initializations() {
+        return initializations;
     }
 
     @SuppressWarnings("unchecked")

@@ -11,6 +11,12 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +25,9 @@ import tools.jackson.databind.ObjectMapper;
 class McpClientTests {
 
     private final ObjectMapper mapper = new ObjectMapper();
+    private final AtomicInteger initializeCount = new AtomicInteger();
+    private final AtomicInteger listCount = new AtomicInteger();
+    private final AtomicBoolean expireNextList = new AtomicBoolean();
     private HttpServer server;
     private URI endpoint;
 
@@ -79,6 +88,97 @@ class McpClientTests {
     }
 
     @Test
+    void initializeIsIdempotent() {
+        McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
+
+        client.initialize();
+        client.initialize();
+
+        assertThat(client.initializations()).isEqualTo(1);
+        assertThat(initializeCount).hasValue(1);
+    }
+
+    @Test
+    void recoversFromExpiredSessionOnReadOnlyList() {
+        McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
+        client.initialize();
+        expireNextList.set(true);
+
+        List<Map<String, Object>> tools = client.listTools();
+
+        assertThat(tools).extracting(tool -> tool.get("name")).containsExactly("echo", "extended", "bad");
+        assertThat(client.initializations()).isEqualTo(2);
+        assertThat(initializeCount).hasValue(2);
+    }
+
+    @Test
+    void concurrentCallsShareOneSession() throws Exception {
+        McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
+        client.initialize();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<Map<String, Object>>> futures = pool.invokeAll(java.util.stream.IntStream.range(0, 16)
+                    .mapToObj(index -> (java.util.concurrent.Callable<Map<String, Object>>)
+                            () -> client.callTool("echo", Map.of("text", "c" + index)))
+                    .toList());
+            for (Future<Map<String, Object>> future : futures) {
+                assertThat(future.get(2, TimeUnit.SECONDS)).containsKey("echoed");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(client.initializations()).isEqualTo(1);
+        assertThat(initializeCount).hasValue(1);
+    }
+
+    @Test
+    void remoteToolsReuseConnectionAcrossDiscoveries() {
+        McpRemoteTools remote = new McpRemoteTools(
+                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)), mapper);
+
+        remote.discover();
+        remote.discover();
+
+        assertThat(initializeCount).hasValue(1);
+        assertThat(listCount).hasValue(2);
+    }
+
+    @Test
+    void discoversWithDedicatedExecutor() {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            McpRemoteTools remote = new McpRemoteTools(
+                    List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)),
+                    mapper,
+                    pool);
+
+            assertThat(remote.discover()).hasSize(2);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void remoteToolExecutesConcurrentlyOnSharedSession() throws Exception {
+        McpRemoteTools remote = new McpRemoteTools(
+                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)), mapper);
+        aiops.target.toolruntime.tool.domain.Tool tool = remote.discover().getFirst();
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<Map<String, Object>>> futures = pool.invokeAll(java.util.stream.IntStream.range(0, 16)
+                    .mapToObj(index -> (java.util.concurrent.Callable<Map<String, Object>>)
+                            () -> tool.execute(tool.inputSchema().validate(Map.of("text", "r" + index))))
+                    .toList());
+            for (Future<Map<String, Object>> future : futures) {
+                assertThat(future.get(2, TimeUnit.SECONDS)).containsKey("echoed");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(initializeCount).hasValue(1);
+    }
+
+    @Test
     void remoteToolErrorFailsExecution() {
         McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
         client.initialize();
@@ -96,6 +196,18 @@ class McpClientTests {
             exchange.sendResponseHeaders(202, -1);
             exchange.close();
             return;
+        }
+        if ("tools/list".equals(method)) {
+            listCount.incrementAndGet();
+            if (expireNextList.compareAndSet(true, false)) {
+                exchange.sendResponseHeaders(404, -1);
+                exchange.close();
+                return;
+            }
+        }
+        if ("initialize".equals(method)) {
+            initializeCount.incrementAndGet();
+            exchange.getResponseHeaders().add("Mcp-Session-Id", "session-1");
         }
         Object result = switch (method) {
             case "initialize" ->
