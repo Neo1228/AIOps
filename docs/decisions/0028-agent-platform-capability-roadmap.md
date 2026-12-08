@@ -40,12 +40,12 @@ supersedes:
 
 | 단계 | 역량 | 참고 | 현재 | 상향 조건 |
 | --- | --- | --- | --- | --- |
-| A | 도구 정책·인터셉터 | AgentScope, Spring AI Alibaba | 완료(ADR-0027) | 정책 5개 이상 |
+| A | 도구 정책·인터셉터 | AgentScope, Spring AI Alibaba | 완료(ADR-0027). 수명주기 콜백·전후 훅 추가(PR #208·#210) | 정책 5개 이상 |
 | 하위·대체 기술 검토 | 프레임워크 전면 도입 대신 자체 사가 유지, 필요한 역량만 이식. 후보별 라이선스·스택 비교는 ADR-0027·third_party/README.md | — | — | — |
-| B | 대화 맥락 예산·요약 메모리 | LibreChat, Open WebUI, Agno | 문자 예산 적용, 요약 미적용 | 대화 20턴 초과 또는 토큰 한도 근접 2회 |
+| B | 대화 맥락 예산·요약 메모리 | LibreChat, Open WebUI, Agno | 문자 예산 적용(PR #207), 요약 미적용 | 대화 20턴 초과 또는 토큰 한도 근접 2회 |
 | C | 에피소틱·세만틱 메모리 검색 | Agno, LangGraph, Dify | 검색 인프라 있음, 에이전트 미연결 | 동일 원인 반복 분석 3회 |
 | D | 워크플로 체크포인트·재개 | LangGraph, AgentScope durable | DB 상태·승인 재개 있음, 중단 재개 0건 | Run 중단 복구 요구 2회 |
-| E | 평가·관측 대시보드 | Mastra, Langfuse | 평가기·Grafana 있음, 에이전트 품질 패널 0건 | 품질 지표 수동 집계 2회 |
+| E | 평가·관측 대시보드 | Mastra, Langfuse | 평가기·궤적 채점기(PR #211), 품질 패널 0건 | 품질 지표 수동 집계 2회 |
 | F | 채팅 UI | LibreChat, Open WebUI | 0건 | API 소비자 2개 이상 또는 데모 요구 |
 
 ## 기술 후보
