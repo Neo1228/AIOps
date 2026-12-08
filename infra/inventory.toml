@@ -39,6 +39,12 @@ purpose = "모델 호출·사용량 이벤트 발행"
 decision = "ADR-0006"
 remove_when = "대상 시스템 폐기 시"
 
+[services.mcp-catalog]
+kind = "code"
+purpose = "외부 MCP 카탈로그 서버(서비스 상태·문서 검색)"
+decision = "ADR-0039"
+remove_when = "외부 MCP 서버 교체 시"
+
 [services.llm-provider]
 kind = "code"
 purpose = "호스트 LLM 호출 프록시와 장애 주입 경로"

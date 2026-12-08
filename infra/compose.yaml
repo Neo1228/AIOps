@@ -245,6 +245,22 @@ services:
       <<: *actuator-healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8083 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
 
+  # 외부 MCP 카탈로그: 서비스 상태·문서 검색 툴을 Streamable HTTP로 제공 (ADR-0039)
+  mcp-catalog:
+    build:
+      context: ../target-system/external/mcp-catalog
+    ports:
+      - "127.0.0.1:8091:8091"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   tool-runtime:
     <<: *java-service
     build:
@@ -255,8 +271,17 @@ services:
     environment:
       <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: tool-runtime
+    # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
+    command:
+      - "--aiops.target.tool-runtime.mcp-clients[0].name=catalog"
+      - "--aiops.target.tool-runtime.mcp-clients[0].url=http://mcp-catalog:8091/mcp"
+      - "--aiops.target.tool-runtime.mcp-clients[0].tool-prefix=mcp_catalog_"
+      - "--aiops.target.tool-runtime.mcp-clients[0].timeout=5s"
+      - "--aiops.target.tool-runtime.mcp-clients[0].required=false"
     depends_on:
       floci:
+        condition: service_healthy
+      mcp-catalog:
         condition: service_healthy
     healthcheck:
       <<: *actuator-healthcheck
