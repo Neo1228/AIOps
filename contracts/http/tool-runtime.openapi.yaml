@@ -98,6 +98,8 @@ paths:
         - `ping`: 빈 result
         - `tools/list`: 기존 툴 레지스트리 정의를 MCP Tool로 반환
         - `tools/call`: 기존 실행 서비스로 실행. 미등록 툴·입력 위반은 JSON-RPC -32602, 실행 실패·timeout은 result.isError=true
+        - `prompts/list`·`prompts/get`: 운영 분석 프롬프트 템플릿
+        - `resources/list`·`resources/read`: 번들 운영 문서(`aiops://knowledge/{id}`)
         무상태(stateless) 엔드포인트. 세션·SSE·구독 미지원.
       requestBody:
         required: true

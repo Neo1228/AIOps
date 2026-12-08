@@ -6,6 +6,8 @@ import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStor
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
+import aiops.target.toolruntime.mcp.application.McpPromptService;
+import aiops.target.toolruntime.mcp.application.McpResourceService;
 import aiops.target.toolruntime.mcp.application.McpToolService;
 import aiops.target.toolruntime.mcp.client.McpRemoteTools;
 import aiops.target.toolruntime.observation.TracedTool;
@@ -107,6 +109,18 @@ public class ToolRuntimeConfiguration {
     @Bean
     McpToolService mcpToolService(ToolRegistry toolRegistry, ToolExecutionService toolExecutionService) {
         return new McpToolService(toolRegistry, toolExecutionService);
+    }
+
+    @Bean
+    McpPromptService mcpPromptService() {
+        return new McpPromptService();
+    }
+
+    @Bean
+    McpResourceService mcpResourceService() {
+        return new McpResourceService(
+                new ClasspathKnowledgeDocumentSource(ClasspathKnowledgeDocumentSource.DEFAULT_LOCATION)
+                        .loadDocuments());
     }
 
     static Map<ToolName, Duration> toolTimeouts(Map<String, Duration> configured) {

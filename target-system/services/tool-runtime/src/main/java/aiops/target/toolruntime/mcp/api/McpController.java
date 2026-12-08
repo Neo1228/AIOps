@@ -1,6 +1,8 @@
 package aiops.target.toolruntime.mcp.api;
 
+import aiops.target.toolruntime.mcp.application.McpPromptService;
 import aiops.target.toolruntime.mcp.application.McpProtocolException;
+import aiops.target.toolruntime.mcp.application.McpResourceService;
 import aiops.target.toolruntime.mcp.application.McpToolService;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,7 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
  * MCP Streamable HTTP 엔드포인트. JSON-RPC 2.0 메시지 하나를 받아 JSON으로 응답한다.
  *
  * <p>지원 메서드: {@code initialize}, {@code notifications/initialized}, {@code ping}, {@code tools/list},
- * {@code tools/call}. 알림은 202로 응답하고 본문을 보내지 않는다.
+ * {@code tools/call}, {@code prompts/list}, {@code prompts/get}, {@code resources/list}, {@code resources/read}.
+ * 알림은 202로 응답하고 본문을 보내지 않는다.
  */
 @RestController
 public class McpController {
@@ -27,9 +30,13 @@ public class McpController {
     static final String SERVER_VERSION = "1.0.0";
 
     private final McpToolService service;
+    private final McpPromptService prompts;
+    private final McpResourceService resources;
 
-    public McpController(McpToolService service) {
+    public McpController(McpToolService service, McpPromptService prompts, McpResourceService resources) {
         this.service = service;
+        this.prompts = prompts;
+        this.resources = resources;
     }
 
     @PostMapping(
@@ -59,6 +66,10 @@ public class McpController {
             case "ping" -> Map.of();
             case "tools/list" -> Map.of("tools", service.listTools());
             case "tools/call" -> call(request.params());
+            case "prompts/list" -> Map.of("prompts", prompts.list());
+            case "prompts/get" -> prompts.get(request.params());
+            case "resources/list" -> Map.of("resources", resources.list());
+            case "resources/read" -> resources.read(request.params());
             default -> throw new McpProtocolException(-32601, "method not found: " + request.method());
         };
     }
