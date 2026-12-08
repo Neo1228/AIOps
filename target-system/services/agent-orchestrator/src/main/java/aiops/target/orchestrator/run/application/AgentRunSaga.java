@@ -3,6 +3,7 @@ package aiops.target.orchestrator.run.application;
 import aiops.target.orchestrator.agent.domain.AgentDefinition;
 import aiops.target.orchestrator.agent.domain.AgentDefinitionRepository;
 import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
+import aiops.target.orchestrator.run.application.tool.ToolExecutionCallback;
 import aiops.target.orchestrator.run.application.tool.ToolPolicyChain;
 import aiops.target.orchestrator.run.application.tool.ToolUseHeuristics;
 import aiops.target.orchestrator.run.domain.AgentRun;
@@ -87,6 +88,7 @@ public class AgentRunSaga {
     private final TransactionOperations transactions;
     private final Clock clock;
     private final Duration runTimeout;
+    private final ToolExecutionCallback toolExecutionCallback;
 
     public AgentRunSaga(
             AgentDefinitionRepository agents,
@@ -97,6 +99,19 @@ public class AgentRunSaga {
             TransactionOperations transactions,
             Clock clock,
             Duration runTimeout) {
+        this(agents, runs, quota, models, tools, transactions, clock, runTimeout, ToolExecutionCallback.noop());
+    }
+
+    public AgentRunSaga(
+            AgentDefinitionRepository agents,
+            AgentRunRepository runs,
+            QuotaClient quota,
+            ModelClient models,
+            ToolClient tools,
+            TransactionOperations transactions,
+            Clock clock,
+            Duration runTimeout,
+            ToolExecutionCallback toolExecutionCallback) {
         this.agents = Objects.requireNonNull(agents, "agents must not be null");
         this.runs = Objects.requireNonNull(runs, "runs must not be null");
         this.quota = Objects.requireNonNull(quota, "quota must not be null");
@@ -106,6 +121,8 @@ public class AgentRunSaga {
         this.transactions = Objects.requireNonNull(transactions, "transactions must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.runTimeout = Objects.requireNonNull(runTimeout, "runTimeout must not be null");
+        this.toolExecutionCallback =
+                Objects.requireNonNull(toolExecutionCallback, "toolExecutionCallback must not be null");
     }
 
     /** 적용 중인 Run 전체 제한 시간. */
@@ -374,10 +391,13 @@ public class AgentRunSaga {
             if (!saveWithStep(step, EXECUTE_TOOL)) {
                 return Optional.of(reloaded());
             }
+            String stepId = step.id().toString();
+            toolExecutionStarted(toolCall, stepId);
             if (!agent.allowsTool(toolCall.toolName())) {
                 ErrorDetail error = new ErrorDetail(ErrorDetail.TOOL_NOT_FOUND, "tool is not allowed for this agent");
                 step.fail(error, now());
                 saveStep(step, error.code());
+                toolExecutionFinished(toolCall, stepId, false, error.code());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));
                 return Optional.empty();
             }
@@ -386,30 +406,52 @@ public class AgentRunSaga {
                 ErrorDetail error = policyViolation.get();
                 step.fail(error, now());
                 saveStep(step, error.code());
+                toolExecutionFinished(toolCall, stepId, false, error.code());
                 log.info("tool selection rejected run={} tool={}", run.id(), toolCall.toolName());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));
                 return Optional.empty();
             }
             try {
-                ToolResult result = tools.executeTool(
-                        run.workspaceId(), run.id(), toolCall, step.id().toString(), context, remaining());
+                ToolResult result =
+                        tools.executeTool(run.workspaceId(), run.id(), toolCall, stepId, context, remaining());
                 toolOutputs.put(toolKey(toolCall), result.output());
                 executedTools.add(toolCall.toolName());
                 step.completeToolCall(result.invocationId(), now());
                 saveStep(step, EXECUTE_TOOL);
+                toolExecutionFinished(toolCall, stepId, true, result.output());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), result.output()));
                 return Optional.empty();
             } catch (DownstreamRejectedException e) {
                 logRejected(e);
                 step.fail(e.toErrorDetail(), now());
                 saveStep(step, e.code());
+                toolExecutionFinished(toolCall, stepId, false, e.code());
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(e.toErrorDetail())));
                 return Optional.empty();
             } catch (DownstreamFailedException e) {
                 logFailed(e);
                 ErrorDetail error = e.toErrorDetail();
                 recordStepFailure(step, e.failure(), error);
+                toolExecutionFinished(toolCall, stepId, false, error.code());
                 return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
+            }
+        }
+
+        /** 콜백 예외는 기록만 하고 무시한다. 콜백이 사가 동작을 바꾸지 않는다. */
+        private void toolExecutionStarted(ToolCall toolCall, String stepId) {
+            try {
+                toolExecutionCallback.onStart(toolCall, stepId);
+            } catch (RuntimeException e) {
+                log.warn("tool execution callback failed run={} tool={} phase=start", run.id(), toolCall.toolName(), e);
+            }
+        }
+
+        private void toolExecutionFinished(ToolCall toolCall, String stepId, boolean ok, String detail) {
+            try {
+                toolExecutionCallback.onResult(toolCall, stepId, ok, detail);
+            } catch (RuntimeException e) {
+                log.warn(
+                        "tool execution callback failed run={} tool={} phase=result", run.id(), toolCall.toolName(), e);
             }
         }
 
