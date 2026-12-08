@@ -4,6 +4,7 @@ import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationSummaryRecord;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.MessageId;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -36,6 +37,14 @@ public class JdbcConversationSummaryRepository implements ConversationSummaryRep
                         new MessageId(rs.getObject("through_message_id", UUID.class)),
                         rs.getObject("updated_at", OffsetDateTime.class).toInstant()))
                 .optional();
+    }
+
+    @Override
+    public int deleteUpdatedBefore(Instant cutoff) {
+        return jdbcClient
+                .sql("DELETE FROM conversation_summary WHERE updated_at < :cutoff")
+                .param("cutoff", cutoff.atOffset(ZoneOffset.UTC))
+                .update();
     }
 
     @Override
