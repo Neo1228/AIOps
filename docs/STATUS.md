@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | 인프라 증거 캡처: Playwright로 Grafana 지표·Tempo trace 실제 PNG, 14.913초, `make evidence-capture` | ADR-0056, EXP-0085 |
 | 2026-12-08 | OTel span metrics: spanmetrics connector, 165 series, 4 서비스, p95 26.244ms, Grafana 대시보드 | ADR-0054, EXP-0083 |
 | 2026-12-08 | Alertmanager 3-node cluster: gossip 9094, Prometheus 3 targets, 같은 알림 3회 주입→sink 1회, AM1 중지 중 AM2 전달 | ADR-0053, EXP-0082 |
 | 2026-12-08 | Loki ruler 로그 알림: 규칙 2종, synthetic push→sink 11.073초, Alertmanager 공유 | ADR-0052, EXP-0081 |
