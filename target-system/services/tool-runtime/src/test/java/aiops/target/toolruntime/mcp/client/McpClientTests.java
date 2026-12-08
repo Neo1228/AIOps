@@ -62,7 +62,7 @@ class McpClientTests {
                 .containsEntry("echoed", "x");
         assertThat(tools.get(1).inputSchema().properties())
                 .extracting(property -> property.type().jsonSchemaType())
-                .containsExactly("number", "boolean");
+                .containsExactlyInAnyOrder("number", "boolean", "array", "object");
     }
 
     @Test
@@ -119,7 +119,23 @@ class McpClientTests {
                                                         "ratio",
                                                         Map.of("type", "number", "minimum", 0.0, "maximum", 1.0),
                                                         "enabled",
-                                                        Map.of("type", "boolean", "default", true)))),
+                                                        Map.of("type", "boolean", "default", true),
+                                                        "tags",
+                                                        Map.of(
+                                                                "type",
+                                                                "array",
+                                                                "items",
+                                                                Map.of("type", "string"),
+                                                                "maxItems",
+                                                                3),
+                                                        "meta",
+                                                        Map.of(
+                                                                "type",
+                                                                "object",
+                                                                "properties",
+                                                                Map.of("name", Map.of("type", "string")),
+                                                                "required",
+                                                                List.of("name"))))),
                                 Map.of(
                                         "name",
                                         "bad",
@@ -130,7 +146,9 @@ class McpClientTests {
                                                 "type",
                                                 "object",
                                                 "properties",
-                                                Map.of("payload", Map.of("type", "object"))))));
+                                                Map.of(
+                                                        "payload",
+                                                        Map.of("type", "array", "items", Map.of("type", "object")))))));
             case "tools/call" -> {
                 Map<?, ?> params = (Map<?, ?>) request.get("params");
                 Map<?, ?> arguments = (Map<?, ?>) params.get("arguments");

@@ -115,18 +115,24 @@ public final class McpRemoteTools {
                 }
             }
         }
+        List<InputProperty> mapped = properties(properties, required);
+        return mapped == null ? null : new InputSchema(mapped);
+    }
+
+    private static List<InputProperty> properties(Map<?, ?> properties, Set<String> required) {
         List<InputProperty> mapped = new ArrayList<>();
         for (Map.Entry<?, ?> entry : properties.entrySet()) {
             if (!(entry.getKey() instanceof String name) || !(entry.getValue() instanceof Map<?, ?> property)) {
                 return null;
             }
+            @SuppressWarnings("unchecked")
             InputProperty input = property(name, (Map<String, Object>) property, required.contains(name));
             if (input == null) {
                 return null;
             }
             mapped.add(input);
         }
-        return new InputSchema(mapped);
+        return mapped;
     }
 
     private static InputProperty property(String name, Map<String, Object> property, boolean required) {
@@ -168,6 +174,61 @@ public final class McpRemoteTools {
             return required
                     ? InputProperty.requiredBoolean(name, description)
                     : InputProperty.optionalBoolean(name, description, fallback);
+        }
+        if ("array".equals(type)) {
+            if (!(property.get("items") instanceof Map<?, ?> items)) {
+                return null;
+            }
+            aiops.target.toolruntime.tool.domain.InputType itemType = primitiveType(items.get("type"));
+            if (itemType == null) {
+                return null;
+            }
+            int min = (int) number(property.get("minItems"), 0);
+            int max = (int) number(property.get("maxItems"), 1_000);
+            if (required) {
+                return InputProperty.requiredArray(name, description, itemType, min, max);
+            }
+            List<?> fallback = defaultValue instanceof List<?> list ? list : null;
+            return InputProperty.optionalArray(name, description, itemType, min, max, fallback);
+        }
+        if ("object".equals(type)) {
+            Object rawProperties = property.get("properties");
+            if (rawProperties != null && !(rawProperties instanceof Map<?, ?> nested)) {
+                return null;
+            }
+            Set<String> nestedRequired = new HashSet<>();
+            if (property.get("required") instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof String requiredName) {
+                        nestedRequired.add(requiredName);
+                    }
+                }
+            }
+            @SuppressWarnings("unchecked")
+            Map<?, ?> nested = rawProperties instanceof Map<?, ?> map ? map : Map.of();
+            List<InputProperty> nestedProperties = properties(nested, nestedRequired);
+            if (nestedProperties == null) {
+                return null;
+            }
+            return required
+                    ? InputProperty.requiredObject(name, description, nestedProperties)
+                    : InputProperty.optionalObject(name, description, nestedProperties, defaultValue);
+        }
+        return null;
+    }
+
+    private static aiops.target.toolruntime.tool.domain.InputType primitiveType(Object type) {
+        if ("string".equals(type)) {
+            return aiops.target.toolruntime.tool.domain.InputType.STRING;
+        }
+        if ("integer".equals(type)) {
+            return aiops.target.toolruntime.tool.domain.InputType.INTEGER;
+        }
+        if ("number".equals(type)) {
+            return aiops.target.toolruntime.tool.domain.InputType.NUMBER;
+        }
+        if ("boolean".equals(type)) {
+            return aiops.target.toolruntime.tool.domain.InputType.BOOLEAN;
         }
         return null;
     }
