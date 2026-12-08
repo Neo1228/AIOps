@@ -4,7 +4,8 @@ import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
 import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
-import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
+import aiops.target.toolruntime.execution.infrastructure.LettuceRedisIdempotencyCommands;
+import aiops.target.toolruntime.execution.infrastructure.RedisIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
@@ -120,12 +121,28 @@ public class ToolRuntimeConfiguration {
         return new BatchToolExecutionService(toolExecutionService, batchToolExecutor);
     }
 
+    @Bean(destroyMethod = "close")
+    LettuceRedisIdempotencyCommands redisIdempotencyCommands(ToolRuntimeProperties properties) {
+        return new LettuceRedisIdempotencyCommands(properties.redisUri());
+    }
+
+    @Bean
+    RedisHealthIndicator redisHealthIndicator(LettuceRedisIdempotencyCommands commands) {
+        return new RedisHealthIndicator(commands);
+    }
+
     @Bean
     ToolExecutionService toolExecutionService(
-            ToolRegistry toolRegistry, ExecutorService toolExecutor, Clock clock, ToolRuntimeProperties properties) {
+            ToolRegistry toolRegistry,
+            ExecutorService toolExecutor,
+            Clock clock,
+            ToolRuntimeProperties properties,
+            LettuceRedisIdempotencyCommands redisCommands,
+            tools.jackson.databind.ObjectMapper objectMapper) {
         return new ToolExecutionService(
                 toolRegistry,
-                new InMemoryIdempotencyStore(properties.idempotencyMaxEntries(), properties.idempotencyTtl()),
+                new RedisIdempotencyStore(
+                        redisCommands, objectMapper, properties.idempotencyTtl(), properties.idempotencyPrefix()),
                 toolExecutor,
                 clock);
     }

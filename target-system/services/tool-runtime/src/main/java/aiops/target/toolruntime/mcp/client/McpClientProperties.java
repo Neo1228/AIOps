@@ -17,11 +17,6 @@ import java.util.Objects;
 public record McpClientProperties(
         String name, URI url, String toolPrefix, Duration timeout, boolean required, String authorization) {
 
-    /** Authorization 없는 기존 생성 경로. */
-    public McpClientProperties(String name, URI url, String toolPrefix, Duration timeout, boolean required) {
-        this(name, url, toolPrefix, timeout, required, null);
-    }
-
     public McpClientProperties {
         Objects.requireNonNull(name, "name must not be null");
         Objects.requireNonNull(url, "url must not be null");

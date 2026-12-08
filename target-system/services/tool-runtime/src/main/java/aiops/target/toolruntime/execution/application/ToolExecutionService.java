@@ -80,7 +80,7 @@ public final class ToolExecutionService {
         try {
             ToolExecution completed =
                     run(tool, arguments, ToolExecution.start(UUID.randomUUID(), request, clock.instant()));
-            idempotencyStore.complete(key, completed, clock.instant());
+            idempotencyStore.complete(key, request, completed, clock.instant());
             return completed;
         } catch (RuntimeException e) {
             idempotencyStore.release(key);

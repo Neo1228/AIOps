@@ -103,3 +103,10 @@ supersedes:
 ## 결정 승인
 
 소유자 승인 (2026-11-27): 구현과 병합이 완료된 결정으로 승인, 이후 변경은 새 ADR
+
+## 개정 (2026-12-08): Redis 공유 멱등 기록
+
+- 판정: `InMemoryIdempotencyStore` → `RedisIdempotencyStore` (ADR-0046)
+- 근거: 두 store가 같은 키를 공유, 실 API 2회 같은 invocation_id, Redis 키 저장 확인
+- 유지: 키 TTL 10분, 같은 키·다른 요청 422, 실패·timeout 키 해제
+- 재검토: Redis 장애·지연이 툴 timeout을 잠식하면 PostgreSQL·서킷브레이커 검토

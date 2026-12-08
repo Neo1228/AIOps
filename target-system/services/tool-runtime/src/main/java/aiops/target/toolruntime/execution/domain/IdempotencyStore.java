@@ -15,7 +15,7 @@ public interface IdempotencyStore {
     Optional<IdempotencyRecord> claim(IdempotencyKey key, ToolExecutionRequest request, Instant now);
 
     /** 처리 중 기록에 완료 결과 저장. */
-    void complete(IdempotencyKey key, ToolExecution execution, Instant now);
+    void complete(IdempotencyKey key, ToolExecutionRequest request, ToolExecution execution, Instant now);
 
     /** 기록 삭제: 실패·timeout·입력 오류 요청의 키 해제. */
     void release(IdempotencyKey key);

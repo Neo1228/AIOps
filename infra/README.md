@@ -278,8 +278,28 @@ docker compose -f infra/compose.yaml ps
 
 - V8: `assistant-basic`에 `mcp_catalog_*` 4종 허용. 외부 MCP 서버 미설정 시 툴 목록에서 제외.
 
+## Redis
+
+- tool-runtime 멱등 기록 공유: `redis:7.4-alpine`, 127.0.0.1:6379, AOF, ADR-0046
+- tool-runtime `REDIS_URI=redis://redis:6379`
+- 키 prefix `aiops:tool-runtime:idempotency:`
+
 ## Tempo
 
 - trace 조회 저장소: `grafana/tempo:2.6.1`, 127.0.0.1:3200, ADR-0045
 - Collector가 file exporter와 Tempo에 동시 기록
 - 운영·조회·한계: `infra/tempo/README.md`
+- Redis 포트 6379, `appendonly yes`, `redis-data` 볼륨
+- 툴 실행 멱등 키 prefix `aiops:tool-runtime:idempotency:`
+- 같은 키 2회 요청은 같은 invocation_id, 키 TTL 10분
+- Redis health는 `/actuator/health`에 `redis` 컴포넌트로 노출
+- Redis 장애 시 툴 실행 503 `UPSTREAM_UNAVAILABLE`
+- tool-runtime은 Redis health DOWN이어도 기동
+- Compose healthcheck `redis-cli ping`
+- 스모크: `make redis-smoke`
+- Redis 키 확인: `docker exec aiops-redis-1 redis-cli --scan --pattern 'aiops:tool-runtime:idempotency:*'`
+- Redis 장애·다중 인스턴스 부하 측정은 후속
+- Redis 비밀번호·TLS는 로컬 범위 밖
+- AOF 복구 시간 미측정
+- maxmemory·eviction 정책 미설정
+- 멱등 기록 JSON 직렬화, 암호화 0건
