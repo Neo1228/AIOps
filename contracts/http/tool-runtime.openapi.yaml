@@ -11,6 +11,7 @@ servers:
 tags:
   - name: tools
   - name: tool-executions
+  - name: mcp
 paths:
   /v1/tools:
     get:
@@ -85,6 +86,34 @@ paths:
         '504':
           $ref: './common.yaml#/components/responses/GatewayTimeout'
 
+  /mcp:
+    post:
+      tags: [mcp]
+      operationId: handleMcpMessage
+      summary: MCP Streamable HTTP JSON-RPC
+      description: |
+        MCP 2026-07-28 Streamable HTTP. 요청 하나당 JSON-RPC 2.0 메시지 하나.
+        - `initialize`: protocolVersion, tools capability, serverInfo 반환
+        - `notifications/initialized`: 202, 본문 없음
+        - `ping`: 빈 result
+        - `tools/list`: 기존 툴 레지스트리 정의를 MCP Tool로 반환
+        - `tools/call`: 기존 실행 서비스로 실행. 미등록 툴·입력 위반은 JSON-RPC -32602, 실행 실패·timeout은 result.isError=true
+        무상태(stateless) 엔드포인트. 세션·SSE·구독 미지원.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpRequest'
+      responses:
+        '200':
+          description: JSON-RPC 응답 (프로토콜 오류 포함)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpResponse'
+        '202':
+          description: 알림 수신 (본문 없음)
 components:
   schemas:
     ToolDefinition:
@@ -143,3 +172,35 @@ components:
           $ref: './common.yaml#/components/schemas/Timestamp'
         completed_at:
           $ref: './common.yaml#/components/schemas/Timestamp'
+    McpRequest:
+      type: object
+      required: [jsonrpc, method]
+      properties:
+        jsonrpc:
+          type: string
+          enum: ['2.0']
+        id:
+          description: 숫자·문자열·null (알림)
+        method:
+          type: string
+        params:
+          type: object
+    McpResponse:
+      type: object
+      required: [jsonrpc]
+      properties:
+        jsonrpc:
+          type: string
+          enum: ['2.0']
+        id:
+          description: 요청 id와 동일
+        result:
+          type: object
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: integer
+            message:
+              type: string

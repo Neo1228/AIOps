@@ -6,6 +6,7 @@ import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStor
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
+import aiops.target.toolruntime.mcp.application.McpToolService;
 import aiops.target.toolruntime.observation.TracedTool;
 import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.Tool;
@@ -88,6 +89,11 @@ public class ToolRuntimeConfiguration {
                 new InMemoryIdempotencyStore(properties.idempotencyMaxEntries(), properties.idempotencyTtl()),
                 toolExecutor,
                 clock);
+    }
+
+    @Bean
+    McpToolService mcpToolService(ToolRegistry toolRegistry, ToolExecutionService toolExecutionService) {
+        return new McpToolService(toolRegistry, toolExecutionService);
     }
 
     static Map<ToolName, Duration> toolTimeouts(Map<String, Duration> configured) {

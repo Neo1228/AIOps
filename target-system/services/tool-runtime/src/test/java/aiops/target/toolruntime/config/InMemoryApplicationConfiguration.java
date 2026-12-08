@@ -6,6 +6,7 @@ import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStor
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
+import aiops.target.toolruntime.mcp.application.McpToolService;
 import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.RecordingTool;
 import aiops.target.toolruntime.tool.domain.ToolName;
@@ -50,6 +51,11 @@ public class InMemoryApplicationConfiguration {
     @Bean(destroyMethod = "shutdownNow")
     ExecutorService toolExecutor() {
         return Executors.newFixedThreadPool(4);
+    }
+
+    @Bean
+    McpToolService mcpToolService(ToolRegistry toolRegistry, ToolExecutionService toolExecutionService) {
+        return new McpToolService(toolRegistry, toolExecutionService);
     }
 
     @Bean
