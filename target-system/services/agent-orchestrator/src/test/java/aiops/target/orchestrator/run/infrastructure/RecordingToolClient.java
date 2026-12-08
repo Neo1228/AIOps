@@ -33,7 +33,12 @@ public final class RecordingToolClient implements ToolClient {
                     "Evaluates an arithmetic expression",
                     Map.of("type", "object", "required", List.of("expression"))),
             new ToolDefinition("knowledge_search", "Searches bundled documents", Map.of("type", "object")),
-            new ToolDefinition("current_time", "Returns the current time", Map.of("type", "object")));
+            new ToolDefinition("current_time", "Returns the current time", Map.of("type", "object")),
+            new ToolDefinition("mcp_catalog_catalog_search", "Searches the service catalog", Map.of("type", "object")),
+            new ToolDefinition("mcp_catalog_service_status", "Returns service status", Map.of("type", "object")),
+            new ToolDefinition("mcp_catalog_service_list", "Returns all service statuses", Map.of("type", "object")),
+            new ToolDefinition(
+                    "mcp_catalog_service_history", "Returns service status history", Map.of("type", "object")));
 
     public final List<Execution> executions = new CopyOnWriteArrayList<>();
     public final List<BatchExecution> batchExecutions = new CopyOnWriteArrayList<>();

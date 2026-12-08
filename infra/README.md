@@ -178,7 +178,7 @@ docker compose -f infra/compose.yaml exec postgres psql -U usage -d usage \
 
 | agent_id | 이름 | 허용 툴 | `max_steps` | 예약 토큰 |
 |---|---|---|---|---|
-| `00000000-0000-4000-8000-000000000101` | `assistant-basic` | `calculator`, `knowledge_search`, `current_time` | 6 | 4,000 |
+| `00000000-0000-4000-8000-000000000101` | `assistant-basic` | `calculator`, `knowledge_search`, `current_time`, `mcp_catalog_*` 4종 | 6 | 4,000 |
 | `00000000-0000-4000-8000-000000000102` | `assistant-plain` | 미해당 | 1 | 2,000 |
 
 ```sh
@@ -275,3 +275,5 @@ docker compose -f infra/compose.yaml ps
 | 1 | 이름 결정: `/aiops/target/<service>/<kebab-key>` |
 | 2 | `01-aiops-target-resources.sh`의 `PARAMETERS`에 `"<이름> <값>"` 한 줄 추가 |
 | 3 | 이 문서 SSM 표 갱신, timeout이면 timeout 예산(하위 합 < 상위) 재확인 |
+
+- V8: `assistant-basic`에 `mcp_catalog_*` 4종 허용. 외부 MCP 서버 미설정 시 툴 목록에서 제외.

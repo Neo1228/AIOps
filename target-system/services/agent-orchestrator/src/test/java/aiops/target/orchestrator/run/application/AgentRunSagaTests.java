@@ -216,6 +216,30 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void executesExternalMcpCatalogTool() {
+        ToolCall catalog = new ToolCall("call_catalog", "mcp_catalog_service_list", Map.of());
+        AgentDefinition catalogAgent = agents.put(agent(List.of("mcp_catalog_service_list"), 6));
+        models.respond(toolCalls(new TokenUsage(100, 10), catalog))
+                .respond(finalAnswer("usage-service is degraded", new TokenUsage(50, 5)));
+        tools.respond("{\"items\":[{\"service\":\"usage-service\",\"status\":\"DEGRADED\"}]}");
+
+        AgentRun run = create(request(catalogAgent, "서비스 상태 알려줘"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions)
+                .singleElement()
+                .satisfies(
+                        execution -> assertThat(execution.toolCall().toolName()).isEqualTo("mcp_catalog_service_list"));
+        assertThat(stored(run).steps())
+                .filteredOn(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .extracting(AgentStep::status)
+                .containsExactly(AgentStepStatus.COMPLETED);
+        assertThat(models.invocations.getFirst().prompt().tools())
+                .extracting(ModelTool::toolName)
+                .contains("mcp_catalog_service_list");
+    }
+
+    @Test
     void executesMultipleToolCallsInOneBatchAndPreservesResultOrder() {
         ToolCall currentTime = new ToolCall("call_time", "current_time", Map.of());
         models.respond(toolCalls(new TokenUsage(120, 10), CALCULATE, currentTime))
