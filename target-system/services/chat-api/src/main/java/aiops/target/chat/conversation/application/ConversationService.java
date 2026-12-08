@@ -10,6 +10,7 @@ import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.ConversationSummary;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
 import aiops.target.chat.conversation.domain.InputMessage;
 import aiops.target.chat.conversation.domain.Message;
@@ -321,11 +322,21 @@ public class ConversationService {
         int chars = inputs.subList(from, inputs.size()).stream()
                 .mapToInt(input -> input.content().length())
                 .sum();
-        while (from < inputs.size() - 1 && chars > AgentRunRequest.MAX_INPUT_CHARS) {
+        int retainedBudget = AgentRunRequest.MAX_INPUT_CHARS - ConversationSummary.MAX_SUMMARY_CHARS - 64;
+        while (from < inputs.size() - 1 && chars > retainedBudget) {
             chars -= inputs.get(from).content().length();
             from++;
         }
-        return List.copyOf(inputs.subList(from, inputs.size()));
+        if (from == 0) {
+            return List.copyOf(inputs);
+        }
+        List<InputMessage> result = new ArrayList<>();
+        result.add(new InputMessage(MessageRole.ASSISTANT, ConversationSummary.of(inputs.subList(0, from))));
+        result.addAll(inputs.subList(from, inputs.size()));
+        while (result.size() > AgentRunRequest.MAX_INPUT_MESSAGES) {
+            result.remove(1);
+        }
+        return List.copyOf(result);
     }
 
     private Instant now() {
