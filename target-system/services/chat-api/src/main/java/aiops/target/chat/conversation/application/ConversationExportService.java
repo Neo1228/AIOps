@@ -73,7 +73,11 @@ public final class ConversationExportService {
         ConversationExportResponse.Summary summary = summaries
                 .find(conversationId)
                 .map(record -> new ConversationExportResponse.Summary(
-                        record.content(), record.updatedAt(), record.generator(), record.promptVersion()))
+                        record.content(),
+                        record.throughMessageId().value(),
+                        record.updatedAt(),
+                        record.generator(),
+                        record.promptVersion()))
                 .orElse(null);
         return new ConversationExportResponse(
                 ConversationExportResponse.FORMAT,

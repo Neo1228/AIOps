@@ -24,6 +24,8 @@
     header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
     h1 { font-size:18px; margin:0; letter-spacing:-.02em; }
     .status { color:var(--muted); font-size:12px; }
+    #lineage { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
+    #lineage button { padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:transparent; color:var(--muted); font-size:11px; }
     #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
     .message { max-width: 78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word; }
     .user { align-self:flex-end; background:var(--accent); color:#07111d; border-bottom-right-radius:4px; }
@@ -56,6 +58,7 @@
       <h1>AIOps Chat</h1>
       <span class="status" id="status">연결 준비</span>
     </header>
+    <div id="lineage"></div>
     <section id="messages" aria-live="polite"></section>
     <form id="composer">
       <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
@@ -71,6 +74,7 @@
   const content = document.getElementById("content");
   const send = document.getElementById("send");
   const list = document.getElementById("conversations");
+  const lineage = document.getElementById("lineage");
   const search = document.getElementById("search");
   const more = document.getElementById("more");
   const trash = document.getElementById("trash");
@@ -150,6 +154,26 @@
     return conversations;
   }
 
+  async function loadLineage() {
+    lineage.replaceChildren();
+    if (!conversationId) return;
+    const body = await json(`/v1/conversations/${conversationId}/lineage`);
+    if (body.parent) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "← 부모 대화";
+      button.onclick = () => selectConversation(body.parent.conversation_id).catch(showInitError);
+      lineage.appendChild(button);
+    }
+    for (const [index, child] of (body.children || []).entries()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `분기 ${index + 1}`;
+      button.onclick = () => selectConversation(child.conversation_id).catch(showInitError);
+      lineage.appendChild(button);
+    }
+  }
+
   async function selectConversation(id) {
     conversationId = id;
     messages.replaceChildren();
@@ -161,6 +185,7 @@
       }
     }
     renderConversations();
+    await loadLineage();
   }
 
   async function forkConversation(messageId) {
@@ -171,6 +196,7 @@
     });
     await loadConversations();
     await selectConversation(conversation.conversation_id);
+    await loadLineage();
   }
 
   async function exportConversation() {

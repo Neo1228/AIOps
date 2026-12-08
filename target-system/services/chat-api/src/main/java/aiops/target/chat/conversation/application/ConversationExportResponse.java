@@ -31,6 +31,7 @@ public record ConversationExportResponse(
 
     public record Summary(
             String content,
+            @JsonProperty("through_message_id") UUID throughMessageId,
             @JsonProperty("updated_at") Instant updatedAt,
             String generator,
             @JsonProperty("prompt_version") int promptVersion) {}

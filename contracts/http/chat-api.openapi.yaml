@@ -244,6 +244,23 @@ paths:
           $ref: './common.yaml#/components/responses/TooManyRequests'
         '502':
           $ref: './common.yaml#/components/responses/BadGateway'
+  /v1/conversations/{conversation_id}/lineage:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [conversations]
+      operationId: conversationLineage
+      summary: 대화 분기 계보
+      responses:
+        '200':
+          description: 부모·자식 계보
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationLineage'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
   /v1/conversations/{conversation_id}/fork:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -543,6 +560,8 @@ components:
           properties:
             content:
               type: string
+            through_message_id:
+              $ref: './common.yaml#/components/schemas/Uuid'
             updated_at:
               $ref: './common.yaml#/components/schemas/Timestamp'
             generator:
@@ -583,3 +602,28 @@ components:
       properties:
         through_message_id:
           $ref: './common.yaml#/components/schemas/Uuid'
+    ConversationLineage:
+      type: object
+      required: [conversation_id, children]
+      properties:
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        parent:
+          type: [object, 'null']
+          properties:
+            conversation_id:
+              $ref: './common.yaml#/components/schemas/Uuid'
+            through_message_id:
+              $ref: './common.yaml#/components/schemas/Uuid'
+        children:
+          type: array
+          items:
+            type: object
+            required: [conversation_id, through_message_id, created_at]
+            properties:
+              conversation_id:
+                $ref: './common.yaml#/components/schemas/Uuid'
+              through_message_id:
+                $ref: './common.yaml#/components/schemas/Uuid'
+              created_at:
+                $ref: './common.yaml#/components/schemas/Timestamp'

@@ -82,6 +82,14 @@ public class ConversationController {
                 trash));
     }
 
+    /** operationId {@code conversationLineage}. 부모·자식 분기 계보. */
+    @GetMapping("/{conversation_id}/lineage")
+    public ConversationLineageResponse lineage(@PathVariable("conversation_id") UUID conversationId) {
+        ConversationId id = new ConversationId(conversationId);
+        service.getConversation(id);
+        return ConversationLineageResponse.from(id.value(), forkService.lineage(id));
+    }
+
     /** operationId {@code forkConversation}. 지정 메시지까지 새 대화로 분기. */
     @PostMapping("/{conversation_id}/fork")
     public ResponseEntity<ConversationResponse> forkConversation(
