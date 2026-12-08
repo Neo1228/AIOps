@@ -5,6 +5,13 @@
 #   기존 실행 보충: experiments/tools/extract_run_traces.py (회전으로 삭제되기 전 실행 한정)
 # - 지표: 서비스 지표는 Prometheus가 /actuator/prometheus 직접 scrape. 이 Collector는 trace 전용
 # - 자체 지표(:8888): exporter 전송 실패·큐 적재 실패 span 수 → trace 일부 유실과 실제 증상 구분 근거 (ADR-0005 요구사항)
+extensions:
+  # Tempo 장애 중 span을 디스크 큐에 보관 (ADR-0057)
+  file_storage:
+    directory: /output/queue
+    timeout: 10s
+    create_directory: true
+
 receivers:
   otlp:
     protocols:
@@ -55,6 +62,16 @@ exporters:
     endpoint: tempo:4317
     tls:
       insecure: true
+    sending_queue:
+      enabled: true
+      num_consumers: 4
+      queue_size: 1000
+      storage: file_storage
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 30s
+      max_elapsed_time: 300s
   file/traces:
     path: /output/traces.jsonl
     format: json
@@ -67,6 +84,7 @@ exporters:
     verbosity: basic
 
 service:
+  extensions: [file_storage]
   telemetry:
     metrics:
       level: normal
