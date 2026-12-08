@@ -58,7 +58,7 @@ supersedes:
 
 ## 도입 결과
 
-- chat-api 201, assistant FAILED, `AGENT_RUN_INCOMPLETE`·`MAX_STEPS_EXCEEDED` 표시.
+- chat-api 201, assistant FAILED, `AGENT_RUN_INCOMPLETE`·`MAX_STEPS_EXCEEDED` 표시, 사용자 안내 “split the request … retry”.
 - 오케스트레이터 단계 한도 동작 변경 0건. 도구 입력 오류는 기존처럼 COMPLETED.
 
 ## 트레이드오프

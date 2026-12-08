@@ -29,6 +29,14 @@ CASES = [
         "expected_reason": "MAX_STEPS_EXCEEDED",
     },
     {
+        "id": "six-step-induction",
+        "agent_id": BASIC,
+        "prompt": "계산기 도구를 사용해 다음을 하나씩 계산하고 각 결과를 'n: 값' 형식으로 출력해: "
+        "11+11, 22+22, 33+33, 44+44, 55+55, 66+66, 77+77, 88+88.",
+        "expected_status": "INCOMPLETE",
+        "expected_reason": "MAX_STEPS_EXCEEDED",
+    },
+    {
         "id": "invalid-tool-input",
         "agent_id": BASIC,
         "prompt": "계산기 도구로 1을 0으로 나누는 계산을 시도하고, 오류가 나면 한 문장으로 설명해.",
