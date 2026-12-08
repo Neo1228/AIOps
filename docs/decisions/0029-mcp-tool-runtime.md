@@ -59,7 +59,8 @@ supersedes:
 - tool-runtime `POST /mcp` 추가. `initialize`, `tools/list`, `tools/call`, `ping`, `notifications/initialized` 처리
 - `McpControllerTests` 6건 통과: 초기화, 목록, 계산 호출, 미등록 툴 오류, 실행 실패 `isError`, 알림 202
 - 실제 HTTP 스모크(`experiments/runs/mcp-probe.json`): 툴 3개, initialize 165.19 ms(첫 요청), tools/list 3.85 ms, tools/call 15.95 ms
-- 동시 호출·처리량·외부 프레임워크 클라이언트 호환성: 미측정
+- 공식 MCP Python SDK 2.3.0 호환(`experiments/runs/mcp-sdk-probe.json`): 협상 버전 2025-11-25, initialize 7.89 ms, tools/list 7.33 ms, tools/call 4.44 ms
+- 동시 호출·처리량: 미측정
 
 ## 트레이드오프
 
@@ -80,6 +81,8 @@ cd target-system
 ./gradlew :services:tool-runtime:test --tests '*McpControllerTests' --console=plain
 # tool-runtime 기동 후
 python3 experiments/tools/mcp_probe.py --out experiments/runs/mcp-probe.json
+uv run --project experiments --with 'mcp>=2.3' \
+  python experiments/tools/mcp_sdk_probe.py --out experiments/runs/mcp-sdk-probe.json
 ```
 
 - 계약: `contracts/http/tool-runtime.openapi.yaml` `/mcp`
