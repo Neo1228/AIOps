@@ -143,3 +143,17 @@ Alloy는 Promtail을 대체한다. Docker target·Loki push·라벨은 동등하
 애플리케이션 HikariCP 지표는 앱 풀만 보여 준다. DB 서버 관측은 `postgres_exporter`와 `pg_stat_statements`를 함께 사용한다.
 
 DB 지표와 앱 Hikari 지표는 서로 다른 계층이다. 장애 분석 시 두 계층을 함께 비교한다.
+
+### Redis Sentinel
+
+| 항목 | 값 |
+| --- | --- |
+| master | `redis:6379` |
+| replica | `redis-replica` |
+| Sentinel | 3개, quorum 2 |
+| tool-runtime URI | `redis-sentinel://.../0#mymaster` |
+| 승격 | 7초 |
+| 확인 | `sentinel get-master-addr-by-name mymaster` |
+| 로그 | Sentinel `+switch-master` |
+
+Sentinel은 master 장애 시 replica를 승격한다. 비동기 복제이므로 승격 직전 쓰기 손실 가능성을 함께 본다.

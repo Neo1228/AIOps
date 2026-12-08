@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | Redis Sentinel HA: sentinel 3·replica 1, master 중지 7초 승격, tool-runtime health UP, 멱등 스모크 3회 | ADR-0051, EXP-0080 |
 | 2026-12-08 | PostgreSQL 관측: pg_stat_statements·auto_explain, exporter 630지표, slow SQL 252ms plan, 대시보드·규칙 4종 | ADR-0050, EXP-0079 |
 | 2026-12-08 | Promtail → Grafana Alloy 이관: Docker 로그 수집 동등, Alloy 메모리 125.6MiB(Promtail 39.8MiB), Alloy UI 12345 | ADR-0049, EXP-0078 |
 | 2026-12-08 | Prometheus Alertmanager 알림 라우팅: 규칙 6종, critical·warning 억제, sink JSONL, tool-runtime 중단 2분+10초 전달 | ADR-0048, EXP-0077 |

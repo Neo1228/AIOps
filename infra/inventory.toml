@@ -106,6 +106,34 @@ purpose = "로그 저장·LogQL 조회"
 decision = "ADR-0047"
 remove_when = "로그 저장 방식 교체 시"
 
+[services.redis-replica]
+kind = "external"
+image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
+purpose = "Redis 복제본"
+decision = "ADR-0051"
+remove_when = "Redis HA 방식 교체 시"
+
+[services.redis-sentinel-1]
+kind = "external"
+image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
+purpose = "Redis Sentinel 1"
+decision = "ADR-0051"
+remove_when = "Redis HA 방식 교체 시"
+
+[services.redis-sentinel-2]
+kind = "external"
+image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
+purpose = "Redis Sentinel 2"
+decision = "ADR-0051"
+remove_when = "Redis HA 방식 교체 시"
+
+[services.redis-sentinel-3]
+kind = "external"
+image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
+purpose = "Redis Sentinel 3"
+decision = "ADR-0051"
+remove_when = "Redis HA 방식 교체 시"
+
 [services.redis]
 kind = "external"
 image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"

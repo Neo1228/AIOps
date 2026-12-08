@@ -124,6 +124,79 @@ services:
       timeout: 3s
       retries: 20
 
+  # Redis 복제본 (ADR-0051). master 장애 시 sentinel이 승격
+  redis-replica:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--replicaof", "redis", "6379"]
+    volumes:
+      - redis-replica-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Redis Sentinel 3개 (quorum 2). 설정은 시작 시 /tmp로 복사
+  redis-sentinel-1:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-sentinel-2:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-sentinel-3:
+    image: redis:7.4-alpine
+    command:
+      - sh
+      - -c
+      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
+    volumes:
+      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      redis-replica:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   floci:
     image: floci/floci:2.5.0-compat
     ports:
@@ -321,7 +394,7 @@ services:
     environment:
       <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: tool-runtime
-      REDIS_URI: redis://redis:6379
+      REDIS_URI: redis-sentinel://redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379/0#mymaster
     # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
     command:
       - "--aiops.target.tool-runtime.mcp-clients[0].name=catalog"
@@ -480,5 +553,6 @@ volumes:
   alert-sink-data:
   tempo-data:
   redis-data:
+  redis-replica-data:
   loki-data:
   alloy-data:
