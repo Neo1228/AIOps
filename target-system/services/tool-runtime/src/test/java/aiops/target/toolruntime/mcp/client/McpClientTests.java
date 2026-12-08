@@ -179,6 +179,24 @@ class McpClientTests {
     }
 
     @Test
+    void readsResourcesAndPrompts() {
+        McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
+        client.initialize();
+
+        assertThat(client.listResources())
+                .extracting(resource -> resource.get("uri"))
+                .containsExactly("catalog://services/chat-api");
+        assertThat(client.readResource("catalog://services/chat-api"))
+                .singleElement()
+                .satisfies(content -> assertThat(content).containsEntry("mimeType", "application/json"));
+        assertThat(client.listPrompts())
+                .extracting(prompt -> prompt.get("name"))
+                .containsExactly("service-overview");
+        assertThat(client.getPrompt("service-overview", Map.of("service", "chat-api")))
+                .containsKey("messages");
+    }
+
+    @Test
     void remoteToolErrorFailsExecution() {
         McpClient client = new McpClient(endpoint, Duration.ofSeconds(2), mapper);
         client.initialize();
@@ -294,6 +312,14 @@ class McpClientTests {
                                                 Map.of(
                                                         "payload",
                                                         Map.of("type", "array", "items", Map.of("type", "object")))))));
+            case "resources/list" ->
+                Map.of("resources", List.of(Map.of("uri", "catalog://services/chat-api", "name", "chat-api")));
+            case "resources/read" ->
+                Map.of(
+                        "contents",
+                        List.of(Map.of("uri", "catalog://services/chat-api", "mimeType", "application/json")));
+            case "prompts/list" -> Map.of("prompts", List.of(Map.of("name", "service-overview")));
+            case "prompts/get" -> Map.of("messages", List.of(Map.of("role", "user")));
             case "tools/call" -> {
                 Map<?, ?> params = (Map<?, ?>) request.get("params");
                 Map<?, ?> arguments = (Map<?, ?>) params.get("arguments");

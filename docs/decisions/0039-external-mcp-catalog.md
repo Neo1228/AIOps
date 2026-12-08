@@ -94,3 +94,49 @@ supersedes:
 ## 결정 승인
 
 소유자 승인 (2026-12-08): 구현과 검증 완료로 승인.
+
+## 개정 (2026-12-08): 동적 상태·리소스·프롬프트
+
+### 배경
+
+- 정적 `UP`/`DEGRADED` 값은 실제 서비스 상태와 무관해 운영 카탈로그 사용 불가
+- MCP 서버가 툴만 제공하고 리소스·프롬프트가 없어 MCP 기능 범위 협소
+
+### 변경
+
+| 항목 | 내용 |
+| --- | --- |
+| 상태 조회 | `service_status`가 Actuator `/actuator/health`를 호출 |
+| 상태 목록 | `service_list`가 카탈로그 전체 상태를 병렬 조회 |
+| 검색 | `catalog_search` 결과에 현재 상태 포함 |
+| 캐시 | 기본 2초, 환경 변수로 조정 |
+| 실패 | 연결 실패 `UNREACHABLE`, 4xx `DEGRADED`, 5xx `DOWN` |
+| 리소스 | `resources/list`·`resources/read`, URI `catalog://services/<name>` |
+| 프롬프트 | `prompts/list`·`prompts/get` (`service-overview`) |
+| 설정 | `CATALOG_SERVICE_URLS`, `CATALOG_HEALTH_TIMEOUT_SECONDS`, `CATALOG_HEALTH_CACHE_SECONDS` |
+
+### 단계 검토
+
+| 항목 | 내용 |
+| --- | --- |
+| 현재 단계 | 프로세스 안 HTTP health 조회. 별도 모니터링 시스템·메트릭 저장소 미도입 |
+| 대안 | 정적 값 유지(운영 신뢰도 0), Prometheus 질의(추가 의존·인증), 서비스별 DB 조회(서비스 경계 위반) → 모두 기각 |
+| 상향 조건 | 상태 이력·SLO·다중 클러스터가 필요하면 Prometheus·모니터링 API 조회로 교체 |
+
+### 도입 결과
+
+| 검사 | 명령 | 결과 |
+| --- | --- | --- |
+| MCP 서버 | `uv run --locked pytest` | 18건 통과 |
+| 캐시 | `test_reads_actuator_status_and_caches` | 2회 호출 중 1회 외부 요청 |
+| 캐시 만료 | `test_cache_expires_after_ttl` | 2회 외부 요청 |
+| 장애 매핑 | `test_maps_server_error_to_down`·`test_connection_failure_is_unreachable` | DOWN·UNREACHABLE |
+| 리소스·프롬프트 | `test_resources_list_and_read_include_live_status`, `test_prompts_list_and_get` | 통과 |
+
+- Compose 실제 서비스 대상 상태 조회 지연 미측정
+
+### 남은 한계
+
+- 상태 이력·SLO 0건
+- 서비스별 인증·TLS 미적용 (로컬 Compose 평문)
+- health 응답 스키마가 Actuator에 종속
