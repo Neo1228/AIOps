@@ -72,6 +72,20 @@ purpose = "trace 조회·Grafana 연계"
 decision = "ADR-0045"
 remove_when = "trace 저장 방식 교체 시"
 
+[services.loki]
+kind = "external"
+image_sha256 = "d272bed867cd34ed28659d5962376dcf210b0262b3d40ce7be4c193b0e9b2e2b"
+purpose = "로그 저장·LogQL 조회"
+decision = "ADR-0047"
+remove_when = "로그 저장 방식 교체 시"
+
+[services.promtail]
+kind = "external"
+image_sha256 = "7adb3923500866e4b888ef7afb84c389c5946f097de9a1f053118e5d0e0c4b8d"
+purpose = "Docker 컨테이너 로그 수집"
+decision = "ADR-0047"
+remove_when = "로그 수집 방식 교체 시"
+
 [services.redis]
 kind = "external"
 image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"

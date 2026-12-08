@@ -313,6 +313,32 @@ services:
       <<: *actuator-healthcheck
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8084 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
 
+  # 로그 조회 저장소 (ADR-0047). 서비스 stdout을 Docker socket으로 수집
+  loki:
+    image: grafana/loki:3.4.2
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    command: ["-config.file=/etc/promtail/promtail.yaml"]
+    volumes:
+      - ./loki/promtail.yaml:/etc/promtail/promtail.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - promtail-positions:/var/lib/promtail
+    depends_on:
+      loki:
+        condition: service_healthy
+
   # 조회용 trace 저장소 (ADR-0045). 실행별 산출물은 Collector file exporter 유지
   tempo:
     image: grafana/tempo:2.6.1
@@ -362,6 +388,7 @@ services:
     image: grafana/grafana:13.3.2
     environment:
       PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_USERS_ALLOW_SIGN_UP: "false"
@@ -375,6 +402,7 @@ services:
       - "127.0.0.1:13000:3000"
     depends_on:
       - prometheus
+      - loki
 
 volumes:
   postgres-data:
@@ -382,3 +410,5 @@ volumes:
   prometheus-data:
   tempo-data:
   redis-data:
+  loki-data:
+  promtail-positions:

@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -221,6 +221,13 @@ exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<
 trace-query: ## Tempo trace 조회. TRACE_ID=… [TEMPO_URL=…]
 	@test -n "$(TRACE_ID)" || { echo "TRACE_ID 필요" >&2; exit 2; }
 	uv run --project experiments python experiments/tools/tempo_trace.py $(TRACE_ID) $(if $(TEMPO_URL),--tempo-url $(TEMPO_URL))
+
+log-query: ## Loki 로그 조회. QUERY='{service="…"}' [MINUTES=60] [LIMIT=100]
+	@test -n "$(QUERY)" || { echo "QUERY 필요" >&2; exit 2; }
+	uv run --project experiments python experiments/tools/loki_query.py --query '$(QUERY)' $(if $(MINUTES),--minutes $(MINUTES)) $(if $(LIMIT),--limit $(LIMIT))
+
+loki-smoke: ## Loki 수집·조회 스모크 (Loki 필요)
+	uv run --project experiments python experiments/tools/loki_smoke.py
 
 redis-smoke: ## Redis 멱등 스모크 (tool-runtime·Redis 필요)
 	uv run --project experiments python experiments/tools/redis_idempotency_smoke.py

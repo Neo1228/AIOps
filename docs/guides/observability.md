@@ -82,3 +82,18 @@ python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-
 - Grafana: datasource `uid: tempo`, dashboard `tempo.json`
 - 스모크: `make tempo-smoke`
 - 파일 exporter 장애와 Tempo 장애는 서로 독립
+
+### Loki 로그
+
+| 항목 | 값 |
+| --- | --- |
+| 서비스 | `grafana/loki:3.4.2`, 127.0.0.1:3100 |
+| 수집 | Promtail Docker socket, Compose 프로젝트 `aiops` |
+| 보존 | 24h, filesystem |
+| Grafana | datasource `uid: loki`, dashboard `logs.json` |
+| CLI | `make log-query QUERY='{service="tool-runtime"}'` |
+
+로그 라벨은 `service`·`container`·`stream`이며 JSON 원문에 `trace_id`가 포함된다. trace_id로 Tempo trace와 Loki 로그 대조 가능
+
+Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 아니라 로그 본문 필터로 찾는다.
+24시간 이전 로그는 `experiments/runs/<run_id>/`의 파일 로그를 사용한다.

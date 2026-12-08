@@ -375,3 +375,5 @@ usage-service DB 풀 크기 반영 규칙:
 - 장애 주입 `db.connection-hold`의 점유 상한(`max_connections`)은 요청 시점의 현재 풀 최대 크기 기준
 
 | Trace 조회 | Tempo `127.0.0.1:3200` (ADR-0045), Grafana Tempo datasource, `make trace-query`·`trace-search` |
+
+| Loki | 3100 | 로그 집계(Loki), Promtail 9080 내부 |
