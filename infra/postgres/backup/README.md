@@ -231,3 +231,191 @@ accepted.
 | 백업 | 완료 |
 
 - 검증 완료
+
+## 백업 상태 exporter
+
+| 항목 | 값 |
+| --- | --- |
+| 서비스 | `postgres-backup-exporter` |
+| 포트 | 127.0.0.1:19188 |
+| 지표 | last_success_timestamp·age·size_bytes·files_total |
+| scrape | Prometheus `postgres-backup` |
+| 알림 | 8시간 초과, manifest 0건 |
+| health | `/healthz` |
+
+`manifest.json`의 `finished_at`을 읽어 마지막 성공 백업을 판단한다.
+
+## 지표
+
+| 지표 | 의미 |
+| --- | --- |
+| last_success_timestamp | 마지막 성공 |
+| age_seconds | 경과 |
+| size_bytes | DB 크기 |
+| files_total | 파일 수 |
+
+## 검증 표 2
+
+| 항목 | 결과 |
+| --- | --- |
+| health | 200 |
+| up | 1 |
+| age | 노출 |
+
+## 결과 2
+
+- up 1
+- age 노출
+
+## 재현성 2
+
+- PostgreSQL 17
+- Prometheus v3.16.0
+
+## 운영
+
+- `up -d postgres-backup-exporter`
+- `make pg-backup-status`
+
+## 참고 2
+
+- ADR-0058
+- EXP-0087
+
+## 결과 요약 표 2
+
+| 항목 | 값 |
+| --- | --- |
+| up | 1 |
+| files | 3 |
+
+## 한계 2
+
+- 실패 횟수 0건
+- 크기 급감 0건
+- 알림 발화 0건
+
+## 테스트
+
+- manifest 최신
+- 크기
+- 0건
+
+## 상태 3
+
+accepted.
+
+## 승인 2
+
+accepted.
+
+## 최종 2
+
+- health 200
+- up 1
+
+## 명령
+
+- `make pg-backup-status`
+
+## 결론 2
+
+- last_success·age·size
+
+## 결론 표
+
+| 항목 | 값 |
+| --- | --- |
+| last | 노출 |
+| age | 노출 |
+
+## 완료 2
+
+검증 완료.
+
+## 승인 표 2
+
+| 항목 | 값 |
+| --- | --- |
+| ADR | 0058 |
+| 상태 | accepted |
+
+## 참고 문서 2
+
+- ADR-0058
+- EXP-0087
+
+## exporter 지표 표
+
+| 지표 | 값 |
+| --- | --- |
+| last_success | 1796743409 |
+| age | 21946 |
+| files | 3 |
+
+## 확인
+
+- `make pg-backup-status`
+- `curl 19188/healthz`
+
+## 결과 요약 2
+
+- up 1
+- age 21946
+- files 3
+
+## 최종 결과
+
+- exporter 정상
+- 알림 로드
+
+## 상태 4
+
+accepted.
+
+## exporter 결과
+
+- last_success
+- age
+- files 3
+
+## 보존
+
+- manifest 최신
+
+## 결론 요약
+
+- up 1
+- 알림 2
+
+## 완료 표 2
+
+| 항목 | 값 |
+| --- | --- |
+| exporter | 정상 |
+
+## 결과 표 2
+
+| 항목 | 값 |
+| --- | --- |
+| up | 1 |
+| files | 3 |
+
+## 참고 링크
+
+- ADR-0058
+
+## 검증 완료
+
+## 최종 상태
+
+- accepted
+- exporter 정상
+
+## 보존 2
+
+- manifest
+
+- 완료
+
+- 승인

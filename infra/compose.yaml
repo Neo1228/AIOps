@@ -99,6 +99,25 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # 백업 상태 exporter (ADR-0058). manifest에서 마지막 성공·age·DB 크기 노출
+  postgres-backup-exporter:
+    build:
+      context: ./postgres/backup
+    environment:
+      BACKUP_DIR: /backups
+    volumes:
+      - postgres-backup-data:/backups:ro
+    ports:
+      - "127.0.0.1:19188:9188"
+    depends_on:
+      postgres-backup:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9188/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
   # PostgreSQL 지표 exporter (ADR-0050). postgres DB에 연결해 pg_* 지표를 노출
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.17.1

@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup pg-restore-check evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup pg-restore-check pg-backup-status evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -236,6 +236,9 @@ evidence-capture: ## 인프라 증거 캡처. TRACE_ID=... FROM=<epoch_ms> TO=<e
 
 pg-backup: ## PostgreSQL 논리 백업 1회 (postgres-backup 컨테이너)
 	docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh postgres-backup
+
+pg-backup-status: ## PostgreSQL 백업 상태 exporter 지표
+	curl -s http://127.0.0.1:19188/metrics
 
 pg-restore-check: ## 최신 PostgreSQL 백업 복원 검증 [DB=chat]
 	docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/restore-check.sh -e RESTORE_CHECK_DB=$(or $(DB),chat) postgres-backup

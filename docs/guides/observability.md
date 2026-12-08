@@ -199,3 +199,14 @@ Grafana 지표·Tempo trace 실제 화면을 PNG로 남긴다. 절차·보안·�
 | 알림 | `OtelExporterQueueHigh`, `OtelExporterFailedSpans` |
 
 Tempo 일시 장애 중 trace 조회용 span을 디스크 큐에 보관한다. file exporter·spanmetrics는 별도 유지.
+
+### PostgreSQL 백업 상태
+
+| 항목 | 값 |
+| --- | --- |
+| exporter | `postgres-backup-exporter`, 19188 |
+| 지표 | 마지막 성공·age·DB 크기·파일 수 |
+| 알림 | `PostgresBackupStale`(8h), `PostgresBackupMissing` |
+| scrape | Prometheus `postgres-backup` |
+
+백업 파일 존재만이 아니라 마지막 성공 시각과 나이를 감시한다.
