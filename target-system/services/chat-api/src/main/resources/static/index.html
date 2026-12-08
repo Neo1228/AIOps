@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIOps Chat</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0f1419; --panel:#161d26; --line:#2a3542; --text:#e6edf3; --muted:#8b98a8; --accent:#4f9cf9; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 860px; margin: 0 auto; min-height: 100vh; display:flex; flex-direction:column; }
+    header { padding:20px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
+    h1 { font-size:18px; margin:0; letter-spacing:-.02em; }
+    .status { color:var(--muted); font-size:12px; }
+    #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
+    .message { max-width: 78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word; }
+    .user { align-self:flex-end; background:var(--accent); color:#07111d; border-bottom-right-radius:4px; }
+    .assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
+    .meta { color:var(--muted); font-size:11px; margin-top:4px; }
+    form { display:flex; gap:10px; padding:16px 24px 24px; border-top:1px solid var(--line); }
+    textarea { flex:1; resize:none; min-height:48px; max-height:160px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; }
+    button { padding:0 20px; border:0; border-radius:12px; background:var(--accent); color:#07111d; font-weight:650; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .error { color:#ff9b9b; }
+    @media (max-width: 640px) { header, #messages, form { padding-left:16px; padding-right:16px; } .message { max-width:88%; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>AIOps Chat</h1>
+    <span class="status" id="status">연결 준비</span>
+  </header>
+  <section id="messages" aria-live="polite"></section>
+  <form id="composer">
+    <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
+    <button id="send" type="submit">전송</button>
+  </form>
+</main>
+<script>
+  const WORKSPACE = "00000000-0000-4000-8000-000000000001";
+  const AGENT = "00000000-0000-4000-8000-000000000101";
+  const messages = document.getElementById("messages");
+  const status = document.getElementById("status");
+  const content = document.getElementById("content");
+  const send = document.getElementById("send");
+  let conversationId = null;
+
+  const add = (role, text, meta) => {
+    const node = document.createElement("div");
+    node.className = `message ${role}`;
+    node.textContent = text;
+    if (meta) {
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = meta;
+      node.appendChild(m);
+    }
+    messages.appendChild(node);
+    messages.scrollTop = messages.scrollHeight;
+  };
+
+  async function json(url, options) {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+    return response.json();
+  }
+
+  async function createConversation() {
+    const body = { workspace_id: WORKSPACE, agent_id: AGENT };
+    const conversation = await json("/v1/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify(body),
+    });
+    conversationId = conversation.conversation_id;
+    status.textContent = `대화 ${conversationId.slice(0, 8)}`;
+  }
+
+  document.getElementById("composer").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = content.value.trim();
+    if (!text || !conversationId) return;
+    add("user", text);
+    content.value = "";
+    send.disabled = true;
+    status.textContent = "분석 중";
+    try {
+      const response = await json(`/v1/conversations/${conversationId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+        body: JSON.stringify({ content: text }),
+      });
+      const assistant = response.assistant_message || {};
+      add("assistant", assistant.content || assistant.error?.message || "(응답 없음)", assistant.status);
+      status.textContent = assistant.status || "완료";
+    } catch (error) {
+      add("assistant", `요청 실패: ${error.message}`);
+      status.textContent = "오류";
+    } finally {
+      send.disabled = false;
+      content.focus();
+    }
+  });
+
+  createConversation().catch((error) => {
+    status.textContent = "초기화 실패";
+    add("assistant", `대화 생성 실패: ${error.message}. target 스택 상태를 확인하세요.`);
+  });
+</script>
+</body>
+</html>
