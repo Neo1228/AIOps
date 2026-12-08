@@ -13,6 +13,8 @@ import aiops.target.orchestrator.agent.domain.AgentNotFoundException;
 import aiops.target.orchestrator.agent.infrastructure.InMemoryAgentDefinitionRepository;
 import aiops.target.orchestrator.fixture.FixedClock;
 import aiops.target.orchestrator.fixture.InMemoryTransactions;
+import aiops.target.orchestrator.run.application.tool.RecordingToolExecutionCallback;
+import aiops.target.orchestrator.run.application.tool.RecordingToolExecutionCallback.Event;
 import aiops.target.orchestrator.run.domain.AgentRun;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.AgentRunIncompleteReason;
@@ -26,6 +28,7 @@ import aiops.target.orchestrator.run.domain.Downstream;
 import aiops.target.orchestrator.run.domain.DownstreamFailedException;
 import aiops.target.orchestrator.run.domain.DownstreamFailure;
 import aiops.target.orchestrator.run.domain.DownstreamRejectedException;
+import aiops.target.orchestrator.run.domain.ErrorDetail;
 import aiops.target.orchestrator.run.domain.InputMessage;
 import aiops.target.orchestrator.run.domain.MessageId;
 import aiops.target.orchestrator.run.domain.MessageRole;
@@ -190,6 +193,52 @@ class AgentRunSagaTests {
         assertThat(second.get(3).content()).contains("\"result\":\"84\"");
         assertThat(tools.executions.getFirst().idempotencyKey())
                 .isEqualTo(stored(run).steps().get(1).id().toString());
+    }
+
+    @Test
+    void recordsToolExecutionCallbackForSuccessfulToolCall() {
+        RecordingToolExecutionCallback callbacks = new RecordingToolExecutionCallback();
+        saga = new AgentRunSaga(agents, runs, quota, models, tools, transactions, clock, RUN_TIMEOUT, callbacks);
+        models.respond(toolCalls(new TokenUsage(120, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(150, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(toolAgent);
+
+        String stepId = stored(run).steps().stream()
+                .filter(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .findFirst()
+                .orElseThrow()
+                .id()
+                .toString();
+        assertThat(callbacks.events())
+                .extracting(Event::phase, Event::stepId, Event::ok)
+                .containsExactly(tuple("start", stepId, null), tuple("result", stepId, true));
+        assertThat(callbacks.events().get(1).detail()).contains("\"result\":\"84\"");
+        assertThat(callbacks.events())
+                .allSatisfy(event -> assertThat(event.call()).isEqualTo(CALCULATE));
+    }
+
+    @Test
+    void recordsToolExecutionCallbackForPolicyRejectedCall() {
+        RecordingToolExecutionCallback callbacks = new RecordingToolExecutionCallback();
+        saga = new AgentRunSaga(agents, runs, quota, models, tools, transactions, clock, RUN_TIMEOUT, callbacks);
+        AgentDefinition mixed = agents.put(agent(List.of("calculator", "knowledge_search"), 6));
+        ToolCall wrong = new ToolCall("call_search", "knowledge_search", Map.of("query", "12*7"));
+        models.respond(toolCalls(new TokenUsage(100, 10), wrong))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        create(request(mixed, "12*7을 계산해"));
+
+        assertThat(callbacks.events())
+                .extracting(Event::phase, Event::call, Event::ok, Event::detail)
+                .containsExactly(
+                        tuple("start", wrong, null, null),
+                        tuple("result", wrong, false, ErrorDetail.TOOL_SELECTION_REJECTED),
+                        tuple("start", CALCULATE, null, null),
+                        tuple("result", CALCULATE, true, "{\"expression\":\"12*7\",\"result\":\"84\"}"));
     }
 
     @Test
