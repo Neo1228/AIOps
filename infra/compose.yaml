@@ -251,6 +251,13 @@ services:
       context: ../target-system/external/mcp-catalog
     ports:
       - "127.0.0.1:8091:8091"
+    environment:
+      CATALOG_SERVICE_URLS: >-
+        chat-api=http://chat-api:8080,agent-orchestrator=http://agent-orchestrator:8081,
+        llm-gateway=http://llm-gateway:8082,usage-service=http://usage-service:8083,
+        tool-runtime=http://tool-runtime:8084
+      CATALOG_HEALTH_TIMEOUT_SECONDS: "1.0"
+      CATALOG_HEALTH_CACHE_SECONDS: "2.0"
     healthcheck:
       test:
         - CMD

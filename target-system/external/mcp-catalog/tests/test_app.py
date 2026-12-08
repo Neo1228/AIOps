@@ -1,8 +1,31 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from mcp_catalog.app import app
 
 client = TestClient(app)
+
+
+class FakeProbe:
+    targets = {
+        "chat-api": "x",
+        "agent-orchestrator": "x",
+        "tool-runtime": "x",
+        "llm-gateway": "x",
+        "usage-service": "x",
+    }
+
+    async def status(self, service: str) -> dict:
+        value = "UP" if service != "missing" else "UNKNOWN"
+        return {"service": service, "status": value, "source": "test"}
+
+
+@pytest.fixture(autouse=True)
+def fake_probe():
+    original = app.state.probe
+    app.state.probe = FakeProbe()
+    yield
+    app.state.probe = original
 
 
 def rpc(method: str, params: dict | None = None, request_id: str = "1") -> dict:
@@ -43,7 +66,7 @@ def test_notification_is_accepted_without_body() -> None:
 def test_lists_catalog_tools_with_object_schema() -> None:
     result = rpc("tools/list")["result"]
 
-    assert [tool["name"] for tool in result["tools"]] == ["catalog_search", "service_status"]
+    assert [tool["name"] for tool in result["tools"]] == ["catalog_search", "service_status", "service_list"]
     schema = result["tools"][0]["inputSchema"]
     assert schema["type"] == "object"
     assert schema["additionalProperties"] is False
@@ -61,12 +84,55 @@ def test_catalog_search_returns_ranked_items() -> None:
     assert result["structuredContent"]["items"][0]["service"] == "usage-service"
 
 
+def test_catalog_search_includes_live_status() -> None:
+    result = rpc("tools/call", {"name": "catalog_search", "arguments": {"query": "quota"}})["result"]
+
+    assert result["structuredContent"]["items"][0]["service"] == "usage-service"
+    assert result["structuredContent"]["items"][0]["status"] == "UP"
+    assert result["structuredContent"]["items"][0]["source"] == "test"
+
+
+def test_service_list_returns_all_statuses() -> None:
+    result = rpc("tools/call", {"name": "service_list", "arguments": {}})["result"]
+
+    assert result["structuredContent"]["total"] == 5
+    assert {item["status"] for item in result["structuredContent"]["items"]} == {"UP"}
+
+
 def test_service_status_and_unknown_service() -> None:
     known = rpc("tools/call", {"name": "service_status", "arguments": {"service": "tool-runtime"}})
     unknown = rpc("tools/call", {"name": "service_status", "arguments": {"service": "missing"}})
 
     assert known["result"]["structuredContent"]["status"] == "UP"
+    assert known["result"]["structuredContent"]["source"] == "test"
     assert unknown["result"]["structuredContent"]["status"] == "UNKNOWN"
+
+
+def test_resources_list_and_read_include_live_status() -> None:
+    resources = rpc("resources/list")["result"]["resources"]
+    read = rpc("resources/read", {"uri": "catalog://services/chat-api"})["result"]
+
+    assert any(item["uri"] == "catalog://services/chat-api" for item in resources)
+    assert read["contents"][0]["mimeType"] == "application/json"
+    assert '"status": "UP"' in read["contents"][0]["text"]
+
+
+def test_prompts_list_and_get() -> None:
+    prompts = rpc("prompts/list")["result"]["prompts"]
+    prompt = rpc("prompts/get", {"name": "service-overview", "arguments": {"service": "chat-api"}})
+
+    assert prompts[0]["name"] == "service-overview"
+    assert prompt["result"]["messages"][0]["content"]["type"] == "text"
+
+
+def test_unknown_resource_and_prompt_are_invalid_params() -> None:
+    resource = rpc("resources/read", {"uri": "catalog://services/missing"})
+    prompt = rpc("prompts/get", {"name": "missing", "arguments": {"service": "chat-api"}})
+    missing_service = rpc("prompts/get", {"name": "service-overview", "arguments": {}})
+
+    assert resource["error"]["code"] == -32602
+    assert prompt["error"]["code"] == -32602
+    assert missing_service["error"]["code"] == -32602
 
 
 def test_unknown_tool_and_method_are_json_rpc_errors() -> None:

@@ -54,3 +54,28 @@ docker compose -f infra/compose.yaml up -d mcp-catalog tool-runtime
 - 실제 컨테이너 간 지연·처리량 미측정
 - 카탈로그 데이터가 실제 서비스 상태와 무관
 - 인증·SSE 알림·리소스 미지원
+
+## 추가 실행 (2026-12-08): 동적 상태·리소스·프롬프트
+
+| 항목 | 결과 |
+| --- | --- |
+| `service_status` | Actuator health 응답 상태 반환 |
+| `service_list` | 카탈로그 5개 서비스 병렬 상태 |
+| `catalog_search` | 검색 항목에 현재 상태·source 포함 |
+| 캐시 | 기본 2초, TTL 내 외부 요청 1회 |
+| 5xx | `DOWN` |
+| 연결 실패 | `UNREACHABLE` |
+| `resources/list` | `catalog://services/<name>` 5건 |
+| `resources/read` | JSON 본문에 상태 포함 |
+| `prompts/list`·`get` | `service-overview` |
+| MCP 서버 테스트 | 18건 통과 |
+
+### 추가 한계
+
+- Compose 실제 서비스 health 지연·타임아웃 분포 미측정
+- 상태 이력·SLO 미보유
+- 인증·TLS 미적용
+- 미등록 서비스는 네트워크 호출 없이 `UNKNOWN`
+- 캐시 TTL 0이면 매 조회 외부 호출
+- 리소스·프롬프트 오류는 JSON-RPC -32602
+- 5xx·연결 실패 상태 매핑 시험 통과

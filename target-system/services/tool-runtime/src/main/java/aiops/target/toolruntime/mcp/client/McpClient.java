@@ -89,6 +89,61 @@ public final class McpClient {
                 .toList();
     }
 
+    /** 리소스 목록. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> listResources() {
+        ensureInitialized();
+        Map<String, Object> result = send("resources/list", Map.of());
+        Object resources = result.get("resources");
+        if (!(resources instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .filter(Map.class::isInstance)
+                .map(resource -> (Map<String, Object>) resource)
+                .toList();
+    }
+
+    /** 리소스 읽기. 결과의 {@code contents} 목록을 반환. */
+    public List<Map<String, Object>> readResource(String uri) {
+        ensureInitialized();
+        Map<String, Object> result = send("resources/read", Map.of("uri", uri));
+        return contents(result, "contents");
+    }
+
+    /** 프롬프트 목록. */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> listPrompts() {
+        ensureInitialized();
+        Map<String, Object> result = send("prompts/list", Map.of());
+        Object prompts = result.get("prompts");
+        if (!(prompts instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .filter(Map.class::isInstance)
+                .map(prompt -> (Map<String, Object>) prompt)
+                .toList();
+    }
+
+    /** 프롬프트 조회. */
+    public Map<String, Object> getPrompt(String name, Map<String, Object> arguments) {
+        ensureInitialized();
+        return send("prompts/get", Map.of("name", name, "arguments", arguments));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> contents(Map<String, Object> result, String key) {
+        Object value = result.get(key);
+        if (!(value instanceof List<?> list)) {
+            return List.of();
+        }
+        return list.stream()
+                .filter(Map.class::isInstance)
+                .map(item -> (Map<String, Object>) item)
+                .toList();
+    }
+
     /** 툴 실행. 부수 효과 가능성이 있어 세션 만료 시 자동 재시도하지 않는다. */
     @SuppressWarnings("unchecked")
     public Map<String, Object> callTool(String name, Map<String, Object> arguments) {
