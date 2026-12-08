@@ -15,4 +15,7 @@ public interface ConversationAttachmentRepository {
     boolean update(ConversationAttachment attachment);
 
     boolean delete(ConversationId conversationId, AttachmentId attachmentId);
+
+    /** 본문 키워드 검색. 순위 내림차순. */
+    List<AttachmentSearchHit> search(ConversationId conversationId, String query, int limit);
 }

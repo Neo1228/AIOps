@@ -26,7 +26,8 @@
     .status { color:var(--muted); font-size:12px; }
     #lineage { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
     #lineage button { padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:transparent; color:var(--muted); font-size:11px; }
-    #attachments { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
+    #attachments { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px 24px 0; }
+    #attachmentSearch { padding:5px 8px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--text); font:inherit; font-size:12px; width:180px; }
     .attachment { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:11px; }
     .attachment button { padding:0; border:0; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
     dialog { max-width:min(720px, 90vw); max-height:70vh; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); padding:16px; }
@@ -65,7 +66,7 @@
       <span class="status" id="status">연결 준비</span>
     </header>
     <div id="lineage"></div>
-    <div id="attachments"></div>
+    <div id="attachments"><input id="attachmentSearch" type="search" placeholder="첨부 내용 검색" aria-label="첨부 내용 검색"></div>
     <dialog id="preview"><pre id="previewContent"></pre><button type="button" id="closePreview">닫기</button></dialog>
     <section id="messages" aria-live="polite"></section>
     <form id="composer">
@@ -87,6 +88,7 @@
   const lineage = document.getElementById("lineage");
   const attachments = document.getElementById("attachments");
   const attachmentFile = document.getElementById("attachmentFile");
+  const attachmentSearch = document.getElementById("attachmentSearch");
   const preview = document.getElementById("preview");
   const previewContent = document.getElementById("previewContent");
   const search = document.getElementById("search");
@@ -189,7 +191,7 @@
   }
 
   async function loadAttachments() {
-    attachments.replaceChildren();
+    attachments.querySelectorAll(".attachment").forEach((node) => node.remove());
     if (!conversationId) return;
     const body = await json(`/v1/conversations/${conversationId}/attachments`);
     for (const item of body.items) {
@@ -212,6 +214,18 @@
       node.append(name, download, remove);
       attachments.appendChild(node);
     }
+  }
+
+  async function searchAttachments() {
+    const query = attachmentSearch.value.trim();
+    if (!query || !conversationId) return;
+    const body = await json(
+      `/v1/conversations/${conversationId}/attachments/search?q=${encodeURIComponent(query)}&limit=5`,
+    );
+    previewContent.textContent = body.items.length
+      ? body.items.map((item) => `${item.filename}\n${item.snippet}`).join("\n\n")
+      : "검색 결과가 없습니다";
+    preview.showModal();
   }
 
   async function previewAttachment(attachmentId) {
@@ -337,6 +351,12 @@
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  attachmentSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      searchAttachments().catch(showInitError);
+    }
+  });
   document.getElementById("closePreview").addEventListener("click", () => preview.close());
   document.getElementById("attach").addEventListener("click", () => attachmentFile.click());
   attachmentFile.addEventListener("change", () => {

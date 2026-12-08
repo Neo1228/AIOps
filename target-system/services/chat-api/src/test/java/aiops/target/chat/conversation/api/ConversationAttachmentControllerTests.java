@@ -68,6 +68,16 @@ class ConversationAttachmentControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].filename").value("notes.md"));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value())
+                        .param("q", "hello"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].filename").value("notes.md"))
+                .andExpect(jsonPath("$.items[0].snippet").value(org.hamcrest.Matchers.containsString("hello")));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value())
+                        .param("q", "missing"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
 
         mockMvc.perform(get("/v1/conversations/{id}/attachments/{attachmentId}", conversationId.value(), attachmentId))
                 .andExpect(status().isOk())
@@ -135,6 +145,24 @@ class ConversationAttachmentControllerTests {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void rejectsInvalidSearchParameters() throws Exception {
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value())
+                        .param("q", "x")
+                        .param("limit", "11"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value())
+                        .param("q", " "))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/search", conversationId.value())
+                        .param("q", "x".repeat(201)))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

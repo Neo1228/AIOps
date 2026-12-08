@@ -3,11 +3,13 @@ package aiops.target.chat.conversation.application;
 import aiops.target.chat.conversation.domain.AttachmentId;
 import aiops.target.chat.conversation.domain.AttachmentLimitExceededException;
 import aiops.target.chat.conversation.domain.AttachmentNotFoundException;
+import aiops.target.chat.conversation.domain.AttachmentSearchHit;
 import aiops.target.chat.conversation.domain.ConversationAttachment;
 import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.InvalidAttachmentException;
 import java.time.Clock;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -90,6 +92,22 @@ public final class ConversationAttachmentService {
             throw new AttachmentNotFoundException(attachmentId);
         }
         return updated;
+    }
+
+    /**
+     * 첨부 본문 검색. query 공백·과길이 거절, limit 1~10.
+     *
+     * @throws InvalidAttachmentException query·limit 오류
+     */
+    public List<AttachmentSearchHit> search(ConversationId conversationId, String query, int limit) {
+        if (query == null || query.isBlank() || query.length() > 200) {
+            throw new InvalidAttachmentException("search query must be 1..200 chars");
+        }
+        if (limit < 1 || limit > 10) {
+            throw new InvalidAttachmentException("search limit must be 1..10");
+        }
+        requireConversation(conversationId);
+        return attachments.search(conversationId, query, limit);
     }
 
     /** 대화 첨부 목록 (생성 순). */
