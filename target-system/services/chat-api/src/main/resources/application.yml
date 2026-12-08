@@ -62,5 +62,7 @@ aiops:
       call-timeout: 2s
     # 대화 요약 TTL·정리 주기. TTL 초과 요약은 다음 정리에서 삭제
     summary:
+      # extractive: L1 추출 요약, llm: agent-orchestrator 요약 API 사용(실패 시 추출 요약)
+      mode: extractive
       ttl: 90d
       cleanup-interval: 1h

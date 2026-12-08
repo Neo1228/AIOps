@@ -11,6 +11,7 @@ import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummary;
+import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
 import aiops.target.chat.conversation.domain.ConversationSummaryRecord;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
@@ -25,6 +26,7 @@ import aiops.target.chat.conversation.domain.MessagePage;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
+import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
 import java.time.Clock;
@@ -62,6 +64,7 @@ public class ConversationService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final ConversationSummaryRepository summaries;
+    private final Optional<ConversationSummaryGenerator> summaryGenerator;
     private final AgentOrchestrator orchestrator;
     private final TransactionOperations transactions;
     private final Clock clock;
@@ -70,12 +73,14 @@ public class ConversationService {
             ConversationRepository conversations,
             MessageRepository messages,
             ConversationSummaryRepository summaries,
+            Optional<ConversationSummaryGenerator> summaryGenerator,
             AgentOrchestrator orchestrator,
             TransactionOperations transactions,
             Clock clock) {
         this.conversations = Objects.requireNonNull(conversations, "conversations must not be null");
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
         this.summaries = Objects.requireNonNull(summaries, "summaries must not be null");
+        this.summaryGenerator = Objects.requireNonNull(summaryGenerator, "summaryGenerator must not be null");
         this.orchestrator = Objects.requireNonNull(orchestrator, "orchestrator must not be null");
         this.transactions = Objects.requireNonNull(transactions, "transactions must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
@@ -197,7 +202,7 @@ public class ConversationService {
                 conversation.agentId(),
                 conversation.id(),
                 user.id(),
-                contextMessages(conversation.id(), context, user));
+                contextMessages(conversation.workspaceId(), conversation.id(), context, user));
         long startedAt = System.nanoTime();
         AgentReply reply;
         try {
@@ -311,7 +316,8 @@ public class ConversationService {
      * 저장 요약을 재사용하는 맥락 조립. 저장된 {@code throughMessageId}까지는 요약으로 대체하고, 예산 초과분만 새로 요약한다.
      * 요약 저장 실패는 대화 응답을 막지 않는다.
      */
-    List<InputMessage> contextMessages(ConversationId conversationId, List<Message> context, Message user) {
+    List<InputMessage> contextMessages(
+            WorkspaceId workspaceId, ConversationId conversationId, List<Message> context, Message user) {
         Optional<ConversationSummaryRecord> stored = summaries.find(conversationId);
         int start = 0;
         if (stored.isPresent()) {
@@ -353,7 +359,9 @@ public class ConversationService {
         String summary = stored.map(ConversationSummaryRecord::content).orElse("");
         if (from > 0) {
             Message through = mapped.get(from - 1);
-            String addition = ConversationSummary.of(inputs.subList(0, from));
+            String addition = summaryGenerator.isPresent()
+                    ? summarizeOrFallback(summaryGenerator.get(), workspaceId, inputs.subList(0, from))
+                    : ConversationSummary.of(inputs.subList(0, from));
             summary = ConversationSummary.merge(summary, addition);
             ConversationSummaryRecord record =
                     new ConversationSummaryRecord(conversationId, summary, through.id(), now());
@@ -372,6 +380,16 @@ public class ConversationService {
             result.remove(1);
         }
         return List.copyOf(result);
+    }
+
+    private static String summarizeOrFallback(
+            ConversationSummaryGenerator generator, WorkspaceId workspaceId, List<InputMessage> messages) {
+        try {
+            return generator.summarize(workspaceId, messages);
+        } catch (RuntimeException e) {
+            log.warn("llm conversation summary failed; falling back to extractive", e);
+            return ConversationSummary.of(messages);
+        }
     }
 
     /**

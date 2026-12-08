@@ -51,6 +51,7 @@ public class InMemoryApplicationConfiguration {
                 conversations,
                 messages,
                 summaries,
+                java.util.Optional.empty(),
                 new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
                 TransactionOperations.withoutTransaction(),
                 Clock.fixed(NOW, ZoneOffset.UTC));

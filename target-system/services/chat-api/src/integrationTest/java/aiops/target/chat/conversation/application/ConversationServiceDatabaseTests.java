@@ -99,6 +99,7 @@ class ConversationServiceDatabaseTests {
                 conversationRepository,
                 messageRepository,
                 new JdbcConversationSummaryRepository(jdbcClient),
+                java.util.Optional.empty(),
                 new HttpAgentOrchestrator(
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
                         Duration.ofSeconds(1),

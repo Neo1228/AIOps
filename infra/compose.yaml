@@ -155,6 +155,7 @@ services:
       <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: chat-api
       AGENT_ORCHESTRATOR_BASE_URL: http://agent-orchestrator:8081
+      AIOPS_TARGET_SUMMARY_MODE: ${AIOPS_TARGET_SUMMARY_MODE:-extractive}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/chat
       SPRING_DATASOURCE_USERNAME: chat
       SPRING_DATASOURCE_PASSWORD: chat
