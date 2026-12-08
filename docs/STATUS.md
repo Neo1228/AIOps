@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | Loki ruler 로그 알림: 규칙 2종, synthetic push→sink 11.073초, Alertmanager 공유 | ADR-0052, EXP-0081 |
 | 2026-12-08 | Redis Sentinel HA: sentinel 3·replica 1, master 중지 7초 승격, tool-runtime health UP, 멱등 스모크 3회 | ADR-0051, EXP-0080 |
 | 2026-12-08 | PostgreSQL 관측: pg_stat_statements·auto_explain, exporter 630지표, slow SQL 252ms plan, 대시보드·규칙 4종 | ADR-0050, EXP-0079 |
 | 2026-12-08 | Promtail → Grafana Alloy 이관: Docker 로그 수집 동등, Alloy 메모리 125.6MiB(Promtail 39.8MiB), Alloy UI 12345 | ADR-0049, EXP-0078 |

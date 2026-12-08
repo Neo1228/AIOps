@@ -420,7 +420,9 @@ services:
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
       - ./loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - ./loki/rules:/loki/rules:ro
       - loki-data:/loki
+      - loki-rules-temp:/loki/rules-temp
     ports:
       - "127.0.0.1:3100:3100"
     healthcheck:
@@ -555,4 +557,5 @@ volumes:
   redis-data:
   redis-replica-data:
   loki-data:
+  loki-rules-temp:
   alloy-data:

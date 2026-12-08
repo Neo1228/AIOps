@@ -378,7 +378,7 @@ usage-service DB 풀 크기 반영 규칙:
 
 | Trace 조회 | Tempo `127.0.0.1:3200` (ADR-0045), Grafana Tempo datasource, `make trace-query`·`trace-search` |
 
-| Loki | 3100 | 로그 집계(Loki), Alloy 12345 내부 |
+| Loki | 3100 | 로그 집계·ruler 알림, Alloy 12345 내부 |
 
 | postgres-exporter | 19187 | PostgreSQL 지표 |
 | Redis Sentinel | 26379 내부 | master 감시·승격 |
