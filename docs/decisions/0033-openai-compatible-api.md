@@ -28,7 +28,7 @@ supersedes:
 - `GET /v1/models`, `POST /v1/chat/completions`
 - OpenAI 응답 형식(`chat.completion`, choices, usage)
 - 기존 Agent Run 경로·쿼터 재사용
-- 비스트리밍 우선
+- 스트리밍(`stream=true`)은 `chat.completion.chunk`·`[DONE]` 형식
 
 ## 단계 검토
 
@@ -55,19 +55,19 @@ supersedes:
 ## 도입 결과
 
 - `OpenAiCompatibleController`, `OpenAiChatService`, 기본 workspace·agent 설정
-- `/v1/models` 2건, 비스트리밍 chat completion 동작
+- `/v1/models` 2건, 비스트리밍·SSE 스트리밍 동작
 - `OpenAiChatServiceTests` 통과
 
 ## 트레이드오프
 
-- `stream=true` 미지원
+- 스트리밍은 Agent Run 완료 후 24자 분할. 토큰 단위·첫 토큰 지연 개선 0건
 - system 메시지 무시, 에이전트 시스템 프롬프트 사용
 - 요청별 새 Run·대화 저장 0건
 - workspace·agent 기본값 고정
 
 ## 남은 한계
 
-- 스트리밍·도구 호출·이미지·JSON mode 미지원
+- 도구 호출·이미지·JSON mode 미지원
 - 외부 UI 인증·권한 매핑 0건
 - 모델 별칭별 실제 에이전트 매핑 고정
 
