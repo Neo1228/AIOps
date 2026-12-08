@@ -27,6 +27,17 @@ class ConversationSummaryTests {
     }
 
     @Test
+    void mergeKeepsNewestSummaryContentWhenOverBudget() {
+        String old = "Earlier conversation summary (extractive):\n" + "old ".repeat(800);
+        String fresh = "Earlier conversation summary (extractive):\n" + "fresh-fact ".repeat(200);
+
+        String merged = ConversationSummary.merge(old, fresh);
+
+        assertThat(merged.length()).isLessThanOrEqualTo(ConversationSummary.MAX_SUMMARY_CHARS);
+        assertThat(merged).contains("fresh-fact");
+    }
+
+    @Test
     void emptyInputReturnsEmptySummary() {
         assertThat(ConversationSummary.of(List.of())).isEmpty();
     }

@@ -48,7 +48,11 @@ public final class ConversationSummary {
             return "";
         }
         String merged = HEADER + body;
-        return merged.length() <= MAX_SUMMARY_CHARS ? merged : merged.substring(0, MAX_SUMMARY_CHARS - 3) + "...";
+        if (merged.length() <= MAX_SUMMARY_CHARS) {
+            return merged;
+        }
+        int tail = MAX_SUMMARY_CHARS - HEADER.length() - 3;
+        return HEADER + body.substring(body.length() - tail) + "...";
     }
 
     /**
