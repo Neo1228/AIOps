@@ -8,8 +8,15 @@
     :root { color-scheme: dark; --bg:#0f1419; --panel:#161d26; --line:#2a3542; --text:#e6edf3; --muted:#8b98a8; --accent:#4f9cf9; }
     * { box-sizing: border-box; }
     body { margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
-    main { max-width: 860px; margin: 0 auto; min-height: 100vh; display:flex; flex-direction:column; }
-    header { padding:20px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
+    .layout { display:grid; grid-template-columns: 260px 1fr; min-height:100vh; }
+    aside { border-right:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:10px; background:#0b1016; }
+    aside h2 { font-size:13px; color:var(--muted); margin:0; letter-spacing:.04em; text-transform:uppercase; }
+    #new { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); cursor:pointer; text-align:left; }
+    #conversations { display:flex; flex-direction:column; gap:6px; overflow-y:auto; }
+    .conversation { padding:9px 10px; border-radius:9px; color:var(--muted); cursor:pointer; border:1px solid transparent; font-size:13px; }
+    .conversation:hover, .conversation.active { color:var(--text); background:var(--panel); border-color:var(--line); }
+    main { max-width:900px; width:100%; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
+    header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
     h1 { font-size:18px; margin:0; letter-spacing:-.02em; }
     .status { color:var(--muted); font-size:12px; }
     #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
@@ -22,21 +29,28 @@
     button { padding:0 20px; border:0; border-radius:12px; background:var(--accent); color:#07111d; font-weight:650; cursor:pointer; }
     button:disabled { opacity:.5; cursor:not-allowed; }
     .error { color:#ff9b9b; }
-    @media (max-width: 640px) { header, #messages, form { padding-left:16px; padding-right:16px; } .message { max-width:88%; } }
+    @media (max-width: 760px) { .layout { grid-template-columns:1fr; } aside { flex-direction:row; align-items:center; overflow-x:auto; border-right:0; border-bottom:1px solid var(--line); } #conversations { flex-direction:row; } header, #messages, form { padding-left:16px; padding-right:16px; } .message { max-width:88%; } }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1>AIOps Chat</h1>
-    <span class="status" id="status">연결 준비</span>
-  </header>
-  <section id="messages" aria-live="polite"></section>
-  <form id="composer">
-    <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
-    <button id="send" type="submit">전송</button>
-  </form>
-</main>
+<div class="layout">
+  <aside>
+    <h2>대화</h2>
+    <button id="new" type="button">+ 새 대화</button>
+    <div id="conversations"></div>
+  </aside>
+  <main>
+    <header>
+      <h1>AIOps Chat</h1>
+      <span class="status" id="status">연결 준비</span>
+    </header>
+    <section id="messages" aria-live="polite"></section>
+    <form id="composer">
+      <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
+      <button id="send" type="submit">전송</button>
+    </form>
+  </main>
+</div>
 <script>
   const WORKSPACE = "00000000-0000-4000-8000-000000000001";
   const AGENT = "00000000-0000-4000-8000-000000000101";
@@ -44,6 +58,7 @@
   const status = document.getElementById("status");
   const content = document.getElementById("content");
   const send = document.getElementById("send");
+  const list = document.getElementById("conversations");
   let conversationId = null;
 
   const add = (role, text, meta) => {
@@ -66,21 +81,50 @@
     return response.json();
   }
 
+  function renderConversations(items) {
+    list.replaceChildren();
+    for (const item of items) {
+      const node = document.createElement("div");
+      node.className = "conversation" + (item.conversation_id === conversationId ? " active" : "");
+      node.textContent = item.title || `대화 ${item.conversation_id.slice(0, 8)}`;
+      node.onclick = () => selectConversation(item.conversation_id);
+      list.appendChild(node);
+    }
+  }
+
+  async function loadConversations() {
+    const body = await json(`/v1/conversations?workspace_id=${WORKSPACE}&limit=30`);
+    renderConversations(body.items);
+    return body.items;
+  }
+
+  async function selectConversation(id) {
+    conversationId = id;
+    messages.replaceChildren();
+    status.textContent = `대화 ${id.slice(0, 8)}`;
+    const page = await json(`/v1/conversations/${id}/messages?page_size=100`);
+    for (const message of page.items) {
+      if (message.content) add(message.role.toLowerCase(), message.content, message.status);
+    }
+    await loadConversations();
+  }
+
   async function createConversation() {
-    const body = { workspace_id: WORKSPACE, agent_id: AGENT };
     const conversation = await json("/v1/conversations", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ workspace_id: WORKSPACE, agent_id: AGENT }),
     });
-    conversationId = conversation.conversation_id;
-    status.textContent = `대화 ${conversationId.slice(0, 8)}`;
+    await selectConversation(conversation.conversation_id);
+    return conversation.conversation_id;
   }
 
+  document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = content.value.trim();
-    if (!text || !conversationId) return;
+    if (!text) return;
+    if (!conversationId) await createConversation();
     add("user", text);
     content.value = "";
     send.disabled = true;
@@ -94,6 +138,7 @@
       const assistant = response.assistant_message || {};
       add("assistant", assistant.content || assistant.error?.message || "(응답 없음)", assistant.status);
       status.textContent = assistant.status || "완료";
+      await loadConversations();
     } catch (error) {
       add("assistant", `요청 실패: ${error.message}`);
       status.textContent = "오류";
@@ -103,10 +148,16 @@
     }
   });
 
-  createConversation().catch((error) => {
+  function showInitError(error) {
     status.textContent = "초기화 실패";
-    add("assistant", `대화 생성 실패: ${error.message}. target 스택 상태를 확인하세요.`);
-  });
+    add("assistant", `초기화 실패: ${error.message}. target 스택 상태를 확인하세요.`);
+  }
+
+  (async () => {
+    const items = await loadConversations();
+    if (items.length > 0) await selectConversation(items[0].conversation_id);
+    else await createConversation();
+  })().catch(showInitError);
 </script>
 </body>
 </html>

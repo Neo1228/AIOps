@@ -12,6 +12,34 @@ tags:
   - name: conversations
 paths:
   /v1/conversations:
+    get:
+      tags: [conversations]
+      operationId: listConversations
+      summary: 워크스페이스 대화 목록
+      parameters:
+        - name: workspace_id
+          in: query
+          required: true
+          schema:
+            $ref: './common.yaml#/components/schemas/Uuid'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 최신 생성 순
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationList'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
     post:
       tags: [conversations]
       operationId: createConversation
@@ -226,3 +254,11 @@ components:
             $ref: '#/components/schemas/Message'
         next_page_token:
           type: [string, 'null']
+    ConversationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'

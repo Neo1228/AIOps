@@ -10,6 +10,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -46,6 +47,16 @@ public class JdbcConversationRepository implements ConversationRepository {
                 .param("idempotencyKey", idempotencyKey.value())
                 .query((rs, rowNum) -> toConversation(rs))
                 .optional();
+    }
+
+    @Override
+    public List<Conversation> listByWorkspace(WorkspaceId workspaceId, int limit) {
+        return jdbcClient
+                .sql(SELECT_COLUMNS + "WHERE workspace_id = :workspaceId ORDER BY created_at DESC LIMIT :limit")
+                .param("workspaceId", workspaceId.value())
+                .param("limit", limit)
+                .query((rs, rowNum) -> toConversation(rs))
+                .list();
     }
 
     @Override

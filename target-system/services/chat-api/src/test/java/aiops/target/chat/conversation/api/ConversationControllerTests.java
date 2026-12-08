@@ -81,6 +81,27 @@ class ConversationControllerTests {
     }
 
     @Test
+    void listsConversationsForWorkspace() throws Exception {
+        UUID workspaceId = UUID.randomUUID();
+        UUID agentId = UUID.randomUUID();
+        mockMvc.perform(post("/v1/conversations")
+                        .header("Idempotency-Key", "list-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"workspace_id": "%s", "agent_id": "%s", "title": "listed"}
+                                """.formatted(workspaceId, agentId)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("limit", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].workspace_id").value(workspaceId.toString()))
+                .andExpect(jsonPath("$.items[0].title").value("listed"));
+    }
+
+    @Test
     void createConversationReturnsCreatedWithLocation() throws Exception {
         mockMvc.perform(post("/v1/conversations")
                         .header("Idempotency-Key", "c-" + UUID.randomUUID())
