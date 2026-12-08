@@ -30,6 +30,7 @@ import collections
 import collections.abc
 import getpass
 import json
+import os
 import signal
 import sys
 import time
@@ -181,14 +182,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     search = commands.add_parser(
         "search",
-        help="a4 문서 코퍼스의 과거 Incident 유사 검색 (전문 검색 Top-k). "
-        "INTELLIGENCE_DATABASE_URL search_path가 a4 분류를 적재한 스키마여야 함",
+        help="Bedrock Knowledge Base 과거 Incident 검색. BEDROCK_KNOWLEDGE_BASE_ID 필요",
     )
-    search.add_argument("--text", required=True, help="검색할 Incident 문서 텍스트")
-    search.add_argument("--k", type=int, default=10)
-    search.add_argument("--run-id", help="이 실행의 Incident 제외 (같은 실행 누출 방지)")
-    search.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
-    search.add_argument(
+    _add_search_arguments(search)
+    search_pg = commands.add_parser(
+        "search-pg",
+        help="PostgreSQL 오프라인 평가용 Incident 검색 (전문·벡터·하이브리드)",
+    )
+    _add_search_arguments(search_pg)
+    search_pg.add_argument(
         "--matcher",
         choices=("fulltext", "vector", "hybrid"),
         default="fulltext",
@@ -367,6 +369,8 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _export(args, connection, out)
         case "search":
             return _search(args, connection, out)
+        case "search-pg":
+            return _search_pg(args, connection, out)
         case "embed-documents":
             return _embed_documents(args, connection, out)
         case "review":
@@ -437,7 +441,14 @@ def _rrf_merge(fulltext: list, vector: list, k: int) -> list:
     return [by_id[key] for key in sorted(scores, key=scores.__getitem__, reverse=True)[:k]]
 
 
-def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+def _add_search_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--text", required=True, help="검색할 Incident 문서 텍스트")
+    parser.add_argument("--k", type=int, default=10)
+    parser.add_argument("--run-id", help="이 실행의 Incident 제외 (같은 실행 누출 방지)")
+    parser.add_argument("--method", choices=METHODS, default=FingerprintMethod.A4.value)
+
+
+def _search_pg(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
     matcher = PostgresFullTextIncidentMatcher(connection)
     try:
         if args.matcher == "vector":
@@ -493,6 +504,32 @@ def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextI
             file=sys.stderr,
         )
         return 2
+    _print_matches(matches, out)
+    return 0
+
+
+def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    from incident_intelligence.retrieval.adapters.bedrock_knowledge_base_incident_matcher import (
+        BedrockKnowledgeBaseIncidentMatcher,
+    )
+
+    knowledge_base_id = os.getenv("BEDROCK_KNOWLEDGE_BASE_ID", "").strip()
+    if not knowledge_base_id:
+        print("error: BEDROCK_KNOWLEDGE_BASE_ID가 필요합니다.", file=sys.stderr)
+        return 2
+    try:
+        matcher = BedrockKnowledgeBaseIncidentMatcher(knowledge_base_id, os.getenv("AWS_REGION", "us-east-1"))
+        matches = matcher.find_similar(
+            FingerprintMethod(args.method), args.text, limit=args.k, exclude_run=args.run_id
+        )
+    except Exception as error:  # noqa: BLE001 — CLI 경계에서 자격 증명·네트워크 오류 보고
+        print(f"error: Bedrock Knowledge Base 검색 실패 ({error})", file=sys.stderr)
+        return 2
+    _print_matches(matches, out)
+    return 0
+
+
+def _print_matches(matches: list, out: TextIO) -> None:
     for match in matches:
         print(
             json.dumps(
@@ -509,7 +546,6 @@ def _search(args: argparse.Namespace, connection: psycopg.Connection, out: TextI
             ),
             file=out,
         )
-    return 0
 
 
 def _alerts(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:

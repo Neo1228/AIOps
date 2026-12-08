@@ -99,7 +99,7 @@ def _set_embedding(connection, incident_id, vector: list[float]) -> None:
 def _run_search(args: list[str], out) -> int:
     from incident_intelligence.cli import main
 
-    return main(["search", *args], stdout=out)
+    return main(["search-pg", *args], stdout=out)
 
 
 def test_search_hybrid_merges_vector_hits_without_ollama(connection, schema, monkeypatch):

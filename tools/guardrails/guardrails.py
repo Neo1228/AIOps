@@ -172,10 +172,10 @@ GROUND_TRUTH_SCAN_DIRS = ["intelligence"]
 SCENARIO_LEAK_SCAN_DIRS = ["target-system", "contracts"]
 
 # ---------------------------------------------------------------------------
-# AWS: 허용된 AWS 서비스. Phase 0은 SQS와 SSM Parameter Store만 쓴다 (ADR-0002).
+# AWS: 허용된 AWS 서비스. SQS·SSM(ADR-0002) + Bedrock Agent Runtime(ADR-0044).
 # 이 집합의 변경은 ADR로만 한다 (AGENTS.md R8).
 # ---------------------------------------------------------------------------
-ALLOWED_AWS_SERVICES: frozenset[str] = frozenset({"sqs", "ssm"})
+ALLOWED_AWS_SERVICES: frozenset[str] = frozenset({"sqs", "ssm", "bedrock-agent-runtime"})
 
 # software.amazon.awssdk 중 특정 AWS 서비스가 아닌 공통·전송 계층 아티팩트.
 AWS_SDK_INFRA_ARTIFACTS: frozenset[str] = frozenset(

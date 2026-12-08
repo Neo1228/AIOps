@@ -35,7 +35,8 @@
 make intel ARGS="ingest --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"
 make intel ARGS="collect-evidence --runs-dir experiments/runs --run-id <run_id> [<run_id> …]"  # a7 선행, 실행별 교체
 make intel ARGS="classify --method a2"            # a1 | a2 | a2-location | a4 | a7, --reset: 재판정, a4 --text-min-score: 임계값 실험
-make intel ARGS="search --text \"usage-service quota timeout\" --k 10 [--matcher fulltext|vector|hybrid] [--run-id <제외 run>]"  # a4 문서 코퍼스 Top-k (JSONL). hybrid = 전문+임베딩 RRF(임베딩 필요, 실패 시 전문). 10k에서 fulltext 0.7~1.0초(짧은 질의)·vector 0.3~0.6초·hybrid는 전문 비용 포함
+make intel ARGS="search --text \"usage-service quota timeout\" --k 10 [--run-id <제외 run>]"  # Bedrock KB
+make intel ARGS="search-pg --text \"usage-service quota timeout\" --k 10 [--matcher fulltext|vector|hybrid] [--run-id <제외 run>]"  # PostgreSQL 오프라인 평가  # a4 문서 코퍼스 Top-k (JSONL). hybrid = 전문+임베딩 RRF(임베딩 필요, 실패 시 전문). 10k에서 fulltext 0.7~1.0초(짧은 질의)·vector 0.3~0.6초·hybrid는 전문 비용 포함
 make intel ARGS="embed-documents [--limit N]"  # a4 문서 임베딩 채우기 (pgvector, Ollama nomic-embed-text)
 make intel ARGS="export --method a2 --out /tmp/judgments-a2.jsonl"
 make intel ARGS="review list --method a2 --pending"
@@ -301,6 +302,13 @@ stateDiagram-v2
 ```
 
 - Phase 1 사용 전이: DETECTED → RESOLVED (run 종료). 전이 이력은 `incident_status_history`
+
+## 검색 백엔드
+
+- `search`: Bedrock Knowledge Base Retrieve. `BEDROCK_KNOWLEDGE_BASE_ID`·AWS 자격 증명 필요.
+- `search-pg`: PostgreSQL 전문 검색·pgvector·RRF 오프라인 평가 경로.
+- PG 검색의 언어·의미·운영 한계와 Bedrock 미측정 항목: `docs/decisions/0044-bedrock-knowledge-base-retrieval.md` §PostgreSQL 한계.
+- Bedrock 인덱싱은 S3 Knowledge Base 동기화 담당. 어댑터 `index`는 미지원.
 
 ## 테스트
 
