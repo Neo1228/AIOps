@@ -42,6 +42,7 @@
   <aside>
     <h2>대화</h2>
     <button id="new" type="button">+ 새 대화</button>
+    <button id="trash" type="button">휴지통 보기</button>
     <input id="search" type="search" placeholder="대화 검색" aria-label="대화 검색">
     <div id="conversations"></div>
     <button id="more" type="button">더 보기</button>
@@ -68,6 +69,8 @@
   const list = document.getElementById("conversations");
   const search = document.getElementById("search");
   const more = document.getElementById("more");
+  const trash = document.getElementById("trash");
+  let trashMode = false;
   let conversationId = null;
   let conversations = [];
   let nextToken = null;
@@ -104,8 +107,8 @@
       const remove = document.createElement("button");
       remove.className = "delete";
       remove.type = "button";
-      remove.textContent = "삭제";
-      remove.title = "대화 삭제";
+      remove.textContent = trashMode ? "복원" : "삭제";
+      remove.title = trashMode ? "대화 복원" : "대화 삭제";
       remove.onclick = (event) => {
         event.stopPropagation();
         deleteConversation(item.conversation_id).catch(showInitError);
@@ -122,6 +125,7 @@
       nextToken = null;
     }
     const params = new URLSearchParams({ workspace_id: WORKSPACE, limit: "20" });
+    if (trashMode) params.set("trash", "true");
     if (search.value.trim()) params.set("q", search.value.trim());
     if (nextToken) params.set("page_token", nextToken);
     const body = await json(`/v1/conversations?${params}`);
@@ -143,10 +147,13 @@
   }
 
   async function deleteConversation(id) {
-    const response = await fetch(`/v1/conversations/${id}`, { method: "DELETE" });
+    const response = await fetch(
+      trashMode ? `/v1/conversations/${id}/restore` : `/v1/conversations/${id}`,
+      { method: trashMode ? "POST" : "DELETE" },
+    );
     if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
     conversations = conversations.filter((item) => item.conversation_id !== id);
-    if (conversationId === id) {
+    if (!trashMode && conversationId === id) {
       conversationId = null;
       messages.replaceChildren();
       status.textContent = "대화 삭제";
@@ -158,6 +165,10 @@
   }
 
   async function createConversation() {
+    if (trashMode) {
+      trashMode = false;
+      trash.textContent = "휴지통 보기";
+    }
     const conversation = await json("/v1/conversations", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
@@ -169,6 +180,16 @@
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  trash.addEventListener("click", () => {
+    trashMode = !trashMode;
+    trash.textContent = trashMode ? "대화 보기" : "휴지통 보기";
+    if (trashMode) {
+      conversationId = null;
+      messages.replaceChildren();
+      status.textContent = "휴지통";
+    }
+    loadConversations().catch(showInitError);
+  });
   let searchTimer;
   search.addEventListener("input", () => {
     clearTimeout(searchTimer);

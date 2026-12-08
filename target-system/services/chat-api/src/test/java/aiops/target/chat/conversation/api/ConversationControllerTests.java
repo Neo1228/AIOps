@@ -154,6 +154,20 @@ class ConversationControllerTests {
                         .param("q", "alpha"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(0));
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("q", "alpha")
+                        .param("trash", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/v1/conversations/{id}/restore", deletedId))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get("/v1/conversations")
+                        .param("workspace_id", workspaceId.toString())
+                        .param("q", "alpha"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
     }
 
     @Test

@@ -54,9 +54,14 @@ public class JdbcConversationRepository implements ConversationRepository {
 
     @Override
     public ConversationPage search(
-            WorkspaceId workspaceId, String query, Optional<ConversationPageToken> cursor, int limit) {
-        StringBuilder sql =
-                new StringBuilder(SELECT_COLUMNS).append("WHERE workspace_id = :workspaceId AND deleted_at IS NULL");
+            WorkspaceId workspaceId,
+            String query,
+            Optional<ConversationPageToken> cursor,
+            int limit,
+            boolean includeDeleted) {
+        StringBuilder sql = new StringBuilder(SELECT_COLUMNS)
+                .append("WHERE workspace_id = :workspaceId")
+                .append(includeDeleted ? "" : " AND deleted_at IS NULL");
         if (query != null && !query.isBlank()) {
             sql.append("""
                      AND (title ILIKE :pattern OR EXISTS (
@@ -86,6 +91,14 @@ public class JdbcConversationRepository implements ConversationRepository {
         Conversation last = found.get(limit - 1);
         String next = new ConversationPageToken(last.createdAt(), last.id()).encode();
         return new ConversationPage(found.subList(0, limit), Optional.of(next));
+    }
+
+    @Override
+    public boolean restore(ConversationId conversationId) {
+        return jdbcClient.sql("""
+                                UPDATE conversation SET deleted_at = NULL
+                                WHERE conversation_id = :id AND deleted_at IS NOT NULL
+                                """).param("id", conversationId.value()).update() == 1;
     }
 
     @Override
