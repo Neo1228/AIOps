@@ -8,6 +8,7 @@ import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocum
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
 import aiops.target.toolruntime.mcp.application.McpPromptService;
 import aiops.target.toolruntime.mcp.application.McpResourceService;
+import aiops.target.toolruntime.mcp.application.McpSubscriptionService;
 import aiops.target.toolruntime.mcp.application.McpToolService;
 import aiops.target.toolruntime.mcp.client.McpRemoteTools;
 import aiops.target.toolruntime.observation.TracedTool;
@@ -109,6 +110,11 @@ public class ToolRuntimeConfiguration {
     @Bean
     McpToolService mcpToolService(ToolRegistry toolRegistry, ToolExecutionService toolExecutionService) {
         return new McpToolService(toolRegistry, toolExecutionService);
+    }
+
+    @Bean
+    McpSubscriptionService mcpSubscriptionService() {
+        return new McpSubscriptionService();
     }
 
     @Bean

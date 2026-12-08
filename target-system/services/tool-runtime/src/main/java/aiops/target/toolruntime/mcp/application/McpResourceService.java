@@ -29,6 +29,10 @@ public final class McpResourceService {
                 .toList();
     }
 
+    public boolean exists(String uri) {
+        return documents.stream().anyMatch(document -> uri.equals(PREFIX + document.documentId()));
+    }
+
     public Map<String, Object> read(Map<String, Object> params) {
         if (params == null || !(params.get("uri") instanceof String uri)) {
             throw new McpProtocolException(-32602, "resources/read.params.uri is required");
