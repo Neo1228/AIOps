@@ -35,7 +35,7 @@ target-system/services/agent-orchestrator/src/main/java/aiops/target/orchestrato
 
 ## 라이선스 규칙
 
-- Apache-2.0/MIT만 코드 이식 가능, `third_party/README.md`와 `NOTICE` 갱신.
+- Apache-2.0/MIT만 코드 이식 가능, `NOTICE`와 소스 헤더 갱신.
 - NOASSERTION(Dify·Open WebUI·Mastra)은 코드를 복사하지 않고 설계만 참고.
 - 원본 파일을 그대로 넣지 않고, 이 저장소 스타일로 축소·적응한 경우에도 출처 기록.
 

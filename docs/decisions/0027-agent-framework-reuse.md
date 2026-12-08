@@ -66,7 +66,7 @@ supersedes:
 
 - `ToolCallPolicy`·`ToolPolicyChain`·`ArithmeticToolPolicy`·`ToolUseHeuristics` 추가.
 - `AgentRunSaga`의 산술 선택 차단이 정책 체인 호출로 대체. 동작·오류 코드 동일.
-- `third_party/README.md`, `NOTICE`에 출처·라이선스 기록.
+- `NOTICE`와 소스 헤더에 출처·라이선스 기록.
 
 ## 트레이드오프
 

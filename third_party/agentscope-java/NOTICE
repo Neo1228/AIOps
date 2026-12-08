@@ -1,7 +1,0 @@
-This project contains an adaptation of the tool interceptor ordering and policy
-concept from AgentScope Java (https://github.com/agentscope-ai/agentscope-java),
-Copyright 2024-2026 the original author or authors, licensed under the Apache
-License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).
-
-The adapted code is a synchronous simplification for this repository's agent
-saga: Reactor Mono chaining is replaced with Optional<ErrorDetail> policy checks.
