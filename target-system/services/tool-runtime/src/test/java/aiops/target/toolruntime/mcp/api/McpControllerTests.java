@@ -79,6 +79,40 @@ class McpControllerTests {
     }
 
     @Test
+    void listsAndRendersPrompts() throws Exception {
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("7", "prompts/list", "{}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.prompts.length()").value(2))
+                .andExpect(jsonPath("$.result.prompts[0].name").value("analyze-incident"));
+
+        mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(request("8", "prompts/get", """
+                                {"name":"analyze-incident","arguments":{"incident_id":"INC-1"}}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.messages[0].content.text").value(containsString("INC-1")));
+    }
+
+    @Test
+    void listsAndReadsKnowledgeResources() throws Exception {
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("9", "resources/list", "{}")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.resources[0].uri").value(containsString("aiops://knowledge/")));
+
+        mockMvc.perform(post("/mcp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request("10", "resources/read", """
+                                {"uri":"aiops://knowledge/tool-catalog"}
+                                """)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.contents[0].mimeType").value("text/markdown"))
+                .andExpect(jsonPath("$.result.contents[0].text").value(containsString("#")));
+    }
+
+    @Test
     void toolFailureIsResultWithIsError() throws Exception {
         mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(request("5", "tools/call", """
                                 {"name":"broken","arguments":{}}

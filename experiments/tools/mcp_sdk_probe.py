@@ -59,6 +59,46 @@ async def run(url: str) -> dict[str, Any]:
                     "structured_content": result.structured_content,
                 }
             )
+
+            started = time.perf_counter()
+            prompts = await session.list_prompts()
+            steps.append(
+                {
+                    "step": "prompts/list",
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "count": len(prompts.prompts),
+                }
+            )
+
+            started = time.perf_counter()
+            prompt = await session.get_prompt("analyze-incident", {"incident_id": "INC-1"})
+            steps.append(
+                {
+                    "step": "prompts/get",
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "messages": len(prompt.messages),
+                }
+            )
+
+            started = time.perf_counter()
+            resources = await session.list_resources()
+            steps.append(
+                {
+                    "step": "resources/list",
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "count": len(resources.resources),
+                }
+            )
+
+            started = time.perf_counter()
+            read = await session.read_resource("aiops://knowledge/tool-catalog")
+            steps.append(
+                {
+                    "step": "resources/read",
+                    "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                    "contents": len(read.contents),
+                }
+            )
     return {"started_at": datetime.now(UTC).isoformat(), "endpoint": url, "results": steps}
 
 
