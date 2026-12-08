@@ -16,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param executionQueueCapacity 실행 대기열 상한. 스레드·대기열 모두 사용 중이면 제출 거절 ({@code 503 UPSTREAM_UNAVAILABLE})
  * @param idempotencyTtl 멱등 기록 보관 시간
  * @param idempotencyMaxEntries 멱등 기록 최대 항목 수
+ * @param batchThreads 일괄 실행 동시 호출 수 (플랫폼 스레드)
  * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
@@ -26,6 +27,7 @@ public record ToolRuntimeProperties(
         int executionQueueCapacity,
         Duration idempotencyTtl,
         int idempotencyMaxEntries,
+        int batchThreads,
         List<McpClientProperties> mcpClients) {
 
     public ToolRuntimeProperties {
@@ -33,6 +35,9 @@ public record ToolRuntimeProperties(
         mcpClients = mcpClients == null ? List.of() : List.copyOf(mcpClients);
         if (executionQueueCapacity < 1) {
             throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
+        }
+        if (batchThreads < 1) {
+            throw new IllegalArgumentException("batch-threads must be at least 1");
         }
     }
 }

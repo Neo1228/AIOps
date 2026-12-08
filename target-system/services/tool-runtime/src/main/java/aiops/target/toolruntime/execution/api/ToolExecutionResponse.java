@@ -18,7 +18,7 @@ public record ToolExecutionResponse(
         @JsonProperty("started_at") Instant startedAt,
         @JsonProperty("completed_at") Instant completedAt) {
 
-    static ToolExecutionResponse from(ToolExecution execution) {
+    public static ToolExecutionResponse from(ToolExecution execution) {
         return new ToolExecutionResponse(
                 execution.invocationId(),
                 execution.runId(),

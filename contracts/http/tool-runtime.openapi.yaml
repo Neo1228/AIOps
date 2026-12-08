@@ -125,6 +125,38 @@ paths:
         '504':
           $ref: './common.yaml#/components/responses/GatewayTimeout'
 
+  /v1/tool-executions/batch:
+    post:
+      tags: [tool-executions]
+      operationId: executeToolBatch
+      summary: 툴 일괄 실행
+      description: |
+        호출별 멱등 키로 최대 16건을 병렬 실행하고 요청 순서대로 결과를 반환한다.
+        - 개별 호출의 미등록 툴·입력 오류·멱등 충돌: 200 응답의 `REJECTED` 항목
+        - 개별 호출의 timeout·실행 오류·대기열 포화: 200 응답의 `TIMED_OUT`·`FAILED` 항목
+        - 빈 목록·중복 tool_call_id: 400 INVALID_REQUEST
+      parameters:
+        - $ref: './common.yaml#/components/parameters/RequestId'
+        - $ref: './common.yaml#/components/parameters/Traceparent'
+        - $ref: './common.yaml#/components/parameters/Baggage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchToolExecutionRequest'
+      responses:
+        '200':
+          description: 호출별 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchToolExecutionResponse'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '500':
+          $ref: './common.yaml#/components/responses/InternalError'
+
   /mcp:
     post:
       tags: [mcp]
@@ -262,3 +294,64 @@ components:
         arguments:
           type: object
           additionalProperties: true
+    BatchToolExecutionRequest:
+      type: object
+      required: [workspace_id, run_id, calls]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        run_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        calls:
+          type: array
+          minItems: 1
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/BatchToolCall'
+    BatchToolCall:
+      type: object
+      required: [tool_call_id, tool_name, arguments, idempotency_key]
+      properties:
+        tool_call_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+        tool_name:
+          type: string
+          pattern: '^[a-z0-9_\-]{1,64}$'
+        arguments:
+          type: object
+          additionalProperties: true
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 128
+    BatchToolExecutionResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BatchToolExecutionItem'
+    BatchToolExecutionItem:
+      type: object
+      required: [tool_call_id, tool_name, status]
+      properties:
+        tool_call_id:
+          type: string
+        tool_name:
+          type: string
+        status:
+          type: string
+          enum: [COMPLETED, REJECTED, FAILED, TIMED_OUT]
+        execution:
+          $ref: '#/components/schemas/ToolExecution'
+        error:
+          type: object
+          required: [code, detail]
+          properties:
+            code:
+              $ref: './common.yaml#/components/schemas/ErrorCode'
+            detail:
+              type: string

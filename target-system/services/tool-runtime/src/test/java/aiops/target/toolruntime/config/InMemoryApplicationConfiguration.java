@@ -2,6 +2,7 @@ package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
+import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
@@ -56,6 +57,17 @@ public class InMemoryApplicationConfiguration {
     @Bean(destroyMethod = "shutdownNow")
     ExecutorService toolExecutor() {
         return Executors.newFixedThreadPool(4);
+    }
+
+    @Bean(destroyMethod = "shutdownNow")
+    ExecutorService batchToolExecutor() {
+        return Executors.newFixedThreadPool(2);
+    }
+
+    @Bean
+    BatchToolExecutionService batchToolExecutionService(
+            ToolExecutionService toolExecutionService, ExecutorService batchToolExecutor) {
+        return new BatchToolExecutionService(toolExecutionService, batchToolExecutor);
     }
 
     @Bean
