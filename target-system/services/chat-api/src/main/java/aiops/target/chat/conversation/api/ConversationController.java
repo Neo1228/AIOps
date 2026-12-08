@@ -1,5 +1,8 @@
 package aiops.target.chat.conversation.api;
 
+import aiops.target.chat.conversation.application.ConversationExportResponse;
+import aiops.target.chat.conversation.application.ConversationExportService;
+import aiops.target.chat.conversation.application.ConversationImportRequest;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.application.CreateConversationCommand;
 import aiops.target.chat.conversation.application.SendMessageCommand;
@@ -36,9 +39,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConversationController {
 
     private final ConversationService service;
+    private final ConversationExportService exportService;
 
-    public ConversationController(ConversationService service) {
+    public ConversationController(ConversationService service, ConversationExportService exportService) {
         this.service = service;
+        this.exportService = exportService;
     }
 
     /** operationId {@code createConversation}. 같은 멱등 키·같은 본문 재요청은 같은 201 응답. */
@@ -70,6 +75,21 @@ public class ConversationController {
                 Optional.ofNullable(pageToken).filter(value -> !value.isBlank()),
                 limit,
                 trash));
+    }
+
+    /** operationId {@code exportConversation}. 메시지·요약 JSON 내보내기. */
+    @GetMapping("/{conversation_id}/export")
+    public ConversationExportResponse exportConversation(@PathVariable("conversation_id") UUID conversationId) {
+        return exportService.export(new ConversationId(conversationId));
+    }
+
+    /** operationId {@code importConversation}. user/assistant 완료 쌍을 새 대화로 저장. */
+    @PostMapping("/import")
+    public ResponseEntity<ConversationResponse> importConversation(
+            @Valid @RequestBody ConversationImportRequest request) {
+        Conversation conversation = service.getConversation(exportService.importConversation(request));
+        return ResponseEntity.created(URI.create("/v1/conversations/" + conversation.id()))
+                .body(ConversationResponse.from(conversation));
     }
 
     /** operationId {@code restoreConversation}. 삭제된 대화 복구. */

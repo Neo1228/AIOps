@@ -43,6 +43,9 @@
     <h2>대화</h2>
     <button id="new" type="button">+ 새 대화</button>
     <button id="trash" type="button">휴지통 보기</button>
+    <button id="export" type="button">내보내기</button>
+    <button id="import" type="button">가져오기</button>
+    <input id="importFile" type="file" accept="application/json" hidden>
     <input id="search" type="search" placeholder="대화 검색" aria-label="대화 검색">
     <div id="conversations"></div>
     <button id="more" type="button">더 보기</button>
@@ -70,6 +73,9 @@
   const search = document.getElementById("search");
   const more = document.getElementById("more");
   const trash = document.getElementById("trash");
+  const exportButton = document.getElementById("export");
+  const importButton = document.getElementById("import");
+  const importFile = document.getElementById("importFile");
   let trashMode = false;
   let conversationId = null;
   let conversations = [];
@@ -146,6 +152,38 @@
     renderConversations();
   }
 
+  async function exportConversation() {
+    if (!conversationId) return;
+    const document = await json(`/v1/conversations/${conversationId}/export`);
+    const blob = new Blob([JSON.stringify(document, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `conversation-${conversationId.slice(0, 8)}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  async function importConversation(file) {
+    const document = JSON.parse(await file.text());
+    const messages = (document.messages || [])
+      .filter((message) => message.role === "USER" || message.role === "ASSISTANT")
+      .map((message) => ({ role: message.role.toLowerCase(), content: message.content }));
+    const created = await json("/v1/conversations/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        workspace_id: document.conversation?.workspace_id || WORKSPACE,
+        agent_id: document.conversation?.agent_id || AGENT,
+        title: document.conversation?.title || "가져온 대화",
+        messages,
+      }),
+    });
+    trashMode = false;
+    trash.textContent = "휴지통 보기";
+    await loadConversations();
+    await selectConversation(created.conversation_id);
+  }
+
   async function deleteConversation(id) {
     const response = await fetch(
       trashMode ? `/v1/conversations/${id}/restore` : `/v1/conversations/${id}`,
@@ -180,6 +218,13 @@
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  exportButton.addEventListener("click", () => exportConversation().catch(showInitError));
+  importButton.addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", () => {
+    const file = importFile.files?.[0];
+    importFile.value = "";
+    if (file) importConversation(file).catch(showInitError);
+  });
   trash.addEventListener("click", () => {
     trashMode = !trashMode;
     trash.textContent = trashMode ? "대화 보기" : "휴지통 보기";

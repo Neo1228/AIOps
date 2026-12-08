@@ -244,6 +244,46 @@ paths:
           $ref: './common.yaml#/components/responses/TooManyRequests'
         '502':
           $ref: './common.yaml#/components/responses/BadGateway'
+  /v1/conversations/{conversation_id}/export:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [conversations]
+      operationId: exportConversation
+      summary: 대화 JSON 내보내기
+      responses:
+        '200':
+          description: 내보내기 문서
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationExport'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
+  /v1/conversations/import:
+    post:
+      tags: [conversations]
+      operationId: importConversation
+      summary: 대화 JSON 가져오기
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationImport'
+      responses:
+        '201':
+          description: 새 대화 생성
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+
 components:
   parameters:
     ConversationId:
@@ -432,3 +472,80 @@ components:
               type: integer
             total_tokens:
               type: integer
+    ConversationExport:
+      type: object
+      required: [format, exported_at, conversation, messages]
+      properties:
+        format:
+          type: string
+          enum: [aiops.conversation.v1]
+        exported_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+        conversation:
+          type: object
+          required: [workspace_id, agent_id, created_at]
+          properties:
+            workspace_id:
+              $ref: './common.yaml#/components/schemas/Uuid'
+            agent_id:
+              $ref: './common.yaml#/components/schemas/Uuid'
+            title:
+              type: [string, 'null']
+            created_at:
+              $ref: './common.yaml#/components/schemas/Timestamp'
+        messages:
+          type: array
+          items:
+            type: object
+            required: [role, status, content, created_at]
+            properties:
+              role:
+                type: string
+                enum: [USER, ASSISTANT]
+              status:
+                type: string
+              content:
+                type: string
+              created_at:
+                $ref: './common.yaml#/components/schemas/Timestamp'
+              completed_at:
+                type: [string, 'null']
+                format: date-time
+        summary:
+          type: [object, 'null']
+          properties:
+            content:
+              type: string
+            updated_at:
+              $ref: './common.yaml#/components/schemas/Timestamp'
+            generator:
+              type: string
+            prompt_version:
+              type: integer
+    ConversationImport:
+      type: object
+      additionalProperties: false
+      required: [workspace_id, agent_id, messages]
+      properties:
+        workspace_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        agent_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        title:
+          type: string
+          maxLength: 200
+        messages:
+          type: array
+          minItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [role, content]
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              content:
+                type: string
+                minLength: 1
+                maxLength: 8000

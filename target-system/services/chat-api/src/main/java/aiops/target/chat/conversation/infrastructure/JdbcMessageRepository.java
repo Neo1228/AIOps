@@ -179,8 +179,8 @@ public class JdbcMessageRepository implements MessageRepository {
                             message_id, conversation_id, role, status, content, run_id, error_code, error_message,
                             idempotency_key, reply_to_message_id, created_at, completed_at, version)
                         VALUES (
-                            :id, :conversationId, :role, :status, :content, NULL, NULL, NULL,
-                            :idempotencyKey, :replyTo, :createdAt, NULL, :version)
+                            :id, :conversationId, :role, :status, :content, :runId, NULL, NULL,
+                            :idempotencyKey, :replyTo, :createdAt, :completedAt, :version)
                         ON CONFLICT (conversation_id, idempotency_key) DO NOTHING
                         """)
                 .param("id", message.id().value())
@@ -191,6 +191,10 @@ public class JdbcMessageRepository implements MessageRepository {
                 .param("idempotencyKey", idempotencyKey)
                 .param("replyTo", replyTo)
                 .param("createdAt", utc(message.createdAt()))
+                .param(
+                        "completedAt",
+                        message.completedAt().map(JdbcMessageRepository::utc).orElse(null))
+                .param("runId", message.runId().map(AgentRunId::value).orElse(null))
                 .param("version", message.version())
                 .update();
     }

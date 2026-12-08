@@ -102,6 +102,42 @@ class ConversationControllerTests {
     }
 
     @Test
+    void exportsAndImportsConversation() throws Exception {
+        server.respond(completed("exported answer"));
+        send("export-1", messageBody("exported question")).andExpect(status().isCreated());
+
+        String exported = mockMvc.perform(get("/v1/conversations/{id}/export", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.format").value("aiops.conversation.v1"))
+                .andExpect(jsonPath("$.messages.length()").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String workspaceId = JsonPath.read(exported, "$.conversation.workspace_id");
+        String agentId = JsonPath.read(exported, "$.conversation.agent_id");
+
+        String imported = mockMvc.perform(post("/v1/conversations/import")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"workspace_id":"%s","agent_id":"%s","title":"imported","messages":[
+                                  {"role":"user","content":"imported question"},
+                                  {"role":"assistant","content":"imported answer"}]}
+                                """.formatted(workspaceId, agentId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("imported"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String importedId = JsonPath.read(imported, "$.conversation_id");
+
+        mockMvc.perform(get("/v1/conversations/{id}/messages", importedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].content").value("imported question"))
+                .andExpect(jsonPath("$.items[1].content").value("imported answer"));
+    }
+
+    @Test
     void paginatesSearchesAndDeletesConversations() throws Exception {
         UUID workspaceId = UUID.randomUUID();
         for (String title : java.util.List.of("alpha", "beta", "gamma")) {

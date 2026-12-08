@@ -1,5 +1,6 @@
 package aiops.target.chat.config;
 
+import aiops.target.chat.conversation.application.ConversationExportService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
@@ -81,6 +82,16 @@ public class ChatApiConfiguration {
     @Bean
     OpenAiStreamingService openAiStreamingService(OpenAiChatService chatService, ExecutorService openAiStreamExecutor) {
         return new OpenAiStreamingService(chatService, openAiStreamExecutor);
+    }
+
+    @Bean
+    ConversationExportService conversationExportService(
+            aiops.target.chat.conversation.domain.ConversationRepository conversations,
+            aiops.target.chat.conversation.domain.MessageRepository messages,
+            ConversationSummaryRepository summaries,
+            TransactionOperations transactions,
+            Clock clock) {
+        return new ConversationExportService(conversations, messages, summaries, transactions, clock);
     }
 
     @Bean
