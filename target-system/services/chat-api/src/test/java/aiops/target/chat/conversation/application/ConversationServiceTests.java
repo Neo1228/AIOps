@@ -10,6 +10,7 @@ import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.AgentOrchestratorFailedException;
 import aiops.target.chat.conversation.domain.AgentRunId;
 import aiops.target.chat.conversation.domain.AgentRunRejectedException;
+import aiops.target.chat.conversation.domain.AgentRunRequest;
 import aiops.target.chat.conversation.domain.Conversation;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
@@ -299,6 +300,26 @@ class ConversationServiceTests {
                         ConversationId.newId(), new MessageContent("hello"), new IdempotencyKey("m-1"))))
                 .isInstanceOf(ConversationNotFoundException.class);
         assertThat(server.received()).isEmpty();
+    }
+
+    @Test
+    void inputMessagesTrimOldMessagesByCharacterBudget() {
+        ConversationId id = conversation.id();
+        List<Message> history = new java.util.ArrayList<>();
+        for (int index = 0; index < 40; index++) {
+            Message message =
+                    Message.accept(MessageId.newId(), id, new MessageContent("m" + index + "x".repeat(2000)), NOW);
+            history.add(message);
+        }
+        Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
+        history.add(current);
+
+        List<InputMessage> inputs = ConversationService.inputMessages(history, current);
+
+        int chars = inputs.stream().mapToInt(input -> input.content().length()).sum();
+        assertThat(chars).isLessThanOrEqualTo(AgentRunRequest.MAX_INPUT_CHARS);
+        assertThat(inputs.getLast().content()).isEqualTo("final");
+        assertThat(inputs).hasSizeLessThanOrEqualTo(AgentRunRequest.MAX_INPUT_MESSAGES);
     }
 
     @Test
