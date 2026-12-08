@@ -79,3 +79,49 @@ groups:
         annotations:
           summary: "DB 커넥션 획득 timeout 발생 ({{ $labels.pool }})"
           description: "최근 5분 HikariCP timeout이 1건 이상 증가했습니다."
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgres
+        annotations:
+          summary: "PostgreSQL exporter scrape 실패"
+          description: "pg_up이 1분 이상 0입니다."
+
+      - alert: PostgresConnectionsHigh
+        expr: |
+          sum(pg_stat_database_numbackends{datname!~"template.*"})
+          /
+          max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "PostgreSQL 연결 80% 초과"
+          description: "max_connections 대비 연결 수가 80%를 넘었습니다."
+
+      - alert: PostgresCacheHitLow
+        expr: |
+          sum(rate(pg_stat_database_blks_hit[5m]))
+          /
+          (sum(rate(pg_stat_database_blks_hit[5m])) + sum(rate(pg_stat_database_blks_read[5m]))) < 0.99
+        for: 10m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "PostgreSQL buffer cache hit 99% 미만"
+          description: "최근 10분 cache hit ratio가 99% 아래입니다."
+
+      - alert: PostgresDatabaseSizeHigh
+        expr: pg_database_size_bytes{datname=~"chat|orchestrator|usage"} > 1e9
+        for: 10m
+        labels:
+          severity: warning
+          service: postgres
+        annotations:
+          summary: "PostgreSQL DB 1GB 초과 ({{ $labels.datname }})"
+          description: "DB 크기가 1GB를 넘었습니다."
