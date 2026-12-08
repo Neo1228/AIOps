@@ -2,6 +2,7 @@ package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
+import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -85,6 +87,20 @@ public class ToolRuntimeConfiguration {
      * 툴 실행 스레드 풀: 고정 크기 플랫폼 스레드, 유한 대기열(대기 시간은 실행 timeout에 포함). 포화 시 제출 거절
      * ({@link ThreadPoolExecutor.AbortPolicy}) → {@code 503 UPSTREAM_UNAVAILABLE}.
      */
+    /** 일괄 실행 전용 스레드 풀. 툴 실행 풀과 분리해 일괄 작업이 실행 슬롯을 기다리며 교착되지 않게 한다. */
+    @Bean(destroyMethod = "shutdownNow")
+    ExecutorService batchToolExecutor(ToolRuntimeProperties properties) {
+        int threads = properties.batchThreads();
+        return new ThreadPoolExecutor(
+                threads,
+                threads,
+                0,
+                TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(),
+                Thread.ofPlatform().name("tool-batch-", 1).daemon(true).factory(),
+                new ThreadPoolExecutor.AbortPolicy());
+    }
+
     @Bean(destroyMethod = "shutdownNow")
     ExecutorService toolExecutor(ToolRuntimeProperties properties) {
         int threads = properties.executionThreads();
@@ -96,6 +112,12 @@ public class ToolRuntimeConfiguration {
                 new ArrayBlockingQueue<>(properties.executionQueueCapacity()),
                 Thread.ofPlatform().name("tool-execution-", 1).daemon(true).factory(),
                 new ThreadPoolExecutor.AbortPolicy());
+    }
+
+    @Bean
+    BatchToolExecutionService batchToolExecutionService(
+            ToolExecutionService toolExecutionService, ExecutorService batchToolExecutor) {
+        return new BatchToolExecutionService(toolExecutionService, batchToolExecutor);
     }
 
     @Bean

@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + 최소 채팅 UI |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: 외부 MCP 서버 실연결·동시 호출 측정. 2순위: `evaluate_expressions` 에이전트 선택률 측정 |
+| 다음 작업 | 1순위: agent-orchestrator의 일괄 실행 소비·지연 개선 측정. 2순위: 외부 MCP 서버 실연결 |
 
 ## 열린 질문
 
@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | 툴 일괄 실행: 호출별 멱등 키, 최대 16건 병렬, 항목별 `COMPLETED`·`REJECTED`·`FAILED`·`TIMED_OUT`, 배치 풀 4 | ADR-0035, EXP-0064 |
 | 2026-12-08 | 툴 입력 객체 배열: `InputProperty.itemProperties`, 중첩 객체·배열·기본값 검증, MCP 객체 배열 매핑 | ADR-0034, EXP-0063 |
 | 2026-12-08 | 툴 입력 검증 API: `POST /v1/tools/{tool_name}/validate`, 실행 없이 기본값 적용 | ADR-0034, EXP-0063 |
 | 2026-12-08 | `evaluate_expressions` 툴: 객체 배열 1~20건, 항목별 성공·실패 | EXP-0063 |

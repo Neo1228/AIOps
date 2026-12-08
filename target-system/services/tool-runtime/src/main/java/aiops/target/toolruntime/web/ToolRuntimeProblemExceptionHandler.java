@@ -2,6 +2,7 @@ package aiops.target.toolruntime.web;
 
 import aiops.target.shared.web.ProblemDetail;
 import aiops.target.shared.web.ProblemExceptionHandler;
+import aiops.target.toolruntime.execution.domain.InvalidBatchRequestException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionFailedException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionQueueFullException;
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
@@ -34,6 +35,11 @@ public class ToolRuntimeProblemExceptionHandler extends ProblemExceptionHandler 
     @ExceptionHandler(ToolNotFoundException.class)
     ResponseEntity<ProblemDetail> toolNotFound(ToolNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.TOOL_NOT_FOUND, e.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidBatchRequestException.class)
+    ResponseEntity<ProblemDetail> invalidBatchRequest(InvalidBatchRequestException e, HttpServletRequest request) {
+        return problem(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_REQUEST, e.getMessage(), request);
     }
 
     @ExceptionHandler(InvalidToolInputException.class)

@@ -49,6 +49,8 @@ aiops:
       # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
       idempotency-ttl: 10m
       idempotency-max-entries: 10000
+      # 일괄 실행 동시 호출 수 (가정값). 툴 실행 풀과 분리해 대기 교착 방지
+      batch-threads: 4
       # 외부 MCP 서버 예: [{name: demo, url: "http://127.0.0.1:9000/mcp", tool-prefix: "mcp_demo_", timeout: 5s}]
       mcp-clients: []
       # 원격 MCP 툴 재발견 주기. 실패 시 기존 목록 유지
