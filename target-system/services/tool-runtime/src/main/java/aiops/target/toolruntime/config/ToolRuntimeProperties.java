@@ -19,6 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param batchThreads 일괄 실행 동시 호출 수 (플랫폼 스레드)
  * @param mcpDiscoveryThreads 외부 MCP 서버 병렬 발견 스레드 수
  * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
+ * @param redisUri 멱등 기록 Redis URI. 실행 시 연결
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -30,11 +31,17 @@ public record ToolRuntimeProperties(
         int idempotencyMaxEntries,
         int batchThreads,
         int mcpDiscoveryThreads,
-        List<McpClientProperties> mcpClients) {
+        List<McpClientProperties> mcpClients,
+        String redisUri,
+        String idempotencyPrefix) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
         mcpClients = mcpClients == null ? List.of() : List.copyOf(mcpClients);
+        redisUri = redisUri == null || redisUri.isBlank() ? "redis://127.0.0.1:6379" : redisUri;
+        idempotencyPrefix = idempotencyPrefix == null || idempotencyPrefix.isBlank()
+                ? "aiops:tool-runtime:idempotency:"
+                : idempotencyPrefix;
         if (executionQueueCapacity < 1) {
             throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
         }

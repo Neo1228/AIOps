@@ -49,6 +49,9 @@ aiops:
       # 멱등 기록 보관 시간·최대 항목 수 (가정값. Agent Run 제한 20s 대비 여유)
       idempotency-ttl: 10m
       idempotency-max-entries: 10000
+      # Redis 공유 멱등 기록 (ADR-0046). 실행 시 연결, 테스트 문맥에서는 미연결
+      redis-uri: ${REDIS_URI:redis://127.0.0.1:6379}
+      idempotency-prefix: "aiops:tool-runtime:idempotency:"
       # 일괄 실행 동시 호출 수 (가정값). 툴 실행 풀과 분리해 대기 교착 방지
       batch-threads: 4
       # 외부 MCP 서버 병렬 발견 스레드 수 (가정값)

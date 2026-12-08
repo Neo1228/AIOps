@@ -38,7 +38,7 @@ class InMemoryIdempotencyStoreTests {
         ToolExecution completed =
                 ToolExecution.start(UUID.randomUUID(), request, NOW).complete(Map.of("a", 1), NOW);
 
-        records.complete(key, completed, NOW);
+        records.complete(key, request, completed, NOW);
 
         assertThat(records.claim(key, request, NOW).flatMap(r -> r.completedExecution()))
                 .contains(completed);

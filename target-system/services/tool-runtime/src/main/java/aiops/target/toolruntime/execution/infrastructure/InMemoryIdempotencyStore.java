@@ -49,10 +49,11 @@ public class InMemoryIdempotencyStore implements IdempotencyStore {
     }
 
     @Override
-    public synchronized void complete(IdempotencyKey key, ToolExecution execution, Instant now) {
+    public synchronized void complete(
+            IdempotencyKey key, ToolExecutionRequest request, ToolExecution execution, Instant now) {
         Entry entry = entries.get(key);
         if (entry != null) {
-            entries.put(key, new Entry(new IdempotencyRecord(entry.record().request(), execution), now.plus(ttl)));
+            entries.put(key, new Entry(new IdempotencyRecord(request, execution), now.plus(ttl)));
         }
     }
 

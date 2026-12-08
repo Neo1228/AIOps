@@ -8,6 +8,7 @@ import aiops.target.toolruntime.execution.domain.ToolExecutionQueueFullException
 import aiops.target.toolruntime.execution.domain.ToolExecutionTimeoutException;
 import aiops.target.toolruntime.tool.domain.InvalidToolInputException;
 import aiops.target.toolruntime.tool.domain.ToolNotFoundException;
+import io.lettuce.core.RedisException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,16 @@ public class ToolRuntimeProblemExceptionHandler extends ProblemExceptionHandler 
     @ExceptionHandler(InvalidToolInputException.class)
     ResponseEntity<ProblemDetail> invalidToolInput(InvalidToolInputException e, HttpServletRequest request) {
         return problem(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.INVALID_TOOL_INPUT, e.getMessage(), request);
+    }
+
+    @ExceptionHandler(RedisException.class)
+    ResponseEntity<ProblemDetail> redisUnavailable(RedisException e, HttpServletRequest request) {
+        log.warn("idempotency store unavailable: {}", e.toString());
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                ErrorCode.UPSTREAM_UNAVAILABLE,
+                "idempotency store unavailable",
+                request);
     }
 
     @ExceptionHandler(ToolExecutionTimeoutException.class)

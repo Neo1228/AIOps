@@ -83,6 +83,19 @@ services:
       timeout: 3s
       retries: 10
 
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   floci:
     image: floci/floci:2.5.0-compat
     ports:
@@ -280,6 +293,7 @@ services:
     environment:
       <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: tool-runtime
+      REDIS_URI: redis://redis:6379
     # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
     command:
       - "--aiops.target.tool-runtime.mcp-clients[0].name=catalog"
@@ -290,6 +304,8 @@ services:
       - "--aiops.target.tool-runtime.mcp-clients[0].authorization=Bearer local-mcp-token"
     depends_on:
       floci:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       mcp-catalog:
         condition: service_healthy
@@ -365,3 +381,4 @@ volumes:
   intelligence-db-data:
   prometheus-data:
   tempo-data:
+  redis-data:

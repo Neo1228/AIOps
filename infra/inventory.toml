@@ -72,6 +72,13 @@ purpose = "trace 조회·Grafana 연계"
 decision = "ADR-0045"
 remove_when = "trace 저장 방식 교체 시"
 
+[services.redis]
+kind = "external"
+image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
+purpose = "tool-runtime 멱등 기록 공유"
+decision = "ADR-0046"
+remove_when = "멱등 저장 방식 교체 시"
+
 [services.prometheus]
 kind = "external"
 image_sha256 = "90a9bbfed2c62f7eb109da2840a5a2123f43f4f08a9cfb0e1861b167f665dd46"

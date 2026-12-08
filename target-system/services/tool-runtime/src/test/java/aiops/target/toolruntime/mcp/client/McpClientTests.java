@@ -59,7 +59,8 @@ class McpClientTests {
     @Test
     void remoteToolsSkipUnsupportedSchemaAndUsePrefix() {
         McpRemoteTools remote = new McpRemoteTools(
-                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)), mapper);
+                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true, null)),
+                mapper);
 
         List<aiops.target.toolruntime.tool.domain.Tool> tools = remote.discover();
 
@@ -144,7 +145,8 @@ class McpClientTests {
     @Test
     void remoteToolsReuseConnectionAcrossDiscoveries() {
         McpRemoteTools remote = new McpRemoteTools(
-                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)), mapper);
+                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true, null)),
+                mapper);
 
         remote.discover();
         remote.discover();
@@ -158,7 +160,7 @@ class McpClientTests {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
             McpRemoteTools remote = new McpRemoteTools(
-                    List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)),
+                    List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true, null)),
                     mapper,
                     pool);
 
@@ -171,7 +173,8 @@ class McpClientTests {
     @Test
     void remoteToolExecutesConcurrentlyOnSharedSession() throws Exception {
         McpRemoteTools remote = new McpRemoteTools(
-                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true)), mapper);
+                List.of(new McpClientProperties("demo", endpoint, "mcp_demo_", Duration.ofSeconds(2), true, null)),
+                mapper);
         aiops.target.toolruntime.tool.domain.Tool tool = remote.discover().getFirst();
         ExecutorService pool = Executors.newFixedThreadPool(8);
         try {

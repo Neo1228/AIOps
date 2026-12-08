@@ -39,7 +39,8 @@ class McpToolRefresherTests {
                         URI.create("http://127.0.0.1:1/mcp"),
                         "mcp_unreachable_",
                         Duration.ofMillis(100),
-                        true)),
+                        true,
+                        null)),
                 mapper);
         McpToolRefresher refresher = refresher(remote);
 
