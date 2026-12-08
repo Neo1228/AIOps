@@ -3,6 +3,7 @@ package aiops.target.chat.conversation.infrastructure;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationSummaryRecord;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,5 +21,12 @@ public class InMemoryConversationSummaryRepository implements ConversationSummar
     @Override
     public void save(ConversationSummaryRecord summary) {
         summaries.put(summary.conversationId(), summary);
+    }
+
+    @Override
+    public int deleteUpdatedBefore(Instant cutoff) {
+        int before = summaries.size();
+        summaries.entrySet().removeIf(entry -> entry.getValue().updatedAt().isBefore(cutoff));
+        return before - summaries.size();
     }
 }
