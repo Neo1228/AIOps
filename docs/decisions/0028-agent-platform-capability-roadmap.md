@@ -46,7 +46,7 @@ supersedes:
 | C | 에피소틱·세만틱 메모리 검색 | Agno, LangGraph, Dify | 검색 인프라 있음, 에이전트 미연결 | 동일 원인 반복 분석 3회 |
 | D | 워크플로 체크포인트·재개 | LangGraph, AgentScope durable | DB 상태·승인 재개 있음, 중단 재개 0건 | Run 중단 복구 요구 2회 |
 | E | 평가·관측 대시보드 | Mastra, Langfuse | 평가기·궤적 채점기(PR #211), 품질 패널 0건 | 품질 지표 수동 집계 2회 |
-| F | 채팅 UI | LibreChat, Open WebUI | 0건 | API 소비자 2개 이상 또는 데모 요구 |
+| F | 채팅 UI | LibreChat, Open WebUI | 최소 정적 UI 추가(PR #229) | API 소비자 2개 이상 또는 데모 요구 |
 
 ## 기술 후보
 
