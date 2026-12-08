@@ -16,8 +16,10 @@ import aiops.target.orchestrator.run.domain.ModelTool;
 import aiops.target.orchestrator.run.domain.PropagationContext;
 import aiops.target.orchestrator.run.domain.ReservationId;
 import aiops.target.orchestrator.run.domain.TokenUsage;
+import aiops.target.orchestrator.run.domain.ToolBatchStatus;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.domain.ToolDefinition;
+import aiops.target.orchestrator.run.domain.ToolInvocation;
 import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import com.sun.net.httpserver.HttpExchange;
@@ -392,6 +394,44 @@ class HttpDownstreamClientsTests {
         JsonNode body = execution.json(jsonMapper);
         assertThat(body.get("tool_call_id").asString()).isEqualTo("call_1");
         assertThat(body.get("arguments").get("expression").asString()).isEqualTo("12*7");
+    }
+
+    @Test
+    void toolClientSendsBatchAndMapsItemStatuses() {
+        UUID invocationId = UUID.randomUUID();
+        responder = json(200, """
+                {"items": [
+                  {"tool_call_id": "call_1", "tool_name": "calculator", "status": "COMPLETED",
+                   "execution": {"invocation_id": "%s", "output": {"result": "84"}}},
+                  {"tool_call_id": "call_2", "tool_name": "calculator", "status": "REJECTED",
+                   "error": {"code": "INVALID_TOOL_INPUT", "detail": "expression: required"}}
+                ]}
+                """.formatted(invocationId));
+
+        List<aiops.target.orchestrator.run.domain.ToolBatchResult> results = new HttpToolClient(
+                        baseUrl(), CONNECT, READ)
+                .executeTools(
+                        WORKSPACE,
+                        RUN,
+                        List.of(
+                                new ToolInvocation(
+                                        new ToolCall("call_1", "calculator", Map.of("expression", "12*7")), "step-a"),
+                                new ToolInvocation(new ToolCall("call_2", "calculator", Map.of()), "step-b")),
+                        CONTEXT,
+                        LONG);
+
+        assertThat(results)
+                .extracting(result -> result.status())
+                .containsExactly(ToolBatchStatus.COMPLETED, ToolBatchStatus.REJECTED);
+        assertThat(results.get(0).result().output()).isEqualTo("{\"result\":\"84\"}");
+        assertThat(results.get(1).error().code()).isEqualTo("INVALID_TOOL_INPUT");
+        Captured batch = requests.getFirst();
+        assertThat(batch.path()).isEqualTo("/v1/tool-executions/batch");
+        assertThat(batch.headers()).doesNotContainKey("Idempotency-Key");
+        JsonNode calls = batch.json(jsonMapper).get("calls");
+        assertThat(calls.size()).isEqualTo(2);
+        assertThat(calls.get(0).get("idempotency_key").asString()).isEqualTo("step-a");
+        assertThat(calls.get(1).get("tool_call_id").asString()).isEqualTo("call_2");
     }
 
     @Test

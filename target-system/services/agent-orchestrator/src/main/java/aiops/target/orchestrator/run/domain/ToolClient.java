@@ -17,4 +17,15 @@ public interface ToolClient {
             String idempotencyKey,
             PropagationContext context,
             Duration timeout);
+
+    /**
+     * 여러 툴 호출을 병렬 실행 ({@code executeToolBatch}). 결과는 요청 순서. 개별 거절·실패는 항목 상태로 반환하고, 요청 전송
+     * 자체의 시스템 장애만 {@link DownstreamFailedException}.
+     */
+    List<ToolBatchResult> executeTools(
+            WorkspaceId workspaceId,
+            AgentRunId runId,
+            List<ToolInvocation> invocations,
+            PropagationContext context,
+            Duration timeout);
 }

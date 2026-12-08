@@ -37,7 +37,10 @@ import aiops.target.orchestrator.run.domain.ModelMessageRole;
 import aiops.target.orchestrator.run.domain.ModelPrompt;
 import aiops.target.orchestrator.run.domain.ModelTool;
 import aiops.target.orchestrator.run.domain.TokenUsage;
+import aiops.target.orchestrator.run.domain.ToolBatchResult;
+import aiops.target.orchestrator.run.domain.ToolBatchStatus;
 import aiops.target.orchestrator.run.domain.ToolCall;
+import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository;
 import aiops.target.orchestrator.run.infrastructure.InMemoryAgentRunRepository.History;
@@ -210,6 +213,80 @@ class AgentRunSagaTests {
         assertThat(second.get(3).content()).contains("\"result\":\"84\"");
         assertThat(tools.executions.getFirst().idempotencyKey())
                 .isEqualTo(stored(run).steps().get(1).id().toString());
+    }
+
+    @Test
+    void executesMultipleToolCallsInOneBatchAndPreservesResultOrder() {
+        ToolCall currentTime = new ToolCall("call_time", "current_time", Map.of());
+        models.respond(toolCalls(new TokenUsage(120, 10), CALCULATE, currentTime))
+                .respond(finalAnswer("84 and 10:00", new TokenUsage(150, 5)));
+        tools.respondBatch(List.of(
+                completed(CALCULATE, "{\"result\":\"84\"}"),
+                completed(currentTime, "{\"time\":\"2026-11-27T10:00:00Z\"}")));
+
+        AgentRun run = create(request(toolAgent, "계산기와 현재 시각 알려줘"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.batchExecutions).hasSize(1);
+        assertThat(tools.batchExecutions.getFirst().invocations())
+                .extracting(invocation -> invocation.toolCall().toolCallId())
+                .containsExactly("call_1", "call_time");
+        assertThat(stored(run).steps())
+                .filteredOn(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .extracting(AgentStep::status)
+                .containsOnly(AgentStepStatus.COMPLETED);
+        assertThat(models.invocations.get(1).prompt().messages())
+                .filteredOn(message -> message.role() == ModelMessageRole.TOOL)
+                .extracting(ModelMessage::toolCallId)
+                .containsExactly("call_1", "call_time");
+    }
+
+    @Test
+    void batchKeepsPolicyRejectionAndExecutesRemainingCall() {
+        AgentDefinition mixed = agents.put(agent(List.of("calculator", "knowledge_search"), 6));
+        ToolCall wrong = new ToolCall("call_search", "knowledge_search", Map.of("query", "12*7"));
+        models.respond(toolCalls(new TokenUsage(100, 10), wrong, CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respondBatch(List.of(completed(CALCULATE, "{\"result\":\"84\"}")));
+
+        AgentRun run = create(request(mixed, "12*7을 계산해"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.batchExecutions)
+                .singleElement()
+                .satisfies(batch -> assertThat(batch.invocations())
+                        .extracting(invocation -> invocation.toolCall().toolCallId())
+                        .containsExactly("call_1"));
+        assertThat(stored(run).steps())
+                .filteredOn(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .extracting(AgentStep::status)
+                .containsExactly(AgentStepStatus.FAILED, AgentStepStatus.COMPLETED);
+        assertThat(models.invocations.get(1).prompt().messages())
+                .filteredOn(message -> message.role() == ModelMessageRole.TOOL)
+                .extracting(ModelMessage::toolCallId)
+                .containsExactly("call_search", "call_1");
+    }
+
+    @Test
+    void batchRequestFailureFailsRunAndMarksExecutableSteps() {
+        ToolCall second = new ToolCall("call_2", "calculator", Map.of("expression", "2+2"));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE, second));
+        tools.failBatch(failure(Downstream.TOOL_RUNTIME, DownstreamFailure.TIMED_OUT));
+
+        AgentRun run = create(request(toolAgent, "계산기로 계산해"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.FAILED);
+        assertThat(run.error())
+                .hasValueSatisfying(error -> assertThat(error.code()).isEqualTo(ErrorDetail.UPSTREAM_TIMEOUT));
+        assertThat(stored(run).steps())
+                .filteredOn(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .extracting(AgentStep::status)
+                .containsOnly(AgentStepStatus.TIMED_OUT);
+        assertThat(quota.released).contains(run.reservationId().orElseThrow());
+    }
+
+    private static ToolBatchResult completed(ToolCall call, String output) {
+        return new ToolBatchResult(call, ToolBatchStatus.COMPLETED, new ToolResult(UUID.randomUUID(), output), null);
     }
 
     @Test

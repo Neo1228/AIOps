@@ -2,9 +2,11 @@ package aiops.target.orchestrator.run.infrastructure;
 
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.PropagationContext;
+import aiops.target.orchestrator.run.domain.ToolBatchResult;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.domain.ToolClient;
 import aiops.target.orchestrator.run.domain.ToolDefinition;
+import aiops.target.orchestrator.run.domain.ToolInvocation;
 import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import java.time.Duration;
@@ -22,6 +24,9 @@ public final class RecordingToolClient implements ToolClient {
     /** 실행 기록. */
     public record Execution(ToolCall toolCall, String idempotencyKey, Duration timeout) {}
 
+    /** 일괄 실행 기록. */
+    public record BatchExecution(List<ToolInvocation> invocations) {}
+
     public static final List<ToolDefinition> DEFINITIONS = List.of(
             new ToolDefinition(
                     "calculator",
@@ -31,7 +36,11 @@ public final class RecordingToolClient implements ToolClient {
             new ToolDefinition("current_time", "Returns the current time", Map.of("type", "object")));
 
     public final List<Execution> executions = new CopyOnWriteArrayList<>();
+    public final List<BatchExecution> batchExecutions = new CopyOnWriteArrayList<>();
     public final AtomicInteger listCalls = new AtomicInteger();
+
+    private final Deque<List<ToolBatchResult>> batchScript = new ArrayDeque<>();
+    private volatile RuntimeException batchFailure;
 
     private final Deque<Object> script = new ArrayDeque<>();
     private volatile RuntimeException listFailure;
@@ -44,6 +53,17 @@ public final class RecordingToolClient implements ToolClient {
 
     public synchronized RecordingToolClient fail(RuntimeException failure) {
         script.add(failure);
+        return this;
+    }
+
+    /** 다음 일괄 실행 결과. */
+    public synchronized RecordingToolClient respondBatch(List<ToolBatchResult> results) {
+        batchScript.add(results);
+        return this;
+    }
+
+    public synchronized RecordingToolClient failBatch(RuntimeException failure) {
+        this.batchFailure = failure;
         return this;
     }
 
@@ -80,5 +100,27 @@ public final class RecordingToolClient implements ToolClient {
             throw failure;
         }
         return new ToolResult(UUID.randomUUID(), (String) next);
+    }
+
+    @Override
+    public List<ToolBatchResult> executeTools(
+            WorkspaceId workspaceId,
+            AgentRunId runId,
+            List<ToolInvocation> invocations,
+            PropagationContext context,
+            Duration timeout) {
+        batchExecutions.add(new BatchExecution(invocations));
+        invocations.forEach(invocation ->
+                executions.add(new Execution(invocation.toolCall(), invocation.idempotencyKey(), timeout)));
+        if (batchFailure != null) {
+            throw batchFailure;
+        }
+        synchronized (this) {
+            List<ToolBatchResult> next = batchScript.poll();
+            if (next == null) {
+                throw new IllegalStateException("no scripted batch result left");
+            }
+            return next;
+        }
     }
 }

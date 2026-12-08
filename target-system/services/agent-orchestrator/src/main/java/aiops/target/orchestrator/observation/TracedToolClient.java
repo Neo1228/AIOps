@@ -13,9 +13,12 @@ import static aiops.target.orchestrator.observation.GenAiAttributes.TOOL_TYPE;
 import aiops.target.orchestrator.run.domain.AgentRunId;
 import aiops.target.orchestrator.run.domain.Downstream;
 import aiops.target.orchestrator.run.domain.PropagationContext;
+import aiops.target.orchestrator.run.domain.ToolBatchResult;
+import aiops.target.orchestrator.run.domain.ToolBatchStatus;
 import aiops.target.orchestrator.run.domain.ToolCall;
 import aiops.target.orchestrator.run.domain.ToolClient;
 import aiops.target.orchestrator.run.domain.ToolDefinition;
+import aiops.target.orchestrator.run.domain.ToolInvocation;
 import aiops.target.orchestrator.run.domain.ToolResult;
 import aiops.target.orchestrator.run.domain.WorkspaceId;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -26,6 +29,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -52,6 +56,73 @@ public final class TracedToolClient implements ToolClient {
     @Override
     public List<ToolDefinition> listTools(PropagationContext context, Duration timeout) {
         return delegate.listTools(context, timeout);
+    }
+
+    @Override
+    public List<ToolBatchResult> executeTools(
+            WorkspaceId workspaceId,
+            AgentRunId runId,
+            List<ToolInvocation> invocations,
+            PropagationContext context,
+            Duration timeout) {
+        List<Span> spans = new ArrayList<>(invocations.size());
+        List<Long> starts = new ArrayList<>(invocations.size());
+        for (ToolInvocation invocation : invocations) {
+            spans.add(startSpan(invocation.toolCall(), runId));
+            starts.add(System.nanoTime());
+        }
+        try {
+            List<ToolBatchResult> results = delegate.executeTools(workspaceId, runId, invocations, context, timeout);
+            if (results.size() != invocations.size()) {
+                throw new IllegalStateException("batch result size mismatch");
+            }
+            for (int index = 0; index < results.size(); index++) {
+                ToolBatchResult result = results.get(index);
+                String errorType = result.status() == ToolBatchStatus.COMPLETED
+                        ? NO_ERROR
+                        : "tool_" + result.status().name().toLowerCase(java.util.Locale.ROOT);
+                finishSpan(spans.get(index), starts.get(index), result.toolCall(), errorType);
+            }
+            return results;
+        } catch (RuntimeException e) {
+            String errorType = DownstreamErrors.errorType(e);
+            for (int index = 0; index < spans.size(); index++) {
+                finishSpan(
+                        spans.get(index),
+                        starts.get(index),
+                        invocations.get(index).toolCall(),
+                        errorType);
+            }
+            throw e;
+        }
+    }
+
+    private Span startSpan(ToolCall toolCall, AgentRunId runId) {
+        return tracer.spanBuilder(EXECUTE_TOOL + " " + toolCall.toolName())
+                .setSpanKind(SpanKind.INTERNAL)
+                .setAttribute(OPERATION_NAME, EXECUTE_TOOL)
+                .setAttribute(TOOL_NAME, toolCall.toolName())
+                .setAttribute(TOOL_CALL_ID, toolCall.toolCallId())
+                .setAttribute(TOOL_TYPE, "function")
+                .setAttribute(SERVER_SERVICE_NAME, Downstream.TOOL_RUNTIME.serviceName())
+                .setAttribute(AGENT_RUN_ID, runId.value().toString())
+                .startSpan();
+    }
+
+    private void finishSpan(Span span, long started, ToolCall toolCall, String errorType) {
+        if (!NO_ERROR.equals(errorType)) {
+            span.setAttribute(ERROR_TYPE, errorType);
+            span.setStatus(StatusCode.ERROR, errorType);
+        }
+        span.end();
+        Timer.builder(EXECUTE_TOOL_DURATION)
+                .description("툴 실행 지연 (agent-orchestrator → tool-runtime). error.type 빈 값 = 성공")
+                .tag(OPERATION_NAME.getKey(), EXECUTE_TOOL)
+                .tag(TOOL_NAME.getKey(), toolCall.toolName())
+                .tag(ERROR_TYPE.getKey(), errorType)
+                .publishPercentileHistogram()
+                .register(registry)
+                .record(Duration.ofNanos(System.nanoTime() - started));
     }
 
     @Override
