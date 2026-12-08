@@ -318,6 +318,8 @@ class ConversationServiceTests {
 
         int chars = inputs.stream().mapToInt(input -> input.content().length()).sum();
         assertThat(chars).isLessThanOrEqualTo(AgentRunRequest.MAX_INPUT_CHARS);
+        assertThat(inputs.getFirst().role()).isEqualTo(MessageRole.ASSISTANT);
+        assertThat(inputs.getFirst().content()).startsWith("Earlier conversation summary");
         assertThat(inputs.getLast().content()).isEqualTo("final");
         assertThat(inputs).hasSizeLessThanOrEqualTo(AgentRunRequest.MAX_INPUT_MESSAGES);
     }
