@@ -126,3 +126,43 @@ def test_cli_writes_json_and_markdown(tmp_path: Path, capsys) -> None:
     score = json.loads(out.read_text(encoding="utf-8"))
     assert score["overall"]["score"] == 1.0
     assert score["sources"] == [str(source)]
+
+
+def test_excess_tool_calls_requires_expected_counts() -> None:
+    assert module.excess_tool_calls(["calculator", "calculator"], {"calculator": 1}) == 1
+    assert module.excess_tool_calls(["calculator"], {"calculator": 2}) == 0
+    assert module.excess_tool_calls(["calculator"], None) is None
+    assert module.excess_tool_calls(["calculator"], {}) == 0
+
+
+def test_score_reports_excess_only_when_all_requests_have_counts() -> None:
+    documents = [
+        {
+            "results": [
+                {
+                    "case": "with-counts",
+                    "check_ok": True,
+                    "tools_ok": True,
+                    "tool_calls": ["calculator", "calculator"],
+                    "expected_tools": ["calculator"],
+                    "expected_calls": {"calculator": 1},
+                },
+                {
+                    "case": "without-counts",
+                    "check_ok": True,
+                    "tools_ok": True,
+                    "tool_calls": ["calculator"],
+                    "expected_tools": ["calculator"],
+                },
+            ]
+        }
+    ]
+
+    score = module.score_documents(documents)
+    rows = {row["case"]: row for row in score["cases"]}
+
+    assert rows["with-counts"]["excess_calls"] == 1
+    assert rows["with-counts"]["expected_calls_samples"] == 1
+    assert rows["without-counts"]["excess_calls"] == 0
+    assert rows["without-counts"]["expected_calls_samples"] == 0
+    assert score["overall"]["excess_calls"] is None

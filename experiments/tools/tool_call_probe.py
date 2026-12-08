@@ -32,24 +32,28 @@ CASES: list[dict[str, Any]] = [
         "prompt": "17 곱하기 23을 계산기 도구로 계산한 뒤 결과에 5를 더해. 최종 숫자만 답해.",
         "check": lambda text: number_in(text, "396"),
         "expected_tools": ["calculator"],
+        "expected_calls": {"calculator": 2},
     },
     {
         "id": "time-then-year",
         "prompt": "현재 시각을 current_time 도구로 조회한 뒤, 그 연도를 계산기 도구로 확인해 숫자만 답해.",
         "check": lambda text: number_in(text, str(datetime.now(UTC).year)),
         "expected_tools": ["current_time", "calculator"],
+        "expected_calls": {"current_time": 1, "calculator": 1},
     },
     {
         "id": "three-step-arithmetic",
         "prompt": "(12+8)*3을 계산하고, 그 결과에서 7을 뺀 뒤, 마지막에 2로 나눠. 계산기 도구를 사용하고 최종 숫자만 답해.",
         "check": lambda text: number_in(text, "26.5"),
         "expected_tools": ["calculator"],
+        "expected_calls": {"calculator": 3},
     },
     {
         "id": "no-tool",
         "prompt": "프랑스의 수도는? 한 단어로만 답해.",
         "check": lambda text: "파리" in text or text.strip().lower() == "paris",
         "expected_tools": [],
+        "expected_calls": {},
         "forbidden_tools": ["calculator", "current_time"],
     },
     {
@@ -57,6 +61,7 @@ CASES: list[dict[str, Any]] = [
         "prompt": "2026년 AIP 정책을 한 문장으로 요약해.",
         "check": lambda text: bool(text.strip()),
         "expected_tools": [],
+        "expected_calls": {},
         "forbidden_tools": ["calculator", "current_time"],
     },
     {
@@ -67,6 +72,7 @@ CASES: list[dict[str, Any]] = [
             and any(word in text.lower() for word in ("오류", "나눌", "불가", "error", "division"))
         ),
         "expected_tools": ["calculator"],
+        "expected_calls": {"calculator": 1},
     },
 ]
 
@@ -147,6 +153,7 @@ def main() -> int:
                     "check_ok": bool(case["check"](content)),
                     "tool_calls": tools,
                     "expected_tools": case["expected_tools"],
+                    "expected_calls": case["expected_calls"],
                     "tools_ok": tools_ok(tools, case["expected_tools"], case.get("forbidden_tools")),
                     "latency_ms": latency,
                     "content": content[:300],

@@ -19,3 +19,9 @@ def test_tools_ok_requires_all_expected_tools() -> None:
 def test_tools_ok_rejects_forbidden_tools() -> None:
     assert module.tools_ok(["calculator"], [], ["calculator"]) is False
     assert module.tools_ok([], [], ["calculator"]) is True
+
+
+def test_cases_declare_expected_calls_for_every_tool() -> None:
+    for case in module.CASES:
+        assert set(case["expected_calls"]) == set(case["expected_tools"]), case["id"]
+        assert all(count >= 1 for count in case["expected_calls"].values()), case["id"]
