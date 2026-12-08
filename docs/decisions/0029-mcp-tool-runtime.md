@@ -60,25 +60,29 @@ supersedes:
 - `McpControllerTests` 6건 통과: 초기화, 목록, 계산 호출, 미등록 툴 오류, 실행 실패 `isError`, 알림 202
 - 실제 HTTP 스모크(`experiments/runs/mcp-probe.json`): 툴 3개, initialize 165.19 ms(첫 요청), tools/list 3.85 ms, tools/call 15.95 ms
 - 공식 MCP Python SDK 2.3.0 호환(`experiments/runs/mcp-sdk-probe.json`): 협상 버전 2025-11-25, initialize 7.89 ms, tools/list 7.33 ms, tools/call 4.44 ms
-- 동시 호출·처리량: 미측정
+- 클라이언트 브리지: 설정된 외부 MCP 서버의 `tools/list` 결과를 로컬 레지스트리에 등록, `tools/call`을 원격으로 위임. `McpClientTests` 3건 통과(초기화·목록·호출, 스키마 필터, 원격 오류)
+- 동시 호출·처리량·실서비스 외부 MCP 서버 연결: 미측정
 
 ## 트레이드오프
 
 - 무상태 엔드포인트. 세션·SSE·구독·서버 주도 알림 미지원
 - MCP 호출의 Run 문맥 부재로 작업 공간·Run·툴 호출 ID 합성. 실행 기록 문맥 추적 제한
 - 인증·권한은 서비스 네트워크 경계 의존
+- 외부 MCP 서버 연결은 기동 시점. 서버 지연·실패가 기동 시간에 영향. `required=false`는 실패 허용, `true`는 기동 실패
 
 ## 남은 한계
 
 - MCP 클라이언트(에이전트 측) 미구현. 외부 프레임워크 실제 연결 시험 미완료
 - 스트리밍 응답, 도구 목록 변경 알림, OAuth 미지원
+- 원격 툴 스키마는 최상위 `object`의 `string`·`integer` 속성만 지원. 중첩 객체·배열·number 툴은 건너뜀
+- 도구 목록은 기동 시 1회. 외부 서버의 도구 변경은 재기동 전 반영 불가
 - 동시 호출 부하의 기존 실행 큐 포화 동작은 MCP 시험 범위 밖
 
 ## 재현 조건
 
 ```bash
 cd target-system
-./gradlew :services:tool-runtime:test --tests '*McpControllerTests' --console=plain
+./gradlew :services:tool-runtime:test --tests '*McpControllerTests' --tests '*McpClientTests' --console=plain
 # tool-runtime 기동 후
 python3 experiments/tools/mcp_probe.py --out experiments/runs/mcp-probe.json
 uv run --project experiments --with 'mcp>=2.3' \

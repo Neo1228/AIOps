@@ -1,6 +1,8 @@
 package aiops.target.toolruntime.config;
 
+import aiops.target.toolruntime.mcp.client.McpClientProperties;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -14,6 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param executionQueueCapacity 실행 대기열 상한. 스레드·대기열 모두 사용 중이면 제출 거절 ({@code 503 UPSTREAM_UNAVAILABLE})
  * @param idempotencyTtl 멱등 기록 보관 시간
  * @param idempotencyMaxEntries 멱등 기록 최대 항목 수
+ * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -22,10 +25,12 @@ public record ToolRuntimeProperties(
         int executionThreads,
         int executionQueueCapacity,
         Duration idempotencyTtl,
-        int idempotencyMaxEntries) {
+        int idempotencyMaxEntries,
+        List<McpClientProperties> mcpClients) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
+        mcpClients = mcpClients == null ? List.of() : List.copyOf(mcpClients);
         if (executionQueueCapacity < 1) {
             throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
         }

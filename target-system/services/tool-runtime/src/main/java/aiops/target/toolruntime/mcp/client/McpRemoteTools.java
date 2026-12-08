@@ -1,0 +1,164 @@
+package aiops.target.toolruntime.mcp.client;
+
+import aiops.target.toolruntime.tool.domain.InputProperty;
+import aiops.target.toolruntime.tool.domain.InputSchema;
+import aiops.target.toolruntime.tool.domain.Tool;
+import aiops.target.toolruntime.tool.domain.ToolName;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 설정된 외부 MCP 서버에서 툴을 발견해 로컬 레지스트리용 {@link Tool} 목록으로 변환한다.
+ *
+ * <p>지원 범위: 최상위 {@code object} 스키마의 {@code string}·{@code integer} 속성. 중첩 객체·배열 등은 해당 툴을 건너뛴다.
+ * 기본은 실패 허용(fail-open)이며 {@code required=true} 서버만 기동 실패로 처리한다.
+ */
+public final class McpRemoteTools {
+
+    private static final Logger log = LoggerFactory.getLogger(McpRemoteTools.class);
+    private static final int MAX_TOOL_NAME = 64;
+    private static final int DEFAULT_STRING_MAX = 10_000;
+    private static final long DEFAULT_INTEGER_MIN = -1_000_000_000L;
+    private static final long DEFAULT_INTEGER_MAX = 1_000_000_000L;
+
+    private final List<McpClientProperties> clients;
+    private final ObjectMapper mapper;
+
+    public McpRemoteTools(List<McpClientProperties> clients, ObjectMapper mapper) {
+        this.clients = List.copyOf(clients);
+        this.mapper = mapper;
+    }
+
+    public List<Tool> discover() {
+        List<Tool> tools = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        for (McpClientProperties properties : clients) {
+            McpClient client = new McpClient(properties.url(), properties.timeout(), mapper);
+            try {
+                client.initialize();
+                for (Map<String, Object> remote : client.listTools()) {
+                    Tool tool = toTool(properties, client, remote);
+                    if (tool == null) {
+                        continue;
+                    }
+                    if (!names.add(tool.name().value())) {
+                        throw new IllegalStateException("duplicate MCP tool name: " + tool.name());
+                    }
+                    tools.add(tool);
+                }
+            } catch (RuntimeException e) {
+                if (properties.required()) {
+                    throw new IllegalStateException("required MCP client failed: " + properties.name(), e);
+                }
+                log.warn("mcp client unavailable name={} url={}", properties.name(), properties.url(), e);
+            }
+        }
+        return tools;
+    }
+
+    private Tool toTool(McpClientProperties properties, McpClient client, Map<String, Object> remote) {
+        Object remoteName = remote.get("name");
+        if (!(remoteName instanceof String name) || name.isBlank()) {
+            log.warn("mcp tool without name server={}", properties.name());
+            return null;
+        }
+        String localName = localName(properties.toolPrefix(), name);
+        try {
+            InputSchema schema = inputSchema(remote.get("inputSchema"));
+            if (schema == null) {
+                log.warn("mcp tool schema unsupported server={} tool={}", properties.name(), name);
+                return null;
+            }
+            String description = remote.get("description") instanceof String text ? text : "";
+            return new McpRemoteTool(new ToolName(localName), name, description, schema, client);
+        } catch (RuntimeException e) {
+            log.warn("mcp tool skipped server={} tool={}", properties.name(), name, e);
+            return null;
+        }
+    }
+
+    static String localName(String prefix, String remoteName) {
+        String sanitized = (prefix + remoteName).toLowerCase().replaceAll("[^a-z0-9_-]", "_");
+        return sanitized.length() <= MAX_TOOL_NAME ? sanitized : sanitized.substring(0, MAX_TOOL_NAME);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static InputSchema inputSchema(Object value) {
+        if (value == null) {
+            return InputSchema.of();
+        }
+        if (!(value instanceof Map<?, ?> schema)) {
+            return null;
+        }
+        Object type = schema.get("type");
+        if (type != null && !"object".equals(type)) {
+            return null;
+        }
+        Object rawProperties = schema.get("properties");
+        if (rawProperties == null) {
+            return InputSchema.of();
+        }
+        if (!(rawProperties instanceof Map<?, ?> properties)) {
+            return null;
+        }
+        Set<String> required = new HashSet<>();
+        if (schema.get("required") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof String name) {
+                    required.add(name);
+                }
+            }
+        }
+        List<InputProperty> mapped = new ArrayList<>();
+        for (Map.Entry<?, ?> entry : properties.entrySet()) {
+            if (!(entry.getKey() instanceof String name) || !(entry.getValue() instanceof Map<?, ?> property)) {
+                return null;
+            }
+            InputProperty input = property(name, (Map<String, Object>) property, required.contains(name));
+            if (input == null) {
+                return null;
+            }
+            mapped.add(input);
+        }
+        return new InputSchema(mapped);
+    }
+
+    private static InputProperty property(String name, Map<String, Object> property, boolean required) {
+        Object type = property.get("type");
+        String description = property.get("description") instanceof String text ? text : "";
+        Object defaultValue = property.get("default");
+        if ("string".equals(type)) {
+            long min = number(property.get("minLength"), 0);
+            long max = number(property.get("maxLength"), DEFAULT_STRING_MAX);
+            String fallback = defaultValue instanceof String text ? text : null;
+            if (required) {
+                return InputProperty.requiredString(name, description, (int) min, (int) max);
+            }
+            return InputProperty.optionalString(name, description, (int) min, (int) max, fallback);
+        }
+        if ("integer".equals(type)) {
+            long min = number(property.get("minimum"), DEFAULT_INTEGER_MIN);
+            long max = number(property.get("maximum"), DEFAULT_INTEGER_MAX);
+            long fallback = defaultValue instanceof Number value ? value.longValue() : 0;
+            return new InputProperty(
+                    name,
+                    aiops.target.toolruntime.tool.domain.InputType.INTEGER,
+                    description,
+                    required,
+                    min,
+                    max,
+                    required ? null : fallback);
+        }
+        return null;
+    }
+
+    private static long number(Object value, long fallback) {
+        return value instanceof Number number ? number.longValue() : fallback;
+    }
+}

@@ -7,6 +7,7 @@ import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
 import aiops.target.toolruntime.mcp.application.McpToolService;
+import aiops.target.toolruntime.mcp.client.McpRemoteTools;
 import aiops.target.toolruntime.observation.TracedTool;
 import aiops.target.toolruntime.time.infrastructure.CurrentTimeTool;
 import aiops.target.toolruntime.tool.domain.Tool;
@@ -16,6 +17,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.ObjectMapper;
 
 /** 유스케이스 조립: 툴 구현(허용 목록), 레지스트리, 실행 스레드 풀, 멱등 기록, 시계, 설정값 주입. */
 @Configuration(proxyBeanMethods = false)
@@ -57,9 +60,15 @@ public class ToolRuntimeConfiguration {
     /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). 실행 span·지표는 장식으로 부착 (ADR-0011). */
     @Bean
     ToolRegistry toolRegistry(
-            List<Tool> tools, ToolRuntimeProperties properties, Tracer tracer, MeterRegistry meterRegistry) {
+            List<Tool> tools,
+            McpRemoteTools mcpRemoteTools,
+            ToolRuntimeProperties properties,
+            Tracer tracer,
+            MeterRegistry meterRegistry) {
+        List<Tool> allTools = new ArrayList<>(tools);
+        allTools.addAll(mcpRemoteTools.discover());
         return new ToolRegistry(
-                TracedTool.traced(tools, tracer, meterRegistry),
+                TracedTool.traced(allTools, tracer, meterRegistry),
                 properties.defaultToolTimeout(),
                 toolTimeouts(properties.toolTimeouts()));
     }
@@ -89,6 +98,11 @@ public class ToolRuntimeConfiguration {
                 new InMemoryIdempotencyStore(properties.idempotencyMaxEntries(), properties.idempotencyTtl()),
                 toolExecutor,
                 clock);
+    }
+
+    @Bean
+    McpRemoteTools mcpRemoteTools(ToolRuntimeProperties properties, ObjectMapper objectMapper) {
+        return new McpRemoteTools(properties.mcpClients(), objectMapper);
     }
 
     @Bean
