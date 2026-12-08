@@ -372,3 +372,5 @@ usage-service DB 풀 크기 반영 규칙:
 - 반영 확인 지표: `hikaricp_connections_max{pool="usage-db"}` (HikariCP 풀 통계 갱신 주기 1s). 변경 후 반영까지 대체로 조회 주기 5s + SSM 호출 상한 2s + 지표 갱신 1s 이내 (앱 스케줄러 `usage-scheduling-` 스레드 2개를 만료 예약 정리 작업과 공유, 장애 주입 만료 실행기와 분리)
 - 기동 직후 첫 조회 전(최대 5s)은 애플리케이션 속성 값(기본 10) 적용
 - 장애 주입 `db.connection-hold`의 점유 상한(`max_connections`)은 요청 시점의 현재 풀 최대 크기 기준
+
+| Trace 조회 | Tempo `127.0.0.1:3200` (ADR-0045), Grafana Tempo datasource, `make trace-query`·`trace-search` |

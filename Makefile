@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -217,6 +217,16 @@ exp-load: ## 고정 RPS 부하 단독 실행(주입 없음). RPS=1 DURATION=60 S
 exp-run: ## 실험 1회(baseline→inject→hold→remove→recover). SCENARIO=<toml> [PHASE_SECONDS= RPS=]
 	@test -n "$(SCENARIO)" || { echo "SCENARIO 필요: make exp-run SCENARIO=evaluation/scenarios/<파일>.toml" >&2; exit 2; }
 	$(EXP).runner --scenario $(SCENARIO) $(if $(PHASE_SECONDS),--phase-seconds $(PHASE_SECONDS)) $(if $(RPS),--rps $(RPS))
+
+trace-query: ## Tempo trace 조회. TRACE_ID=… [TEMPO_URL=…]
+	@test -n "$(TRACE_ID)" || { echo "TRACE_ID 필요" >&2; exit 2; }
+	uv run --project experiments python experiments/tools/tempo_trace.py $(TRACE_ID) $(if $(TEMPO_URL),--tempo-url $(TEMPO_URL))
+
+tempo-smoke: ## Tempo 수신·조회 스모크 (Collector·Tempo 필요)
+	uv run --project experiments python experiments/tools/tempo_smoke.py
+
+trace-search: ## Tempo trace 검색. [SERVICE=…] [START=…] [END=…] [LIMIT=20] [TEMPO_URL=…]
+	uv run --project experiments python experiments/tools/tempo_search.py $(if $(SERVICE),--service $(SERVICE)) $(if $(START),--start $(START)) $(if $(END),--end $(END)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(TEMPO_URL),--tempo-url $(TEMPO_URL))
 
 exp-mcp-catalog: ## 외부 MCP 카탈로그 툴 발견·호출 스모크(스택 필요). TOOL_RUNTIME_URL=… MCP_TOOL_NAME=…
 	python3 experiments/tools/mcp_catalog_smoke.py

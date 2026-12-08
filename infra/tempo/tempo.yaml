@@ -1,0 +1,28 @@
+# Tempo 단일 바이너리 로컬 저장. 근거: ADR-0045.
+# OTLP 수신은 Collector가 tempo:4317로 전달하고, 조회는 Grafana·tempo_query가 :3200을 사용한다.
+stream_over_http_enabled: true
+
+server:
+  http_listen_port: 3200
+  grpc_listen_port: 9095
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal
+
+compactor:
+  compaction:
+    block_retention: 24h

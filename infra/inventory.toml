@@ -65,6 +65,13 @@ purpose = "장애 대상 시스템 주문·재고·사용량 영속 저장"
 decision = "ADR-0002"
 remove_when = "대상 시스템 폐기 시"
 
+[services.tempo]
+kind = "external"
+image_sha256 = "92877e098d62b2dd27c3061ca65f53fa4f1979785be23c7591e18bf6ca6468e0"
+purpose = "trace 조회·Grafana 연계"
+decision = "ADR-0045"
+remove_when = "trace 저장 방식 교체 시"
+
 [services.prometheus]
 kind = "external"
 image_sha256 = "90a9bbfed2c62f7eb109da2840a5a2123f43f4f08a9cfb0e1861b167f665dd46"
