@@ -13,6 +13,7 @@ import aiops.target.chat.conversation.domain.MessageExchange;
 import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationRepository;
+import aiops.target.chat.conversation.infrastructure.JdbcConversationSummaryRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcMessageRepository;
 import aiops.target.shared.kernel.IdempotencyKey;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
@@ -97,6 +98,7 @@ class ConversationServiceDatabaseTests {
         service = new ConversationService(
                 conversationRepository,
                 messageRepository,
+                new JdbcConversationSummaryRepository(jdbcClient),
                 new HttpAgentOrchestrator(
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
                         Duration.ofSeconds(1),

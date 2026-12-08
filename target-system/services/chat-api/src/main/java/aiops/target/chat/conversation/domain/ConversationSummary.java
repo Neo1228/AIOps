@@ -39,6 +39,18 @@ public final class ConversationSummary {
         return summary.length() == HEADER.length() ? "" : summary.toString().strip();
     }
 
+    /** 기존 요약과 새 요약을 합치고 2,000자 상한을 유지한다. */
+    public static String merge(String existing, String addition) {
+        String left = existing == null ? "" : existing.replace(HEADER, "").strip();
+        String right = addition == null ? "" : addition.replace(HEADER, "").strip();
+        String body = (left + (left.isEmpty() || right.isEmpty() ? "" : "\n") + right).strip();
+        if (body.isEmpty()) {
+            return "";
+        }
+        String merged = HEADER + body;
+        return merged.length() <= MAX_SUMMARY_CHARS ? merged : merged.substring(0, MAX_SUMMARY_CHARS - 3) + "...";
+    }
+
     /**
      * 문장 선택: 첫 문장, 마지막 문장, 숫자가 있는 문장을 우선하고 남는 예산을 앞쪽 문장으로 채운다.
      *

@@ -11,6 +11,8 @@ import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummary;
+import aiops.target.chat.conversation.domain.ConversationSummaryRecord;
+import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
 import aiops.target.chat.conversation.domain.InputMessage;
 import aiops.target.chat.conversation.domain.Message;
@@ -59,6 +61,7 @@ public class ConversationService {
 
     private final ConversationRepository conversations;
     private final MessageRepository messages;
+    private final ConversationSummaryRepository summaries;
     private final AgentOrchestrator orchestrator;
     private final TransactionOperations transactions;
     private final Clock clock;
@@ -66,11 +69,13 @@ public class ConversationService {
     public ConversationService(
             ConversationRepository conversations,
             MessageRepository messages,
+            ConversationSummaryRepository summaries,
             AgentOrchestrator orchestrator,
             TransactionOperations transactions,
             Clock clock) {
         this.conversations = Objects.requireNonNull(conversations, "conversations must not be null");
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
+        this.summaries = Objects.requireNonNull(summaries, "summaries must not be null");
         this.orchestrator = Objects.requireNonNull(orchestrator, "orchestrator must not be null");
         this.transactions = Objects.requireNonNull(transactions, "transactions must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
@@ -192,7 +197,7 @@ public class ConversationService {
                 conversation.agentId(),
                 conversation.id(),
                 user.id(),
-                inputMessages(context, user));
+                contextMessages(conversation.id(), context, user));
         long startedAt = System.nanoTime();
         AgentReply reply;
         try {
@@ -300,6 +305,73 @@ public class ConversationService {
                 throw new IllegalStateException("assistant message " + assistant.id() + " changed concurrently");
             }
         });
+    }
+
+    /**
+     * 저장 요약을 재사용하는 맥락 조립. 저장된 {@code throughMessageId}까지는 요약으로 대체하고, 예산 초과분만 새로 요약한다.
+     * 요약 저장 실패는 대화 응답을 막지 않는다.
+     */
+    List<InputMessage> contextMessages(ConversationId conversationId, List<Message> context, Message user) {
+        Optional<ConversationSummaryRecord> stored = summaries.find(conversationId);
+        int start = 0;
+        if (stored.isPresent()) {
+            for (int index = 0; index < context.size(); index++) {
+                if (context.get(index).id().equals(stored.get().throughMessageId())) {
+                    start = index + 1;
+                    break;
+                }
+            }
+        }
+        List<Message> history = new ArrayList<>();
+        for (int index = start; index < context.size(); index++) {
+            Message message = context.get(index);
+            if (message.id().equals(user.id())) {
+                break;
+            }
+            history.add(message);
+        }
+        List<InputMessage> inputs = new ArrayList<>();
+        List<Message> mapped = new ArrayList<>();
+        for (Message message : history) {
+            message.content()
+                    .filter(content -> !content.isEmpty())
+                    .map(content -> content.substring(0, Math.min(content.length(), MessageContent.MAX_LENGTH)))
+                    .ifPresent(content -> {
+                        inputs.add(new InputMessage(message.role(), content));
+                        mapped.add(message);
+                    });
+        }
+        inputs.add(new InputMessage(MessageRole.USER, user.content().orElseThrow()));
+        int prefixChars = stored.map(record -> record.content().length()).orElse(0);
+        int budget = AgentRunRequest.MAX_INPUT_CHARS - prefixChars - 64;
+        int from = 0;
+        int chars = inputs.stream().mapToInt(input -> input.content().length()).sum();
+        while (from < inputs.size() - 1 && chars > budget) {
+            chars -= inputs.get(from).content().length();
+            from++;
+        }
+        String summary = stored.map(ConversationSummaryRecord::content).orElse("");
+        if (from > 0) {
+            Message through = mapped.get(from - 1);
+            String addition = ConversationSummary.of(inputs.subList(0, from));
+            summary = ConversationSummary.merge(summary, addition);
+            ConversationSummaryRecord record =
+                    new ConversationSummaryRecord(conversationId, summary, through.id(), now());
+            try {
+                summaries.save(record);
+            } catch (RuntimeException e) {
+                log.warn("conversation summary save failed conversation={}", conversationId, e);
+            }
+        }
+        List<InputMessage> result = new ArrayList<>();
+        if (!summary.isEmpty()) {
+            result.add(new InputMessage(MessageRole.ASSISTANT, summary));
+        }
+        result.addAll(inputs.subList(from, inputs.size()));
+        while (result.size() > AgentRunRequest.MAX_INPUT_MESSAGES) {
+            result.remove(1);
+        }
+        return List.copyOf(result);
     }
 
     /**

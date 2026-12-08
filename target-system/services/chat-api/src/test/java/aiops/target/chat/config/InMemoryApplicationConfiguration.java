@@ -3,6 +3,7 @@ package aiops.target.chat.config;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
+import aiops.target.chat.conversation.infrastructure.InMemoryConversationSummaryRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryMessageRepository;
 import aiops.target.chat.conversation.infrastructure.RecordingAgentOrchestratorServer;
 import java.time.Clock;
@@ -36,13 +37,20 @@ public class InMemoryApplicationConfiguration {
     }
 
     @Bean
+    InMemoryConversationSummaryRepository inMemoryConversationSummaryRepository() {
+        return new InMemoryConversationSummaryRepository();
+    }
+
+    @Bean
     ConversationService conversationService(
             InMemoryConversationRepository conversations,
             InMemoryMessageRepository messages,
+            InMemoryConversationSummaryRepository summaries,
             RecordingAgentOrchestratorServer server) {
         return new ConversationService(
                 conversations,
                 messages,
+                summaries,
                 new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
                 TransactionOperations.withoutTransaction(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
