@@ -49,6 +49,7 @@ python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-
 | `db.client.connection.count{state=used}` | `hikaricp_connections_active` |
 | `db.client.connection.pending_requests` | `hikaricp_connections_pending` |
 | `db.client.connection.timeouts` | `hikaricp_connections_timeout_total` |
+| `mcp.tool.refresh.duration`·`failures`·`discovered` | `mcp_tool_refresh_duration_seconds_*`, `mcp_tool_refresh_failures_total`, `mcp_tool_discovered_*` |
 | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration` | `messaging_client_sent_messages_total`, `messaging_client_consumed_messages_total`, `messaging_process_duration_seconds_*` |
 
 - 지표 태그 `error.type`: 빈 값 = 성공

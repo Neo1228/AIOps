@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param idempotencyTtl 멱등 기록 보관 시간
  * @param idempotencyMaxEntries 멱등 기록 최대 항목 수
  * @param batchThreads 일괄 실행 동시 호출 수 (플랫폼 스레드)
+ * @param mcpDiscoveryThreads 외부 MCP 서버 병렬 발견 스레드 수
  * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
@@ -28,6 +29,7 @@ public record ToolRuntimeProperties(
         Duration idempotencyTtl,
         int idempotencyMaxEntries,
         int batchThreads,
+        int mcpDiscoveryThreads,
         List<McpClientProperties> mcpClients) {
 
     public ToolRuntimeProperties {
@@ -38,6 +40,9 @@ public record ToolRuntimeProperties(
         }
         if (batchThreads < 1) {
             throw new IllegalArgumentException("batch-threads must be at least 1");
+        }
+        if (mcpDiscoveryThreads < 1) {
+            throw new IllegalArgumentException("mcp-discovery-threads must be at least 1");
         }
     }
 }

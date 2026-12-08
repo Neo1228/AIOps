@@ -9,6 +9,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.Executor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
@@ -29,38 +33,70 @@ public final class McpRemoteTools {
 
     private final List<McpClientProperties> clients;
     private final ObjectMapper mapper;
+    private final Executor discoveryExecutor;
+    private final ConcurrentMap<String, McpClient> connections = new ConcurrentHashMap<>();
 
     public McpRemoteTools(List<McpClientProperties> clients, ObjectMapper mapper) {
-        this.clients = List.copyOf(clients);
-        this.mapper = mapper;
+        this(clients, mapper, Runnable::run);
     }
 
+    public McpRemoteTools(List<McpClientProperties> clients, ObjectMapper mapper, Executor discoveryExecutor) {
+        this.clients = List.copyOf(clients);
+        this.mapper = mapper;
+        this.discoveryExecutor = discoveryExecutor;
+    }
+
+    /** 서버별 발견을 병렬 실행하고 설정 순서대로 병합한다. 필수 서버 실패만 예외. */
     public List<Tool> discover() {
+        List<CompletableFuture<Discovery>> futures = clients.stream()
+                .map(properties -> CompletableFuture.supplyAsync(() -> discoverOne(properties), discoveryExecutor))
+                .toList();
         List<Tool> tools = new ArrayList<>();
         Set<String> names = new HashSet<>();
-        for (McpClientProperties properties : clients) {
-            McpClient client = new McpClient(properties.url(), properties.timeout(), mapper);
-            try {
-                client.initialize();
-                for (Map<String, Object> remote : client.listTools()) {
-                    Tool tool = toTool(properties, client, remote);
-                    if (tool == null) {
-                        continue;
-                    }
-                    if (!names.add(tool.name().value())) {
-                        throw new IllegalStateException("duplicate MCP tool name: " + tool.name());
-                    }
-                    tools.add(tool);
-                }
-            } catch (RuntimeException e) {
+        for (int index = 0; index < clients.size(); index++) {
+            McpClientProperties properties = clients.get(index);
+            Discovery discovery = futures.get(index).join();
+            if (discovery.failure() != null) {
                 if (properties.required()) {
-                    throw new IllegalStateException("required MCP client failed: " + properties.name(), e);
+                    throw new IllegalStateException(
+                            "required MCP client failed: " + properties.name(), discovery.failure());
                 }
-                log.warn("mcp client unavailable name={} url={}", properties.name(), properties.url(), e);
+                log.warn(
+                        "mcp client unavailable name={} url={}",
+                        properties.name(),
+                        properties.url(),
+                        discovery.failure());
+                continue;
+            }
+            for (Tool tool : discovery.tools()) {
+                if (!names.add(tool.name().value())) {
+                    throw new IllegalStateException("duplicate MCP tool name: " + tool.name());
+                }
+                tools.add(tool);
             }
         }
         return tools;
     }
+
+    private Discovery discoverOne(McpClientProperties properties) {
+        McpClient client = connections.computeIfAbsent(
+                properties.name(), name -> new McpClient(properties.url(), properties.timeout(), mapper));
+        try {
+            client.initialize();
+            List<Tool> tools = new ArrayList<>();
+            for (Map<String, Object> remote : client.listTools()) {
+                Tool tool = toTool(properties, client, remote);
+                if (tool != null) {
+                    tools.add(tool);
+                }
+            }
+            return new Discovery(tools, null);
+        } catch (RuntimeException e) {
+            return new Discovery(List.of(), e);
+        }
+    }
+
+    private record Discovery(List<Tool> tools, RuntimeException failure) {}
 
     private Tool toTool(McpClientProperties properties, McpClient client, Map<String, Object> remote) {
         Object remoteName = remote.get("name");

@@ -58,7 +58,7 @@ flowchart LR
 
 컨테이너 포트는 전부 `127.0.0.1` 한정 바인딩.
 
-MCP: `tool-runtime`의 `POST /mcp` 단일 엔드포인트. JSON-RPC 2.0 `initialize`·`tools/list`·`tools/call`·`prompts/list`·`prompts/get`·`resources/list`·`resources/read`·`resources/subscribe`·`resources/unsubscribe` 지원. 무상태이며 세션·SSE 미지원. 툴 실행은 기존 `/v1/tool-executions`와 같은 레지스트리·검증·timeout 경로. 설정된 외부 MCP 서버 툴은 `mcp-refresh-interval` 주기로 재발견. 계약 `contracts/http/tool-runtime.openapi.yaml` `/mcp`, 결정 ADR-0029.
+MCP: `tool-runtime`의 `POST /mcp` 단일 엔드포인트. JSON-RPC 2.0 `initialize`·`tools/list`·`tools/call`·`prompts/list`·`prompts/get`·`resources/list`·`resources/read`·`resources/subscribe`·`resources/unsubscribe` 지원. 무상태이며 세션·SSE 미지원. 툴 실행은 기존 `/v1/tool-executions`와 같은 레지스트리·검증·timeout 경로. 설정된 외부 MCP 서버 툴은 `mcp-refresh-interval` 주기로 재발견. 서버별 연결 재사용, 세션 만료 시 목록 재초기화, 서버 병렬 발견 (ADR-0038). 계약 `contracts/http/tool-runtime.openapi.yaml` `/mcp`, 결정 ADR-0029.
 
 ## 2. 분산 구조 원칙
 
