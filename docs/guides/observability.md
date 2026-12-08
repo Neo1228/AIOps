@@ -126,3 +126,20 @@ Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 �
 | 메트릭 | Prometheus job `alloy` |
 
 Alloy는 Promtail을 대체한다. Docker target·Loki push·라벨은 동등하며, 메모리는 약 3.2배다.
+
+### PostgreSQL
+
+| 항목 | 값 |
+| --- | --- |
+| exporter | `postgres-exporter:v0.17.1`, 127.0.0.1:19187 |
+| Prometheus job | `postgres` |
+| 지표 | `pg_up`, 연결·DB 크기·cache hit·tuple·lock |
+| 쿼리 통계 | DB별 `pg_stat_statements` |
+| 실행 계획 | 200ms 초과 `auto_explain` 로그 |
+| 상위 쿼리 | `make pg-stat LIMIT=10` |
+| 대시보드 | Grafana `AIOps / PostgreSQL` |
+| 알림 | `PostgresDown`·연결 80%·cache hit·DB 1GB |
+
+애플리케이션 HikariCP 지표는 앱 풀만 보여 준다. DB 서버 관측은 `postgres_exporter`와 `pg_stat_statements`를 함께 사용한다.
+
+DB 지표와 앱 Hikari 지표는 서로 다른 계층이다. 장애 분석 시 두 계층을 함께 비교한다.

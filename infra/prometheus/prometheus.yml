@@ -34,6 +34,9 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["tool-runtime:8084"]
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
   - job_name: alloy
     metrics_path: /metrics
     static_configs:

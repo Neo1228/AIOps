@@ -378,5 +378,6 @@ usage-service DB 풀 크기 반영 규칙:
 
 | Loki | 3100 | 로그 집계(Loki), Alloy 12345 내부 |
 
+| postgres-exporter | 19187 | PostgreSQL 지표 |
 | Alertmanager | 19093 | 알림 라우팅·억제 |
 | alert-sink | 18085 | Alertmanager webhook 수신 |

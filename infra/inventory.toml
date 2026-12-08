@@ -78,6 +78,13 @@ purpose = "trace 수집과 파일 기록"
 decision = "ADR-0005"
 remove_when = "trace 저장 방식 상향 시"
 
+[services.postgres-exporter]
+kind = "external"
+image_sha256 = "719e394e26a1cd623b127b6a2e4cff28dec3f89cfcca18c45fe5fb5a938c8d74"
+purpose = "PostgreSQL 지표 exporter"
+decision = "ADR-0050"
+remove_when = "DB 관측 방식 교체 시"
+
 [services.postgres]
 kind = "external"
 image_sha256 = "ac7b95aaabf6ded1812325edeeba23ce08a22b7a63592aebf5f5ef2a981303b7"
