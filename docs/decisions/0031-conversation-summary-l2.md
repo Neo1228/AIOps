@@ -56,6 +56,7 @@ supersedes:
 
 - agent-orchestrator `POST /v1/conversation-summaries`, 쿼터 예약·모델 호출·확정·해제.
 - chat-api `HttpConversationSummaryGenerator`, 설정 `mode=llm`, 실패 시 L1 대체.
+- 생성기·프롬프트 버전 저장: `conversation_summary.generator`·`prompt_version`, L2 응답 `prompt_version=1`.
 - `SummarizeConversationTests` 2건, `ConversationServiceTests` L2 경로 통과.
 - 실제 OpenAI 호출 2,560 ms, 98/54 토큰.
 - 식별자 보존: L2 2/20, L1 9/9 (EXP-0053). 기본값 L1 유지
@@ -70,7 +71,7 @@ supersedes:
 
 - 실제 대화 의미 보존 자동 평가 0건
 - 반복·식별자 중심 대화에서 L2 보존율 미달
-- 요약 모델·프롬프트 버전 관리 0건
+- 요약 모델·프롬프트 버전 관리: 생성기·프롬프트 버전 저장, 모델 별칭 변경 이력은 미지원
 - 요약 캐시 만료·재생성 정책은 TTL 정리만 존재
 
 ## 재현 조건
