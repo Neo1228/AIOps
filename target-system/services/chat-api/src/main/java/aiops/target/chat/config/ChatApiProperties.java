@@ -2,6 +2,8 @@ package aiops.target.chat.config;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -12,7 +14,27 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param parameterStore SSM Parameter Store 조회 설정
  */
 @ConfigurationProperties("aiops.target")
-public record ChatApiProperties(Downstream downstream, Aws aws, ParameterStore parameterStore) {
+public record ChatApiProperties(
+        Downstream downstream, Aws aws, ParameterStore parameterStore, OpenAiCompatible openaiCompatible) {
+
+    private static final UUID DEFAULT_WORKSPACE = UUID.fromString("00000000-0000-4000-8000-000000000001");
+    private static final UUID DEFAULT_AGENT = UUID.fromString("00000000-0000-4000-8000-000000000101");
+
+    public ChatApiProperties {
+        openaiCompatible = openaiCompatible == null
+                ? new OpenAiCompatible(
+                        DEFAULT_WORKSPACE, DEFAULT_AGENT, List.of("aiops-chat-small", "aiops-chat-large"))
+                : openaiCompatible;
+    }
+
+    /**
+     * OpenAI 호환 API 기본 문맥.
+     *
+     * @param workspaceId 외부 요청이 사용할 워크스페이스
+     * @param agentId 외부 요청이 사용할 에이전트
+     * @param models `/v1/models` 노출 별칭
+     */
+    public record OpenAiCompatible(UUID workspaceId, UUID agentId, List<String> models) {}
 
     /** @param agentOrchestrator agent-orchestrator 호출 설정 */
     public record Downstream(AgentOrchestrator agentOrchestrator) {}

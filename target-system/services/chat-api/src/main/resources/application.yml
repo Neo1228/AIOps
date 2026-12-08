@@ -61,6 +61,13 @@ aiops:
       enabled: true
       call-timeout: 2s
     # 대화 요약 TTL·정리 주기. TTL 초과 요약은 다음 정리에서 삭제
+    # 외부 채팅 UI(OpenAI 호환) 기본 문맥. /v1/models 노출 별칭
+    openai-compatible:
+      workspace-id: ${OPENAI_COMPAT_WORKSPACE_ID:00000000-0000-4000-8000-000000000001}
+      agent-id: ${OPENAI_COMPAT_AGENT_ID:00000000-0000-4000-8000-000000000101}
+      models:
+        - aiops-chat-small
+        - aiops-chat-large
     summary:
       # extractive: L1 추출 요약, llm: agent-orchestrator 요약 API 사용(실패 시 추출 요약)
       mode: extractive
