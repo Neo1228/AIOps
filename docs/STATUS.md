@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + 최소 채팅 UI |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: 실제 스택 일괄 실행 E2E·지연 측정. 2순위: Compose mcp-catalog 발견·호출 E2E |
+| 다음 작업 | 1순위: 알림 임계값 부하 기준 조정. 2순위: 실제 스택 일괄 실행 E2E·지연 측정 |
 
 ## 열린 질문
 
@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | Prometheus Alertmanager 알림 라우팅: 규칙 6종, critical·warning 억제, sink JSONL, tool-runtime 중단 2분+10초 전달 | ADR-0048, EXP-0077 |
 | 2026-12-08 | 외부 MCP 카탈로그 서버: Streamable HTTP, `catalog_search`·`service_status`·`service_list`, 리소스·프롬프트, Actuator 상태 2초 캐시, bearer token·요청 제한·감사 로그, 상태 이력·가동률·Prometheus 지표, Compose 8091, fail-open | ADR-0039, EXP-0068 |
 | 2026-12-08 | MCP 세션 복구·연결 재사용·병렬 발견: 목록 404 재초기화 1회, 동시 호출 16건 초기화 1회, 갱신 지표 | ADR-0038, EXP-0067 |
 | 2026-12-08 | Loki 로그 집계: Promtail Docker 수집, `service` 라벨·trace_id 보존, LogQL 0.08초, Grafana `logs.json` | ADR-0047, EXP-0076 |

@@ -1,0 +1,81 @@
+# target 서비스 알림 규칙. 근거: ADR-0048, docs/guides/observability.md
+groups:
+  - name: target-system
+    interval: 30s
+    rules:
+      - alert: TargetServiceDown
+        expr: up{job=~"chat-api|agent-orchestrator|llm-gateway|usage-service|tool-runtime"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "target 서비스 scrape 실패 ({{ $labels.job }})"
+          description: "Prometheus가 2분 이상 {{ $labels.instance }}를 scrape하지 못했습니다."
+
+      - alert: TargetHttp5xxHigh
+        expr: |
+          sum by (job) (
+            rate(http_server_request_duration_seconds_count{http_response_status_code=~"5..",http_route!~"/actuator.*"}[5m])
+          )
+          /
+          sum by (job) (
+            rate(http_server_request_duration_seconds_count{http_route!~"/actuator.*"}[5m])
+          ) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "HTTP 5xx 비율 10% 초과 ({{ $labels.job }})"
+          description: "최근 5분 5xx 비율이 10%를 넘었습니다."
+
+      - alert: TargetLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, job) (
+              rate(http_server_request_duration_seconds_bucket{http_route!~"/actuator.*"}[5m])
+            )
+          ) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "HTTP p95 1초 초과 ({{ $labels.job }})"
+          description: "최근 5분 p95 응답 시간이 1초를 넘었습니다."
+
+      - alert: LlmInferenceP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(gen_ai_client_inference_duration_seconds_bucket[5m]))
+          ) > 10
+        for: 2m
+        labels:
+          severity: warning
+          service: llm-gateway
+        annotations:
+          summary: "LLM 추론 p95 10초 초과"
+          description: "모델 호출 p95가 10초를 넘었습니다."
+
+      - alert: DbPoolPendingHigh
+        expr: hikaricp_connections_pending > 5
+        for: 2m
+        labels:
+          severity: warning
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "DB 커넥션 대기 5건 초과 ({{ $labels.pool }})"
+          description: "HikariCP 대기 요청이 2분 이상 5건을 넘었습니다."
+
+      - alert: DbPoolTimeoutIncreasing
+        expr: increase(hikaricp_connections_timeout_total[5m]) > 0
+        for: 0m
+        labels:
+          severity: critical
+          service: "{{ $labels.job }}"
+        annotations:
+          summary: "DB 커넥션 획득 timeout 발생 ({{ $labels.pool }})"
+          description: "최근 5분 HikariCP timeout이 1건 이상 증가했습니다."
