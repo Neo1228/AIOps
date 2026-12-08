@@ -62,7 +62,9 @@ supersedes:
 - 공식 MCP Python SDK 2.3.0 호환(`experiments/runs/mcp-sdk-probe.json`): 협상 버전 2025-11-25, initialize 7.89 ms, tools/list 7.33 ms, tools/call 4.44 ms
 - 클라이언트 브리지: 설정된 외부 MCP 서버의 `tools/list` 결과를 로컬 레지스트리에 등록, `tools/call`을 원격으로 위임. `McpClientTests` 3건 통과(초기화·목록·호출, 스키마 필터, 원격 오류)
 - 동적 갱신: `mcp-refresh-interval`(기본 60s) 주기로 재발견, 실패 시 기존 목록 유지. `ToolRegistryTests` 원격 교체 시험 통과
-- 동시 호출·처리량·실서비스 외부 MCP 서버 연결: 미측정
+- 실제 외부 MCP 서버(공식 Python SDK 2.3.0 참조) 연결: 툴 3개 발견, 배열 인자 호출 `6.5`
+- 동시 호출 50요청·10 worker: 461.46 RPS, p50 19.2 ms, p95 24.55 ms, 오류 0 (`EXP-0046`)
+- 운영 외부 서비스·장시간 부하: 미측정
 
 ## 트레이드오프
 
