@@ -155,10 +155,28 @@ public final class McpRemoteTools {
                     max,
                     required ? null : fallback);
         }
+        if ("number".equals(type)) {
+            Double min = decimal(property.get("minimum"));
+            Double max = decimal(property.get("maximum"));
+            Double fallback = defaultValue instanceof Number value ? value.doubleValue() : null;
+            return required
+                    ? InputProperty.requiredNumber(name, description, min, max)
+                    : InputProperty.optionalNumber(name, description, min, max, fallback);
+        }
+        if ("boolean".equals(type)) {
+            boolean fallback = defaultValue instanceof Boolean value && value;
+            return required
+                    ? InputProperty.requiredBoolean(name, description)
+                    : InputProperty.optionalBoolean(name, description, fallback);
+        }
         return null;
     }
 
     private static long number(Object value, long fallback) {
         return value instanceof Number number ? number.longValue() : fallback;
+    }
+
+    private static Double decimal(Object value) {
+        return value instanceof Number number ? number.doubleValue() : null;
     }
 }

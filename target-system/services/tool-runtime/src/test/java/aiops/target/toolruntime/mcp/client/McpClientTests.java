@@ -42,7 +42,7 @@ class McpClientTests {
         client.initialize();
         List<Map<String, Object>> tools = client.listTools();
 
-        assertThat(tools).extracting(tool -> tool.get("name")).containsExactly("echo", "bad");
+        assertThat(tools).extracting(tool -> tool.get("name")).containsExactly("echo", "extended", "bad");
         assertThat(client.callTool("echo", Map.of("text", "hi"))).containsEntry("echoed", "hi");
     }
 
@@ -53,13 +53,16 @@ class McpClientTests {
 
         List<aiops.target.toolruntime.tool.domain.Tool> tools = remote.discover();
 
-        assertThat(tools).hasSize(1);
+        assertThat(tools).hasSize(2);
         assertThat(tools.getFirst().name().value()).isEqualTo("mcp_demo_echo");
         assertThat(tools.getFirst().inputSchema().properties())
                 .extracting(property -> property.name())
                 .containsExactly("text");
         assertThat(tools.getFirst().execute(tools.getFirst().inputSchema().validate(Map.of("text", "x"))))
                 .containsEntry("echoed", "x");
+        assertThat(tools.get(1).inputSchema().properties())
+                .extracting(property -> property.type().jsonSchemaType())
+                .containsExactly("number", "boolean");
     }
 
     @Test
@@ -104,6 +107,21 @@ class McpClientTests {
                                                 "required", List.of("text"))),
                                 Map.of(
                                         "name",
+                                        "extended",
+                                        "description",
+                                        "extended",
+                                        "inputSchema",
+                                        Map.of(
+                                                "type",
+                                                "object",
+                                                "properties",
+                                                Map.of(
+                                                        "ratio",
+                                                        Map.of("type", "number", "minimum", 0.0, "maximum", 1.0),
+                                                        "enabled",
+                                                        Map.of("type", "boolean", "default", true)))),
+                                Map.of(
+                                        "name",
                                         "bad",
                                         "description",
                                         "bad",
@@ -118,6 +136,9 @@ class McpClientTests {
                 Map<?, ?> arguments = (Map<?, ?>) params.get("arguments");
                 if ("bad".equals(params.get("name"))) {
                     yield Map.of("isError", true, "content", List.of(Map.of("type", "text", "text", "remote failed")));
+                }
+                if ("extended".equals(params.get("name"))) {
+                    yield Map.of("isError", false, "structuredContent", Map.of("ratio", arguments.get("ratio")));
                 }
                 yield Map.of("isError", false, "structuredContent", Map.of("echoed", arguments.get("text")));
             }
