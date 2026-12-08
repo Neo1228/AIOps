@@ -10,12 +10,15 @@ import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.HttpConversationSummaryGenerator;
 import aiops.target.chat.openai.application.OpenAiChatService;
+import aiops.target.chat.openai.application.OpenAiStreamingService;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import aiops.target.shared.ssm.SsmTimeouts;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -67,6 +70,17 @@ public class ChatApiConfiguration {
                 new WorkspaceId(compatible.workspaceId()),
                 new AgentId(compatible.agentId()),
                 compatible.models());
+    }
+
+    @Bean(destroyMethod = "shutdownNow")
+    ExecutorService openAiStreamExecutor() {
+        return Executors.newFixedThreadPool(
+                4, Thread.ofPlatform().name("openai-stream-", 1).daemon(true).factory());
+    }
+
+    @Bean
+    OpenAiStreamingService openAiStreamingService(OpenAiChatService chatService, ExecutorService openAiStreamExecutor) {
+        return new OpenAiStreamingService(chatService, openAiStreamExecutor);
     }
 
     @Bean
