@@ -60,6 +60,7 @@ class ConversationServiceTests {
             conversations,
             messages,
             summaries,
+            java.util.Optional.empty(),
             new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
             TransactionOperations.withoutTransaction(),
             Clock.fixed(NOW, ZoneOffset.UTC));
@@ -394,7 +395,8 @@ class ConversationServiceTests {
         summaries.save(new aiops.target.chat.conversation.domain.ConversationSummaryRecord(
                 id, "Earlier conversation summary (extractive):\nUSER: old", first.id(), NOW));
 
-        List<InputMessage> inputs = service.contextMessages(id, List.of(first, second, current), current);
+        List<InputMessage> inputs =
+                service.contextMessages(conversation.workspaceId(), id, List.of(first, second, current), current);
 
         assertThat(inputs.getFirst().role()).isEqualTo(MessageRole.ASSISTANT);
         assertThat(inputs.getFirst().content()).contains("old");
@@ -415,12 +417,36 @@ class ConversationServiceTests {
         Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
         history.add(current);
 
-        List<InputMessage> inputs = service.contextMessages(id, history, current);
+        List<InputMessage> inputs = service.contextMessages(conversation.workspaceId(), id, history, current);
 
         assertThat(inputs.getFirst().role()).isEqualTo(MessageRole.ASSISTANT);
         assertThat(summaries.find(id)).isPresent();
         assertThat(summaries.find(id).orElseThrow().content()).contains("FACT-00");
         assertThat(summaries.find(id).orElseThrow().throughMessageId()).isNotNull();
+    }
+
+    @Test
+    void usesLlmSummaryWhenConfigured() {
+        ConversationId id = conversation.id();
+        List<Message> history = new java.util.ArrayList<>();
+        for (int index = 0; index < 20; index++) {
+            history.add(Message.accept(MessageId.newId(), id, new MessageContent("x".repeat(2500)), NOW));
+        }
+        Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
+        history.add(current);
+        ConversationService llm = new ConversationService(
+                conversations,
+                messages,
+                summaries,
+                java.util.Optional.of((workspaceId, dropped) -> "LLM summary"),
+                new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
+                TransactionOperations.withoutTransaction(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+
+        List<InputMessage> inputs = llm.contextMessages(conversation.workspaceId(), id, history, current);
+
+        assertThat(inputs.getFirst().content()).contains("LLM summary");
+        assertThat(summaries.find(id).orElseThrow().content()).contains("LLM summary");
     }
 
     @Test

@@ -2,9 +2,11 @@ package aiops.target.chat.config;
 
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.domain.ConversationRepository;
+import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
+import aiops.target.chat.conversation.infrastructure.HttpConversationSummaryGenerator;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import aiops.target.shared.ssm.SsmTimeouts;
@@ -12,6 +14,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Supplier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,15 +49,24 @@ public class ChatApiConfiguration {
     }
 
     @Bean
+    @ConditionalOnProperty(prefix = "aiops.target.summary", name = "mode", havingValue = "llm")
+    HttpConversationSummaryGenerator conversationSummaryGenerator(ChatApiProperties properties) {
+        ChatApiProperties.AgentOrchestrator downstream = properties.downstream().agentOrchestrator();
+        return new HttpConversationSummaryGenerator(
+                downstream.baseUrl(), downstream.connectTimeout(), downstream.readTimeout());
+    }
+
+    @Bean
     ConversationService conversationService(
             ConversationRepository conversations,
             MessageRepository messages,
             ConversationSummaryRepository summaries,
+            java.util.Optional<ConversationSummaryGenerator> summaryGenerator,
             HttpAgentOrchestrator agentOrchestrator,
             TransactionOperations transactionOperations,
             Clock clock) {
         return new ConversationService(
-                conversations, messages, summaries, agentOrchestrator, transactionOperations, clock);
+                conversations, messages, summaries, summaryGenerator, agentOrchestrator, transactionOperations, clock);
     }
 
     /** 시작 시 1회 조회 전용 SSM 클라이언트. 조회 후 닫음 (상시 보유 불필요). */
