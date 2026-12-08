@@ -33,7 +33,23 @@ processors:
     send_batch_size: 512
     timeout: 1s
 
+connectors:
+  # trace span에서 RED 지표 생성 (ADR-0054). 서비스 지표와 별도 namespace
+  spanmetrics:
+    histogram:
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s]
+    dimensions:
+      - name: http.request.method
+      - name: http.response.status_code
+      - name: rpc.method
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 15s
+
 exporters:
+  prometheus:
+    endpoint: 0.0.0.0:8889
   # 실행별 trace 파일은 계속 남기고, 조회용 사본을 Tempo로 전송한다 (ADR-0045).
   otlp/tempo:
     endpoint: tempo:4317
@@ -64,4 +80,7 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, filter/noise, batch]
-      exporters: [file/traces, otlp/tempo, debug]
+      exporters: [file/traces, otlp/tempo, debug, spanmetrics]
+    metrics/spanmetrics:
+      receivers: [spanmetrics]
+      exporters: [prometheus]

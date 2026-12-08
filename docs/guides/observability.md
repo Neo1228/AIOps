@@ -157,3 +157,16 @@ DB 지표와 앱 Hikari 지표는 서로 다른 계층이다. 장애 분석 시 
 | 로그 | Sentinel `+switch-master` |
 
 Sentinel은 master 장애 시 replica를 승격한다. 비동기 복제이므로 승격 직전 쓰기 손실 가능성을 함께 본다.
+
+### Span metrics
+
+| 항목 | 값 |
+| --- | --- |
+| connector | OTel `spanmetrics` |
+| exporter | Prometheus 8889, job `otel-spanmetrics` |
+| 지표 | `traces_span_metrics_calls_total`, `..._duration_milliseconds_*` |
+| 차원 | `service_name`·`span_name`·`span_kind`·`status_code` |
+| dashboard | Grafana `AIOps / Trace span metrics` |
+| 검증 | `infra/otel/README.md` |
+
+trace에서 파생한 RED 지표다. 기존 HTTP 서버 지표와 별도로 내부 span·DB·LLM 호출을 본다.

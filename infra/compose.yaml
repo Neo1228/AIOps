@@ -476,6 +476,7 @@ services:
       # 호스트 실행 서비스(bootRun)용 OTLP 수신
       - "127.0.0.1:4317:4317"
       - "127.0.0.1:4318:4318"
+      - "127.0.0.1:18889:8889"
     depends_on:
       tempo:
         condition: service_started
