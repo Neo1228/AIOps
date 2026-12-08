@@ -28,7 +28,6 @@ import glob
 import json
 import math
 import sys
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -203,10 +202,7 @@ def render_markdown(score: dict[str, Any]) -> str:
     )
     score_text = "n/a" if overall["score"] is None else f"{overall['score']:.4f}"
     lines.append("")
-    lines.append(
-        f"Overall score: {score_text} "
-        "(correctness 0.65, adherence 0.35; needs both samples)"
-    )
+    lines.append(f"Overall score: {score_text} (correctness 0.65, adherence 0.35; needs both samples)")
     return "\n".join(lines)
 
 
