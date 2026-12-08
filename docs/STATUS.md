@@ -25,6 +25,7 @@
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
 | 2026-12-08 | L2 LLM 요약: agent-orchestrator `/v1/conversation-summaries`, 쿼터 재사용, chat-api `mode=llm` 선택·L1 대체. 실호출 2,560 ms·98/54 토큰 | ADR-0031, EXP-0051 |
+| 2026-12-08 | 도구 선택 정책: 의도 없는 calculator·current_time 거부, 영어 산술 인식. OpenAI 준수 75% → 100%, 정확도 유지, p50 2336.3 ms | ADR-0032, EXP-0052 |
 | 2026-12-08 | OpenAI 도구 준수 기준선: 정확도 100%, 도구 준수 75%, 호출 13건. 수정 프로브 사용 | EXP-0050, `tool-quality-openai-20261208.json` |
 | 2026-12-08 | 요약 TTL 90일, 1시간 주기 정리 | ADR-0030, `ConversationSummaryCleanupTests` |
 | 2026-12-08 | 최소 채팅 UI: 정적 `index.html`에서 대화 생성·메시지 전송·응답 표시. 별도 프론트엔드 빌드 0건 | PR #229, `ChatUiResourceTests` |
@@ -84,6 +85,7 @@
 ## 인계 메모 (최신순)
 
 - 2026-12-08 — L2 LLM 요약: OpenAI 호출 2,560 ms, 입력 98·출력 54 토큰. chat-api 기본값은 L1
+- 2026-12-08 — 도구 선택 정책 후 OpenAI 12/12 준수·정확도 100%. p50 2336.3 ms
 - 2026-12-08 — OpenAI 기준선: 정확도 12/12, 도구 준수 9/12, 호출 13. 실패는 two-step·time-then-year·no-tool 각 1회
 - 2026-12-08 — 요약 TTL 90일·1시간 정리 추가
 - 2026-12-08 — 최소 채팅 UI: `/index.html` 정적 자산, 기존 chat-api 계약만 사용

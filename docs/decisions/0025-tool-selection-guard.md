@@ -82,3 +82,10 @@ make up && make llm-up && make exp-preflight
 python3 experiments/tools/tool_call_probe.py --runs 3 \
   --out experiments/runs/tool-quality-selection.json
 ```
+
+## 개정 (2026-12-08): 입력 의도 기반 역방향 차단
+
+- 추가: `ToolSelectionPolicy`가 산술·시간 의도 없는 calculator·current_time 호출을 거부 (ADR-0032).
+- 영어 산술 표현(`times` 등)을 `ToolUseHeuristics`에 추가.
+- 결과: OpenAI 프로브 도구 준수 75% → 100%, 정확도 100% 유지 (EXP-0050·0052).
+- 남은 한계: 다국어·복합 의도, 정책 오탐률 자동 측정.
