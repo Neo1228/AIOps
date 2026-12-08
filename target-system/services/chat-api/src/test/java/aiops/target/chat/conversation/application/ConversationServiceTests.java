@@ -11,7 +11,9 @@ import aiops.target.chat.conversation.domain.AgentOrchestratorFailedException;
 import aiops.target.chat.conversation.domain.AgentRunId;
 import aiops.target.chat.conversation.domain.AgentRunRejectedException;
 import aiops.target.chat.conversation.domain.AgentRunRequest;
+import aiops.target.chat.conversation.domain.AttachmentId;
 import aiops.target.chat.conversation.domain.Conversation;
+import aiops.target.chat.conversation.domain.ConversationAttachment;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.DownstreamFailure;
@@ -25,6 +27,7 @@ import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
+import aiops.target.chat.conversation.infrastructure.InMemoryConversationAttachmentRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationSummaryRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryMessageRepository;
@@ -56,10 +59,12 @@ class ConversationServiceTests {
     private final InMemoryConversationRepository conversations = new InMemoryConversationRepository();
     private final InMemoryConversationSummaryRepository summaries = new InMemoryConversationSummaryRepository();
     private final InMemoryMessageRepository messages = new InMemoryMessageRepository();
+    private final InMemoryConversationAttachmentRepository attachments = new InMemoryConversationAttachmentRepository();
     private final ConversationService service = new ConversationService(
             conversations,
             messages,
             summaries,
+            attachments,
             java.util.Optional.empty(),
             new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
             TransactionOperations.withoutTransaction(),
@@ -438,6 +443,7 @@ class ConversationServiceTests {
                 conversations,
                 messages,
                 summaries,
+                attachments,
                 java.util.Optional.of((workspaceId, dropped) ->
                         aiops.target.chat.conversation.domain.SummaryGeneration.llm("LLM summary", 1)),
                 new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
@@ -469,5 +475,18 @@ class ConversationServiceTests {
                 .containsExactly(MessageRole.USER, MessageRole.ASSISTANT, MessageRole.USER);
         assertThat(inputs.get(1).content()).hasSize(MessageContent.MAX_LENGTH);
         assertThat(inputs.getLast().content()).isEqualTo("q2");
+    }
+
+    @Test
+    void includesAttachmentTextBeforeCurrentUserMessage() {
+        attachments.add(new ConversationAttachment(
+                AttachmentId.newId(), conversation.id(), "notes.txt", "text/plain", "alpha", NOW));
+        Message current = Message.accept(MessageId.newId(), conversation.id(), new MessageContent("질문"), NOW);
+
+        List<InputMessage> inputs =
+                service.contextMessages(conversation.workspaceId(), conversation.id(), List.of(current), current);
+
+        assertThat(inputs).extracting(InputMessage::content).contains("Attached file: notes.txt\nalpha");
+        assertThat(inputs.getLast().content()).isEqualTo("질문");
     }
 }

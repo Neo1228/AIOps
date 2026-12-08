@@ -12,6 +12,7 @@ import aiops.target.chat.conversation.domain.MessageErrorCode;
 import aiops.target.chat.conversation.domain.MessageExchange;
 import aiops.target.chat.conversation.domain.MessageStatus;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
+import aiops.target.chat.conversation.infrastructure.JdbcConversationAttachmentRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcConversationSummaryRepository;
 import aiops.target.chat.conversation.infrastructure.JdbcMessageRepository;
@@ -99,6 +100,7 @@ class ConversationServiceDatabaseTests {
                 conversationRepository,
                 messageRepository,
                 new JdbcConversationSummaryRepository(jdbcClient),
+                new JdbcConversationAttachmentRepository(jdbcClient),
                 java.util.Optional.empty(),
                 new HttpAgentOrchestrator(
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort()),

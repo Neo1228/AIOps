@@ -1,0 +1,86 @@
+package aiops.target.chat.conversation.application;
+
+import aiops.target.chat.conversation.domain.AttachmentId;
+import aiops.target.chat.conversation.domain.AttachmentLimitExceededException;
+import aiops.target.chat.conversation.domain.AttachmentNotFoundException;
+import aiops.target.chat.conversation.domain.ConversationAttachment;
+import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
+import aiops.target.chat.conversation.domain.ConversationId;
+import aiops.target.chat.conversation.domain.ConversationNotFoundException;
+import aiops.target.chat.conversation.domain.ConversationRepository;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** 대화 첨부 업로드·조회·삭제 유스케이스. */
+public final class ConversationAttachmentService {
+
+    private final ConversationRepository conversations;
+    private final ConversationAttachmentRepository attachments;
+    private final TransactionOperations transactions;
+    private final Clock clock;
+
+    public ConversationAttachmentService(
+            ConversationRepository conversations,
+            ConversationAttachmentRepository attachments,
+            TransactionOperations transactions,
+            Clock clock) {
+        this.conversations = Objects.requireNonNull(conversations, "conversations must not be null");
+        this.attachments = Objects.requireNonNull(attachments, "attachments must not be null");
+        this.transactions = Objects.requireNonNull(transactions, "transactions must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    /**
+     * 텍스트 첨부 추가. 대화당 {@value ConversationAttachment#MAX_PER_CONVERSATION}건 상한.
+     *
+     * @throws ConversationNotFoundException 대화 부재
+     * @throws AttachmentLimitExceededException 상한 초과
+     */
+    public ConversationAttachment upload(
+            ConversationId conversationId, String filename, String mediaType, String content) {
+        requireConversation(conversationId);
+        ConversationAttachment attachment = new ConversationAttachment(
+                AttachmentId.newId(),
+                conversationId,
+                filename,
+                mediaType,
+                content,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
+        return transactions.execute(status -> {
+            if (attachments.list(conversationId).size() >= ConversationAttachment.MAX_PER_CONVERSATION) {
+                throw new AttachmentLimitExceededException(ConversationAttachment.MAX_PER_CONVERSATION);
+            }
+            if (!attachments.add(attachment)) {
+                throw new IllegalStateException("attachment was not stored");
+            }
+            return attachment;
+        });
+    }
+
+    /** 대화 첨부 목록 (생성 순). */
+    public List<ConversationAttachment> list(ConversationId conversationId) {
+        requireConversation(conversationId);
+        return attachments.list(conversationId);
+    }
+
+    /**
+     * 첨부 삭제.
+     *
+     * @throws AttachmentNotFoundException 대화에 없는 첨부
+     */
+    public void delete(ConversationId conversationId, AttachmentId attachmentId) {
+        requireConversation(conversationId);
+        if (!attachments.delete(conversationId, attachmentId)) {
+            throw new AttachmentNotFoundException(attachmentId);
+        }
+    }
+
+    private void requireConversation(ConversationId conversationId) {
+        if (conversations.findById(conversationId).isEmpty()) {
+            throw new ConversationNotFoundException(conversationId);
+        }
+    }
+}
