@@ -137,6 +137,13 @@ class ConversationControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.children.length()").value(1))
                 .andExpect(jsonPath("$.children[0].conversation_id").value(forkedId));
+        mockMvc.perform(get("/v1/conversations/{id}/lineage/tree", forkedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ancestors.length()").value(1))
+                .andExpect(jsonPath("$.descendants.length()").value(0));
+        mockMvc.perform(get("/v1/conversations/{id}/lineage/tree", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.descendants.length()").value(1));
 
         String imported = mockMvc.perform(post("/v1/conversations/import")
                         .contentType(MediaType.APPLICATION_JSON)

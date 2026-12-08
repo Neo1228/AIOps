@@ -27,6 +27,8 @@ cd target-system
 | 항목 | 값 |
 | --- | --- |
 | 자식 lineage.parent | 원본 conversation_id |
+| 자식 tree.ancestors | 1 |
+| 부모 tree.descendants | 1 |
 | 부모 lineage.children | 1건 |
 | 자식 through_message_id | 복제된 message_id |
 | DB | `conversation_fork` V6 |
@@ -39,6 +41,6 @@ cd target-system
 
 ## 한계
 
-- 다단계 트리 전체 조회 0건(직계만)
+- 다단계 트리 전체 조회 API 추가, 다단계 데이터 시험 0건
 - 요약 복제는 구현했으나 전용 시험 0건
 - 분기 삭제·재분기 UI 미검증

@@ -43,6 +43,28 @@ public final class ConversationForkService {
         return new ConversationLineage(forks.find(conversationId), forks.children(conversationId));
     }
 
+    /** 루트까지 조상과 모든 자손을 반환한다. 순환은 100단계에서 중단. */
+    public LineageTree lineageTree(ConversationId conversationId) {
+        List<ConversationFork> ancestors = new ArrayList<>();
+        ConversationId cursor = conversationId;
+        for (int depth = 0; depth < 100; depth++) {
+            Optional<ConversationFork> parent = forks.find(cursor);
+            if (parent.isEmpty()) {
+                break;
+            }
+            ancestors.add(parent.get());
+            cursor = parent.get().parentConversationId();
+        }
+        List<ConversationFork> descendants = new ArrayList<>();
+        List<ConversationId> queue = new ArrayList<>(List.of(conversationId));
+        for (int index = 0; index < queue.size() && descendants.size() < 1_000; index++) {
+            List<ConversationFork> children = forks.children(queue.get(index));
+            descendants.addAll(children);
+            children.forEach(child -> queue.add(child.childConversationId()));
+        }
+        return new LineageTree(ancestors, descendants);
+    }
+
     public ConversationId fork(ConversationId sourceId, UUID throughMessageId) {
         ConversationExportResponse source = exportService.export(sourceId);
         List<ConversationImportRequest.Message> selected = new ArrayList<>();
@@ -83,6 +105,8 @@ public final class ConversationForkService {
     }
 
     public record ConversationLineage(Optional<ConversationFork> parent, List<ConversationFork> children) {}
+
+    public record LineageTree(List<ConversationFork> ancestors, List<ConversationFork> descendants) {}
 
     private Map<UUID, UUID> copiedMessageIds(ConversationId childId, List<UUID> sourceIds) {
         List<Message> copied = new ArrayList<>();

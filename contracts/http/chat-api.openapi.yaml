@@ -261,6 +261,23 @@ paths:
         '404':
           $ref: './common.yaml#/components/responses/NotFound'
 
+  /v1/conversations/{conversation_id}/lineage/tree:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [conversations]
+      operationId: conversationLineageTree
+      summary: 분기 트리 전체
+      responses:
+        '200':
+          description: 조상·자손
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationLineageTree'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
   /v1/conversations/{conversation_id}/fork:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -627,3 +644,29 @@ components:
                 $ref: './common.yaml#/components/schemas/Uuid'
               created_at:
                 $ref: './common.yaml#/components/schemas/Timestamp'
+    ConversationLineageTree:
+      type: object
+      required: [conversation_id, ancestors, descendants]
+      properties:
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        ancestors:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationLineageNode'
+        descendants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationLineageNode'
+    ConversationLineageNode:
+      type: object
+      required: [conversation_id, parent_conversation_id, through_message_id, created_at]
+      properties:
+        conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        parent_conversation_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        through_message_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
