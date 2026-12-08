@@ -213,3 +213,43 @@ DB 서버·쿼리 관측 확보.
 - exporter 통계는 Prometheus 7일
 
 - PostgreSQL 17.12
+
+## 논리 백업
+
+| 항목 | 값 |
+| --- | --- |
+| 서비스 | `postgres-backup` |
+| 주기 | 6시간 |
+| 방식 | `pg_dump -Fc`, DB별 dump |
+| 대상 | chat·orchestrator·usage |
+| 보관 | 7개 |
+| 볼륨 | `postgres-backup-data` |
+| manifest | `sha256`·크기·시각 |
+| 복원 검증 | 최신 dump → 임시 DB, table 수 비교 |
+| 실행 | `make pg-backup`, `make pg-restore-check` |
+
+백업은 실행 중 DB에 논리 덤프를 만든다. PostgreSQL 재시작은 없다.
+
+## 백업 절차
+
+```bash
+docker compose -f infra/compose.yaml up -d postgres-backup
+make pg-backup
+make pg-restore-check
+```
+
+## 복원 검증
+
+- 최신 timestamp 디렉터리 선택
+- `chat.dump`를 `restore_check_<epoch>` DB에 복원
+- 원본·복원 table 수 비교
+- 검증 후 임시 DB 삭제
+- 실패 시 종료 코드 1
+
+## 백업 한계
+
+- RPO 최대 6시간
+- 오프사이트·암호화 0건
+- intelligence DB 제외
+- 행 수·제약조건 전수 비교 0건
+- 백업 실패 알림 0건

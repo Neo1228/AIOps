@@ -79,6 +79,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 최근 7개 보관
+  postgres-backup:
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do /scripts/backup.sh; sleep 21600; done"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BACKUP_KEEP: "7"
+      BACKUP_DATABASES: "chat orchestrator usage"
+      BACKUP_DIR: /backups
+    volumes:
+      - ./postgres/backup:/scripts:ro
+      - postgres-backup-data:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   # PostgreSQL 지표 exporter (ADR-0050). postgres DB에 연결해 pg_* 지표를 노출
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.17.1
@@ -594,6 +614,7 @@ services:
 
 volumes:
   postgres-data:
+  postgres-backup-data:
   intelligence-db-data:
   prometheus-data:
   alertmanager-data-1:
