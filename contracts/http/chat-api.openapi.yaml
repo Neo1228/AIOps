@@ -353,6 +353,42 @@ paths:
         required: true
         schema:
           $ref: './common.yaml#/components/schemas/Uuid'
+    get:
+      tags: [conversations]
+      operationId: getAttachment
+      summary: 첨부 본문 조회
+      responses:
+        '200':
+          description: 첨부 본문
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentContent'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+    put:
+      tags: [conversations]
+      operationId: updateAttachment
+      summary: 첨부 교체
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadAttachmentRequest'
+      responses:
+        '200':
+          description: 교체 결과
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
     delete:
       tags: [conversations]
       operationId: deleteAttachment
@@ -360,6 +396,31 @@ paths:
       responses:
         '204':
           description: 삭제
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
+  /v1/conversations/{conversation_id}/attachments/{attachment_id}/content:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          $ref: './common.yaml#/components/schemas/Uuid'
+    get:
+      tags: [conversations]
+      operationId: downloadAttachment
+      summary: 첨부 원문 다운로드
+      responses:
+        '200':
+          description: 원문 바이트
+          content:
+            text/plain:
+              schema:
+                type: string
+            text/markdown:
+              schema:
+                type: string
         '404':
           $ref: './common.yaml#/components/responses/NotFound'
 
@@ -612,6 +673,20 @@ components:
               type: [string, 'null']
             created_at:
               $ref: './common.yaml#/components/schemas/Timestamp'
+        attachments:
+          type: array
+          items:
+            type: object
+            required: [filename, media_type, content, created_at]
+            properties:
+              filename:
+                type: string
+              media_type:
+                type: string
+              content:
+                type: string
+              created_at:
+                $ref: './common.yaml#/components/schemas/Timestamp'
         messages:
           type: array
           items:
@@ -672,6 +747,25 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 8000
+        attachments:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [filename, content]
+            properties:
+              filename:
+                type: string
+                minLength: 1
+                maxLength: 128
+              media_type:
+                type: string
+                enum: [text/plain, text/markdown]
+              content:
+                type: string
+                minLength: 1
+                maxLength: 4000
     ForkConversationRequest:
       type: object
       additionalProperties: false
@@ -768,3 +862,17 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Attachment'
+    AttachmentContent:
+      type: object
+      required: [attachment_id, filename, media_type, content, created_at]
+      properties:
+        attachment_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        filename:
+          type: string
+        media_type:
+          type: string
+        content:
+          type: string
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'

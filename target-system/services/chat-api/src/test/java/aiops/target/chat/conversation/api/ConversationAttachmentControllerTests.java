@@ -69,6 +69,33 @@ class ConversationAttachmentControllerTests {
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].filename").value("notes.md"));
 
+        mockMvc.perform(get("/v1/conversations/{id}/attachments/{attachmentId}", conversationId.value(), attachmentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filename").value("notes.md"))
+                .andExpect(jsonPath("$.content").value("# hello"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/v1/conversations/{id}/attachments/{attachmentId}",
+                                conversationId.value(),
+                                attachmentId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"filename": "updated.txt", "content": "updated"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filename").value("updated.txt"))
+                .andExpect(jsonPath("$.content_chars").value(7));
+
+        mockMvc.perform(get(
+                        "/v1/conversations/{id}/attachments/{attachmentId}/content",
+                        conversationId.value(),
+                        attachmentId))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string("updated"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Disposition", org.hamcrest.Matchers.containsString("updated.txt")));
+
         mockMvc.perform(delete(
                         "/v1/conversations/{id}/attachments/{attachmentId}", conversationId.value(), attachmentId))
                 .andExpect(status().isNoContent());
@@ -108,6 +135,35 @@ class ConversationAttachmentControllerTests {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void rejectsInvalidUpdateAndMissingContent() throws Exception {
+        String body = mockMvc.perform(post("/v1/conversations/{id}/attachments", conversationId.value())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"filename": "x.txt", "content": "x"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String attachmentId = com.jayway.jsonpath.JsonPath.read(body, "$.attachment_id");
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+                                "/v1/conversations/{id}/attachments/{attachmentId}",
+                                conversationId.value(),
+                                attachmentId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"filename": "x.bin", "media_type": "application/pdf", "content": "x"}
+                                """))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_ATTACHMENT"));
+        mockMvc.perform(get(
+                        "/v1/conversations/{id}/attachments/{attachmentId}", conversationId.value(), UUID.randomUUID()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("ATTACHMENT_NOT_FOUND"));
     }
 
     @Test

@@ -27,7 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@WebMvcTest(ConversationController.class)
+@WebMvcTest({ConversationController.class, ConversationAttachmentController.class})
 @Import(InMemoryApplicationConfiguration.class)
 class ConversationControllerTests {
 
@@ -105,11 +105,19 @@ class ConversationControllerTests {
     void exportsAndImportsConversation() throws Exception {
         server.respond(completed("exported answer"));
         send("export-1", messageBody("exported question")).andExpect(status().isCreated());
+        mockMvc.perform(post("/v1/conversations/{id}/attachments", conversationId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"filename": "context.md", "media_type": "text/markdown", "content": "# context"}
+                                """))
+                .andExpect(status().isCreated());
 
         String exported = mockMvc.perform(get("/v1/conversations/{id}/export", conversationId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.format").value("aiops.conversation.v1"))
                 .andExpect(jsonPath("$.messages.length()").value(2))
+                .andExpect(jsonPath("$.attachments.length()").value(1))
+                .andExpect(jsonPath("$.attachments[0].filename").value("context.md"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -129,6 +137,10 @@ class ConversationControllerTests {
         mockMvc.perform(get("/v1/conversations/{id}/messages", forkedId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments", forkedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].filename").value("context.md"));
         mockMvc.perform(get("/v1/conversations/{id}/lineage", forkedId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.parent.conversation_id").value(conversationId))
@@ -150,7 +162,8 @@ class ConversationControllerTests {
                         .content("""
                                 {"workspace_id":"%s","agent_id":"%s","title":"imported","messages":[
                                   {"role":"user","content":"imported question"},
-                                  {"role":"assistant","content":"imported answer"}]}
+                                  {"role":"assistant","content":"imported answer"}],
+                                 "attachments":[{"filename":"imported.txt","content":"imported context"}]}
                                 """.formatted(workspaceId, agentId)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("imported"))
@@ -164,6 +177,10 @@ class ConversationControllerTests {
                 .andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.items[0].content").value("imported question"))
                 .andExpect(jsonPath("$.items[1].content").value("imported answer"));
+        mockMvc.perform(get("/v1/conversations/{id}/attachments", importedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].filename").value("imported.txt"));
     }
 
     @Test

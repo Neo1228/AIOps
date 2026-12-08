@@ -11,6 +11,7 @@ public record ConversationExportResponse(
         @JsonProperty("exported_at") Instant exportedAt,
         Conversation conversation,
         List<Message> messages,
+        List<Attachment> attachments,
         Summary summary) {
 
     public static final String FORMAT = "aiops.conversation.v1";
@@ -28,6 +29,12 @@ public record ConversationExportResponse(
             String content,
             @JsonProperty("created_at") Instant createdAt,
             @JsonProperty("completed_at") Instant completedAt) {}
+
+    public record Attachment(
+            String filename,
+            @JsonProperty("media_type") String mediaType,
+            String content,
+            @JsonProperty("created_at") Instant createdAt) {}
 
     public record Summary(
             String content,

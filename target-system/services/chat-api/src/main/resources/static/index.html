@@ -29,6 +29,8 @@
     #attachments { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
     .attachment { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:11px; }
     .attachment button { padding:0; border:0; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
+    dialog { max-width:min(720px, 90vw); max-height:70vh; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); padding:16px; }
+    dialog pre { white-space:pre-wrap; overflow:auto; max-height:50vh; font:12px/1.5 ui-monospace, monospace; }
     #attach { padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); font-weight:500; }
     #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
     .message { max-width: 78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word; }
@@ -64,6 +66,7 @@
     </header>
     <div id="lineage"></div>
     <div id="attachments"></div>
+    <dialog id="preview"><pre id="previewContent"></pre><button type="button" id="closePreview">닫기</button></dialog>
     <section id="messages" aria-live="polite"></section>
     <form id="composer">
       <input id="attachmentFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
@@ -84,6 +87,8 @@
   const lineage = document.getElementById("lineage");
   const attachments = document.getElementById("attachments");
   const attachmentFile = document.getElementById("attachmentFile");
+  const preview = document.getElementById("preview");
+  const previewContent = document.getElementById("previewContent");
   const search = document.getElementById("search");
   const more = document.getElementById("more");
   const trash = document.getElementById("trash");
@@ -190,15 +195,29 @@
     for (const item of body.items) {
       const node = document.createElement("span");
       node.className = "attachment";
-      node.textContent = `${item.filename} (${item.content_chars}자)`;
+      const name = document.createElement("button");
+      name.type = "button";
+      name.textContent = `${item.filename} (${item.content_chars}자)`;
+      name.title = "첨부 미리보기";
+      name.onclick = () => previewAttachment(item.attachment_id).catch(showInitError);
+      const download = document.createElement("a");
+      download.href = `/v1/conversations/${conversationId}/attachments/${item.attachment_id}/content`;
+      download.textContent = "↓";
+      download.title = "첨부 저장";
       const remove = document.createElement("button");
       remove.type = "button";
       remove.textContent = "×";
       remove.title = "첨부 삭제";
       remove.onclick = () => deleteAttachment(item.attachment_id).catch(showInitError);
-      node.appendChild(remove);
+      node.append(name, download, remove);
       attachments.appendChild(node);
     }
+  }
+
+  async function previewAttachment(attachmentId) {
+    const attachment = await json(`/v1/conversations/${conversationId}/attachments/${attachmentId}`);
+    previewContent.textContent = attachment.content;
+    preview.showModal();
   }
 
   async function uploadAttachment(file) {
@@ -271,6 +290,11 @@
         agent_id: document.conversation?.agent_id || AGENT,
         title: document.conversation?.title || "가져온 대화",
         messages,
+        attachments: (document.attachments || []).map((attachment) => ({
+          filename: attachment.filename,
+          media_type: attachment.media_type,
+          content: attachment.content,
+        })),
       }),
     });
     trashMode = false;
@@ -313,6 +337,7 @@
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  document.getElementById("closePreview").addEventListener("click", () => preview.close());
   document.getElementById("attach").addEventListener("click", () => attachmentFile.click());
   attachmentFile.addEventListener("change", () => {
     const file = attachmentFile.files?.[0];

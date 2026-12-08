@@ -7,6 +7,7 @@ import aiops.target.chat.conversation.domain.ConversationId;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -42,6 +43,26 @@ public class JdbcConversationAttachmentRepository implements ConversationAttachm
     }
 
     @Override
+    public Optional<ConversationAttachment> find(ConversationId conversationId, AttachmentId attachmentId) {
+        return jdbcClient
+                .sql("""
+                        SELECT attachment_id, conversation_id, filename, media_type, content, created_at
+                        FROM conversation_attachment
+                        WHERE conversation_id = :conversationId AND attachment_id = :attachmentId
+                        """)
+                .param("conversationId", conversationId.value())
+                .param("attachmentId", attachmentId.value())
+                .query((rs, rowNum) -> new ConversationAttachment(
+                        new AttachmentId(rs.getObject("attachment_id", UUID.class)),
+                        new ConversationId(rs.getObject("conversation_id", UUID.class)),
+                        rs.getString("filename"),
+                        rs.getString("media_type"),
+                        rs.getString("content"),
+                        rs.getObject("created_at", OffsetDateTime.class).toInstant()))
+                .optional();
+    }
+
+    @Override
     public boolean add(ConversationAttachment attachment) {
         return jdbcClient
                         .sql("""
@@ -55,6 +76,23 @@ public class JdbcConversationAttachmentRepository implements ConversationAttachm
                         .param("mediaType", attachment.mediaType())
                         .param("content", attachment.content())
                         .param("createdAt", attachment.createdAt().atOffset(ZoneOffset.UTC))
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean update(ConversationAttachment attachment) {
+        return jdbcClient
+                        .sql("""
+                                UPDATE conversation_attachment
+                                SET filename = :filename, media_type = :mediaType, content = :content
+                                WHERE conversation_id = :conversationId AND attachment_id = :attachmentId
+                                """)
+                        .param("filename", attachment.filename())
+                        .param("mediaType", attachment.mediaType())
+                        .param("content", attachment.content())
+                        .param("conversationId", attachment.conversationId().value())
+                        .param("attachmentId", attachment.id().value())
                         .update()
                 == 1;
     }

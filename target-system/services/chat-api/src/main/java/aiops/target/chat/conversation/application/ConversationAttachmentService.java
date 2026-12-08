@@ -60,6 +60,38 @@ public final class ConversationAttachmentService {
         });
     }
 
+    /**
+     * 첨부 본문 포함 조회.
+     *
+     * @throws AttachmentNotFoundException 대화에 없는 첨부
+     */
+    public ConversationAttachment get(ConversationId conversationId, AttachmentId attachmentId) {
+        requireConversation(conversationId);
+        return attachments
+                .find(conversationId, attachmentId)
+                .orElseThrow(() -> new AttachmentNotFoundException(attachmentId));
+    }
+
+    /**
+     * 첨부 메타데이터·본문 교체. 파일명·미디어 타입·내용의 기존 검증을 재사용한다.
+     *
+     * @throws AttachmentNotFoundException 대화에 없는 첨부
+     */
+    public ConversationAttachment update(
+            ConversationId conversationId,
+            AttachmentId attachmentId,
+            String filename,
+            String mediaType,
+            String content) {
+        ConversationAttachment existing = get(conversationId, attachmentId);
+        ConversationAttachment updated = new ConversationAttachment(
+                existing.id(), existing.conversationId(), filename, mediaType, content, existing.createdAt());
+        if (!attachments.update(updated)) {
+            throw new AttachmentNotFoundException(attachmentId);
+        }
+        return updated;
+    }
+
     /** 대화 첨부 목록 (생성 순). */
     public List<ConversationAttachment> list(ConversationId conversationId) {
         requireConversation(conversationId);

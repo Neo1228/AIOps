@@ -68,6 +68,8 @@ supersedes:
 | 첨부 API | `cd target-system && ./gradlew :services:chat-api:test --tests '*ConversationAttachmentControllerTests'` | 4건 통과 |
 | 맥락 포함 | `ConversationServiceTests` | 첨부 텍스트가 현재 사용자 메시지 앞에 포함 |
 | 기존 대화 | `:services:chat-api:test` | 통과 |
+| 내보내기·가져오기·분기 | `ConversationControllerTests` | 첨부 1건 왕복·복제 |
+| 본문 조회·다운로드·교체 | `ConversationAttachmentControllerTests` | 200·404·422, 원문 헤더 |
 | 계약 | `contracts/http/chat-api.openapi.yaml` | YAML 파서 통과 |
 | 전체 검사 | `make check` | 통과 |
 
@@ -85,7 +87,7 @@ supersedes:
 
 - 바이너리·대용량 첨부 미지원
 - 첨부 내용 검색·미리보기·다운로드 API 미구현
-- 내보내기·가져오기·분기에 첨부 복제 0건
+- 대용량·바이너리 첨부 미지원
 - 실제 브라우저 업로드 스모크 미실행
 
 ## 재현 조건
