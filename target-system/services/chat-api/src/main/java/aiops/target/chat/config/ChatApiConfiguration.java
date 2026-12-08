@@ -1,12 +1,15 @@
 package aiops.target.chat.config;
 
 import aiops.target.chat.conversation.application.ConversationService;
+import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
 import aiops.target.chat.conversation.domain.MessageRepository;
+import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.HttpConversationSummaryGenerator;
+import aiops.target.chat.openai.application.OpenAiChatService;
 import aiops.target.shared.ssm.SsmClients;
 import aiops.target.shared.ssm.SsmParameterStore;
 import aiops.target.shared.ssm.SsmTimeouts;
@@ -54,6 +57,16 @@ public class ChatApiConfiguration {
         ChatApiProperties.AgentOrchestrator downstream = properties.downstream().agentOrchestrator();
         return new HttpConversationSummaryGenerator(
                 downstream.baseUrl(), downstream.connectTimeout(), downstream.readTimeout());
+    }
+
+    @Bean
+    OpenAiChatService openAiChatService(HttpAgentOrchestrator agentOrchestrator, ChatApiProperties properties) {
+        ChatApiProperties.OpenAiCompatible compatible = properties.openaiCompatible();
+        return new OpenAiChatService(
+                agentOrchestrator,
+                new WorkspaceId(compatible.workspaceId()),
+                new AgentId(compatible.agentId()),
+                compatible.models());
     }
 
     @Bean
