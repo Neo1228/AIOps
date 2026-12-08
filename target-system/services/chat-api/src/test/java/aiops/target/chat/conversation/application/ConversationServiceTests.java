@@ -351,6 +351,38 @@ class ConversationServiceTests {
     }
 
     @Test
+    void reportsFactRetentionForFactsAtMessageEnd() {
+        ConversationId id = conversation.id();
+        List<Message> history = new java.util.ArrayList<>();
+        for (int index = 0; index < 20; index++) {
+            String fact = "FACT-" + String.format("%02d", index) + ".";
+            String body = "x".repeat(1000) + ". " + "y".repeat(1400) + ". " + fact;
+            history.add(Message.accept(MessageId.newId(), id, new MessageContent(body), NOW));
+        }
+        Message current = Message.accept(MessageId.newId(), id, new MessageContent("final"), NOW);
+        history.add(current);
+
+        List<InputMessage> inputs = ConversationService.inputMessages(history, current);
+
+        String summary = inputs.getFirst().content();
+        long summaryFacts = java.util.stream.IntStream.range(0, 20)
+                .filter(index -> summary.contains("FACT-" + String.format("%02d", index) + "."))
+                .count();
+        long prefixFacts = java.util.stream.IntStream.range(0, 20)
+                .filter(index -> history.get(index)
+                        .content()
+                        .orElseThrow()
+                        .substring(0, 160)
+                        .contains("FACT-" + String.format("%02d", index) + "."))
+                .count();
+        int dropped = 20 - (inputs.size() - 2);
+        System.out.println("CONTEXT_SUMMARY_FACT_END_RETENTION=" + dropped + "/" + summaryFacts + "/" + prefixFacts);
+
+        assertThat(summaryFacts).isEqualTo(dropped);
+        assertThat(prefixFacts).isZero();
+    }
+
+    @Test
     void inputMessagesStopAtCurrentUserMessageAndClipLongContent() {
         ConversationId id = conversation.id();
         Message earlier = Message.accept(MessageId.newId(), id, new MessageContent("q1"), NOW);
