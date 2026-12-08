@@ -205,7 +205,8 @@ public class AgentRunSaga {
         private final Set<String> executedTools = new HashSet<>();
         private final ToolPolicyChain toolPolicies = ToolPolicyChain.defaults();
         private final String userInput;
-        private boolean toolReminderSent;
+        private static final int MAX_TOOL_REMINDERS = 1;
+        private int toolReminders;
         private List<ModelTool> modelTools = List.of();
 
         Execution(AgentRun run, AgentDefinition agent, CreateAgentRunCommand command) {
@@ -357,8 +358,8 @@ public class AgentRunSaga {
             if (completion.isFinalAnswer()) {
                 String reminder = toolReminder(completion);
                 if (reminder != null) {
-                    toolReminderSent = true;
-                    log.info("tool reminder run={} message={}", run.id(), reminder);
+                    toolReminders++;
+                    log.info("tool reminder run={} count={} message={}", run.id(), toolReminders, reminder);
                     messages.add(ModelMessage.system(reminder));
                     return Optional.empty();
                 }
@@ -456,7 +457,7 @@ public class AgentRunSaga {
         }
 
         private String toolReminder(ModelCompletion completion) {
-            if (toolReminderSent || completion.content() == null) {
+            if (toolReminders >= MAX_TOOL_REMINDERS || completion.content() == null) {
                 return null;
             }
             List<String> reminders = new ArrayList<>();
