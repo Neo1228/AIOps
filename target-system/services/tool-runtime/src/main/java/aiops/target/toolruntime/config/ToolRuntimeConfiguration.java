@@ -17,7 +17,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.opentelemetry.api.trace.Tracer;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,12 +64,12 @@ public class ToolRuntimeConfiguration {
             ToolRuntimeProperties properties,
             Tracer tracer,
             MeterRegistry meterRegistry) {
-        List<Tool> allTools = new ArrayList<>(tools);
-        allTools.addAll(mcpRemoteTools.discover());
-        return new ToolRegistry(
-                TracedTool.traced(allTools, tracer, meterRegistry),
+        ToolRegistry registry = new ToolRegistry(
+                TracedTool.traced(tools, tracer, meterRegistry),
                 properties.defaultToolTimeout(),
                 toolTimeouts(properties.toolTimeouts()));
+        registry.replaceRemote(TracedTool.traced(mcpRemoteTools.discover(), tracer, meterRegistry));
+        return registry;
     }
 
     /**
