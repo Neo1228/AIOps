@@ -163,6 +163,22 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void sendsCombinedToolReminderForArithmeticAndCurrentTime() {
+        models.respond(finalAnswer("계산 전 확인", new TokenUsage(100, 10)))
+                .respond(finalAnswer("완료", new TokenUsage(100, 10)));
+
+        AgentRun run = create(request(toolAgent, "현재 시각과 12*7 계산"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        List<ModelMessage> second = models.invocations.get(1).prompt().messages();
+        assertThat(second)
+                .filteredOn(message -> message.role() == ModelMessageRole.SYSTEM)
+                .extracting(ModelMessage::content)
+                .anySatisfy(
+                        content -> assertThat(content).contains("calculator").contains("current_time"));
+    }
+
+    @Test
     void executesToolCallsAndReturnsResultsToModel() {
         models.respond(toolCalls(new TokenUsage(120, 10), CALCULATE))
                 .respond(finalAnswer("84", new TokenUsage(150, 5)));

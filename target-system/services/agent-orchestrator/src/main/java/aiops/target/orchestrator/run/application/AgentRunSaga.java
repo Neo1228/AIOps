@@ -459,17 +459,18 @@ public class AgentRunSaga {
             if (toolReminderSent || completion.content() == null) {
                 return null;
             }
+            List<String> reminders = new ArrayList<>();
             if (agent.allowsTool("calculator")
                     && !executedTools.contains("calculator")
                     && ToolUseHeuristics.requiresCalculator(userInput)) {
-                return "You must call the calculator tool for arithmetic. Do not compute mentally.";
+                reminders.add("You must call the calculator tool for arithmetic. Do not compute mentally.");
             }
             if (agent.allowsTool("current_time")
                     && !executedTools.contains("current_time")
                     && ToolUseHeuristics.requiresCurrentTime(userInput)) {
-                return "You must call the current_time tool for the current time or date. Do not guess.";
+                reminders.add("You must call the current_time tool for the current time or date. Do not guess.");
             }
-            return null;
+            return reminders.isEmpty() ? null : String.join(" ", reminders);
         }
 
         private String cachedToolOutput(ToolCall toolCall) {
