@@ -1,6 +1,7 @@
 package aiops.target.chat.config;
 
 import aiops.target.chat.conversation.application.ConversationExportService;
+import aiops.target.chat.conversation.application.ConversationForkService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
@@ -53,6 +54,11 @@ public class InMemoryApplicationConfiguration {
                 summaries,
                 TransactionOperations.withoutTransaction(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Bean
+    ConversationForkService conversationForkService(ConversationExportService exportService) {
+        return new ConversationForkService(exportService);
     }
 
     @Bean

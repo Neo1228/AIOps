@@ -1,6 +1,7 @@
 package aiops.target.chat.config;
 
 import aiops.target.chat.conversation.application.ConversationExportService;
+import aiops.target.chat.conversation.application.ConversationForkService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.domain.AgentId;
 import aiops.target.chat.conversation.domain.ConversationRepository;
@@ -92,6 +93,11 @@ public class ChatApiConfiguration {
             TransactionOperations transactions,
             Clock clock) {
         return new ConversationExportService(conversations, messages, summaries, transactions, clock);
+    }
+
+    @Bean
+    ConversationForkService conversationForkService(ConversationExportService exportService) {
+        return new ConversationForkService(exportService);
     }
 
     @Bean

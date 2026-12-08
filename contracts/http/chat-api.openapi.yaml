@@ -244,6 +244,31 @@ paths:
           $ref: './common.yaml#/components/responses/TooManyRequests'
         '502':
           $ref: './common.yaml#/components/responses/BadGateway'
+  /v1/conversations/{conversation_id}/fork:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [conversations]
+      operationId: forkConversation
+      summary: 대화 분기
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForkConversationRequest'
+      responses:
+        '201':
+          description: 분기 대화 생성
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
   /v1/conversations/{conversation_id}/export:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -497,8 +522,10 @@ components:
           type: array
           items:
             type: object
-            required: [role, status, content, created_at]
+            required: [message_id, role, status, content, created_at]
             properties:
+              message_id:
+                $ref: './common.yaml#/components/schemas/Uuid'
               role:
                 type: string
                 enum: [USER, ASSISTANT]
@@ -549,3 +576,10 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 8000
+    ForkConversationRequest:
+      type: object
+      additionalProperties: false
+      required: [through_message_id]
+      properties:
+        through_message_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
