@@ -376,7 +376,7 @@ usage-service DB 풀 크기 반영 규칙:
 
 | Trace 조회 | Tempo `127.0.0.1:3200` (ADR-0045), Grafana Tempo datasource, `make trace-query`·`trace-search` |
 
-| Loki | 3100 | 로그 집계(Loki), Promtail 9080 내부 |
+| Loki | 3100 | 로그 집계(Loki), Alloy 12345 내부 |
 
 | Alertmanager | 19093 | 알림 라우팅·억제 |
 | alert-sink | 18085 | Alertmanager webhook 수신 |

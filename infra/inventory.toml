@@ -13,6 +13,13 @@ purpose = "Alertmanager webhook 수신·기록"
 decision = "ADR-0048"
 remove_when = "알림 수신 경로 교체 시"
 
+[services.alloy]
+kind = "external"
+image_sha256 = "3ddbd6a91452b9a4cc4652bb2158afb685824ad7ed78d58d8844932e158c8d49"
+purpose = "Docker 컨테이너 로그 수집"
+decision = "ADR-0049"
+remove_when = "로그 수집 방식 교체 시"
+
 [services.agent-orchestrator]
 kind = "code"
 purpose = "Agent Run 사가와 실행 상태"
@@ -91,13 +98,6 @@ image_sha256 = "d272bed867cd34ed28659d5962376dcf210b0262b3d40ce7be4c193b0e9b2e2b
 purpose = "로그 저장·LogQL 조회"
 decision = "ADR-0047"
 remove_when = "로그 저장 방식 교체 시"
-
-[services.promtail]
-kind = "external"
-image_sha256 = "7adb3923500866e4b888ef7afb84c389c5946f097de9a1f053118e5d0e0c4b8d"
-purpose = "Docker 컨테이너 로그 수집"
-decision = "ADR-0047"
-remove_when = "로그 수집 방식 교체 시"
 
 [services.redis]
 kind = "external"

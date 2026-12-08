@@ -328,13 +328,20 @@ services:
       timeout: 3s
       retries: 30
 
-  promtail:
-    image: grafana/promtail:3.4.2
-    command: ["-config.file=/etc/promtail/promtail.yaml"]
+  # Promtail 대체 (ADR-0049). Docker socket·Loki push 파이프라인 유지
+  alloy:
+    image: grafana/alloy:v1.8.3
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy
     volumes:
-      - ./loki/promtail.yaml:/etc/promtail/promtail.yaml:ro
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - promtail-positions:/var/lib/promtail
+      - alloy-data:/var/lib/alloy
+    ports:
+      - "127.0.0.1:12345:12345"
     depends_on:
       loki:
         condition: service_healthy
@@ -446,4 +453,4 @@ volumes:
   tempo-data:
   redis-data:
   loki-data:
-  promtail-positions:
+  alloy-data:

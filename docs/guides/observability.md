@@ -88,7 +88,7 @@ python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-
 | 항목 | 값 |
 | --- | --- |
 | 서비스 | `grafana/loki:3.4.2`, 127.0.0.1:3100 |
-| 수집 | Promtail Docker socket, Compose 프로젝트 `aiops` |
+| 수집 | Alloy Docker socket, Compose 프로젝트 `aiops` |
 | 보존 | 24h, filesystem |
 | Grafana | datasource `uid: loki`, dashboard `logs.json` |
 | CLI | `make log-query QUERY='{service="tool-runtime"}'` |
@@ -111,3 +111,18 @@ Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 �
 
 규칙은 서비스 다운, HTTP 5xx, HTTP p95, LLM p95, DB 대기, DB timeout을 포함한다.
 알림 전달은 scrape·규칙 평가·`for`·그룹 대기 시간의 합이다.
+
+### Alloy 로그 수집
+
+| 항목 | 값 |
+| --- | --- |
+| 수집기 | `grafana/alloy:v1.8.3` |
+| 설정 | `infra/alloy/config.alloy` |
+| 포트 | 127.0.0.1:12345 UI·health·metrics |
+| 라벨 | `service`·`container`·`stream`·`job` |
+| Loki | `http://loki:3100/loki/api/v1/push` |
+| 상태 | `alloy-data` |
+| 스모크 | `make alloy-smoke` |
+| 메트릭 | Prometheus job `alloy` |
+
+Alloy는 Promtail을 대체한다. Docker target·Loki push·라벨은 동등하며, 메모리는 약 3.2배다.

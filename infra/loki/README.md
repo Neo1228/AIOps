@@ -4,14 +4,14 @@
 
 ## 역할
 
-- Promtail이 Docker Compose 컨테이너 stdout 로그를 수집
+- Alloy가 Docker Compose 컨테이너 stdout 로그를 수집
 - Loki가 라벨 기반으로 저장, Grafana·LogQL로 조회
 - 실행별 파일 로그·trace 파일은 기존 경로 유지
 
 ## 실행
 
 ```bash
-docker compose -f infra/compose.yaml up -d loki promtail
+docker compose -f infra/compose.yaml up -d loki alloy
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3100/ready
 ```
 
@@ -20,11 +20,11 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3100/ready
 | 포트 | 용도 |
 | --- | --- |
 | 3100 | Loki HTTP API·Grafana |
-| 9080 | Promtail HTTP (호스트 미노출) |
+| 12345 | Alloy UI·HTTP (127.0.0.1) |
 
 ## 수집
 
-Promtail은 Docker socket을 읽기 전용으로 마운트해 Compose 프로젝트 `aiops` 컨테이너 로그를 읽는다.
+Alloy는 Docker socket을 읽기 전용으로 마운트해 Compose 프로젝트 `aiops` 컨테이너 로그를 읽는다. 설정은 `infra/alloy/config.alloy`.
 
 | 라벨 | 값 |
 | --- | --- |
@@ -52,7 +52,7 @@ LogQL은 라벨 선택자 + 문자열 필터를 지원한다. 복잡한 집계�
 | index | TSDB |
 | storage | filesystem `/loki` |
 | Compose volume | `loki-data` |
-| Promtail positions | `promtail-positions` |
+| Alloy positions | `alloy-data` |
 
 장기 보관은 실행별 파일 로그·실험 산출물이 담당한다.
 
@@ -67,9 +67,9 @@ LogQL은 라벨 선택자 + 문자열 필터를 지원한다. 복잡한 집계�
 | 증상 | 확인 |
 | --- | --- |
 | `/ready` 503 | `docker compose logs loki` |
-| 로그 0건 | Promtail 로그의 Docker target, 시간 범위 |
+| 로그 0건 | Alloy 로그의 Docker target, 시간 범위 |
 | 라벨 0건 | Compose 프로젝트 라벨·`refresh_interval` |
-| 중복 로그 | `promtail-positions` 볼륨·재시작 |
+| 중복 로그 | `alloy-data` 볼륨·재시작 |
 | Grafana 빈 화면 | datasource URL·`uid` |
 
 ## 보안
@@ -86,19 +86,19 @@ LogQL은 라벨 선택자 + 문자열 필터를 지원한다. 복잡한 집계�
 - Loki 스케일·오브젝트 스토리지 0건
 - 인증·TLS 0건
 - Loki 장애 알림·폴백 0건
-- Promtail 시작 이전 로그 0건
+- Alloy 시작 이전 로그 0건
 - 5개 서비스 동시 조회 p95 미측정
 
 ## 운영 절차
 
 | 상황 | 절차 |
 | --- | --- |
-| 최초 기동 | `up -d loki promtail`, `/ready` 200 확인 |
-| 로그 0건 | Promtail target, Compose 라벨, 시간 범위 확인 |
-| 재시작 중복 | `promtail-positions` 볼륨 확인 |
+| 최초 기동 | `up -d loki alloy`, `/ready` 200 확인 |
+| 로그 0건 | Alloy target, Compose 라벨, 시간 범위 확인 |
+| 재시작 중복 | `alloy-data` 볼륨 확인 |
 | 디스크 증가 | `docker system df -v`, `loki-data` 크기 |
 | 보존 초과 | 24h 이후 자동 삭제, 실행별 파일 로그 사용 |
-| 중지 | `docker compose stop promtail loki` |
+| 중지 | `docker compose stop alloy loki` |
 
 ## LogQL 예시
 
@@ -120,14 +120,14 @@ LogQL은 라벨 선택자 + 문자열 필터를 지원한다. 복잡한 집계�
 ```bash
 make log-query QUERY='{service="tool-runtime"}' LIMIT=2
 make log-query QUERY='{service="chat-api"} \|= "OUTCOME_UNKNOWN"'
-docker logs --tail 20 aiops-promtail-1
+docker logs --tail 20 aiops-alloy-1
 docker logs --tail 20 aiops-loki-1
 ```
 
 ## 실패 영향
 
-- Promtail 중지: 신규 로그 수집 중단, 서비스 stdout은 유지
-- Loki 중지: 로그 조회 불가, Promtail 재시도·버퍼 의존
+- Alloy 중지: 신규 로그 수집 중단, 서비스 stdout은 유지
+- Loki 중지: 로그 조회 불가, Alloy 재시도·버퍼 의존
 - Grafana 중지: 화면 조회 불가, Loki API는 유지
 - Docker socket 접근 실패: Docker target 0건
 
@@ -167,17 +167,17 @@ Loki 기동 직후 로그 0건이면 `tool-runtime` 요청 후 재실행한다.
 | 로그 | `{service="tool-runtime"}` 1건 이상 |
 | trace_id | 로그 본문 포함 |
 | Grafana | datasource health |
-| Promtail | Docker target 0건 아님 |
+| Alloy | Docker target 0건 아님 |
 
 ## 실패 시 우선 확인
 
-1. `docker compose ps loki promtail`
+1. `docker compose ps loki alloy`
 2. `curl http://127.0.0.1:3100/ready`
-3. `docker logs aiops-promtail-1 | grep 'added Docker target'`
+3. `docker logs aiops-alloy-1 | grep 'added Docker target'`
 4. `docker logs aiops-loki-1 | grep level=error`
 5. `make loki-smoke`
 
-Promtail target 0건이면 Docker socket 마운트·Compose 라벨을 확인한다.
+Alloy target 0건이면 Docker socket 마운트·Compose 라벨을 확인한다.
 
 ## 보존·장기 분석
 
