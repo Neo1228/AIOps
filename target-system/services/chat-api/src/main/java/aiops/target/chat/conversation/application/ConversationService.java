@@ -7,6 +7,8 @@ import aiops.target.chat.conversation.domain.AgentRunId;
 import aiops.target.chat.conversation.domain.AgentRunRejectedException;
 import aiops.target.chat.conversation.domain.AgentRunRequest;
 import aiops.target.chat.conversation.domain.Conversation;
+import aiops.target.chat.conversation.domain.ConversationAttachment;
+import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
 import aiops.target.chat.conversation.domain.ConversationId;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationPage;
@@ -67,6 +69,7 @@ public class ConversationService {
     private final ConversationRepository conversations;
     private final MessageRepository messages;
     private final ConversationSummaryRepository summaries;
+    private final ConversationAttachmentRepository attachments;
     private final Optional<ConversationSummaryGenerator> summaryGenerator;
     private final AgentOrchestrator orchestrator;
     private final TransactionOperations transactions;
@@ -76,6 +79,7 @@ public class ConversationService {
             ConversationRepository conversations,
             MessageRepository messages,
             ConversationSummaryRepository summaries,
+            ConversationAttachmentRepository attachments,
             Optional<ConversationSummaryGenerator> summaryGenerator,
             AgentOrchestrator orchestrator,
             TransactionOperations transactions,
@@ -83,6 +87,7 @@ public class ConversationService {
         this.conversations = Objects.requireNonNull(conversations, "conversations must not be null");
         this.messages = Objects.requireNonNull(messages, "messages must not be null");
         this.summaries = Objects.requireNonNull(summaries, "summaries must not be null");
+        this.attachments = Objects.requireNonNull(attachments, "attachments must not be null");
         this.summaryGenerator = Objects.requireNonNull(summaryGenerator, "summaryGenerator must not be null");
         this.orchestrator = Objects.requireNonNull(orchestrator, "orchestrator must not be null");
         this.transactions = Objects.requireNonNull(transactions, "transactions must not be null");
@@ -372,8 +377,10 @@ public class ConversationService {
                     });
         }
         inputs.add(new InputMessage(MessageRole.USER, user.content().orElseThrow()));
+        String attachmentText = ConversationAttachment.contextText(attachments.list(conversationId));
+        int attachmentChars = attachmentText.isEmpty() ? 0 : attachmentText.length() + 32;
         int prefixChars = stored.map(record -> record.content().length()).orElse(0);
-        int budget = AgentRunRequest.MAX_INPUT_CHARS - prefixChars - 64;
+        int budget = AgentRunRequest.MAX_INPUT_CHARS - prefixChars - attachmentChars - 64;
         int from = 0;
         int chars = inputs.stream().mapToInt(input -> input.content().length()).sum();
         while (from < inputs.size() - 1 && chars > budget) {
@@ -400,8 +407,13 @@ public class ConversationService {
             result.add(new InputMessage(MessageRole.ASSISTANT, summary));
         }
         result.addAll(inputs.subList(from, inputs.size()));
-        while (result.size() > AgentRunRequest.MAX_INPUT_MESSAGES) {
+        int maxMessages =
+                attachmentText.isEmpty() ? AgentRunRequest.MAX_INPUT_MESSAGES : AgentRunRequest.MAX_INPUT_MESSAGES - 1;
+        while (result.size() > maxMessages) {
             result.remove(1);
+        }
+        if (!attachmentText.isEmpty()) {
+            result.add(result.size() - 1, new InputMessage(MessageRole.USER, attachmentText));
         }
         return List.copyOf(result);
     }

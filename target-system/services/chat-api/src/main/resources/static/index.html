@@ -26,6 +26,10 @@
     .status { color:var(--muted); font-size:12px; }
     #lineage { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
     #lineage button { padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:transparent; color:var(--muted); font-size:11px; }
+    #attachments { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
+    .attachment { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:11px; }
+    .attachment button { padding:0; border:0; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
+    #attach { padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); font-weight:500; }
     #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
     .message { max-width: 78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word; }
     .user { align-self:flex-end; background:var(--accent); color:#07111d; border-bottom-right-radius:4px; }
@@ -59,8 +63,11 @@
       <span class="status" id="status">연결 준비</span>
     </header>
     <div id="lineage"></div>
+    <div id="attachments"></div>
     <section id="messages" aria-live="polite"></section>
     <form id="composer">
+      <input id="attachmentFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+      <button id="attach" type="button" title="텍스트 첨부">첨부</button>
       <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
       <button id="send" type="submit">전송</button>
     </form>
@@ -75,6 +82,8 @@
   const send = document.getElementById("send");
   const list = document.getElementById("conversations");
   const lineage = document.getElementById("lineage");
+  const attachments = document.getElementById("attachments");
+  const attachmentFile = document.getElementById("attachmentFile");
   const search = document.getElementById("search");
   const more = document.getElementById("more");
   const trash = document.getElementById("trash");
@@ -174,6 +183,44 @@
     }
   }
 
+  async function loadAttachments() {
+    attachments.replaceChildren();
+    if (!conversationId) return;
+    const body = await json(`/v1/conversations/${conversationId}/attachments`);
+    for (const item of body.items) {
+      const node = document.createElement("span");
+      node.className = "attachment";
+      node.textContent = `${item.filename} (${item.content_chars}자)`;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "첨부 삭제";
+      remove.onclick = () => deleteAttachment(item.attachment_id).catch(showInitError);
+      node.appendChild(remove);
+      attachments.appendChild(node);
+    }
+  }
+
+  async function uploadAttachment(file) {
+    if (!conversationId) await createConversation();
+    const text = await file.text();
+    if (text.length > 4000) throw new Error("첨부는 4,000자 이하만 가능합니다");
+    if (!text.trim()) throw new Error("빈 파일은 첨부할 수 없습니다");
+    const mediaType = file.name.toLowerCase().endsWith(".md") ? "text/markdown" : "text/plain";
+    await json(`/v1/conversations/${conversationId}/attachments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: file.name, media_type: mediaType, content: text }),
+    });
+    await loadAttachments();
+  }
+
+  async function deleteAttachment(attachmentId) {
+    const response = await fetch(`/v1/conversations/${conversationId}/attachments/${attachmentId}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+    await loadAttachments();
+  }
+
   async function selectConversation(id) {
     conversationId = id;
     messages.replaceChildren();
@@ -186,6 +233,7 @@
     }
     renderConversations();
     await loadLineage();
+    await loadAttachments();
   }
 
   async function forkConversation(messageId) {
@@ -265,6 +313,12 @@
 
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  document.getElementById("attach").addEventListener("click", () => attachmentFile.click());
+  attachmentFile.addEventListener("change", () => {
+    const file = attachmentFile.files?.[0];
+    attachmentFile.value = "";
+    if (file) uploadAttachment(file).catch(showInitError);
+  });
   exportButton.addEventListener("click", () => exportConversation().catch(showInitError));
   importButton.addEventListener("click", () => importFile.click());
   importFile.addEventListener("change", () => {

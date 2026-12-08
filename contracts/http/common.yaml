@@ -107,6 +107,9 @@ components:
         - INVALID_REQUEST            # 400 요청 형식 오류
         - INVALID_MESSAGE            # 400 메시지 입력 오류 (chat-api)
         - CONVERSATION_NOT_FOUND     # 404
+        - ATTACHMENT_NOT_FOUND       # 404 대화 첨부 부재
+        - ATTACHMENT_LIMIT_EXCEEDED  # 409 대화 첨부 상한 초과
+        - INVALID_ATTACHMENT         # 422 첨부 입력 오류
         - AGENT_NOT_FOUND            # 404
         - AGENT_RUN_NOT_FOUND        # 404
         - RESERVATION_NOT_FOUND      # 404

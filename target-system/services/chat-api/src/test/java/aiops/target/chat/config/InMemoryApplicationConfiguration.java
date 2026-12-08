@@ -1,9 +1,11 @@
 package aiops.target.chat.config;
 
+import aiops.target.chat.conversation.application.ConversationAttachmentService;
 import aiops.target.chat.conversation.application.ConversationExportService;
 import aiops.target.chat.conversation.application.ConversationForkService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.infrastructure.HttpAgentOrchestrator;
+import aiops.target.chat.conversation.infrastructure.InMemoryConversationAttachmentRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationForkRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationRepository;
 import aiops.target.chat.conversation.infrastructure.InMemoryConversationSummaryRepository;
@@ -58,6 +60,21 @@ public class InMemoryApplicationConfiguration {
     }
 
     @Bean
+    InMemoryConversationAttachmentRepository inMemoryConversationAttachmentRepository() {
+        return new InMemoryConversationAttachmentRepository();
+    }
+
+    @Bean
+    ConversationAttachmentService conversationAttachmentService(
+            InMemoryConversationRepository conversations, InMemoryConversationAttachmentRepository attachments) {
+        return new ConversationAttachmentService(
+                conversations,
+                attachments,
+                TransactionOperations.withoutTransaction(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Bean
     InMemoryConversationForkRepository inMemoryConversationForkRepository() {
         return new InMemoryConversationForkRepository();
     }
@@ -76,11 +93,13 @@ public class InMemoryApplicationConfiguration {
             InMemoryConversationRepository conversations,
             InMemoryMessageRepository messages,
             InMemoryConversationSummaryRepository summaries,
+            InMemoryConversationAttachmentRepository attachments,
             RecordingAgentOrchestratorServer server) {
         return new ConversationService(
                 conversations,
                 messages,
                 summaries,
+                attachments,
                 java.util.Optional.empty(),
                 new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
                 TransactionOperations.withoutTransaction(),

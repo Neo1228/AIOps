@@ -3,7 +3,10 @@ package aiops.target.chat.web;
 import aiops.target.chat.conversation.application.MessageExchangeFailedException;
 import aiops.target.chat.conversation.domain.AgentOrchestratorFailedException;
 import aiops.target.chat.conversation.domain.AgentRunRejectedException;
+import aiops.target.chat.conversation.domain.AttachmentLimitExceededException;
+import aiops.target.chat.conversation.domain.AttachmentNotFoundException;
 import aiops.target.chat.conversation.domain.ConversationNotFoundException;
+import aiops.target.chat.conversation.domain.InvalidAttachmentException;
 import aiops.target.chat.conversation.domain.InvalidMessageException;
 import aiops.target.chat.conversation.domain.InvalidPageTokenException;
 import aiops.target.chat.conversation.domain.MessageErrorCode;
@@ -46,6 +49,22 @@ public class ChatApiProblemExceptionHandler extends ProblemExceptionHandler {
     @ExceptionHandler(ConversationNotFoundException.class)
     ResponseEntity<ProblemDetail> conversationNotFound(ConversationNotFoundException e, HttpServletRequest request) {
         return problem(HttpStatus.NOT_FOUND, ErrorCode.CONVERSATION_NOT_FOUND, "conversation not found", request);
+    }
+
+    @ExceptionHandler(AttachmentNotFoundException.class)
+    ResponseEntity<ProblemDetail> attachmentNotFound(AttachmentNotFoundException e, HttpServletRequest request) {
+        return problem(HttpStatus.NOT_FOUND, ErrorCode.ATTACHMENT_NOT_FOUND, "attachment not found", request);
+    }
+
+    @ExceptionHandler(AttachmentLimitExceededException.class)
+    ResponseEntity<ProblemDetail> attachmentLimitExceeded(
+            AttachmentLimitExceededException e, HttpServletRequest request) {
+        return problem(HttpStatus.CONFLICT, ErrorCode.ATTACHMENT_LIMIT_EXCEEDED, e.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidAttachmentException.class)
+    ResponseEntity<ProblemDetail> invalidAttachment(InvalidAttachmentException e, HttpServletRequest request) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.INVALID_ATTACHMENT, e.getMessage(), request);
     }
 
     @ExceptionHandler(AgentRunRejectedException.class)

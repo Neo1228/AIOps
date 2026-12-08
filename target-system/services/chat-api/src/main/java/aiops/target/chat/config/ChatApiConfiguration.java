@@ -1,9 +1,11 @@
 package aiops.target.chat.config;
 
+import aiops.target.chat.conversation.application.ConversationAttachmentService;
 import aiops.target.chat.conversation.application.ConversationExportService;
 import aiops.target.chat.conversation.application.ConversationForkService;
 import aiops.target.chat.conversation.application.ConversationService;
 import aiops.target.chat.conversation.domain.AgentId;
+import aiops.target.chat.conversation.domain.ConversationAttachmentRepository;
 import aiops.target.chat.conversation.domain.ConversationRepository;
 import aiops.target.chat.conversation.domain.ConversationSummaryGenerator;
 import aiops.target.chat.conversation.domain.ConversationSummaryRepository;
@@ -106,16 +108,33 @@ public class ChatApiConfiguration {
     }
 
     @Bean
+    ConversationAttachmentService conversationAttachmentService(
+            ConversationRepository conversations,
+            ConversationAttachmentRepository attachments,
+            TransactionOperations transactionOperations,
+            Clock clock) {
+        return new ConversationAttachmentService(conversations, attachments, transactionOperations, clock);
+    }
+
+    @Bean
     ConversationService conversationService(
             ConversationRepository conversations,
             MessageRepository messages,
             ConversationSummaryRepository summaries,
+            ConversationAttachmentRepository attachments,
             java.util.Optional<ConversationSummaryGenerator> summaryGenerator,
             HttpAgentOrchestrator agentOrchestrator,
             TransactionOperations transactionOperations,
             Clock clock) {
         return new ConversationService(
-                conversations, messages, summaries, summaryGenerator, agentOrchestrator, transactionOperations, clock);
+                conversations,
+                messages,
+                summaries,
+                attachments,
+                summaryGenerator,
+                agentOrchestrator,
+                transactionOperations,
+                clock);
     }
 
     /** 시작 시 1회 조회 전용 SSM 클라이언트. 조회 후 닫음 (상시 보유 불필요). */

@@ -303,6 +303,66 @@ paths:
         '404':
           $ref: './common.yaml#/components/responses/NotFound'
 
+  /v1/conversations/{conversation_id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [conversations]
+      operationId: listAttachments
+      summary: 대화 첨부 목록
+      responses:
+        '200':
+          description: 첨부 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentList'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+    post:
+      tags: [conversations]
+      operationId: uploadAttachment
+      summary: 텍스트 첨부 추가
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadAttachmentRequest'
+      responses:
+        '201':
+          description: 첨부 생성
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: './common.yaml#/components/responses/UnprocessableContent'
+
+  /v1/conversations/{conversation_id}/attachments/{attachment_id}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          $ref: './common.yaml#/components/schemas/Uuid'
+    delete:
+      tags: [conversations]
+      operationId: deleteAttachment
+      summary: 첨부 삭제
+      responses:
+        '204':
+          description: 삭제
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
   /v1/conversations/{conversation_id}/export:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -670,3 +730,41 @@ components:
           $ref: './common.yaml#/components/schemas/Uuid'
         created_at:
           $ref: './common.yaml#/components/schemas/Timestamp'
+    UploadAttachmentRequest:
+      type: object
+      required: [filename, content]
+      properties:
+        filename:
+          type: string
+          minLength: 1
+          maxLength: 128
+        media_type:
+          type: string
+          maxLength: 64
+          enum: [text/plain, text/markdown]
+        content:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    Attachment:
+      type: object
+      required: [attachment_id, filename, media_type, content_chars, created_at]
+      properties:
+        attachment_id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        filename:
+          type: string
+        media_type:
+          type: string
+        content_chars:
+          type: integer
+        created_at:
+          $ref: './common.yaml#/components/schemas/Timestamp'
+    AttachmentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
