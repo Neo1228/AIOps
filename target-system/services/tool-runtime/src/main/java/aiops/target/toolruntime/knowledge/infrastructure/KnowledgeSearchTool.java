@@ -42,7 +42,8 @@ public final class KnowledgeSearchTool implements Tool {
     @Override
     public String description() {
         return "Searches the platform operations documents (quota policy, model aliases, timeouts, error responses, "
-                + "agent runs, tool catalog) and returns the best matching sections with a snippet.";
+                + "agent run documentation, tool catalog) and returns the best matching sections with a snippet. "
+                + "Use only for policy or document questions; do not use for arithmetic.";
     }
 
     @Override

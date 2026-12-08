@@ -181,8 +181,8 @@ public class AgentRunSaga {
         private final AgentDefinition agent;
         private final PropagationContext context;
         private final Instant deadline;
-        private static final Pattern ARITHMETIC =
-                Pattern.compile("\\d\\s*(?:[+\\-*/×÷]|곱하기|더하기|빼기|나누기|곱|더|빼|나누)\\s*\\d");
+        private static final Pattern ARITHMETIC = Pattern.compile("\\d\\s*(?:[+\\-*/×÷]|곱하기|더하기|빼기|나누기|곱|더|빼|나누)\\s*\\d"
+                + "|\\d+\\s*(?:을|를)?\\s*\\d+\\s*(?:으로|로)\\s*(?:나누|곱하|더하|빼)");
         private static final Pattern TIME_QUERY = Pattern.compile(
                 "(현재\\s*시각|지금\\s*(?:시간|몇\\s*시)|오늘\\s*날짜|current\\s+(?:time|date))", Pattern.CASE_INSENSITIVE);
 
@@ -383,6 +383,15 @@ public class AgentRunSaga {
                 messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));
                 return Optional.empty();
             }
+            if (misselectedCalculator(toolCall)) {
+                ErrorDetail error =
+                        new ErrorDetail(ErrorDetail.TOOL_SELECTION_REJECTED, "use calculator for arithmetic input");
+                step.fail(error, now());
+                saveStep(step, error.code());
+                log.info("tool selection rejected run={} tool={}", run.id(), toolCall.toolName());
+                messages.add(ModelMessage.toolResult(toolCall.toolCallId(), toolError(error)));
+                return Optional.empty();
+            }
             try {
                 ToolResult result = tools.executeTool(
                         run.workspaceId(), run.id(), toolCall, step.id().toString(), context, remaining());
@@ -404,6 +413,12 @@ public class AgentRunSaga {
                 recordStepFailure(step, e.failure(), error);
                 return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
             }
+        }
+
+        private boolean misselectedCalculator(ToolCall toolCall) {
+            return !"calculator".equals(toolCall.toolName())
+                    && agent.allowsTool("calculator")
+                    && ARITHMETIC.matcher(userInput).find();
         }
 
         private String toolReminder(ModelCompletion completion) {

@@ -18,6 +18,7 @@ public record ErrorDetail(String code, String message) {
     public static final String QUOTA_EXCEEDED = "QUOTA_EXCEEDED";
     public static final String WORKSPACE_NOT_FOUND = "WORKSPACE_NOT_FOUND";
     public static final String TOOL_NOT_FOUND = "TOOL_NOT_FOUND";
+    public static final String TOOL_SELECTION_REJECTED = "TOOL_SELECTION_REJECTED";
 
     private static final Pattern CODE_FORMAT = Pattern.compile("[A-Z][A-Z0-9_]+[A-Z0-9]");
     private static final int CODE_MAX_LENGTH = 63;
