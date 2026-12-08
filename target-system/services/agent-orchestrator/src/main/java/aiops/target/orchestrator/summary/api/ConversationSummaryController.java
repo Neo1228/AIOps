@@ -43,7 +43,8 @@ public class ConversationSummaryController {
                 summary.content(),
                 summary.model(),
                 summary.usage().inputTokens(),
-                summary.usage().outputTokens());
+                summary.usage().outputTokens(),
+                summary.promptVersion());
     }
 
     private static MessageRole role(String role) {

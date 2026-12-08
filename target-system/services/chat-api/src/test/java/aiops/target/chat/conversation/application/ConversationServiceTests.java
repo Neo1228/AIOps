@@ -438,7 +438,8 @@ class ConversationServiceTests {
                 conversations,
                 messages,
                 summaries,
-                java.util.Optional.of((workspaceId, dropped) -> "LLM summary"),
+                java.util.Optional.of((workspaceId, dropped) ->
+                        aiops.target.chat.conversation.domain.SummaryGeneration.llm("LLM summary", 1)),
                 new HttpAgentOrchestrator(server.baseUrl(), Duration.ofSeconds(1), READ_TIMEOUT),
                 TransactionOperations.withoutTransaction(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
@@ -447,6 +448,8 @@ class ConversationServiceTests {
 
         assertThat(inputs.getFirst().content()).contains("LLM summary");
         assertThat(summaries.find(id).orElseThrow().content()).contains("LLM summary");
+        assertThat(summaries.find(id).orElseThrow().generator()).isEqualTo("llm");
+        assertThat(summaries.find(id).orElseThrow().promptVersion()).isEqualTo(1);
     }
 
     @Test

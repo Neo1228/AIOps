@@ -26,6 +26,7 @@ import aiops.target.chat.conversation.domain.MessagePage;
 import aiops.target.chat.conversation.domain.MessageRepository;
 import aiops.target.chat.conversation.domain.MessageRole;
 import aiops.target.chat.conversation.domain.MessageStatus;
+import aiops.target.chat.conversation.domain.SummaryGeneration;
 import aiops.target.chat.conversation.domain.WorkspaceId;
 import aiops.target.shared.web.IdempotencyKeyReusedException;
 import aiops.target.shared.web.IdempotencyRequestInProgressException;
@@ -359,12 +360,12 @@ public class ConversationService {
         String summary = stored.map(ConversationSummaryRecord::content).orElse("");
         if (from > 0) {
             Message through = mapped.get(from - 1);
-            String addition = summaryGenerator.isPresent()
+            SummaryGeneration addition = summaryGenerator.isPresent()
                     ? summarizeOrFallback(summaryGenerator.get(), workspaceId, inputs.subList(0, from))
-                    : ConversationSummary.of(inputs.subList(0, from));
-            summary = ConversationSummary.merge(summary, addition);
-            ConversationSummaryRecord record =
-                    new ConversationSummaryRecord(conversationId, summary, through.id(), now());
+                    : SummaryGeneration.extractive(ConversationSummary.of(inputs.subList(0, from)));
+            summary = ConversationSummary.merge(summary, addition.content());
+            ConversationSummaryRecord record = new ConversationSummaryRecord(
+                    conversationId, summary, through.id(), now(), addition.generator(), addition.promptVersion());
             try {
                 summaries.save(record);
             } catch (RuntimeException e) {
@@ -382,13 +383,13 @@ public class ConversationService {
         return List.copyOf(result);
     }
 
-    private static String summarizeOrFallback(
+    private static SummaryGeneration summarizeOrFallback(
             ConversationSummaryGenerator generator, WorkspaceId workspaceId, List<InputMessage> messages) {
         try {
             return generator.summarize(workspaceId, messages);
         } catch (RuntimeException e) {
             log.warn("llm conversation summary failed; falling back to extractive", e);
-            return ConversationSummary.of(messages);
+            return SummaryGeneration.extractive(ConversationSummary.of(messages));
         }
     }
 

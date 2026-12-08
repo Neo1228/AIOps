@@ -26,7 +26,7 @@ public class JdbcConversationSummaryRepository implements ConversationSummaryRep
     public Optional<ConversationSummaryRecord> find(ConversationId conversationId) {
         return jdbcClient
                 .sql("""
-                        SELECT conversation_id, content, through_message_id, updated_at
+                        SELECT conversation_id, content, through_message_id, updated_at, generator, prompt_version
                         FROM conversation_summary
                         WHERE conversation_id = :conversationId
                         """)
@@ -35,7 +35,9 @@ public class JdbcConversationSummaryRepository implements ConversationSummaryRep
                         new ConversationId(rs.getObject("conversation_id", UUID.class)),
                         rs.getString("content"),
                         new MessageId(rs.getObject("through_message_id", UUID.class)),
-                        rs.getObject("updated_at", OffsetDateTime.class).toInstant()))
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                        rs.getString("generator"),
+                        rs.getInt("prompt_version")))
                 .optional();
     }
 
@@ -51,17 +53,23 @@ public class JdbcConversationSummaryRepository implements ConversationSummaryRep
     public void save(ConversationSummaryRecord summary) {
         jdbcClient
                 .sql("""
-                        INSERT INTO conversation_summary (conversation_id, content, through_message_id, updated_at)
-                        VALUES (:conversationId, :content, :throughMessageId, :updatedAt)
+                        INSERT INTO conversation_summary (
+                            conversation_id, content, through_message_id, updated_at, generator, prompt_version)
+                        VALUES (
+                            :conversationId, :content, :throughMessageId, :updatedAt, :generator, :promptVersion)
                         ON CONFLICT (conversation_id) DO UPDATE
                         SET content = EXCLUDED.content,
                             through_message_id = EXCLUDED.through_message_id,
-                            updated_at = EXCLUDED.updated_at
+                            updated_at = EXCLUDED.updated_at,
+                            generator = EXCLUDED.generator,
+                            prompt_version = EXCLUDED.prompt_version
                         """)
                 .param("conversationId", summary.conversationId().value())
                 .param("content", summary.content())
                 .param("throughMessageId", summary.throughMessageId().value())
                 .param("updatedAt", summary.updatedAt().atOffset(ZoneOffset.UTC))
+                .param("generator", summary.generator())
+                .param("promptVersion", summary.promptVersion())
                 .update();
     }
 }
