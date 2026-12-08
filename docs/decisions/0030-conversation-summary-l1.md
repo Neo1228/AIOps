@@ -52,10 +52,10 @@ supersedes:
 
 ## 도입 결과
 
-- `ConversationSummary`: 역할·앞부분 160자, 전체 2,000자 상한, 모든 제거 메시지에 비례 할당
+- `ConversationSummary`: 첫 문장·마지막 문장·숫자 문장 우선, 전체 2,000자 상한, 제거 메시지에 비례 할당
 - `inputMessages`: 예산 초과 시 요약 1건 + 최근 메시지, 최대 100건 유지
 - `ConversationServiceTests` 예산·요약 시험, `ConversationSummaryTests` 3건 통과
-- 합성 표식 보존 9/9, 기존 절단 0/9 (`EXP-0047`). 의미 보존·응답 품질: 미측정
+- 합성 표식 보존: 앞부분 9/9(EXP-0047), 끝부분 8/8(EXP-0048), 기존 절단 0건. 의미 보존·응답 품질: 미측정
 
 ## 트레이드오프
 
