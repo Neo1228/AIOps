@@ -32,6 +32,19 @@ storage_config:
   filesystem:
     directory: /loki/chunks
 
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /loki/rules
+  rule_path: /loki/rules-temp
+  alertmanager_url: http://alertmanager:9093
+  enable_api: true
+  evaluation_interval: 15s
+  ring:
+    kvstore:
+      store: inmemory
+
 limits_config:
   retention_period: 24h
   allow_structured_metadata: true

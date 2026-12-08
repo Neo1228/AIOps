@@ -1,0 +1,26 @@
+# Loki 로그 알림 규칙. 근거: ADR-0052
+groups:
+  - name: aiops-logs
+    interval: 30s
+    rules:
+      - alert: ChatApiOutcomeUnknown
+        expr: count_over_time({service="chat-api"} |= "assistant_message_outcome_unknown" [1m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: chat-api
+          source: loki
+        annotations:
+          summary: "chat-api assistant outcome unknown"
+          description: "최근 1분 chat-api 로그에 assistant_message_outcome_unknown이 1건 이상 있습니다."
+
+      - alert: ToolRuntimeExecutionFailed
+        expr: count_over_time({service="tool-runtime"} |= "tool_execution_failed" [1m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: tool-runtime
+          source: loki
+        annotations:
+          summary: "tool-runtime tool execution failed"
+          description: "최근 1분 tool-runtime 로그에 tool_execution_failed가 1건 이상 있습니다."

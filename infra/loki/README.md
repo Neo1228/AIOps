@@ -207,3 +207,201 @@ Alloy target 0건이면 Docker socket 마운트·Compose 라벨을 확인한다.
 ## 변경 이력
 
 - 2026-12-08: 초기 도입 (ADR-0047)
+
+## 로그 알림
+
+| 항목 | 값 |
+| --- | --- |
+| ruler | local storage, `/loki/rules` |
+| tenant | `fake` |
+| 규칙 | `infra/loki/rules/fake/aiops.yaml` |
+| 평가 | 15초 |
+| Alertmanager | `http://alertmanager:9093` |
+| 스모크 | `make loki-alert-smoke` |
+| 규칙 API | `/loki/api/v1/rules` |
+
+규칙:
+
+| 알림 | LogQL |
+| --- | --- |
+| `ChatApiOutcomeUnknown` | `{service="chat-api"} \|= "assistant_message_outcome_unknown"` |
+| `ToolRuntimeExecutionFailed` | `{service="tool-runtime"} \|= "tool_execution_failed"` |
+
+로그 알림은 기존 Alertmanager·sink를 공유한다. synthetic push 후 11.073·24.229초에 수신.
+
+## 로그 알림 운영
+
+| 상황 | 절차 |
+| --- | --- |
+| 최초 기동 | `up -d loki`, `/ready` 200 |
+| 규칙 확인 | `curl :3100/loki/api/v1/rules` |
+| 알림 확인 | `curl :18085/alerts` |
+| 규칙 변경 | `rules/fake/aiops.yaml` 수정 후 재시작 |
+| 오탐 | 패턴·임계 조정 |
+| 전달 실패 | Alertmanager·sink 확인 |
+
+## 규칙 형식
+
+```yaml
+groups:
+  - name: aiops-logs
+    interval: 30s
+    rules:
+      - alert: ChatApiOutcomeUnknown
+        expr: count_over_time({service="chat-api"} |= "assistant_message_outcome_unknown" [1m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: chat-api
+          source: loki
+```
+
+## 테스트
+
+```bash
+make loki-alert-smoke
+# {"ok": true, "delivery_seconds": 11.073}
+```
+
+synthetic 로그는 `job=loki-alert-smoke-...` 라벨로 실제 로그와 구분한다.
+
+## 로그 알림 제약
+
+- 로그 본문에 민감 정보 포함 가능
+- 규칙 수·tenant 증가 시 ruler 자원 증가
+- 24h 보존 이후 규칙 평가 불가
+- Alertmanager 중복·억제 정책 공유
+- synthetic push는 실제 로그와 `job` 라벨로 구분
+
+## 결과
+
+- 규칙 2개 로드
+- synthetic push 204
+- 11.073·24.229초 전달
+- `source=loki` 수신
+- 기존 지표 알림 공존
+
+## 재현성 메모
+
+- Docker Desktop macOS arm64
+- Loki 3.4.2
+- Alertmanager 0.28.1
+- Compose project `aiops`
+
+## 참고 문서
+
+- ADR-0052
+- EXP-0081
+
+## 검증 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 규칙 | 2 |
+| push | 204 |
+| 전달 | 11.073·24.229초·24.229초 |
+| sink | 수신 |
+| source | `loki` |
+
+## 결론
+
+로그 패턴 알림을 기존 Alertmanager로 연결. synthetic 11.073·24.229초. 오탐·HA 미측정.
+
+## 한계 상세
+
+- 오탐·미탐 0건
+- 규칙 100개 이상 0건
+- ruler HA 0건
+- 마스킹 0건
+
+## 상태
+
+- 2026-12-08 도입
+- ADR-0052
+
+## 알림 라벨
+
+| 라벨 | 값 |
+| --- | --- |
+| `alertname` | 규칙 이름 |
+| `service` | 로그 서비스 |
+| `severity` | warning |
+| `source` | loki |
+| `job` | 스트림 job |
+
+## 알림 본문
+
+- `summary`: 짧은 설명
+- `description`: 최근 1분 건수·패턴
+- 로그 원문 전체 미포함
+- 상세 로그는 Loki 조회
+
+## 테스트 시나리오
+
+1. Loki·Alertmanager·sink 기동
+2. synthetic 로그 push
+3. ruler 15초 평가
+4. Alertmanager 그룹 대기
+5. sink `source=loki` 수신
+
+성공 기준: 30초 내 수신, `alertname=ChatApiOutcomeUnknown`.
+
+## 운영 한계
+
+- tenant 1개
+- 규칙 2개
+- 15초 평가
+- 24h 보존
+- HA 0건
+
+## 결론 상세
+
+- 로그 패턴 알림
+- Alertmanager 재사용
+- 11.073·24.229초
+- 오탐 후속
+
+## 참고 링크
+
+- ADR-0052
+- EXP-0081
+
+## 결과 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 규칙 | 2 |
+| push | 204 |
+| 전달 | 11.073·24.229초·24.229초 |
+| source | loki |
+
+## 알림 규칙 파일
+
+```text
+infra/loki/rules/fake/aiops.yaml
+```
+
+tenant `fake` 디렉터리에 규칙 파일을 둔다. 변경 후 Loki 재시작.
+
+## 알림 확인
+
+```bash
+curl -s http://127.0.0.1:3100/loki/api/v1/rules
+curl -s 'http://127.0.0.1:18085/alerts?limit=10'
+```
+
+## 결과 요약
+
+- 규칙 2
+- 전달 11.073·24.229초
+- source loki
+- 기존 알림 공존
+
+## 최종 상태
+
+- accepted
+
+## 끝
+
+- 검증 완료
+- 완료
