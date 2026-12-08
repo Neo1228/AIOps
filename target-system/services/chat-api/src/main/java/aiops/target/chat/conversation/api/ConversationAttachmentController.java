@@ -5,6 +5,10 @@ import aiops.target.chat.conversation.domain.AttachmentId;
 import aiops.target.chat.conversation.domain.ConversationAttachment;
 import aiops.target.chat.conversation.domain.ConversationId;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -19,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 계약 contracts/http/chat-api.openapi.yaml {@code conversation-attachments}. */
@@ -41,6 +46,15 @@ public class ConversationAttachmentController {
         return ResponseEntity.created(
                         URI.create("/v1/conversations/" + conversationId + "/attachments/" + attachment.id()))
                 .body(AttachmentResponse.from(attachment));
+    }
+
+    /** operationId {@code searchAttachments}. 첨부 본문 키워드 검색. */
+    @GetMapping("/search")
+    public AttachmentSearchResponse searchAttachments(
+            @PathVariable("conversation_id") UUID conversationId,
+            @RequestParam("q") @NotBlank @Size(max = 200) String query,
+            @RequestParam(name = "limit", defaultValue = "5") @Min(1) @Max(10) int limit) {
+        return AttachmentSearchResponse.from(service.search(new ConversationId(conversationId), query, limit));
     }
 
     /** operationId {@code getAttachment}. 본문 포함 조회. */

@@ -345,6 +345,40 @@ paths:
         '422':
           $ref: './common.yaml#/components/responses/UnprocessableContent'
 
+  /v1/conversations/{conversation_id}/attachments/search:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [conversations]
+      operationId: searchAttachments
+      summary: 첨부 본문 검색
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 200
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+            default: 5
+      responses:
+        '200':
+          description: 검색 결과 (순위 내림차순)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentSearch'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
   /v1/conversations/{conversation_id}/attachments/{attachment_id}:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -876,3 +910,23 @@ components:
           type: string
         created_at:
           $ref: './common.yaml#/components/schemas/Timestamp'
+    AttachmentSearch:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [attachment_id, filename, media_type, snippet, rank]
+            properties:
+              attachment_id:
+                $ref: './common.yaml#/components/schemas/Uuid'
+              filename:
+                type: string
+              media_type:
+                type: string
+              snippet:
+                type: string
+              rank:
+                type: number
