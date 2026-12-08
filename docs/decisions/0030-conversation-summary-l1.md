@@ -55,6 +55,7 @@ supersedes:
 - `ConversationSummary`: 첫 문장·마지막 문장·숫자 문장 우선, 전체 2,000자 상한, 제거 메시지에 비례 할당
 - `inputMessages`: 예산 초과 시 요약 1건 + 최근 메시지, 최대 100건 유지
 - 영속 저장: `conversation_summary` 테이블(V3), 대화당 1건, `through_message_id`까지 재사용
+- 정리: TTL 기본 90일, 1시간 주기 삭제(`ConversationSummaryCleanup`)
 - `ConversationServiceTests` 예산·요약 시험, `ConversationSummaryTests` 3건 통과
 - 합성 표식 보존: 앞부분 9/9(EXP-0047), 끝부분 8/8(EXP-0048), 기존 절단 0건. 의미 보존·응답 품질: 미측정
 
@@ -69,7 +70,7 @@ supersedes:
 
 - 의미 요약·엔티티 보존·질문 우선순위 0건
 - 대화 전체가 100건 상한 밖이면 그 이전은 요약 대상에서도 제외
-- L2 LLM 요약, 대화 간 검색 메모리, 요약 만료·정리 미구현
+- L2 LLM 요약, 대화 간 검색 메모리 미구현
 
 ## 재현 조건
 

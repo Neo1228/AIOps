@@ -24,6 +24,8 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | OpenAI 도구 준수 기준선: 정확도 100%, 도구 준수 75%, 호출 13건. 수정 프로브 사용 | EXP-0050, `tool-quality-openai-20261208.json` |
+| 2026-12-08 | 요약 TTL 90일, 1시간 주기 정리 | ADR-0030, `ConversationSummaryCleanupTests` |
 | 2026-12-08 | 최소 채팅 UI: 정적 `index.html`에서 대화 생성·메시지 전송·응답 표시. 별도 프론트엔드 빌드 0건 | PR #229, `ChatUiResourceTests` |
 | 2026-12-08 | 대화 맥락 초과 시 제거 구간을 추출 요약 1건으로 보존(L1). 추가 LLM 호출 0건 | ADR-0030, `conversation_summary` 영속 저장, `ConversationServiceTests`·`ConversationSummaryTests`, EXP-0047·0048 |
 | 2026-12-08 | tool-runtime에 MCP Streamable HTTP 채택. 기존 레지스트리·검증·timeout 재사용, 무상태 엔드포인트 | ADR-0029, `McpControllerTests` 7건·`McpClientTests` 3건, 공식 MCP SDK 서버 연결, 461.46 RPS·p95 24.55 ms·오류 0 (EXP-0046)·주기 재발견 |
@@ -80,6 +82,8 @@
 
 ## 인계 메모 (최신순)
 
+- 2026-12-08 — OpenAI 기준선: 정확도 12/12, 도구 준수 9/12, 호출 13. 실패는 two-step·time-then-year·no-tool 각 1회
+- 2026-12-08 — 요약 TTL 90일·1시간 정리 추가
 - 2026-12-08 — 최소 채팅 UI: `/index.html` 정적 자산, 기존 chat-api 계약만 사용
 - 2026-12-08 — 대화 요약 영속화: `conversation_summary`(V3), through 메시지까지 재사용, 저장 실패는 응답 비차단
 - 2026-12-08 — 요약 문장 선택 보강: 첫·마지막·숫자 문장 우선. 끝 사실 8/8(절단 0/8), 앞 사실 9/9 유지
