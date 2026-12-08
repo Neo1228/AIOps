@@ -50,29 +50,17 @@ def test_score_aggregates_case_and_overall_metrics() -> None:
     assert first["requests"] == 2
     assert first["correctness"] == 0.5
     assert first["adherence"] == 0.5
-    assert first["duplicates"] == 1
     assert first["latency_p50_ms"] == 100.0
     assert first["latency_p95_ms"] == 300.0
     assert second["latency_p50_ms"] == 200.0
-    # 전체 정확도 2/3, 준수 2/3, 효율 1 - 1/4, 가중 점수 0.675
+    # 전체 정확도 2/3, 준수 2/3, 가중 점수 0.65*2/3 + 0.35*2/3
     overall = score["overall"]
     assert overall["correctness"] == round(2 / 3, 4)
     assert overall["adherence"] == round(2 / 3, 4)
-    assert overall["duplicates"] == 1
     assert overall["tool_calls"] == 4
-    assert overall["efficiency"] == 0.75
-    assert overall["score"] == 0.675
+    assert overall["score"] == 0.6667
     assert overall["latency_p50_ms"] == 200.0
     assert overall["latency_p95_ms"] == 300.0
-
-
-def test_duplicate_tool_calls_count_beyond_expected() -> None:
-    assert module.duplicate_tool_calls(["calculator", "calculator"], ["calculator"]) == 1
-    assert module.duplicate_tool_calls(["calculator", "calculator"], ["calculator", "calculator"]) == 0
-    assert module.duplicate_tool_calls(["calculator", "calculator", "calculator"], []) == 2
-    assert module.duplicate_tool_calls(["current_time", "calculator"], []) == 0
-    assert module.duplicate_tool_calls([], []) == 0
-    assert module.duplicate_tool_calls(None, None) == 0
 
 
 def test_missing_fields_are_excluded_without_failure() -> None:
@@ -99,9 +87,7 @@ def test_missing_fields_are_excluded_without_failure() -> None:
     assert row["adherence"] is None
     assert row["latency_p50_ms"] is None
     assert row["tool_calls"] == 0
-    assert row["duplicates"] == 0
-    # 정확도·준수 표본이 없으므로 효율은 계산하되 전체 점수는 내지 않는다.
-    assert score["overall"]["efficiency"] == 1.0
+    # 정확도·준수 표본이 없으므로 전체 점수는 내지 않는다.
     assert score["overall"]["score"] is None
 
 
