@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | Promtail → Grafana Alloy 이관: Docker 로그 수집 동등, Alloy 메모리 125.6MiB(Promtail 39.8MiB), Alloy UI 12345 | ADR-0049, EXP-0078 |
 | 2026-12-08 | Prometheus Alertmanager 알림 라우팅: 규칙 6종, critical·warning 억제, sink JSONL, tool-runtime 중단 2분+10초 전달 | ADR-0048, EXP-0077 |
 | 2026-12-08 | 외부 MCP 카탈로그 서버: Streamable HTTP, `catalog_search`·`service_status`·`service_list`, 리소스·프롬프트, Actuator 상태 2초 캐시, bearer token·요청 제한·감사 로그, 상태 이력·가동률·Prometheus 지표, Compose 8091, fail-open | ADR-0039, EXP-0068 |
 | 2026-12-08 | MCP 세션 복구·연결 재사용·병렬 발견: 목록 404 재초기화 1회, 동시 호출 16건 초기화 1회, 갱신 지표 | ADR-0038, EXP-0067 |

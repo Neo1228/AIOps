@@ -303,3 +303,14 @@ docker compose -f infra/compose.yaml ps
 - AOF 복구 시간 미측정
 - maxmemory·eviction 정책 미설정
 - 멱등 기록 JSON 직렬화, 암호화 0건
+
+## Alloy
+
+- 로그 수집: `grafana/alloy:v1.8.3`, 127.0.0.1:12345, ADR-0049
+- Docker socket 읽기 전용, Compose 프로젝트 `aiops` 라벨
+- `service`·`container`·`stream` 라벨, Loki push
+- 설정: `infra/alloy/config.alloy`
+- 상태: `alloy-data`
+- 검증: `alloy fmt`, `make alloy-smoke`
+- 메모리 125.6MiB, 수집 지연 0.45~1.064초
+- Promtail·`promtail-positions` 제거
