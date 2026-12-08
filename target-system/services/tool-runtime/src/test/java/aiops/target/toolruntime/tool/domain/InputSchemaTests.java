@@ -156,6 +156,27 @@ class InputSchemaTests {
     }
 
     @Test
+    void validatesArrayAndNestedObjectProperties() {
+        InputSchema extended = InputSchema.of(
+                InputProperty.requiredArray("tags", "tags", InputType.STRING, 1, 3),
+                InputProperty.requiredObject(
+                        "meta", "meta", List.of(InputProperty.requiredString("name", "name", 1, 10))));
+
+        ToolArguments arguments = extended.validate(Map.of("tags", List.of("a", "b"), "meta", Map.of("name", "x")));
+
+        assertThat(arguments.asMap()).containsEntry("tags", List.of("a", "b"));
+        assertThat(extended.toJsonSchema().get("properties").toString())
+                .contains("array")
+                .contains("items")
+                .contains("object")
+                .contains("properties");
+        assertThatThrownBy(() -> extended.validate(Map.of("tags", List.of(), "meta", Map.of("name", "x"))))
+                .hasMessageContaining("must contain between 1 and 3 items");
+        assertThatThrownBy(() -> extended.validate(Map.of("tags", List.of("a"), "meta", Map.of())))
+                .hasMessageContaining("arguments.meta.name: is required");
+    }
+
+    @Test
     void rejectsDuplicatePropertyNames() {
         assertThatThrownBy(() -> InputSchema.of(
                         InputProperty.requiredString("q", "a", 1, 2), InputProperty.requiredString("q", "b", 1, 2)))

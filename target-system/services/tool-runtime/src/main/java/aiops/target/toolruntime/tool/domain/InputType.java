@@ -5,7 +5,9 @@ public enum InputType {
     STRING("string"),
     INTEGER("integer"),
     NUMBER("number"),
-    BOOLEAN("boolean");
+    BOOLEAN("boolean"),
+    ARRAY("array"),
+    OBJECT("object");
 
     private final String jsonSchemaType;
 

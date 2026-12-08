@@ -84,6 +84,8 @@ public record InputSchema(List<InputProperty> properties) {
                         case INTEGER -> checkInteger(path, property, value);
                         case NUMBER -> checkNumber(path, property, value);
                         case BOOLEAN -> checkBoolean(path, value);
+                        case ARRAY -> checkArray(path, property, value);
+                        case OBJECT -> checkObject(path, property, value);
                     });
         }
         return new ToolArguments(values);
@@ -112,6 +114,15 @@ public record InputSchema(List<InputProperty> properties) {
             }
             case BOOLEAN -> {
                 // 범위 없음
+            }
+            case ARRAY -> {
+                schema.put("items", Map.of("type", property.itemType().jsonSchemaType()));
+                schema.put("minItems", property.lowerBound());
+                schema.put("maxItems", property.upperBound());
+            }
+            case OBJECT -> {
+                Map<String, Object> nested = new InputSchema(property.nestedProperties()).toJsonSchema();
+                schema.putAll(nested);
             }
         }
         if (property.defaultValue() != null) {
@@ -166,6 +177,70 @@ public record InputSchema(List<InputProperty> properties) {
             throw new InvalidToolInputException(path + ": must be a boolean");
         }
         return bool;
+    }
+
+    private static List<Object> checkArray(String path, InputProperty property, Object value) {
+        if (!(value instanceof List<?> list)) {
+            throw new InvalidToolInputException(path + ": must be an array");
+        }
+        if (list.size() < property.lowerBound() || list.size() > property.upperBound()) {
+            throw new InvalidToolInputException(path + ": must contain between " + property.lowerBound() + " and "
+                    + property.upperBound() + " items");
+        }
+        List<Object> checked = new ArrayList<>(list.size());
+        for (int index = 0; index < list.size(); index++) {
+            checked.add(checkPrimitive(path + "[" + index + "]", property.itemType(), list.get(index)));
+        }
+        return checked;
+    }
+
+    private static Object checkPrimitive(String path, InputType type, Object value) {
+        return switch (type) {
+            case STRING -> {
+                if (!(value instanceof String text)) {
+                    throw new InvalidToolInputException(path + ": must be a string");
+                }
+                yield text;
+            }
+            case INTEGER -> {
+                BigInteger integer = integerValue(value);
+                if (integer == null) {
+                    throw new InvalidToolInputException(path + ": must be an integer");
+                }
+                yield integer.longValueExact();
+            }
+            case NUMBER -> {
+                if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+                    throw new InvalidToolInputException(path + ": must be a finite number");
+                }
+                yield number.doubleValue();
+            }
+            case BOOLEAN -> {
+                if (!(value instanceof Boolean bool)) {
+                    throw new InvalidToolInputException(path + ": must be a boolean");
+                }
+                yield bool;
+            }
+            case ARRAY, OBJECT -> throw new InvalidToolInputException(path + ": unsupported item type");
+        };
+    }
+
+    private static Map<String, Object> checkObject(String path, InputProperty property, Object value) {
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new InvalidToolInputException(path + ": must be an object");
+        }
+        Map<String, Object> nested = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) {
+                throw new InvalidToolInputException(path + ": keys must be strings");
+            }
+            nested.put(key, entry.getValue());
+        }
+        try {
+            return new InputSchema(property.nestedProperties()).validate(nested).asMap();
+        } catch (InvalidToolInputException e) {
+            throw new InvalidToolInputException(path + "." + e.getMessage().replace("arguments.", ""));
+        }
     }
 
     /** JSON Schema integer 판정: 소수부 0인 수 포함 (예: 3.0). 정수가 아니면 null. */
