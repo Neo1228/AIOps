@@ -209,6 +209,43 @@ class AgentRunSagaTests {
     }
 
     @Test
+    void rejectsKnowledgeSearchForArithmeticAndRetriesCalculator() {
+        AgentDefinition mixed = agents.put(agent(List.of("calculator", "knowledge_search"), 6));
+        ToolCall wrong = new ToolCall("call_search", "knowledge_search", Map.of("query", "12*7"));
+        models.respond(toolCalls(new TokenUsage(100, 10), wrong))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("84", new TokenUsage(50, 5)));
+        tools.respond("{\"expression\":\"12*7\",\"result\":\"84\"}");
+
+        AgentRun run = create(request(mixed, "12*7을 계산해"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        assertThat(tools.executions.getFirst().toolCall().toolName()).isEqualTo("calculator");
+        assertThat(stored(run).steps())
+                .filteredOn(step -> step.kind() == AgentStepKind.TOOL_CALL)
+                .extracting(AgentStep::status)
+                .containsExactly(AgentStepStatus.FAILED, AgentStepStatus.COMPLETED);
+    }
+
+    @Test
+    void rejectsWrongToolForKoreanDivisionPhrase() {
+        AgentDefinition mixed = agents.put(agent(List.of("calculator", "knowledge_search"), 6));
+        ToolCall wrong = new ToolCall("call_search", "knowledge_search", Map.of("query", "5/0"));
+        ToolCall divide = new ToolCall("call_div", "calculator", Map.of("expression", "5/0"));
+        models.respond(toolCalls(new TokenUsage(100, 10), wrong))
+                .respond(toolCalls(new TokenUsage(100, 10), divide))
+                .respond(finalAnswer("정의되지 않습니다", new TokenUsage(50, 5)));
+        tools.respond("{\"error\":\"division by zero\"}");
+
+        AgentRun run = create(request(mixed, "5를 0으로 나누는 계산을 시도해"));
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.COMPLETED);
+        assertThat(tools.executions).hasSize(1);
+        assertThat(tools.executions.getFirst().toolCall().toolName()).isEqualTo("calculator");
+    }
+
+    @Test
     void remindsCalculatorForKoreanArithmetic() {
         models.respond(finalAnswer("84", new TokenUsage(50, 5)))
                 .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))

@@ -117,6 +117,7 @@ components:
         - ILLEGAL_STATUS_TRANSITION  # 409 상태 전이 표 밖 요청
         - IDEMPOTENCY_KEY_REUSED     # 422 같은 키, 다른 본문
         - INVALID_TOOL_INPUT         # 422 툴 입력 스키마 불일치
+        - TOOL_SELECTION_REJECTED    # 422 산술 입력에 calculator 대신 다른 도구 선택
         - QUOTA_EXCEEDED             # 429 워크스페이스 토큰 쿼터 부족
         # SYSTEM_FAILURE
         - INTERNAL_ERROR             # 500

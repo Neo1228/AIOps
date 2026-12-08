@@ -31,7 +31,8 @@ public final class CalculatorTool implements Tool {
 
     @Override
     public String description() {
-        return "Evaluates an arithmetic expression exactly with decimal arithmetic (34 significant digits).";
+        return "Evaluates any arithmetic expression exactly with decimal arithmetic (34 significant digits). "
+                + "Use this for all arithmetic, including division by zero; never use knowledge_search for math.";
     }
 
     @Override
