@@ -379,10 +379,43 @@ services:
       - --storage.tsdb.retention.size=1GB
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
     ports:
       # 9090·3000 기본값 대신 1xxxx: 호스트의 다른 Prometheus·Grafana와 충돌 회피
       - "127.0.0.1:19090:9090"
+
+  # 알림 라우팅·억제 (ADR-0048). Prometheus rule 평가 결과를 webhook으로 전달
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://127.0.0.1:19093
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    ports:
+      - "127.0.0.1:19093:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  # Alertmanager webhook 수신기 (ADR-0048). 로컬에서 알림 전달을 검증
+  alert-sink:
+    build:
+      context: ./alert-sink
+    ports:
+      - "127.0.0.1:18085:8080"
+    volumes:
+      - alert-sink-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
 
   grafana:
     image: grafana/grafana:13.3.2
@@ -408,6 +441,8 @@ volumes:
   postgres-data:
   intelligence-db-data:
   prometheus-data:
+  alertmanager-data:
+  alert-sink-data:
   tempo-data:
   redis-data:
   loki-data:

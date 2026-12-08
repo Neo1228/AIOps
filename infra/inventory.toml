@@ -1,5 +1,18 @@
 version = 1
 
+[services.alertmanager]
+kind = "external"
+image_sha256 = "cca15b2020ee415a7487b3215c57c1d5dc89f6319cd348da9fee18a608a20640"
+purpose = "알림 라우팅·그룹화·억제"
+decision = "ADR-0048"
+remove_when = "알림 라우팅 방식 교체 시"
+
+[services.alert-sink]
+kind = "code"
+purpose = "Alertmanager webhook 수신·기록"
+decision = "ADR-0048"
+remove_when = "알림 수신 경로 교체 시"
+
 [services.agent-orchestrator]
 kind = "code"
 purpose = "Agent Run 사가와 실행 상태"

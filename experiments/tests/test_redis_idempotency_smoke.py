@@ -23,6 +23,7 @@ class Handler(BaseHTTPRequestHandler):
         body = json.dumps({"invocation_id": invocation, "output": {"result": "42"}, "key": key}).encode()
         self.send_response(201)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
@@ -40,6 +41,7 @@ def test_smoke_compares_invocation_ids() -> None:
         second = module.execute(base_url, "k", 1.0)
     finally:
         server.shutdown()
+        server.server_close()
 
     assert first["invocation_id"] == second["invocation_id"]
     assert Handler.calls == 2

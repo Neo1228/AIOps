@@ -97,3 +97,17 @@ python3 experiments/tools/trace_check.py infra/otel/output/traces.jsonl --trace-
 
 Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 아니라 로그 본문 필터로 찾는다.
 24시간 이전 로그는 `experiments/runs/<run_id>/`의 파일 로그를 사용한다.
+
+### 알림
+
+| 항목 | 값 |
+| --- | --- |
+| 규칙 | `infra/prometheus/rules/target-system.yml` 6개 |
+| 라우팅 | Alertmanager 0.28.1, 127.0.0.1:19093 |
+| 수신 | `alert-sink`, 127.0.0.1:18085 |
+| 그룹 | `alertname`·`service`, 10초 대기 |
+| 억제 | critical이 같은 service warning 억제 |
+| 확인 | `make alert-smoke`, `/api/v1/rules` |
+
+규칙은 서비스 다운, HTTP 5xx, HTTP p95, LLM p95, DB 대기, DB timeout을 포함한다.
+알림 전달은 scrape·규칙 평가·`for`·그룹 대기 시간의 합이다.
