@@ -32,6 +32,30 @@ def test_reads_actuator_status_and_caches() -> None:
     assert calls == 1
 
 
+def test_history_records_samples_and_uptime() -> None:
+    statuses = iter([200, 503])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = next(statuses)
+        return httpx.Response(status, json={"status": "UP" if status == 200 else "DOWN"})
+
+    probe = StatusProbe(
+        targets={"chat-api": "http://chat-api:8080"},
+        cache_seconds=0,
+        history_size=10,
+        transport=httpx.MockTransport(handler),
+    )
+
+    run(probe, "chat-api")
+    run(probe, "chat-api")
+    history = asyncio.run(probe.history("chat-api", 10))
+
+    assert history["samples_total"] == 2
+    assert [sample["status"] for sample in history["samples"]] == ["UP", "DOWN"]
+    assert history["uptime"] == 0.5
+    assert history["last_status"] == "DOWN"
+
+
 def test_cache_expires_after_ttl() -> None:
     calls = 0
 

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import os
 import time
+from collections import deque
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+from prometheus_client import Counter, Histogram
 
 DEFAULT_TARGETS = {
     "chat-api": "http://chat-api:8080",
@@ -16,6 +18,10 @@ DEFAULT_TARGETS = {
     "usage-service": "http://usage-service:8083",
     "tool-runtime": "http://tool-runtime:8084",
 }
+
+
+PROBE_COUNT = Counter("mcp_catalog_probe_total", "서비스 health probe 결과", ["status"])
+PROBE_DURATION = Histogram("mcp_catalog_probe_duration_seconds", "서비스 health probe 지연")
 
 
 class StatusProbe:
@@ -27,11 +33,15 @@ class StatusProbe:
         timeout_seconds: float = 1.0,
         cache_seconds: float = 2.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        history_size: int = 60,
     ) -> None:
         self.targets = dict(targets or DEFAULT_TARGETS)
         self.cache_seconds = max(0.0, cache_seconds)
         self._client = httpx.AsyncClient(timeout=timeout_seconds, transport=transport)
         self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._history: dict[str, deque[dict[str, Any]]] = {
+            service: deque(maxlen=max(1, history_size)) for service in self.targets
+        }
 
     @classmethod
     def from_env(cls) -> StatusProbe:
@@ -44,7 +54,8 @@ class StatusProbe:
                     targets[name.strip()] = url.strip()
         timeout = float(os.getenv("CATALOG_HEALTH_TIMEOUT_SECONDS", "1.0"))
         cache = float(os.getenv("CATALOG_HEALTH_CACHE_SECONDS", "2.0"))
-        return cls(targets=targets, timeout_seconds=timeout, cache_seconds=cache)
+        history = int(os.getenv("CATALOG_HISTORY_SIZE", "60"))
+        return cls(targets=targets, timeout_seconds=timeout, cache_seconds=cache, history_size=history)
 
     async def status(self, service: str) -> dict[str, Any]:
         target = self.targets.get(service)
@@ -64,12 +75,40 @@ class StatusProbe:
         return result
 
     async def _probe(self, service: str, target: str) -> dict[str, Any]:
+        started = time.monotonic()
         try:
             response = await self._client.get(target.rstrip("/") + "/actuator/health")
             status = _status_of(response)
         except httpx.HTTPError:
             status = "UNREACHABLE"
-        return {"service": service, "status": status, "source": "live", "checked_at": _now()}
+        PROBE_COUNT.labels(status).inc()
+        PROBE_DURATION.observe(time.monotonic() - started)
+        checked_at = _now()
+        self._history[service].append({"status": status, "checked_at": checked_at})
+        return {"service": service, "status": status, "source": "live", "checked_at": checked_at}
+
+    async def history(self, service: str, limit: int = 10) -> dict[str, Any]:
+        target = self.targets.get(service)
+        if target is None:
+            return {
+                "service": service,
+                "status": "UNKNOWN",
+                "samples": [],
+                "samples_total": 0,
+                "uptime": 0.0,
+                "last_status": "UNKNOWN",
+            }
+        samples = list(self._history.get(service, ()))[-max(1, min(limit, 20)) :]
+        total = len(self._history.get(service, ()))
+        up = sum(1 for sample in self._history.get(service, ()) if sample["status"] == "UP")
+        return {
+            "service": service,
+            "status": samples[-1]["status"] if samples else "UNKNOWN",
+            "samples": samples,
+            "samples_total": total,
+            "uptime": round(up / total, 3) if total else 0.0,
+            "last_status": samples[-1]["status"] if samples else "UNKNOWN",
+        }
 
 
 def _status_of(response: httpx.Response) -> str:

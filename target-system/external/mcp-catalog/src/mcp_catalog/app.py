@@ -8,12 +8,15 @@ from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response as PlainResponse
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
 
 from mcp_catalog import catalog
 from mcp_catalog.health import StatusProbe
 from mcp_catalog.security import RateLimiter, SecuritySettings, check_request
 
 PROTOCOL_VERSION = "2025-11-25"
+REQUEST_COUNT = Counter("mcp_catalog_requests_total", "MCP 요청 결과", ["result"])
 
 TOOLS = [
     {
@@ -44,6 +47,19 @@ TOOLS = [
         "description": "카탈로그의 모든 서비스 상태를 조회한다.",
         "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
     },
+    {
+        "name": "service_history",
+        "description": "서비스 상태 표본과 가동률을 조회한다.",
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "service": {"type": "string", "minLength": 1, "maxLength": 64},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20, "default": 10},
+            },
+            "required": ["service"],
+        },
+    },
 ]
 
 app = FastAPI(title="AIOps MCP Catalog", version="0.1.0")
@@ -60,11 +76,48 @@ def health() -> dict[str, str]:
     return {"status": "UP"}
 
 
+@app.get("/metrics")
+def metrics() -> PlainResponse:
+    return PlainResponse(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/v1/services")
+async def list_services(request: Request) -> Response:
+    rejected = check_request(request, app.state.security, app.state.rate_limiter)
+    if rejected is not None:
+        return rejected
+    names = [entry.service for entry in catalog.ENTRIES]
+    states = await asyncio.gather(*(app.state.probe.status(service) for service in names))
+    return JSONResponse({"items": list(states)})
+
+
+@app.get("/v1/services/{service}")
+async def get_service(service: str, request: Request) -> Response:
+    rejected = check_request(request, app.state.security, app.state.rate_limiter)
+    if rejected is not None:
+        return rejected
+    if not any(entry.service == service for entry in catalog.ENTRIES):
+        return JSONResponse({"error": "service not found"}, status_code=404)
+    return JSONResponse(await app.state.probe.status(service))
+
+
+@app.get("/v1/services/{service}/history")
+async def get_service_history(service: str, request: Request, limit: int = 10) -> Response:
+    rejected = check_request(request, app.state.security, app.state.rate_limiter)
+    if rejected is not None:
+        return rejected
+    if not any(entry.service == service for entry in catalog.ENTRIES):
+        return JSONResponse({"error": "service not found"}, status_code=404)
+    return JSONResponse(await app.state.probe.history(service, max(1, min(limit, 20))))
+
+
 @app.post("/mcp")
 async def mcp(request: Request) -> Response:
     rejected = check_request(request, app.state.security, app.state.rate_limiter)
     if rejected is not None:
+        REQUEST_COUNT.labels(str(rejected.status_code)).inc()
         return rejected
+    REQUEST_COUNT.labels("ok").inc()
     body: dict[str, Any] = await request.json()
     method = body.get("method")
     request_id = body.get("id")
@@ -136,6 +189,14 @@ def _resources() -> list[dict[str, object]]:
             "mimeType": "application/json",
         }
         for entry in catalog.ENTRIES
+    ] + [
+        {
+            "uri": f"catalog://services/{entry.service}/history",
+            "name": f"{entry.service}-history",
+            "description": "상태 이력",
+            "mimeType": "application/json",
+        }
+        for entry in catalog.ENTRIES
     ]
 
 
@@ -152,17 +213,23 @@ def _prompts() -> list[dict[str, object]]:
 async def _read_resource(uri: object) -> dict[str, object]:
     if not isinstance(uri, str) or not uri.startswith("catalog://services/"):
         raise ValueError("unsupported resource uri")
-    service = uri.removeprefix("catalog://services/")
+    path = uri.removeprefix("catalog://services/")
+    history = path.endswith("/history")
+    service = path.removesuffix("/history")
     entry = next((item for item in catalog.ENTRIES if item.service == service), None)
     if entry is None:
         raise KeyError(f"unknown service: {service}")
-    state = await app.state.probe.status(service)
-    body = {
-        "service": entry.service,
-        "summary": entry.summary,
-        "tags": list(entry.tags),
-        "status": state["status"],
-    }
+    if history:
+        state = await app.state.probe.history(service, 10)
+        body = {"service": entry.service, "history": state}
+    else:
+        state = await app.state.probe.status(service)
+        body = {
+            "service": entry.service,
+            "summary": entry.summary,
+            "tags": list(entry.tags),
+            "status": state["status"],
+        }
     return {
         "contents": [
             {"uri": uri, "mimeType": "application/json", "text": json.dumps(body, ensure_ascii=False)}
@@ -207,6 +274,12 @@ async def _call_tool(name: object, arguments: dict[str, Any]) -> dict[str, Any]:
             item["status"] = state["status"]
             item["source"] = state.get("source", "live")
         return {"items": items, "total": len(items)}
+    if name == "service_history":
+        service = arguments["service"]
+        if not isinstance(service, str) or not service.strip():
+            raise ValueError("service must not be empty")
+        limit = int(arguments.get("limit", 10))
+        return await app.state.probe.history(service, limit)
     if name == "service_list":
         names = [entry.service for entry in catalog.ENTRIES]
         states = await asyncio.gather(*(app.state.probe.status(service) for service in names))
