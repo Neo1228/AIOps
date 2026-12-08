@@ -258,6 +258,8 @@ services:
         tool-runtime=http://tool-runtime:8084
       CATALOG_HEALTH_TIMEOUT_SECONDS: "1.0"
       CATALOG_HEALTH_CACHE_SECONDS: "2.0"
+      CATALOG_API_TOKEN: local-mcp-token
+      CATALOG_RATE_LIMIT_PER_MINUTE: "120"
     healthcheck:
       test:
         - CMD
@@ -285,6 +287,7 @@ services:
       - "--aiops.target.tool-runtime.mcp-clients[0].tool-prefix=mcp_catalog_"
       - "--aiops.target.tool-runtime.mcp-clients[0].timeout=5s"
       - "--aiops.target.tool-runtime.mcp-clients[0].required=false"
+      - "--aiops.target.tool-runtime.mcp-clients[0].authorization=Bearer local-mcp-token"
     depends_on:
       floci:
         condition: service_healthy

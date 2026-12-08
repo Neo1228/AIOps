@@ -12,8 +12,15 @@ import java.util.Objects;
  * @param toolPrefix 로컬 툴 이름 접두사. 미지정 시 {@code mcp_<name>_}
  * @param timeout initialize·list·call 요청 timeout
  * @param required true면 연결·목록 실패 시 기동 실패
+ * @param authorization 선택 Authorization 헤더 값 (예: {@code Bearer token})
  */
-public record McpClientProperties(String name, URI url, String toolPrefix, Duration timeout, boolean required) {
+public record McpClientProperties(
+        String name, URI url, String toolPrefix, Duration timeout, boolean required, String authorization) {
+
+    /** Authorization 없는 기존 생성 경로. */
+    public McpClientProperties(String name, URI url, String toolPrefix, Duration timeout, boolean required) {
+        this(name, url, toolPrefix, timeout, required, null);
+    }
 
     public McpClientProperties {
         Objects.requireNonNull(name, "name must not be null");
@@ -26,5 +33,6 @@ public record McpClientProperties(String name, URI url, String toolPrefix, Durat
             throw new IllegalArgumentException("mcp client timeout must be positive");
         }
         toolPrefix = toolPrefix == null || toolPrefix.isBlank() ? "mcp_" + name + "_" : toolPrefix;
+        authorization = authorization == null || authorization.isBlank() ? null : authorization;
     }
 }
