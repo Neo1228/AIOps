@@ -1,0 +1,10 @@
+AIOps
+=====
+
+This product includes an adaptation of concepts from AgentScope Java
+(https://github.com/agentscope-ai/agentscope-java), licensed under the
+Apache License, Version 2.0. See third_party/agentscope-java/NOTICE.
+
+Other frameworks (Agno, Spring AI Alibaba, LangGraph, LibreChat, Dify,
+Open WebUI, Mastra) were evaluated for design comparison only; no source code
+was copied. See third_party/README.md.
