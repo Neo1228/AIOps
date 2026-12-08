@@ -174,3 +174,16 @@ trace에서 파생한 RED 지표다. 기존 HTTP 서버 지표와 별도로 내�
 ### 인프라 증거 캡처
 
 Grafana 지표·Tempo trace 실제 화면을 PNG로 남긴다. 절차·보안·한계는 `docs/guides/evidence-capture.md`, 실행은 `make evidence-capture`.
+
+### PostgreSQL 백업
+
+| 항목 | 값 |
+| --- | --- |
+| 백업 | `postgres-backup`, 6시간 |
+| 대상 | chat·orchestrator·usage |
+| 보관 | 7개 |
+| 복원 검증 | `make pg-restore-check` |
+| 기록 | `manifest.json` sha256 |
+| 결정 | ADR-0055 |
+
+백업 존재만으로 복구 가능성을 보장하지 않는다. 최신 dump의 임시 DB 복원과 table 수 비교를 함께 수행한다.
