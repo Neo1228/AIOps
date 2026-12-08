@@ -129,6 +129,14 @@ class ConversationControllerTests {
         mockMvc.perform(get("/v1/conversations/{id}/messages", forkedId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items.length()").value(2));
+        mockMvc.perform(get("/v1/conversations/{id}/lineage", forkedId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.parent.conversation_id").value(conversationId))
+                .andExpect(jsonPath("$.parent.through_message_id").isNotEmpty());
+        mockMvc.perform(get("/v1/conversations/{id}/lineage", conversationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.children.length()").value(1))
+                .andExpect(jsonPath("$.children[0].conversation_id").value(forkedId));
 
         String imported = mockMvc.perform(post("/v1/conversations/import")
                         .contentType(MediaType.APPLICATION_JSON)

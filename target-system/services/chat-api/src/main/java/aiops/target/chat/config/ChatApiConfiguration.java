@@ -96,8 +96,13 @@ public class ChatApiConfiguration {
     }
 
     @Bean
-    ConversationForkService conversationForkService(ConversationExportService exportService) {
-        return new ConversationForkService(exportService);
+    ConversationForkService conversationForkService(
+            ConversationExportService exportService,
+            aiops.target.chat.conversation.domain.MessageRepository messages,
+            ConversationSummaryRepository summaries,
+            aiops.target.chat.conversation.domain.ConversationForkRepository forks,
+            Clock clock) {
+        return new ConversationForkService(exportService, messages, summaries, forks, clock);
     }
 
     @Bean
