@@ -14,6 +14,7 @@ public enum MessageErrorCode {
     QUOTA_EXCEEDED(429),
     UPSTREAM_TIMEOUT(504),
     UPSTREAM_UNAVAILABLE(502),
+    AGENT_RUN_INCOMPLETE(500),
     INTERNAL_ERROR(500);
 
     private final int representativeHttpStatus;

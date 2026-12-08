@@ -85,6 +85,22 @@ class HttpAgentOrchestratorTests {
     }
 
     @Test
+    void incompleteRunWithoutOutputReturnsErrorReply() {
+        server.respond(
+                r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
+                {"run_id": "6f1c1f8e-7d43-4a8a-9f1e-1b2c3d4e5f60", "status": "INCOMPLETE",
+                 "incomplete_reason": "MAX_STEPS_EXCEEDED",
+                 "output": null}
+                """, new CountDownLatch(0)));
+
+        var reply = orchestrator.createAgentRun(request);
+
+        assertThat(reply.content()).isEmpty();
+        assertThat(reply.error()).isNotNull();
+        assertThat(reply.error().code().name()).isEqualTo("AGENT_RUN_INCOMPLETE");
+    }
+
+    @Test
     void quotaRejectionIsPassedThroughWithRunId() {
         server.respond(problem(429, "QUOTA_EXCEEDED"));
 

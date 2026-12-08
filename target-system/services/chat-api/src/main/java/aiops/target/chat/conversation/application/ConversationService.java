@@ -211,6 +211,23 @@ public class ConversationService {
             throw e;
         }
         Message assistant = exchange.assistantMessage();
+        if (reply.error() != null) {
+            assistant.fail(reply.error(), java.util.Optional.of(reply.runId()), now());
+            saveResponse(assistant);
+            logEvent(
+                    "assistant_message_failed",
+                    "conversation_id",
+                    conversation.id(),
+                    "message_id",
+                    assistant.id(),
+                    "run_id",
+                    reply.runId(),
+                    "server.service.name",
+                    AGENT_ORCHESTRATOR,
+                    "duration_ms",
+                    elapsedMillis(startedAt));
+            return exchange;
+        }
         assistant.complete(reply.runId(), reply.content(), now());
         saveResponse(assistant);
         logEvent(
