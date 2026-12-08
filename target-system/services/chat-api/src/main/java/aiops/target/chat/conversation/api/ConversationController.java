@@ -90,6 +90,14 @@ public class ConversationController {
         return ConversationLineageResponse.from(id.value(), forkService.lineage(id));
     }
 
+    /** operationId {@code conversationLineageTree}. 조상·모든 자손. */
+    @GetMapping("/{conversation_id}/lineage/tree")
+    public ConversationLineageTreeResponse lineageTree(@PathVariable("conversation_id") UUID conversationId) {
+        ConversationId id = new ConversationId(conversationId);
+        service.getConversation(id);
+        return ConversationLineageTreeResponse.from(id.value(), forkService.lineageTree(id));
+    }
+
     /** operationId {@code forkConversation}. 지정 메시지까지 새 대화로 분기. */
     @PostMapping("/{conversation_id}/fork")
     public ResponseEntity<ConversationResponse> forkConversation(
