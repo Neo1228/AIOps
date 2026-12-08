@@ -496,17 +496,61 @@ services:
       - "127.0.0.1:19090:9090"
 
   # 알림 라우팅·억제 (ADR-0048). Prometheus rule 평가 결과를 webhook으로 전달
-  alertmanager:
+  # Alertmanager 3-node cluster (ADR-0053). gossip 9094, web 9093
+  alertmanager-1:
     image: prom/alertmanager:v0.28.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
       - --web.external-url=http://127.0.0.1:19093
+      - --cluster.listen-address=0.0.0.0:9094
+      - --cluster.peer=alertmanager-2:9094
+      - --cluster.peer=alertmanager-3:9094
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager-data:/alertmanager
+      - alertmanager-data-1:/alertmanager
     ports:
       - "127.0.0.1:19093:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  alertmanager-2:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://127.0.0.1:19094
+      - --cluster.listen-address=0.0.0.0:9094
+      - --cluster.peer=alertmanager-1:9094
+      - --cluster.peer=alertmanager-3:9094
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data-2:/alertmanager
+    ports:
+      - "127.0.0.1:19094:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+
+  alertmanager-3:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://127.0.0.1:19095
+      - --cluster.listen-address=0.0.0.0:9094
+      - --cluster.peer=alertmanager-1:9094
+      - --cluster.peer=alertmanager-2:9094
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data-3:/alertmanager
+    ports:
+      - "127.0.0.1:19095:9093"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
       interval: 10s
@@ -551,7 +595,9 @@ volumes:
   postgres-data:
   intelligence-db-data:
   prometheus-data:
-  alertmanager-data:
+  alertmanager-data-1:
+  alertmanager-data-2:
+  alertmanager-data-3:
   alert-sink-data:
   tempo-data:
   redis-data:
