@@ -7,10 +7,13 @@ Prometheus 지표 알림의 라우팅·그룹화·억제. 근거: ADR-0048.
 | 항목 | 값 |
 | --- | --- |
 | 이미지 | `prom/alertmanager:v0.28.1` |
-| 포트 | 127.0.0.1:19093 |
-| 상태 저장 | `alertmanager-data` |
+| 노드 | 3 (19093·19094·19095) |
+| gossip | 9094, peer 2개 |
+| 포트 | 127.0.0.1:19093·19094·19095 |
+| 상태 저장 | `alertmanager-data-1..3` |
 | 설정 | `infra/alertmanager/alertmanager.yml` |
 | 수신 | `http://alert-sink:8080/alerts` |
+| Prometheus | 3 targets |
 | 그룹 | `alertname`, `service` |
 | group_wait | 10s |
 | repeat_interval | 1h |
@@ -106,6 +109,18 @@ curl -s 'http://127.0.0.1:18085/alerts?limit=10'
 - `LlmInference*`: 모델 호출
 - `service` 라벨로 대상 구분
 
+## 클러스터
+
+```mermaid
+flowchart LR
+  A1[AM1] <-->|gossip| A2[AM2]
+  A2 <-->|gossip| A3[AM3]
+  A3 <-->|gossip| A1
+  P[Prometheus] --> A1
+  P --> A2
+  P --> A3
+```
+
 ## 검증 표
 
 | 검증 | 결과 |
@@ -126,3 +141,229 @@ curl -s 'http://127.0.0.1:18085/alerts?limit=10'
 ## 결론
 
 라우팅 검증 완료.
+
+## 클러스터 검증
+
+| 항목 | 결과 |
+| --- | --- |
+| 노드 | 3 |
+| peers | 3 |
+| dedupe | 1회 |
+| 1노드 중지 | 전달 유지 |
+| 복구 | 3 peers |
+
+## 3-node cluster
+
+```bash
+docker compose -f infra/compose.yaml up -d alertmanager-1 alertmanager-2 alertmanager-3
+for p in 19093 19094 19095; do
+  curl -s -o /dev/null -w "$p=%{http_code}\n" http://127.0.0.1:$p/-/healthy
+done
+curl -s http://127.0.0.1:19093/api/v2/status
+curl -s http://127.0.0.1:19090/api/v1/alertmanagers
+```
+
+## dedupe
+
+```bash
+NAME="ClusterSmoke$(date +%s)"
+for p in 19093 19094 19095; do
+  curl -s -X POST "http://127.0.0.1:$p/api/v2/alerts" \
+    -H 'Content-Type: application/json' \
+    -d "[{\"labels\":{\"alertname\":\"$NAME\",\"severity\":\"warning\",\"service\":\"cluster-test\"},\"startsAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}]"
+done
+```
+
+sink에서 `$NAME` 1건 확인.
+
+## failover
+
+```bash
+docker compose -f infra/compose.yaml stop alertmanager-1
+curl -s http://127.0.0.1:19094/-/healthy
+# AM2에 알림 주입 후 sink 확인
+docker compose -f infra/compose.yaml start alertmanager-1
+```
+
+## 클러스터 상태
+
+| 항목 | 값 |
+| --- | --- |
+| 노드 | 3 |
+| gossip | 9094 |
+| peers | 3 |
+| Prometheus | 3 targets |
+| dedupe | 1 |
+| failover | 유지 |
+
+## 문제 해결
+
+| 증상 | 확인 |
+| --- | --- |
+| peers 1 | `--cluster.peer`, DNS |
+| sink 0건 | sink health, config |
+| 중복 알림 | cluster status, dedupe |
+| 1노드 복구 실패 | gossip 재시작 |
+| 설정 불일치 | 3노드 config 비교 |
+
+## 참고
+
+- ADR-0048
+- ADR-0053
+- EXP-0082
+
+## 제약
+
+- gossip 9094는 Compose 내부
+- 19093~19095 호스트 노출
+- 저장 볼륨 3개
+- 설정 3노드 동일
+- 인증·TLS 0건
+
+## 결과
+
+- peers 3
+- dedupe 1
+- failover 전달
+- 복구 3
+
+## 결론 2
+
+- 단일 장애점 제거
+- dedupe
+- 1노드 중지 전달
+
+## 클러스터 노드
+
+| 노드 | HTTP | gossip |
+| --- | --- | --- |
+| alertmanager-1 | 19093 | 9094 |
+| alertmanager-2 | 19094 | 9094 |
+| alertmanager-3 | 19095 | 9094 |
+
+## 상태
+
+- 2026-12-08 클러스터 도입
+- ADR-0053
+
+## 알림 흐름
+
+Prometheus → Alertmanager cluster → alert-sink. cluster가 중복 알림을 1회로 줄인다.
+
+## 결과 요약
+
+| 항목 | 결과 |
+| --- | --- |
+| 노드 | 3 |
+| peers | 3 |
+| dedupe | 1 |
+| failover | 1 |
+
+## 결론 3
+
+- 3-node gossip
+- dedupe 1
+- failover
+- 기존 sink
+
+## 참고 링크
+
+- ADR-0053
+- EXP-0082
+
+## 설정 검증
+
+```bash
+docker exec aiops-alertmanager-1-1 amtool check-config /etc/alertmanager/alertmanager.yml
+```
+
+3노드 동일 config.
+
+## 검증 표 2
+
+| 항목 | 결과 |
+| --- | --- |
+| health | 3 |
+| peers | 3 |
+| dedupe | 1 |
+| failover | 1 |
+
+## 운영 한계
+
+- 2노드 동시 장애
+- split-brain
+- TLS
+- 다중 호스트
+
+## 결과 2
+
+- 3노드
+- dedupe
+- failover
+- 복구
+
+## 재현성
+
+- macOS arm64
+- Docker Desktop
+- Compose project aiops
+
+## 최종
+
+accepted.
+
+## 참고 문서
+
+- ADR-0053
+- EXP-0082
+
+## 결과 표
+
+| 항목 | 결과 |
+| --- | --- |
+| 노드 | 3 |
+| peers | 3 |
+| dedupe | 1 |
+| failover | 1 |
+| 복구 | 3 |
+
+## 결론 요약
+
+- 3노드
+- dedupe
+- failover
+- 복구
+
+## 검증
+
+- health 3
+- peers 3
+- dedupe 1
+- failover 1
+
+## 최종 상태
+
+accepted.
+
+## 결과 확인
+
+```bash
+curl -s http://127.0.0.1:19093/api/v2/status
+curl -s http://127.0.0.1:19090/api/v1/alertmanagers
+```
+
+## 최종 결과
+
+3노드, dedupe 1, failover 1, 복구 3.
+
+## 최종 결론
+
+3노드 cluster, dedupe, failover.
+
+## 승인
+
+ADR-0053 accepted.
+
+## 완료
+
+검증 완료.

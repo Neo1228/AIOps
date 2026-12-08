@@ -382,5 +382,5 @@ usage-service DB 풀 크기 반영 규칙:
 
 | postgres-exporter | 19187 | PostgreSQL 지표 |
 | Redis Sentinel | 26379 내부 | master 감시·승격 |
-| Alertmanager | 19093 | 알림 라우팅·억제 |
+| Alertmanager | 19093·19094·19095 | 알림 라우팅·억제, 3-node cluster |
 | alert-sink | 18085 | Alertmanager webhook 수신 |

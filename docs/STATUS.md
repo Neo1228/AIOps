@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | Alertmanager 3-node cluster: gossip 9094, Prometheus 3 targets, 같은 알림 3회 주입→sink 1회, AM1 중지 중 AM2 전달 | ADR-0053, EXP-0082 |
 | 2026-12-08 | Loki ruler 로그 알림: 규칙 2종, synthetic push→sink 11.073초, Alertmanager 공유 | ADR-0052, EXP-0081 |
 | 2026-12-08 | Redis Sentinel HA: sentinel 3·replica 1, master 중지 7초 승격, tool-runtime health UP, 멱등 스모크 3회 | ADR-0051, EXP-0080 |
 | 2026-12-08 | PostgreSQL 관측: pg_stat_statements·auto_explain, exporter 630지표, slow SQL 252ms plan, 대시보드·규칙 4종 | ADR-0050, EXP-0079 |

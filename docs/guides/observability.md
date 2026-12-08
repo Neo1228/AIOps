@@ -103,7 +103,7 @@ Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 �
 | 항목 | 값 |
 | --- | --- |
 | 규칙 | `infra/prometheus/rules/target-system.yml` 6개 |
-| 라우팅 | Alertmanager 0.28.1, 127.0.0.1:19093 |
+| 라우팅 | Alertmanager 0.28.1 3-node, 127.0.0.1:19093·19094·19095 |
 | 수신 | `alert-sink`, 127.0.0.1:18085 |
 | 그룹 | `alertname`·`service`, 10초 대기 |
 | 억제 | critical이 같은 service warning 억제 |
