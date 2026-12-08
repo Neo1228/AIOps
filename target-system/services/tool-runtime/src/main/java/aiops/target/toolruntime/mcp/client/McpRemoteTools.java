@@ -179,34 +179,31 @@ public final class McpRemoteTools {
             if (!(property.get("items") instanceof Map<?, ?> items)) {
                 return null;
             }
-            aiops.target.toolruntime.tool.domain.InputType itemType = primitiveType(items.get("type"));
-            if (itemType == null) {
-                return null;
-            }
             int min = (int) number(property.get("minItems"), 0);
             int max = (int) number(property.get("maxItems"), 1_000);
-            if (required) {
-                return InputProperty.requiredArray(name, description, itemType, min, max);
+            aiops.target.toolruntime.tool.domain.InputType itemType = primitiveType(items.get("type"));
+            if (itemType != null) {
+                if (required) {
+                    return InputProperty.requiredArray(name, description, itemType, min, max);
+                }
+                List<?> fallback = defaultValue instanceof List<?> list ? list : null;
+                return InputProperty.optionalArray(name, description, itemType, min, max, fallback);
             }
-            List<?> fallback = defaultValue instanceof List<?> list ? list : null;
-            return InputProperty.optionalArray(name, description, itemType, min, max, fallback);
+            if ("object".equals(items.get("type"))) {
+                List<InputProperty> itemProperties = objectProperties(items);
+                if (itemProperties == null) {
+                    return null;
+                }
+                if (required) {
+                    return InputProperty.requiredObjectArray(name, description, itemProperties, min, max);
+                }
+                List<?> fallback = defaultValue instanceof List<?> list ? list : null;
+                return InputProperty.optionalObjectArray(name, description, itemProperties, min, max, fallback);
+            }
+            return null;
         }
         if ("object".equals(type)) {
-            Object rawProperties = property.get("properties");
-            if (rawProperties != null && !(rawProperties instanceof Map<?, ?> nested)) {
-                return null;
-            }
-            Set<String> nestedRequired = new HashSet<>();
-            if (property.get("required") instanceof List<?> list) {
-                for (Object item : list) {
-                    if (item instanceof String requiredName) {
-                        nestedRequired.add(requiredName);
-                    }
-                }
-            }
-            @SuppressWarnings("unchecked")
-            Map<?, ?> nested = rawProperties instanceof Map<?, ?> map ? map : Map.of();
-            List<InputProperty> nestedProperties = properties(nested, nestedRequired);
+            List<InputProperty> nestedProperties = objectProperties(property);
             if (nestedProperties == null) {
                 return null;
             }
@@ -215,6 +212,23 @@ public final class McpRemoteTools {
                     : InputProperty.optionalObject(name, description, nestedProperties, defaultValue);
         }
         return null;
+    }
+
+    private static List<InputProperty> objectProperties(Map<?, ?> schema) {
+        Object rawProperties = schema.get("properties");
+        if (rawProperties != null && !(rawProperties instanceof Map<?, ?>)) {
+            return null;
+        }
+        Set<String> nestedRequired = new HashSet<>();
+        if (schema.get("required") instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof String requiredName) {
+                    nestedRequired.add(requiredName);
+                }
+            }
+        }
+        Map<?, ?> nested = rawProperties instanceof Map<?, ?> map ? map : Map.of();
+        return properties(nested, nestedRequired);
     }
 
     private static aiops.target.toolruntime.tool.domain.InputType primitiveType(Object type) {

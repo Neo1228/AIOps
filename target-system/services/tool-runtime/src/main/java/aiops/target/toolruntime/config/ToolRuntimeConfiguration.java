@@ -1,6 +1,7 @@
 package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
+import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.InMemoryIdempotencyStore;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
@@ -45,6 +46,11 @@ public class ToolRuntimeConfiguration {
     @Bean
     CalculatorTool calculatorTool() {
         return new CalculatorTool();
+    }
+
+    @Bean
+    ExpressionBatchTool expressionBatchTool() {
+        return new ExpressionBatchTool();
     }
 
     @Bean

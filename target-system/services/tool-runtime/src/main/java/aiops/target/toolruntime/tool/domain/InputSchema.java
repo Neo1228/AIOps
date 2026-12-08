@@ -13,8 +13,9 @@ import java.util.Set;
  * 툴 입력 스키마: JSON 객체 하나, 정의된 속성만 허용({@code additionalProperties: false}).
  *
  * <p>검증 범위: 현재 툴이 쓰는 JSON Schema 부분 집합(type, required, minLength·maxLength, minimum·maximum,
- * additionalProperties)만. 타입은 string, integer, number, boolean. 범용 JSON Schema 검증기 대신 이 부분 집합의 직접 구현
- * (ADR-0007).
+ * additionalProperties)만. 타입은 string, integer, number, boolean, object, array. 배열 항목은 원시 타입 또는
+ * 객체 스키마({@link InputProperty#itemProperties()})이며 객체 항목 안에 다시 객체·객체 배열을 둘 수 있다. 범용 JSON Schema
+ * 검증기 대신 이 부분 집합의 직접 구현(ADR-0007).
  */
 public record InputSchema(List<InputProperty> properties) {
 
@@ -116,7 +117,11 @@ public record InputSchema(List<InputProperty> properties) {
                 // 범위 없음
             }
             case ARRAY -> {
-                schema.put("items", Map.of("type", property.itemType().jsonSchemaType()));
+                if (property.itemProperties().isEmpty()) {
+                    schema.put("items", Map.of("type", property.itemType().jsonSchemaType()));
+                } else {
+                    schema.put("items", new InputSchema(property.itemProperties()).toJsonSchema());
+                }
                 schema.put("minItems", property.lowerBound());
                 schema.put("maxItems", property.upperBound());
             }
@@ -189,9 +194,37 @@ public record InputSchema(List<InputProperty> properties) {
         }
         List<Object> checked = new ArrayList<>(list.size());
         for (int index = 0; index < list.size(); index++) {
-            checked.add(checkPrimitive(path + "[" + index + "]", property.itemType(), list.get(index)));
+            String itemPath = path + "[" + index + "]";
+            if (property.itemProperties().isEmpty()) {
+                checked.add(checkPrimitive(itemPath, property.itemType(), list.get(index)));
+            } else {
+                Object item = list.get(index);
+                if (!(item instanceof Map<?, ?> map)) {
+                    throw new InvalidToolInputException(itemPath + ": must be an object");
+                }
+                Map<String, Object> nested = stringKeyed(map, itemPath);
+                try {
+                    checked.add(new InputSchema(property.itemProperties())
+                            .validate(nested)
+                            .asMap());
+                } catch (InvalidToolInputException e) {
+                    throw new InvalidToolInputException(
+                            itemPath + "." + e.getMessage().replace("arguments.", ""));
+                }
+            }
         }
         return checked;
+    }
+
+    private static Map<String, Object> stringKeyed(Map<?, ?> map, String path) {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            if (!(entry.getKey() instanceof String key)) {
+                throw new InvalidToolInputException(path + ": keys must be strings");
+            }
+            nested.put(key, entry.getValue());
+        }
+        return nested;
     }
 
     private static Object checkPrimitive(String path, InputType type, Object value) {
@@ -229,13 +262,7 @@ public record InputSchema(List<InputProperty> properties) {
         if (!(value instanceof Map<?, ?> map)) {
             throw new InvalidToolInputException(path + ": must be an object");
         }
-        Map<String, Object> nested = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            if (!(entry.getKey() instanceof String key)) {
-                throw new InvalidToolInputException(path + ": keys must be strings");
-            }
-            nested.put(key, entry.getValue());
-        }
+        Map<String, Object> nested = stringKeyed(map, path);
         try {
             return new InputSchema(property.nestedProperties()).validate(nested).asMap();
         } catch (InvalidToolInputException e) {

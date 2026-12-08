@@ -57,7 +57,7 @@ class McpControllerTests {
     void listsToolsWithInputSchema() throws Exception {
         mockMvc.perform(post("/mcp").contentType(MediaType.APPLICATION_JSON).content(request("2", "tools/list", "{}")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.result.tools.length()").value(5))
+                .andExpect(jsonPath("$.result.tools.length()").value(6))
                 .andExpect(jsonPath("$.result.tools[?(@.name == 'calculator')].inputSchema.type")
                         .value("object"));
     }
