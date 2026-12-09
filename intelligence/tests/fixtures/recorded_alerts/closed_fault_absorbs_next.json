@@ -1,0 +1,365 @@
+{
+  "source": {
+    "trial": "p18b",
+    "run_id": "r-20261202-429b",
+    "exports": [
+      "experiments/runs/p18b/p18b-logs/export.json",
+      "experiments/runs/p18b/p18b-logs/remediation.json"
+    ],
+    "extract": "python experiments/tools/lead_replay.py --label fixture --out /dev/null --trial p18b --fixture-run r-20261202-429b --fixture-out <경로>"
+  },
+  "alerts": [
+    {
+      "alert_key": "LATENCY_P95:agent-orchestrator@2026-12-02T04:46:00+00:00",
+      "group_key": "b18a1ccb64d4981f@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:46:00+00:00",
+      "sent_at": "2026-12-02T04:47:22.320946+00:00",
+      "received_at": "2026-12-02T04:47:22.332547+00:00",
+      "signal": "LATENCY_P95",
+      "service": "agent-orchestrator",
+      "value": 7.015113249499999,
+      "baseline": 2.84541583195,
+      "threshold": 5.6908316639,
+      "decision": "NEW",
+      "root_cause": "floci POST / timeout",
+      "incident_id": "917f2fa5-ef88-4033-ab6c-d8f41f72a0b4"
+    },
+    {
+      "alert_key": "LATENCY_P95:llm-gateway@2026-12-02T04:46:00+00:00",
+      "group_key": "e4a149510061f8b0@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:46:00+00:00",
+      "sent_at": "2026-12-02T04:47:22.339509+00:00",
+      "received_at": "2026-12-02T04:47:22.345665+00:00",
+      "signal": "LATENCY_P95",
+      "service": "llm-gateway",
+      "value": 5.65504027275,
+      "baseline": 1.7716740089499998,
+      "threshold": 3.5433480178999996,
+      "decision": "NEW",
+      "root_cause": "floci POST / timeout",
+      "incident_id": "859bd763-3ad4-4391-a994-fe65ad96a805"
+    },
+    {
+      "alert_key": "ERROR_RATIO:agent-orchestrator@2026-12-02T04:49:15+00:00",
+      "group_key": "4d840999de40a5be@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:15+00:00",
+      "sent_at": "2026-12-02T04:49:35.067530+00:00",
+      "received_at": "2026-12-02T04:49:35.097863+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "agent-orchestrator",
+      "value": 0.6136363636363636,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "incident_id": "af7f46e1-78c9-4eae-a01a-42fa5ed39182"
+    },
+    {
+      "alert_key": "POOL_PENDING:usage-service@2026-12-02T04:49:15+00:00",
+      "group_key": "f318c03cabcfaa6c@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:15+00:00",
+      "sent_at": "2026-12-02T04:49:35.110294+00:00",
+      "received_at": "2026-12-02T04:49:35.113952+00:00",
+      "signal": "POOL_PENDING",
+      "service": "usage-service",
+      "value": 31.0,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "incident_id": "353af4fa-5bf8-44a0-af74-15af145e4cb1"
+    },
+    {
+      "alert_key": "TIMEOUT:agent-orchestrator@2026-12-02T04:49:15+00:00",
+      "group_key": "1b14f3d9b5a117ae@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:15+00:00",
+      "sent_at": "2026-12-02T04:49:35.119999+00:00",
+      "received_at": "2026-12-02T04:49:35.121971+00:00",
+      "signal": "TIMEOUT",
+      "service": "agent-orchestrator",
+      "value": 36.0,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "incident_id": "c0579fce-7728-48a9-b676-cf66b26785e9"
+    },
+    {
+      "alert_key": "ERROR_RATIO:chat-api@2026-12-02T04:49:30+00:00",
+      "group_key": "4fc1d15e00451bc2@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:30+00:00",
+      "sent_at": "2026-12-02T04:49:50.313009+00:00",
+      "received_at": "2026-12-02T04:49:50.382560+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "chat-api",
+      "value": 0.7272727272727273,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "incident_id": "0f3d19dc-2a1f-400c-9620-b7ae15d1ad01"
+    },
+    {
+      "alert_key": "TIMEOUT:chat-api@2026-12-02T04:49:30+00:00",
+      "group_key": "ca64d66dcf35d59a@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:30+00:00",
+      "sent_at": "2026-12-02T04:49:50.400461+00:00",
+      "received_at": "2026-12-02T04:49:50.411527+00:00",
+      "signal": "TIMEOUT",
+      "service": "chat-api",
+      "value": 42.66761483588524,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "incident_id": "a07b3182-8026-4d8a-8b57-b621c492f797"
+    },
+    {
+      "alert_key": "ERROR_RATIO:usage-service@2026-12-02T04:49:45+00:00",
+      "group_key": "7c0cd2256b05c8e5@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:45+00:00",
+      "sent_at": "2026-12-02T04:50:05.078454+00:00",
+      "received_at": "2026-12-02T04:50:05.091589+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "usage-service",
+      "value": 1.0,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "incident_id": "72e20832-7925-4ecf-8b30-92b6aa852547"
+    },
+    {
+      "alert_key": "LATENCY_P95:usage-service@2026-12-02T04:49:45+00:00",
+      "group_key": "32842968ed72e5cc@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:45+00:00",
+      "sent_at": "2026-12-02T04:50:05.106428+00:00",
+      "received_at": "2026-12-02T04:50:05.111744+00:00",
+      "signal": "LATENCY_P95",
+      "service": "usage-service",
+      "value": 30.0,
+      "baseline": 0.23963456596249996,
+      "threshold": 0.7396345659625,
+      "decision": "NEW",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "incident_id": "601e1083-7b8a-435d-a96b-7972c148712b"
+    },
+    {
+      "alert_key": "POOL_TIMEOUT:usage-service@2026-12-02T04:49:45+00:00",
+      "group_key": "f318c03cabcfaa6c@2026-12-02T04:45:00+00:00",
+      "onset": "2026-12-02T04:49:45+00:00",
+      "sent_at": "2026-12-02T04:50:05.124445+00:00",
+      "received_at": "2026-12-02T04:50:05.137223+00:00",
+      "signal": "POOL_TIMEOUT",
+      "service": "usage-service",
+      "value": 39.99822230123105,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "ATTACHED",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "incident_id": "353af4fa-5bf8-44a0-af74-15af145e4cb1"
+    },
+    {
+      "alert_key": "LATENCY_P95:chat-api@2026-12-02T04:50:45+00:00",
+      "group_key": "04ee24828b869745@2026-12-02T04:50:00+00:00",
+      "onset": "2026-12-02T04:50:45+00:00",
+      "sent_at": "2026-12-02T04:51:05.040771+00:00",
+      "received_at": "2026-12-02T04:51:05.050351+00:00",
+      "signal": "LATENCY_P95",
+      "service": "chat-api",
+      "value": 8.47062994391667,
+      "baseline": 3.7133571388749997,
+      "threshold": 7.4267142777499995,
+      "decision": "NEW",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "incident_id": "4a1856e4-2487-4c18-bd98-53881613086d"
+    },
+    {
+      "alert_key": "LATENCY_P95:agent-orchestrator@2026-12-02T04:54:30+00:00",
+      "group_key": "b18a1ccb64d4981f@2026-12-02T04:50:00+00:00",
+      "onset": "2026-12-02T04:54:30+00:00",
+      "sent_at": "2026-12-02T04:54:50.029971+00:00",
+      "received_at": "2026-12-02T04:54:50.053571+00:00",
+      "signal": "LATENCY_P95",
+      "service": "agent-orchestrator",
+      "value": 4.676742166666666,
+      "baseline": 2.1454113097875,
+      "threshold": 4.290822619575,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions latency",
+      "incident_id": "37037cd3-22f6-4d04-beda-20672258e1ba"
+    },
+    {
+      "alert_key": "LATENCY_P95:llm-gateway@2026-12-02T04:54:30+00:00",
+      "group_key": "e4a149510061f8b0@2026-12-02T04:50:00+00:00",
+      "onset": "2026-12-02T04:54:30+00:00",
+      "sent_at": "2026-12-02T04:54:50.060542+00:00",
+      "received_at": "2026-12-02T04:54:50.062155+00:00",
+      "signal": "LATENCY_P95",
+      "service": "llm-gateway",
+      "value": 4.2591759016,
+      "baseline": 1.6821955236999997,
+      "threshold": 3.3643910473999994,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions latency",
+      "incident_id": "bbbeaedb-a918-44ac-9de0-a0a543cf4c8b"
+    }
+  ],
+  "incidents": [
+    {
+      "incident_id": "917f2fa5-ef88-4033-ab6c-d8f41f72a0b4",
+      "group_key": "b18a1ccb64d4981f@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on agent-orchestrator | root_cause=floci POST / timeout",
+      "detected_at": "2026-12-02T04:47:23.913578+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:46:00+00:00",
+      "root_cause": "floci POST / timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "859bd763-3ad4-4391-a994-fe65ad96a805",
+      "group_key": "e4a149510061f8b0@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on llm-gateway | root_cause=floci POST / timeout",
+      "detected_at": "2026-12-02T04:47:23.953284+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:46:00+00:00",
+      "root_cause": "floci POST / timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "af7f46e1-78c9-4eae-a01a-42fa5ed39182",
+      "group_key": "4d840999de40a5be@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on agent-orchestrator | root_cause=agent-orchestrator invoke_agent timeout",
+      "detected_at": "2026-12-02T04:49:36.230503+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:15+00:00",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "353af4fa-5bf8-44a0-af74-15af145e4cb1",
+      "group_key": "f318c03cabcfaa6c@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_SATURATION | saturation anomaly on usage-service | root_cause=usage-service POST /v1/quota-reservations http_500",
+      "detected_at": "2026-12-02T04:49:36.244060+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:15+00:00",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "c0579fce-7728-48a9-b676-cf66b26785e9",
+      "group_key": "1b14f3d9b5a117ae@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on agent-orchestrator | root_cause=agent-orchestrator invoke_agent timeout",
+      "detected_at": "2026-12-02T04:49:36.259571+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:15+00:00",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "0f3d19dc-2a1f-400c-9620-b7ae15d1ad01",
+      "group_key": "4fc1d15e00451bc2@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on chat-api | root_cause=agent-orchestrator invoke_agent timeout",
+      "detected_at": "2026-12-02T04:49:51.297582+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:30+00:00",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "a07b3182-8026-4d8a-8b57-b621c492f797",
+      "group_key": "ca64d66dcf35d59a@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on chat-api | root_cause=agent-orchestrator invoke_agent timeout",
+      "detected_at": "2026-12-02T04:49:51.602349+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:30+00:00",
+      "root_cause": "agent-orchestrator invoke_agent timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "72e20832-7925-4ecf-8b30-92b6aa852547",
+      "group_key": "7c0cd2256b05c8e5@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on usage-service | root_cause=usage-service POST /v1/quota-reservations http_500",
+      "detected_at": "2026-12-02T04:50:05.843378+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:45+00:00",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "601e1083-7b8a-435d-a96b-7972c148712b",
+      "group_key": "32842968ed72e5cc@2026-12-02T04:45:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on usage-service | root_cause=usage-service POST /v1/quota-reservations http_500",
+      "detected_at": "2026-12-02T04:50:05.942204+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:49:45+00:00",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "4a1856e4-2487-4c18-bd98-53881613086d",
+      "group_key": "04ee24828b869745@2026-12-02T04:50:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on chat-api | root_cause=usage-service POST /v1/quota-reservations http_500",
+      "detected_at": "2026-12-02T04:51:06.090157+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:50:45+00:00",
+      "root_cause": "usage-service POST /v1/quota-reservations http_500",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "37037cd3-22f6-4d04-beda-20672258e1ba",
+      "group_key": "b18a1ccb64d4981f@2026-12-02T04:50:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on agent-orchestrator | root_cause=llm-provider POST /v1/chat/completions latency",
+      "detected_at": "2026-12-02T04:54:51.130908+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:54:30+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions latency",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "bbbeaedb-a918-44ac-9de0-a0a543cf4c8b",
+      "group_key": "e4a149510061f8b0@2026-12-02T04:50:00+00:00",
+      "fingerprint": "ANOMALY_LATENCY | latency anomaly on llm-gateway | root_cause=llm-provider POST /v1/chat/completions latency",
+      "detected_at": "2026-12-02T04:54:51.154246+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-02T04:54:30+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions latency",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    }
+  ],
+  "remediations": [
+    {
+      "incident_id": "859bd763-3ad4-4391-a994-fe65ad96a805",
+      "state": "VERIFIED",
+      "reason": "SIGNALS_NORMAL",
+      "runbook": null,
+      "root_service": "floci",
+      "proposed_at": "2026-12-02T04:48:28.455675+00:00",
+      "finished_at": "2026-12-02T04:48:28.455675+00:00"
+    }
+  ]
+}

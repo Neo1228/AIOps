@@ -1,0 +1,144 @@
+before: before (40934363706db756a79b139aeec38d4558d0d998), after: after
+
+[all]
+  faults                                           57 ->       57
+  faults_with_plan                                 46 ->       46
+  lead_correct                                     45 ->       46   *
+  lead_accuracy                                0.9783 ->      1.0   *
+  extra_plans_wrong_lead                            3 ->        3
+  human_calls                                       4 ->        4
+  calls_on_wrong_lead                               0 ->        0
+  unnecessary_calls_on_wrong_lead_rate            0.0 ->      0.0
+  human_approvals                                   0 ->        0
+  human_interventions                               4 ->        4
+  interventions_per_fault                      0.0702 ->   0.0702
+  auto_resolved                                    40 ->       41   *
+  auto_resolution_rate                         0.7018 ->   0.7193   *
+  false_auto_resolved                               1 ->        0   *
+  first_plan_lead_correct                          45 ->       45
+  wrong_actions                                     0 ->        0
+  wrong_action_rate                               0.0 ->      0.0
+  human_call_precision_proxy                      1.0 ->      1.0
+
+[dev]
+  faults                                           40 ->       40
+  faults_with_plan                                 32 ->       32
+  lead_correct                                     31 ->       32   *
+  lead_accuracy                                0.9688 ->      1.0   *
+  extra_plans_wrong_lead                            3 ->        3
+  human_calls                                       1 ->        1
+  calls_on_wrong_lead                               0 ->        0
+  unnecessary_calls_on_wrong_lead_rate            0.0 ->      0.0
+  human_approvals                                   0 ->        0
+  human_interventions                               1 ->        1
+  interventions_per_fault                       0.025 ->    0.025
+  auto_resolved                                    29 ->       30   *
+  auto_resolution_rate                          0.725 ->     0.75   *
+  false_auto_resolved                               1 ->        0   *
+  first_plan_lead_correct                          31 ->       31
+  wrong_actions                                     0 ->        0
+  wrong_action_rate                               0.0 ->      0.0
+  human_call_precision_proxy                      1.0 ->      1.0
+
+[held-out]
+  faults                                           17 ->       17
+  faults_with_plan                                 14 ->       14
+  lead_correct                                     14 ->       14
+  lead_accuracy                                   1.0 ->      1.0
+  extra_plans_wrong_lead                            0 ->        0
+  human_calls                                       3 ->        3
+  calls_on_wrong_lead                               0 ->        0
+  unnecessary_calls_on_wrong_lead_rate            0.0 ->      0.0
+  human_approvals                                   0 ->        0
+  human_interventions                               3 ->        3
+  interventions_per_fault                      0.1765 ->   0.1765
+  auto_resolved                                    11 ->       11
+  auto_resolution_rate                         0.6471 ->   0.6471
+  false_auto_resolved                               0 ->        0
+  first_plan_lead_correct                          14 ->       14
+  wrong_actions                                     0 ->        0
+  wrong_action_rate                               0.0 ->      0.0
+  human_call_precision_proxy                      1.0 ->      1.0
+
+[held-out-unseen]
+  faults                                           15 ->       15
+  faults_with_plan                                 12 ->       12
+  lead_correct                                     12 ->       12
+  lead_accuracy                                   1.0 ->      1.0
+  extra_plans_wrong_lead                            0 ->        0
+  human_calls                                       3 ->        3
+  calls_on_wrong_lead                               0 ->        0
+  unnecessary_calls_on_wrong_lead_rate            0.0 ->      0.0
+  human_approvals                                   0 ->        0
+  human_interventions                               3 ->        3
+  interventions_per_fault                         0.2 ->      0.2
+  auto_resolved                                     9 ->        9
+  auto_resolution_rate                            0.6 ->      0.6
+  false_auto_resolved                               0 ->        0
+  first_plan_lead_correct                          12 ->       12
+  wrong_actions                                     0 ->        0
+  wrong_action_rate                               0.0 ->      0.0
+  human_call_precision_proxy                      1.0 ->      1.0
+
+계획이 달라진 장애 2건 (실행 상태 무관, 점수 집계는 completed만):
+  p18 r-20261202-653a failed [('llm-provider POST /v1/chat/completions latency', 1, 'VERIFIED')] -> [('usage-service POST /v1/quota-reservations timeout', 3, 'VERIFIED')]
+  p18b r-20261202-429b completed [('floci POST / timeout', 1, 'VERIFIED'), ('llm-provider POST /v1/chat/completions latency', 1, 'UNOBSERVED')] -> [('floci POST / timeout', 1, 'VERIFIED'), ('usage-service POST /v1/quota-reservations http_500', 3, 'VERIFIED'), ('llm-provider POST /v1/chat/completions latency', 1, 'UNOBSERVED')]
+
+채점 대상 장애 실행 (분할, trial, run_id, 시나리오 종류, 정답 서비스):
+  dev      p10    r-20261201-6c94 S10 usage-service
+  dev      p10    r-20261201-204f S10 usage-service
+  dev      p10    r-20261201-df22 S03 usage-service
+  dev      p10    r-20261201-1d0c S03 usage-service
+  dev      p10b   r-20261201-cd48 S10 usage-service
+  dev      p10b   r-20261201-3b56 S10 usage-service
+  dev      p10b   r-20261201-36fe S03 usage-service
+  dev      p10b   r-20261201-b258 S03 usage-service
+  dev      p11b   r-20261201-7593 S03 usage-service
+  dev      p11b   r-20261201-abb6 S03 usage-service
+  dev      p11b   r-20261201-037f S06 llm-provider
+  dev      p11c   r-20261201-dce5 S03 usage-service
+  dev      p11c   r-20261201-7c4c S03 usage-service
+  dev      p12    r-20261201-ec56 S03 usage-service
+  dev      p12    r-20261201-1bf9 S03 usage-service
+  dev      p13a   r-20261201-0b10 S06 llm-provider
+  dev      p13b   r-20261201-a989 S06 llm-provider
+  dev      p13e   r-20261201-a3a7 S06 llm-provider
+  dev      p13f   r-20261201-db73 S06 llm-provider
+  dev      p14    r-20261201-ba6b S03 usage-service
+  dev      p14    r-20261201-ce1d S03 usage-service
+  dev      p15    r-20261201-5b5b S01 chat-api
+  dev      p15    r-20261201-7688 S02 usage-service
+  dev      p17    r-20261202-2a1d S10 usage-service
+  dev      p17    r-20261202-75d0 S03 usage-service
+  dev      p17    r-20261202-eda6 S06 llm-provider
+  dev      p17    r-20261202-0367 S01 chat-api
+  dev      p17    r-20261202-7150 S02 usage-service
+  dev      p17    r-20261202-3ca5 S10 usage-service
+  dev      p17    r-20261202-7ceb S03 usage-service
+  dev      p17    r-20261202-cdce S06 llm-provider
+  dev      p17    r-20261202-20ae S01 chat-api
+  dev      p17    r-20261202-d7e6 S02 usage-service
+  dev      p18    r-20261202-ad94 S03 usage-service
+  dev      p18b   r-20261202-429b S03 usage-service
+  dev      p18c   r-20261202-2569 S03 usage-service
+  dev      p18d   r-20261202-308f S10 usage-service
+  held-out p19    r-20261207-c984 S03 usage-service
+  held-out p19b   r-20261207-bab7 S03 usage-service
+  held-out p19c   r-20261207-65c2 S03 usage-service
+  held-out p20a   r-20261207-7f24 S03 usage-service
+  held-out p20b   r-20261207-e81c S03 usage-service
+  held-out p21a   r-20261207-6315 S03 usage-service
+  held-out p21b   r-20261207-37e8 S03 usage-service
+  held-out p22b   r-20261207-b072 S06 llm-provider
+  held-out p22c   r-20261207-3f25 S06 llm-provider
+  held-out p24    r-20261207-55db S06 llm-provider
+  held-out p25    r-20261207-4d7f S06 llm-provider
+  held-out p26c   r-20261207-c80b S06 llm-provider
+  held-out p26d   r-20261207-6154 S06 llm-provider
+  held-out p28l   r-20261207-9fe4 S03 usage-service
+  held-out p28l3  r-20261207-462b S03 usage-service
+  held-out p28l4  r-20261207-fd46 S03 usage-service
+  held-out p28o   r-20261207-8164 S03 usage-service
+  dev      p9     r-20261130-ea51 S03 usage-service
+  dev      p9     r-20261130-854b S03 usage-service
+  dev      p9     r-20261130-dc1b S06 llm-provider

@@ -158,7 +158,13 @@ class PostgresMonitoringRepository:
                 (since,),
             ).fetchall()
         )
-        pending, faults = assemble(members_of(rows), records, activity)
+        resolved = [
+            row[0]
+            for row in self._connection.execute(
+                "SELECT incident_id FROM remediation WHERE state = 'VERIFIED' AND proposed_at >= %s", (since,)
+            ).fetchall()
+        ]
+        pending, faults = assemble(members_of(rows), records, activity, resolved)
         return TriageSnapshot(pending, faults)
 
     def first_incident_with_signature(self, signature: str) -> UUID | None:
