@@ -86,7 +86,6 @@ function SidebarBody(props: {
   trashMode: boolean;
   query: string;
   onQuery: (value: string) => void;
-  onNew: () => void;
   onMore: () => void;
   onTrash: () => void;
   onExport: () => void;
@@ -118,32 +117,6 @@ function SidebarBody(props: {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={props.onNew} tooltip={isMobile ? undefined : "새 대화"} aria-label="새 대화" className="mx-auto !size-9 !w-9 !p-0 justify-center rounded-md bg-white text-black hover:bg-white/90 hover:text-black">
-                <Plus />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroup>
-        <SidebarGroup className="py-0">
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={props.onTrash} tooltip={isMobile ? undefined : props.trashMode ? "대화 목록" : "휴지통"} aria-label={props.trashMode ? "대화 목록" : "휴지통"} className="justify-center">
-                  <Trash2 />
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={props.onExport} tooltip={isMobile ? undefined : "내보내기"} aria-label="내보내기" className="justify-center"><Download /></SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton onClick={props.onImport} tooltip={isMobile ? undefined : "가져오기"} aria-label="가져오기" className="justify-center"><Upload /></SidebarMenuButton>
-              </SidebarMenuItem>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
         <SidebarGroup className="py-0 group-data-[collapsible=icon]:hidden">
           <SidebarInput ref={searchInput} value={props.query} onChange={(event) => props.onQuery(event.target.value)} placeholder="대화 검색  ⌘K" />
         </SidebarGroup>
@@ -179,8 +152,17 @@ function SidebarBody(props: {
           </SidebarGroup>
         )}
       </SidebarContent>
-      <SidebarFooter>
-        <div className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[10px] text-sidebar-foreground/60 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      <SidebarFooter className="gap-1 border-t border-sidebar-border/60">
+        <div className="flex items-center justify-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <IconTip label={props.trashMode ? "대화 목록" : "휴지통"}>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={props.onTrash} aria-label={props.trashMode ? "대화 목록" : "휴지통"}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </IconTip>
+          <IconTip label="내보내기"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={props.onExport} aria-label="내보내기"><Download className="h-3.5 w-3.5" /></Button></IconTip>
+          <IconTip label="가져오기"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={props.onImport} aria-label="가져오기"><Upload className="h-3.5 w-3.5" /></Button></IconTip>
+        </div>
+        <div className="flex items-center gap-2 px-2 py-0.5 text-[10px] text-sidebar-foreground/60 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           <span className="h-1.5 w-1.5 rounded-full bg-white" />
           <span className="group-data-[collapsible=icon]:hidden">로컬 · assistant-basic</span>
         </div>
@@ -593,7 +575,6 @@ export default function App() {
     trashMode,
     query,
     onQuery: setQuery,
-    onNew: () => void createConversation(),
     onMore: () => void loadConversations(false, nextToken),
     onTrash: () => {
       setTrashMode((value) => !value);
@@ -617,6 +598,11 @@ export default function App() {
       <SidebarInset className="h-dvh min-w-0 overflow-hidden">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 md:px-6">
           <SidebarTrigger className="-ml-1" />
+          <IconTip label="새 대화">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => void createConversation()} aria-label="새 대화">
+              <Plus className="h-4 w-4" />
+            </Button>
+          </IconTip>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold">{active?.title || (conversationId ? `대화 ${conversationId.slice(0, 8)}` : "새 대화")}</h1>
             <p className="truncate text-[11px] text-muted-foreground">{conversationId ? `대화 ${conversationId.slice(0, 8)} · assistant-basic` : "워크스페이스 · assistant-basic"}</p>
