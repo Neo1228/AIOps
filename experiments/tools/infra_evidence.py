@@ -27,6 +27,7 @@ def main() -> int:
     parser.add_argument("--trace-id", required=True)
     parser.add_argument("--from", dest="from_ms", type=int, required=True)
     parser.add_argument("--to", dest="to_ms", type=int, required=True)
+    parser.add_argument("--interval", default="", help="Grafana query interval (for example 1m, 5m)")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--chrome", default=os.getenv("CHROME_PATH", DEFAULT_CHROME))
     args = parser.parse_args()
@@ -64,6 +65,7 @@ def main() -> int:
         "grafana_url": args.grafana_url,
         "from_ms": args.from_ms,
         "to_ms": args.to_ms,
+        "interval": args.interval,
         "trace_id": args.trace_id,
         "metrics": metrics,
         "trace": trace,
@@ -74,6 +76,7 @@ def main() -> int:
     markdown = (
         "# Infrastructure evidence\n\n"
         f"- time range: `{args.from_ms}` ~ `{args.to_ms}`\n"
+        f"- interval: `{args.interval or 'auto'}`\n"
         f"- trace: `{args.trace_id}`\n\n"
         "## Metrics\n\n"
         f"![Grafana metrics]({metrics['path']})\n\n"
@@ -97,9 +100,11 @@ def _login(page, args: argparse.Namespace) -> None:
         page.wait_for_timeout(800)
 
 
-def dashboard_url(grafana_url: str, dashboard_uid: str, from_ms: int, to_ms: int) -> str:
+def dashboard_url(grafana_url: str, dashboard_uid: str, from_ms: int, to_ms: int, interval: str = "") -> str:
+    suffix = f"&interval={quote(interval)}" if interval else ""
     return (
-        f"{grafana_url.rstrip('/')}/d/{quote(dashboard_uid)}?orgId=1&from={from_ms}&to={to_ms}&kiosk&refresh="
+        f"{grafana_url.rstrip('/')}/d/{quote(dashboard_uid)}"
+        f"?orgId=1&from={from_ms}&to={to_ms}&kiosk&refresh={suffix}"
     )
 
 
@@ -114,7 +119,7 @@ def trace_url(grafana_url: str, trace_id: str, from_ms: int, to_ms: int) -> str:
 
 def _capture_dashboard(page, args: argparse.Namespace) -> dict[str, object]:
     path = args.out / "metrics.png"
-    url = dashboard_url(args.grafana_url, args.dashboard_uid, args.from_ms, args.to_ms)
+    url = dashboard_url(args.grafana_url, args.dashboard_uid, args.from_ms, args.to_ms, args.interval)
     page.goto(url, wait_until="networkidle")
     page.wait_for_timeout(2500)
     page.screenshot(path=str(path), full_page=True)

@@ -229,10 +229,10 @@ log-query: ## Loki 로그 조회. QUERY='{service="…"}' [MINUTES=60] [LIMIT=10
 loki-alert-smoke: ## Loki ruler 로그 알림 스모크 (Loki·Alertmanager·sink 필요)
 	uv run --project experiments python experiments/tools/loki_alert_smoke.py
 
-evidence-capture: ## 인프라 증거 캡처. TRACE_ID=... FROM=<epoch_ms> TO=<epoch_ms> [OUT=...]
+evidence-capture: ## 인프라 증거 캡처. TRACE_ID=... FROM=<epoch_ms> TO=<epoch_ms> [INTERVAL=1m] [OUT=...]
 	@test -n "$(TRACE_ID)" || { echo "TRACE_ID 필요" >&2; exit 2; }
 	@test -n "$(FROM)" && test -n "$(TO)" || { echo "FROM·TO(epoch ms) 필요" >&2; exit 2; }
-	uv run --project experiments python experiments/tools/infra_evidence.py --trace-id $(TRACE_ID) --from $(FROM) --to $(TO) --out $(or $(OUT),evidence)
+	uv run --project experiments python experiments/tools/infra_evidence.py --trace-id $(TRACE_ID) --from $(FROM) --to $(TO) $(if $(INTERVAL),--interval $(INTERVAL),) --out $(or $(OUT),evidence)
 
 pg-backup-key: ## age 백업 키 생성·공개 키 출력 (~/.aiops/age.key)
 	mkdir -p $(HOME)/.aiops

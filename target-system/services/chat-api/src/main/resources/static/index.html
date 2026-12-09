@@ -5,82 +5,253 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AIOps Chat</title>
   <style>
-    :root { color-scheme: dark; --bg:#0f1419; --panel:#161d26; --line:#2a3542; --text:#e6edf3; --muted:#8b98a8; --accent:#4f9cf9; }
+    :root {
+      color-scheme: dark;
+      --background: 240 10% 3.9%;
+      --foreground: 0 0% 98%;
+      --card: 240 10% 5.9%;
+      --card-foreground: 0 0% 98%;
+      --popover: 240 10% 5.9%;
+      --popover-foreground: 0 0% 98%;
+      --primary: 217 91% 60%;
+      --primary-foreground: 222 47% 11%;
+      --secondary: 240 3.7% 15.9%;
+      --secondary-foreground: 0 0% 98%;
+      --muted: 240 3.7% 15.9%;
+      --muted-foreground: 240 5% 64.9%;
+      --accent: 240 3.7% 15.9%;
+      --accent-foreground: 0 0% 98%;
+      --destructive: 0 62.8% 30.6%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 240 3.7% 15.9%;
+      --input: 240 3.7% 15.9%;
+      --ring: 217 91% 60%;
+      --radius: 0.65rem;
+      --sidebar: 240 10% 4.9%;
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font:15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); }
-    .layout { display:grid; grid-template-columns: 260px 1fr; min-height:100vh; }
-    aside { border-right:1px solid var(--line); padding:16px; display:flex; flex-direction:column; gap:10px; background:#0b1016; }
-    aside h2 { font-size:13px; color:var(--muted); margin:0; letter-spacing:.04em; text-transform:uppercase; }
-    #new, #more { padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--text); cursor:pointer; text-align:left; }
-    #search { width:100%; padding:9px 10px; border-radius:9px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; font-size:13px; }
-    #more { display:none; text-align:center; color:var(--muted); }
-    #conversations { display:flex; flex-direction:column; gap:6px; overflow-y:auto; }
-    .conversation { padding:9px 10px; border-radius:9px; color:var(--muted); cursor:pointer; border:1px solid transparent; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .conversation:hover, .conversation.active { color:var(--text); background:var(--panel); border-color:var(--line); }
-    .conversation .label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .conversation .delete { padding:2px 5px; border:0; border-radius:5px; background:transparent; color:var(--muted); font-size:12px; }
-    .conversation .delete:hover { color:#ff9b9b; background:#2a1b1b; }
-    main { max-width:900px; width:100%; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
-    header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:baseline; }
-    h1 { font-size:18px; margin:0; letter-spacing:-.02em; }
-    .status { color:var(--muted); font-size:12px; }
-    #lineage { display:flex; gap:6px; flex-wrap:wrap; padding:8px 24px 0; }
-    #lineage button { padding:4px 8px; border:1px solid var(--line); border-radius:7px; background:transparent; color:var(--muted); font-size:11px; }
-    #attachments { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px 24px 0; }
-    #attachmentSearch { padding:5px 8px; border:1px solid var(--line); border-radius:7px; background:var(--panel); color:var(--text); font:inherit; font-size:12px; width:180px; }
-    .attachment { display:inline-flex; align-items:center; gap:5px; padding:4px 8px; border:1px solid var(--line); border-radius:7px; color:var(--muted); font-size:11px; }
-    .attachment button { padding:0; border:0; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
-    dialog { max-width:min(720px, 90vw); max-height:70vh; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); padding:16px; }
-    dialog pre { white-space:pre-wrap; overflow:auto; max-height:50vh; font:12px/1.5 ui-monospace, monospace; }
-    #attach { padding:0 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--text); font-weight:500; }
-    #messages { flex:1; padding:24px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; }
-    .message { max-width: 78%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-break:break-word; }
-    .user { align-self:flex-end; background:var(--accent); color:#07111d; border-bottom-right-radius:4px; }
-    .assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
-    .meta { color:var(--muted); font-size:11px; margin-top:4px; }
-    .fork { margin-top:6px; padding:2px 7px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--muted); font-size:11px; cursor:pointer; }
-    form { display:flex; gap:10px; padding:16px 24px 24px; border-top:1px solid var(--line); }
-    textarea { flex:1; resize:none; min-height:48px; max-height:160px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; }
-    button { padding:0 20px; border:0; border-radius:12px; background:var(--accent); color:#07111d; font-weight:650; cursor:pointer; }
-    button:disabled { opacity:.5; cursor:not-allowed; }
-    .error { color:#ff9b9b; }
-    @media (max-width: 760px) { .layout { grid-template-columns:1fr; } aside { flex-direction:row; align-items:center; overflow-x:auto; border-right:0; border-bottom:1px solid var(--line); } #conversations { flex-direction:row; } header, #messages, form { padding-left:16px; padding-right:16px; } .message { max-width:88%; } }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: hsl(var(--background));
+      color: hsl(var(--foreground));
+      font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    svg { width: 16px; height: 16px; flex: none; }
+    .app { display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100dvh; }
+    .sidebar {
+      background: hsl(var(--sidebar));
+      border-right: 1px solid hsl(var(--border));
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 16px; }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+      background: linear-gradient(135deg, hsl(var(--primary)), #8b5cf6); color: white;
+      font-size: 12px; font-weight: 800;
+    }
+    .brand-name { font-weight: 700; letter-spacing: -.02em; }
+    .brand-sub { color: hsl(var(--muted-foreground)); font-size: 11px; }
+    .sidebar-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+    .sidebar-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .nav-label { color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 10px 4px 2px; }
+    .conversation-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
+    .conversation {
+      display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: calc(var(--radius) - 2px);
+      color: hsl(var(--muted-foreground)); border: 1px solid transparent; font-size: 13px;
+    }
+    .conversation:hover { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+    .conversation.active { background: hsl(var(--secondary)); color: hsl(var(--foreground)); border-color: hsl(var(--border)); }
+    .conversation .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .conversation .delete { opacity: 0; background: transparent; border: 0; color: hsl(var(--muted-foreground)); padding: 2px; border-radius: 4px; }
+    .conversation:hover .delete { opacity: 1; }
+    .conversation .delete:hover { color: hsl(var(--destructive-foreground)); background: hsl(var(--destructive)); }
+    .sidebar-footer { border-top: 1px solid hsl(var(--border)); padding: 12px; display: flex; align-items: center; gap: 8px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+    .dot { width: 7px; height: 7px; border-radius: 999px; background: #22c55e; box-shadow: 0 0 0 3px rgba(34,197,94,.12); }
+    .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+    .topbar { height: 56px; border-bottom: 1px solid hsl(var(--border)); display: flex; align-items: center; gap: 10px; padding: 0 20px; }
+    .topbar-title { min-width: 0; flex: 1; }
+    .topbar-title h1 { margin: 0; font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar-title p { margin: 1px 0 0; color: hsl(var(--muted-foreground)); font-size: 11px; }
+    .menu { display: none; }
+    .toolbar { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid hsl(var(--border)); flex-wrap: wrap; min-height: 48px; }
+    #lineage { display: flex; gap: 6px; flex-wrap: wrap; }
+    .attachments { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+    .messages { flex: 1; overflow-y: auto; padding: 24px 20px; display: flex; flex-direction: column; gap: 18px; }
+    .thread { width: 100%; max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .empty { margin: auto; max-width: 420px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; color: hsl(var(--muted-foreground)); }
+    .empty-icon { width: 44px; height: 44px; border-radius: 12px; background: hsl(var(--secondary)); display: grid; place-items: center; color: hsl(var(--foreground)); }
+    .empty h2 { margin: 0; color: hsl(var(--foreground)); font-size: 16px; }
+    .empty p { margin: 0; font-size: 13px; }
+    .message { display: flex; gap: 10px; align-items: flex-start; }
+    .message.user { flex-direction: row-reverse; }
+    .avatar { width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; }
+    .avatar.assistant { background: hsl(var(--secondary)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); }
+    .avatar.user { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+    .message-body { min-width: 0; max-width: calc(100% - 38px); }
+    .bubble { border-radius: var(--radius); padding: 10px 13px; overflow-wrap: anywhere; }
+    .assistant .bubble { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); }
+    .user .bubble { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); white-space: pre-wrap; }
+    .meta { display: flex; gap: 8px; align-items: center; margin-top: 5px; color: hsl(var(--muted-foreground)); font-size: 11px; }
+    .user .meta { justify-content: flex-end; }
+    .prose { white-space: normal; }
+    .prose p { margin: 0 0 9px; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose h1, .prose h2, .prose h3 { margin: 12px 0 7px; line-height: 1.3; }
+    .prose h1 { font-size: 17px; } .prose h2 { font-size: 15px; } .prose h3 { font-size: 14px; }
+    .prose ul, .prose ol { margin: 6px 0 10px; padding-left: 20px; }
+    .prose li { margin: 2px 0; }
+    .prose blockquote { margin: 8px 0; padding: 7px 12px; border-left: 2px solid hsl(var(--primary)); background: hsl(var(--secondary)); color: hsl(var(--muted-foreground)); border-radius: 0 6px 6px 0; }
+    .prose code { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); padding: 1px 5px; border-radius: 5px; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .prose a { color: #7dd3fc; text-decoration: underline; text-underline-offset: 2px; }
+    .code-block { margin: 9px 0; border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; background: #0b0f14; }
+    .code-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: hsl(var(--secondary)); color: hsl(var(--muted-foreground)); font-size: 11px; }
+    .code-block pre { margin: 0; padding: 12px; overflow: auto; }
+    .code-block code { background: transparent; border: 0; padding: 0; font-size: 12px; line-height: 1.6; }
+    .prose table { width: 100%; border-collapse: collapse; margin: 9px 0; font-size: 12px; }
+    .prose th, .prose td { border: 1px solid hsl(var(--border)); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .prose th { background: hsl(var(--secondary)); font-weight: 600; }
+    .prose img.evidence { display: block; width: 100%; height: auto; margin: 10px 0; border: 1px solid hsl(var(--border)); border-radius: 8px; background: #0b0f14; }
+    .prose img.evidence + img.evidence { margin-top: 8px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: calc(var(--radius) - 2px); border: 1px solid transparent; font-size: 12px; font-weight: 600; background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); white-space: nowrap; }
+    .btn:hover { filter: brightness(1.12); }
+    .btn-default { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+    .btn-outline { background: transparent; border-color: hsl(var(--border)); color: hsl(var(--foreground)); }
+    .btn-ghost { background: transparent; color: hsl(var(--muted-foreground)); }
+    .btn-ghost:hover { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+    .btn-sm { height: 28px; padding: 0 9px; font-size: 11px; }
+    .btn-icon { width: 32px; padding: 0; }
+    .topbar .menu { display: none; }
+    .btn-danger { background: hsl(var(--destructive)); color: hsl(var(--destructive-foreground)); }
+    .input, .textarea {
+      width: 100%; border: 1px solid hsl(var(--input)); background: transparent; color: hsl(var(--foreground));
+      border-radius: calc(var(--radius) - 2px); padding: 8px 10px; outline: none; font-size: 13px;
+    }
+    .input::placeholder, .textarea::placeholder { color: hsl(var(--muted-foreground)); }
+    .input:focus, .textarea:focus { border-color: hsl(var(--ring)); box-shadow: 0 0 0 2px hsl(var(--ring) / .18); }
+    .badge { display: inline-flex; align-items: center; gap: 4px; border: 1px solid hsl(var(--border)); border-radius: 999px; padding: 1px 7px; font-size: 10px; color: hsl(var(--muted-foreground)); background: hsl(var(--secondary)); }
+    .badge-success { color: #86efac; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.08); }
+    .badge-warn { color: #fde68a; border-color: rgba(234,179,8,.35); background: rgba(234,179,8,.08); }
+    .badge-error { color: #fca5a5; border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08); }
+    .attachment { display: inline-flex; align-items: center; gap: 4px; border: 1px solid hsl(var(--border)); border-radius: 999px; padding: 3px 8px; font-size: 11px; color: hsl(var(--muted-foreground)); background: hsl(var(--secondary)); }
+    .attachment button, .attachment a { border: 0; background: transparent; color: inherit; padding: 0; font-size: 11px; text-decoration: none; }
+    .attachment button:hover, .attachment a:hover { color: hsl(var(--foreground)); }
+    .composer-wrap { padding: 12px 20px 18px; border-top: 1px solid hsl(var(--border)); }
+    .composer { max-width: 820px; margin: 0 auto; border: 1px solid hsl(var(--input)); border-radius: calc(var(--radius) + 2px); background: hsl(var(--card)); padding: 8px; display: flex; gap: 8px; align-items: flex-end; }
+    .composer:focus-within { border-color: hsl(var(--ring)); box-shadow: 0 0 0 2px hsl(var(--ring) / .16); }
+    .composer textarea { flex: 1; min-height: 38px; max-height: 180px; resize: none; background: transparent; border: 0; color: hsl(var(--foreground)); padding: 7px 4px; outline: none; line-height: 1.45; }
+    .composer textarea::placeholder { color: hsl(var(--muted-foreground)); }
+    .composer-hint { max-width: 820px; margin: 6px auto 0; color: hsl(var(--muted-foreground)); font-size: 10px; text-align: right; }
+    .dialog { width: min(760px, calc(100vw - 32px)); max-height: 86vh; border: 1px solid hsl(var(--border)); border-radius: calc(var(--radius) + 2px); background: hsl(var(--popover)); color: hsl(var(--popover-foreground)); padding: 0; overflow: hidden; }
+    .dialog::backdrop { background: rgba(0,0,0,.65); backdrop-filter: blur(2px); }
+    .dialog-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px; border-bottom: 1px solid hsl(var(--border)); }
+    .dialog-head h2 { margin: 0; font-size: 14px; }
+    .dialog-head p { margin: 2px 0 0; color: hsl(var(--muted-foreground)); font-size: 11px; }
+    .dialog-head .btn { margin-left: auto; }
+    .dialog-body { padding: 16px 18px; overflow: auto; max-height: calc(86vh - 70px); }
+    .dialog-body pre { white-space: pre-wrap; overflow: auto; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; }
+    .field-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+    .field input { width: 190px; }
+    .evidence-card { border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; margin-top: 12px; background: hsl(var(--card)); }
+    .evidence-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 8px 10px; font-size: 11px; color: hsl(var(--muted-foreground)); }
+    .evidence-card img { display: block; width: 100%; height: auto; background: #0b0f14; }
+    .error-text { color: #fca5a5; }
+    .spinner { width: 14px; height: 14px; border: 2px solid hsl(var(--muted-foreground) / .3); border-top-color: hsl(var(--foreground)); border-radius: 999px; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .skeleton { height: 10px; border-radius: 4px; background: linear-gradient(90deg, hsl(var(--secondary)), hsl(var(--accent)), hsl(var(--secondary))); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .overlay { display: none; }
+    @media (max-width: 860px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 30; transform: translateX(-100%); transition: transform .18s ease; }
+      .sidebar.open { transform: none; }
+      .overlay.show { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 20; }
+      .topbar .menu { display: inline-flex; }
+      .conversation .delete { opacity: 1; }
+      .topbar, .toolbar, .messages, .composer-wrap { padding-left: 14px; padding-right: 14px; }
+      .attachments { margin-left: 0; width: 100%; }
+      .message-body { max-width: calc(100% - 34px); }
+    }
   </style>
 </head>
 <body>
-<div class="layout">
-  <aside>
-    <h2>대화</h2>
-    <button id="new" type="button">+ 새 대화</button>
-    <button id="trash" type="button">휴지통 보기</button>
-    <button id="export" type="button">내보내기</button>
-    <button id="import" type="button">가져오기</button>
-    <input id="importFile" type="file" accept="application/json" hidden>
-    <input id="search" type="search" placeholder="대화 검색" aria-label="대화 검색">
-    <div id="conversations"></div>
-    <button id="more" type="button">더 보기</button>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">AI</div>
+      <div><div class="brand-name">AIOps</div><div class="brand-sub">Incident workspace</div></div>
+    </div>
+    <div class="sidebar-body">
+      <button class="btn btn-default" id="new" type="button">새 대화</button>
+      <div class="sidebar-actions">
+        <button class="btn btn-outline btn-sm" id="trash" type="button">휴지통</button>
+        <button class="btn btn-outline btn-sm" id="export" type="button">내보내기</button>
+        <button class="btn btn-outline btn-sm" id="import" type="button">가져오기</button>
+        <input id="importFile" type="file" accept="application/json" hidden>
+      </div>
+      <input class="input" id="search" type="search" placeholder="대화 검색" aria-label="대화 검색">
+      <div class="nav-label">최근 대화</div>
+      <div class="conversation-list" id="conversations"></div>
+      <button class="btn btn-ghost btn-sm" id="more" type="button">더 보기</button>
+    </div>
+    <div class="sidebar-footer"><span class="dot"></span><span id="status">연결 준비</span></div>
   </aside>
-  <main>
-    <header>
-      <h1>AIOps Chat</h1>
-      <span class="status" id="status">연결 준비</span>
-      <button id="latestEvidence" type="button" title="최근 인프라 증거">증거</button>
+  <div class="overlay" id="overlay"></div>
+  <main class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-icon menu" id="menu" type="button" aria-label="대화 목록">☰</button>
+      <div class="topbar-title"><h1 id="conversationTitle">새 대화</h1><p id="conversationMeta">워크스페이스 · assistant-basic</p></div>
+      <span class="badge" id="connectionBadge"><span class="dot"></span> local</span>
+      <button class="btn btn-outline" id="latestEvidence" type="button">증거</button>
     </header>
-    <div id="lineage"></div>
-    <div id="attachments"><input id="attachmentSearch" type="search" placeholder="첨부 내용 검색" aria-label="첨부 내용 검색"></div>
-    <dialog id="preview"><pre id="previewContent"></pre><button type="button" id="closePreview">닫기</button></dialog>
-    <section id="messages" aria-live="polite"></section>
-    <form id="composer">
-      <input id="attachmentFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
-      <button id="attach" type="button" title="텍스트 첨부">첨부</button>
-      <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
-      <button id="send" type="submit">전송</button>
-    </form>
+    <div class="toolbar">
+      <div id="lineage"></div>
+      <div class="attachments" id="attachments">
+        <input class="input" id="attachmentSearch" type="search" placeholder="첨부 검색" aria-label="첨부 내용 검색" style="width:160px">
+      </div>
+    </div>
+    <section class="messages" id="messages" aria-live="polite"><div class="thread" id="thread"></div></section>
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <input id="attachmentFile" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+        <button class="btn btn-ghost btn-icon" id="attach" type="button" title="텍스트 첨부" aria-label="첨부">＋</button>
+        <textarea id="content" placeholder="메시지를 입력하세요" aria-label="메시지" required></textarea>
+        <button class="btn btn-default btn-icon" id="send" type="submit" title="전송" aria-label="전송">↑</button>
+      </form>
+      <div class="composer-hint">Enter 전송 · Shift+Enter 줄바꿈</div>
+    </div>
   </main>
 </div>
+
+<dialog class="dialog" id="preview">
+  <div class="dialog-head"><div><h2 id="previewTitle">첨부</h2><p>텍스트 첨부 내용</p></div><button class="btn btn-ghost btn-sm" type="button" id="closePreview">닫기</button></div>
+  <div class="dialog-body"><pre id="previewContent"></pre></div>
+</dialog>
+
+<dialog class="dialog" id="evidenceDialog">
+  <div class="dialog-head">
+    <div><h2>인프라 증거</h2><p>Grafana 지표와 Tempo trace를 시간 범위로 조회 · 브라우저 현지 시각</p></div>
+    <button class="btn btn-ghost btn-sm" type="button" id="evidenceClose">닫기</button>
+  </div>
+  <div class="dialog-body">
+    <div class="field-row">
+      <label class="field">시작<input class="input" id="evidenceFrom" type="datetime-local"></label>
+      <label class="field">끝<input class="input" id="evidenceTo" type="datetime-local"></label>
+      <button class="btn btn-default" id="evidenceQuery" type="button">조회</button>
+      <button class="btn btn-ghost" id="evidenceClear" type="button">초기화</button>
+    </div>
+    <div id="evidenceResult"></div>
+  </div>
+</dialog>
 <script>
   const WORKSPACE = "00000000-0000-4000-8000-000000000001";
   const AGENT = "00000000-0000-4000-8000-000000000101";
+  const thread = document.getElementById("thread");
   const messages = document.getElementById("messages");
   const status = document.getElementById("status");
   const content = document.getElementById("content");
@@ -98,58 +269,98 @@
   const exportButton = document.getElementById("export");
   const importButton = document.getElementById("import");
   const importFile = document.getElementById("importFile");
+  const evidenceDialog = document.getElementById("evidenceDialog");
+  const evidenceResult = document.getElementById("evidenceResult");
+  const evidenceFrom = document.getElementById("evidenceFrom");
+  const evidenceTo = document.getElementById("evidenceTo");
+  const sidebar = document.getElementById("sidebar");
+  const overlay = document.getElementById("overlay");
   let trashMode = false;
   let conversationId = null;
   let conversations = [];
   let nextToken = null;
+  let pendingNode = null;
+  let evidenceRequest = 0;
 
-  const add = (role, text, meta, messageId) => {
-    const node = document.createElement("div");
-    node.className = `message ${role}`;
+  function icon(name) {
+    const paths = {
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+      send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+      fork: '<path d="M6 3v12a3 3 0 0 0 3 3h9M18 3l3 3-3 3M6 3a2 2 0 1 0 0 .01"/>',
+      download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+      close: '<path d="M18 6 6 18M6 6l12 12"/>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    };
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
+  }
+
+  function button(label, className, handler, iconName) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = className;
+    if (iconName) node.innerHTML = icon(iconName);
+    if (label) node.append(document.createTextNode(label));
+    if (handler) node.onclick = handler;
+    return node;
+  }
+
+  function add(role, text, meta, messageId) {
+    if (thread.querySelector(".empty")) thread.replaceChildren();
+    const row = document.createElement("div");
+    row.className = `message ${role}`;
+    const avatar = document.createElement("div");
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === "assistant" ? "AI" : "ME";
     const body = document.createElement("div");
-    renderContent(body, role, text);
-    node.appendChild(body);
+    body.className = "message-body";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    const prose = document.createElement("div");
+    prose.className = "prose";
+    renderContent(prose, role, text);
+    bubble.appendChild(prose);
+    body.appendChild(bubble);
     if (role === "assistant" && messageId) {
-      const fork = document.createElement("button");
-      fork.className = "fork";
-      fork.type = "button";
-      fork.textContent = "분기";
-      fork.onclick = () => forkConversation(messageId).catch(showInitError);
-      node.appendChild(fork);
+      const actions = document.createElement("div");
+      actions.className = "meta";
+      actions.appendChild(button("분기", "btn btn-ghost btn-sm", () => forkConversation(messageId).catch(showInitError), "fork"));
+      body.appendChild(actions);
     }
     if (meta) {
-      const m = document.createElement("div");
-      m.className = "meta";
-      m.textContent = meta;
-      node.appendChild(m);
+      const metaNode = document.createElement("div");
+      metaNode.className = "meta";
+      const badge = document.createElement("span");
+      badge.className = `badge ${meta.includes("FAILED") || meta.includes("ERROR") ? "badge-error" : meta === "COMPLETED" ? "badge-success" : ""}`;
+      badge.textContent = meta;
+      metaNode.appendChild(badge);
+      body.appendChild(metaNode);
     }
-    messages.appendChild(node);
+    row.append(avatar, body);
+    thread.appendChild(row);
+    scrollToBottom();
+    return row;
+  }
+
+  function addPending() {
+    const row = document.createElement("div");
+    row.className = "message assistant";
+    row.innerHTML = '<div class="avatar assistant">AI</div><div class="message-body"><div class="bubble"><div class="meta" style="margin:0"><span class="spinner"></span><span>분석 중</span></div><div style="margin-top:8px;display:grid;gap:6px"><div class="skeleton" style="width:72%"></div><div class="skeleton" style="width:48%"></div></div></div></div>';
+    thread.appendChild(row);
+    scrollToBottom();
+    return row;
+  }
+
+  function scrollToBottom() {
     messages.scrollTop = messages.scrollHeight;
-  };
+  }
 
   function renderContent(target, role, text) {
     if (role !== "assistant") {
       target.textContent = text;
       return;
     }
-    const pattern = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
-    let cursor = 0;
-    for (const match of text.matchAll(pattern)) {
-      target.appendChild(document.createTextNode(text.slice(cursor, match.index)));
-      const source = evidenceSrc(match[2]);
-      if (source) {
-        const image = document.createElement("img");
-        image.className = "evidence";
-        image.alt = match[1] || "증거";
-        image.loading = "lazy";
-        image.src = source;
-        target.appendChild(image);
-      } else {
-        target.appendChild(document.createTextNode(match[0]));
-      }
-      cursor = match.index + match[0].length;
-    }
-    target.appendChild(document.createTextNode(text.slice(cursor)));
+    renderMarkdown(target, text);
   }
 
   function evidenceSrc(url) {
@@ -162,12 +373,166 @@
     }
   }
 
-  async function showLatestEvidence() {
-    const latest = await json("/v1/evidence/latest");
-    add("assistant", `![주입 구간 메트릭](${latest.metrics_url})\n![추적](${latest.trace_url})`, latest.generated_at || "evidence");
+  function safeHref(url) {
+    try {
+      const parsed = new URL(url, location.origin);
+      if (parsed.origin === location.origin) return parsed.href;
+      return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+    } catch {
+      return null;
+    }
   }
 
-  document.getElementById("latestEvidence").onclick = () => showLatestEvidence().catch(showInitError);
+  function appendInline(target, text) {
+    const pattern = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+    let cursor = 0;
+    for (const match of text.matchAll(pattern)) {
+      if (match.index > cursor) target.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+      if (match[0].startsWith("![")) {
+        const source = evidenceSrc(match[2]);
+        if (source) {
+          const image = document.createElement("img");
+          image.className = "evidence";
+          image.alt = match[1] || "증거";
+          image.loading = "lazy";
+          image.src = source;
+          target.appendChild(image);
+        } else {
+          target.appendChild(document.createTextNode(match[0]));
+        }
+      } else if (match[4]) {
+        const href = safeHref(match[4]);
+        if (href) {
+          const link = document.createElement("a");
+          link.href = href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = match[3];
+          target.appendChild(link);
+        } else {
+          target.appendChild(document.createTextNode(match[0]));
+        }
+      } else if (match[5]) {
+        const strong = document.createElement("strong");
+        strong.textContent = match[5];
+        target.appendChild(strong);
+      } else {
+        const code = document.createElement("code");
+        code.textContent = match[6];
+        target.appendChild(code);
+      }
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < text.length) target.appendChild(document.createTextNode(text.slice(cursor)));
+  }
+
+  function codeBlock(language, code) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "code-block";
+    const head = document.createElement("div");
+    head.className = "code-head";
+    head.appendChild(document.createTextNode(language || "text"));
+    const copy = button("복사", "btn btn-ghost btn-sm", () => {
+      navigator.clipboard.writeText(code);
+      copy.textContent = "복사됨";
+      setTimeout(() => { copy.textContent = "복사"; }, 1200);
+    }, "copy");
+    head.appendChild(copy);
+    const pre = document.createElement("pre");
+    const codeNode = document.createElement("code");
+    codeNode.textContent = code;
+    pre.appendChild(codeNode);
+    wrapper.append(head, pre);
+    return wrapper;
+  }
+
+  function renderMarkdown(target, text) {
+    const lines = String(text).split("\n");
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (/^```/.test(line)) {
+        const language = line.slice(3).trim();
+        const code = [];
+        i++;
+        while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
+        i++;
+        target.appendChild(codeBlock(language, code.join("\n")));
+        continue;
+      }
+      if (!line.trim()) { i++; continue; }
+      if (/^#{1,3}\s+/.test(line)) {
+        const level = Math.min(3, (line.match(/^#+/) || ["#"])[0].length);
+        const heading = document.createElement(`h${level}`);
+        appendInline(heading, line.replace(/^#{1,3}\s+/, ""));
+        target.appendChild(heading);
+        i++;
+        continue;
+      }
+      if (/^>\s?/.test(line)) {
+        const quote = document.createElement("blockquote");
+        const parts = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) parts.push(lines[i++].replace(/^>\s?/, ""));
+        appendInline(quote, parts.join(" "));
+        target.appendChild(quote);
+        continue;
+      }
+      if (/^\s*[-*]\s+/.test(line)) {
+        const list = document.createElement("ul");
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          const item = document.createElement("li");
+          appendInline(item, lines[i++].replace(/^\s*[-*]\s+/, ""));
+          list.appendChild(item);
+        }
+        target.appendChild(list);
+        continue;
+      }
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const list = document.createElement("ol");
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          const item = document.createElement("li");
+          appendInline(item, lines[i++].replace(/^\s*\d+\.\s+/, ""));
+          list.appendChild(item);
+        }
+        target.appendChild(list);
+        continue;
+      }
+      if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:-]+\|/.test(lines[i + 1])) {
+        const headers = line.split("|").map((x) => x.trim()).filter(Boolean);
+        i += 2;
+        const table = document.createElement("table");
+        const headRow = document.createElement("tr");
+        for (const header of headers) {
+          const th = document.createElement("th");
+          appendInline(th, header);
+          headRow.appendChild(th);
+        }
+        table.appendChild(headRow);
+        while (i < lines.length && lines[i].includes("|")) {
+          const cells = lines[i++].split("|").map((x) => x.trim()).filter(Boolean);
+          const row = document.createElement("tr");
+          for (let c = 0; c < headers.length; c++) {
+            const td = document.createElement("td");
+            appendInline(td, cells[c] || "");
+            row.appendChild(td);
+          }
+          table.appendChild(row);
+        }
+        target.appendChild(table);
+        continue;
+      }
+      const paragraph = [];
+      while (i < lines.length && lines[i].trim() && !/^```|^#{1,3}\s|^>\s?|^\s*[-*]\s|^\s*\d+\.\s/.test(lines[i])) {
+        paragraph.push(lines[i++]);
+      }
+      const p = document.createElement("p");
+      paragraph.forEach((part, index) => {
+        if (index > 0) p.appendChild(document.createElement("br"));
+        appendInline(p, part);
+      });
+      target.appendChild(p);
+    }
+  }
 
   async function json(url, options) {
     const response = await fetch(url, options);
@@ -184,19 +549,15 @@
       label.className = "label";
       label.textContent = item.title || `대화 ${item.conversation_id.slice(0, 8)}`;
       label.onclick = () => selectConversation(item.conversation_id);
-      const remove = document.createElement("button");
-      remove.className = "delete";
-      remove.type = "button";
-      remove.textContent = trashMode ? "복원" : "삭제";
-      remove.title = trashMode ? "대화 복원" : "대화 삭제";
-      remove.onclick = (event) => {
+      const remove = button("", "delete", (event) => {
         event.stopPropagation();
         deleteConversation(item.conversation_id).catch(showInitError);
-      };
+      }, "trash");
+      remove.title = trashMode ? "대화 복원" : "대화 삭제";
       node.append(label, remove);
       list.appendChild(node);
     }
-    more.style.display = nextToken ? "block" : "none";
+    more.style.display = nextToken ? "inline-flex" : "none";
   }
 
   async function loadConversations(reset = true) {
@@ -220,18 +581,10 @@
     if (!conversationId) return;
     const body = await json(`/v1/conversations/${conversationId}/lineage`);
     if (body.parent) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "← 부모 대화";
-      button.onclick = () => selectConversation(body.parent.conversation_id).catch(showInitError);
-      lineage.appendChild(button);
+      lineage.appendChild(button("부모 대화", "btn btn-outline btn-sm", () => selectConversation(body.parent.conversation_id).catch(showInitError)));
     }
     for (const [index, child] of (body.children || []).entries()) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = `분기 ${index + 1}`;
-      button.onclick = () => selectConversation(child.conversation_id).catch(showInitError);
-      lineage.appendChild(button);
+      lineage.appendChild(button(`분기 ${index + 1}`, "btn btn-outline btn-sm", () => selectConversation(child.conversation_id).catch(showInitError)));
     }
   }
 
@@ -244,18 +597,15 @@
       node.className = "attachment";
       const name = document.createElement("button");
       name.type = "button";
-      name.textContent = `${item.filename} (${item.content_chars}자)`;
+      name.textContent = `${item.filename} (${item.content_chars})`;
       name.title = "첨부 미리보기";
       name.onclick = () => previewAttachment(item.attachment_id).catch(showInitError);
       const download = document.createElement("a");
       download.href = `/v1/conversations/${conversationId}/attachments/${item.attachment_id}/content`;
-      download.textContent = "↓";
+      download.innerHTML = icon("download");
       download.title = "첨부 저장";
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "×";
+      const remove = button("", "", () => deleteAttachment(item.attachment_id).catch(showInitError), "close");
       remove.title = "첨부 삭제";
-      remove.onclick = () => deleteAttachment(item.attachment_id).catch(showInitError);
       node.append(name, download, remove);
       attachments.appendChild(node);
     }
@@ -264,9 +614,7 @@
   async function searchAttachments() {
     const query = attachmentSearch.value.trim();
     if (!query || !conversationId) return;
-    const body = await json(
-      `/v1/conversations/${conversationId}/attachments/search?q=${encodeURIComponent(query)}&limit=5`,
-    );
+    const body = await json(`/v1/conversations/${conversationId}/attachments/search?q=${encodeURIComponent(query)}&limit=5`);
     previewContent.textContent = body.items.length
       ? body.items.map((item) => `${item.filename}\n${item.snippet}`).join("\n\n")
       : "검색 결과가 없습니다";
@@ -301,17 +649,25 @@
 
   async function selectConversation(id) {
     conversationId = id;
-    messages.replaceChildren();
-    status.textContent = `대화 ${id.slice(0, 8)}`;
+    thread.replaceChildren();
+    const found = conversations.find((item) => item.conversation_id === id);
+    document.getElementById("conversationTitle").textContent = found?.title || `대화 ${id.slice(0, 8)}`;
+    document.getElementById("conversationMeta").textContent = `대화 ${id.slice(0, 8)} · assistant-basic`;
+    status.textContent = "불러오는 중";
     const page = await json(`/v1/conversations/${id}/messages?page_size=100`);
+    if (!page.items.length) showEmpty();
     for (const message of page.items) {
-      if (message.content) {
-        add(message.role.toLowerCase(), message.content, message.status, message.message_id);
-      }
+      if (message.content) add(message.role.toLowerCase(), message.content, message.status, message.message_id);
     }
+    status.textContent = "연결됨";
     renderConversations();
     await loadLineage();
     await loadAttachments();
+    closeSidebar();
+  }
+
+  function showEmpty() {
+    thread.innerHTML = '<div class="empty"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M8 9h8M8 13h5"/></svg></div><h2>무엇을 분석할까요?</h2><p>장애 증거, 지표, trace, 최근 변경을 질문하세요.</p></div>';
   }
 
   async function forkConversation(messageId) {
@@ -357,7 +713,7 @@
       }),
     });
     trashMode = false;
-    trash.textContent = "휴지통 보기";
+    trash.textContent = "휴지통";
     await loadConversations();
     await selectConversation(created.conversation_id);
   }
@@ -370,8 +726,8 @@
     if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
     conversations = conversations.filter((item) => item.conversation_id !== id);
     if (!trashMode && conversationId === id) {
+      thread.replaceChildren();
       conversationId = null;
-      messages.replaceChildren();
       status.textContent = "대화 삭제";
       if (conversations.length > 0) await selectConversation(conversations[0].conversation_id);
       else await createConversation();
@@ -383,7 +739,7 @@
   async function createConversation() {
     if (trashMode) {
       trashMode = false;
-      trash.textContent = "휴지통 보기";
+      trash.textContent = "휴지통";
     }
     const conversation = await json("/v1/conversations", {
       method: "POST",
@@ -394,13 +750,70 @@
     return conversation.conversation_id;
   }
 
+  async function showEvidence(fromValue, toValue) {
+    const request = ++evidenceRequest;
+    evidenceResult.replaceChildren();
+    const loading = document.createElement("div");
+    loading.className = "meta";
+    loading.innerHTML = '<span class="spinner"></span><span>증거 조회 중</span>';
+    evidenceResult.appendChild(loading);
+    const params = new URLSearchParams();
+    if (fromValue) params.set("from", new Date(fromValue).toISOString());
+    if (toValue) params.set("to", new Date(toValue).toISOString());
+    try {
+      const latest = await json(`/v1/evidence/latest?${params}`);
+      if (request !== evidenceRequest) return;
+      evidenceResult.replaceChildren();
+      const card = document.createElement("div");
+      card.className = "evidence-card";
+      const head = document.createElement("div");
+      head.className = "evidence-card-head";
+      const time = document.createElement("span");
+      time.textContent = latest.generated_at;
+      const trace = document.createElement("span");
+      trace.className = "badge";
+      trace.textContent = latest.trace_id ? `trace ${latest.trace_id.slice(0, 8)}` : "trace 없음";
+      head.append(time, trace);
+      for (const [label, url] of [["Metrics", latest.metrics_url], ["Trace", latest.trace_url]]) {
+        const image = document.createElement("img");
+        image.alt = label;
+        image.loading = "lazy";
+        image.src = evidenceSrc(url) || url;
+        card.appendChild(image);
+      }
+      card.prepend(head);
+      evidenceResult.appendChild(card);
+      if (!fromValue && !toValue) {
+        evidenceFrom.value = latest.from_ms ? toLocal(latest.from_ms) : "";
+        evidenceTo.value = latest.to_ms ? toLocal(latest.to_ms) : "";
+      }
+    } catch (error) {
+      if (request !== evidenceRequest) return;
+      evidenceResult.replaceChildren();
+      const message = document.createElement("p");
+      message.className = "error-text";
+      message.textContent = error.message.includes("404") ? "해당 시간 범위의 증거가 없습니다." : `증거 조회 실패: ${error.message}`;
+      evidenceResult.appendChild(message);
+    }
+  }
+
+  function toLocal(epochMs) {
+    const date = new Date(epochMs);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function closeSidebar() {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+  }
+
   document.getElementById("new").addEventListener("click", () => createConversation().catch(showInitError));
   document.getElementById("more").addEventListener("click", () => loadConversations(false).catch(showInitError));
+  document.getElementById("menu").addEventListener("click", () => { sidebar.classList.add("open"); overlay.classList.add("show"); });
+  overlay.addEventListener("click", closeSidebar);
   attachmentSearch.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      searchAttachments().catch(showInitError);
-    }
+    if (event.key === "Enter") { event.preventDefault(); searchAttachments().catch(showInitError); }
   });
   document.getElementById("closePreview").addEventListener("click", () => preview.close());
   document.getElementById("attach").addEventListener("click", () => attachmentFile.click());
@@ -418,12 +831,8 @@
   });
   trash.addEventListener("click", () => {
     trashMode = !trashMode;
-    trash.textContent = trashMode ? "대화 보기" : "휴지통 보기";
-    if (trashMode) {
-      conversationId = null;
-      messages.replaceChildren();
-      status.textContent = "휴지통";
-    }
+    trash.textContent = trashMode ? "대화" : "휴지통";
+    if (trashMode) { conversationId = null; thread.replaceChildren(); status.textContent = "휴지통"; }
     loadConversations().catch(showInitError);
   });
   let searchTimer;
@@ -431,29 +840,52 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadConversations().catch(showInitError), 250);
   });
+  document.getElementById("latestEvidence").addEventListener("click", () => {
+    evidenceDialog.showModal();
+    showEvidence();
+  });
+  document.getElementById("evidenceClose").addEventListener("click", () => evidenceDialog.close());
+  document.getElementById("evidenceQuery").addEventListener("click", () => showEvidence(evidenceFrom.value, evidenceTo.value));
+  document.getElementById("evidenceClear").addEventListener("click", () => { evidenceFrom.value = ""; evidenceTo.value = ""; showEvidence(); });
+  content.addEventListener("input", () => {
+    content.style.height = "auto";
+    content.style.height = `${Math.min(content.scrollHeight, 180)}px`;
+  });
+  content.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      document.getElementById("composer").requestSubmit();
+    }
+  });
   document.getElementById("composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = content.value.trim();
     if (!text) return;
     if (!conversationId) await createConversation();
+    if (thread.querySelector(".empty")) thread.replaceChildren();
     add("user", text);
     content.value = "";
+    content.style.height = "auto";
     send.disabled = true;
     status.textContent = "분석 중";
+    pendingNode = addPending();
     try {
       const response = await json(`/v1/conversations/${conversationId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
         body: JSON.stringify({ content: text }),
       });
+      pendingNode?.remove();
       const assistant = response.assistant_message || {};
       add("assistant", assistant.content || assistant.error?.message || "(응답 없음)", assistant.status);
-      status.textContent = assistant.status || "완료";
+      status.textContent = assistant.status === "COMPLETED" ? "완료" : assistant.status || "완료";
       await loadConversations();
     } catch (error) {
-      add("assistant", `요청 실패: ${error.message}`);
+      pendingNode?.remove();
+      add("assistant", `요청 실패: ${error.message}`, "FAILED");
       status.textContent = "오류";
     } finally {
+      pendingNode = null;
       send.disabled = false;
       content.focus();
     }
@@ -461,13 +893,13 @@
 
   function showInitError(error) {
     status.textContent = "초기화 실패";
-    add("assistant", `초기화 실패: ${error.message}. target 스택 상태를 확인하세요.`);
+    add("assistant", `초기화 실패: ${error.message}. target 스택 상태를 확인하세요.`, "FAILED");
   }
 
   (async () => {
     const items = await loadConversations();
     if (items.length > 0) await selectConversation(items[0].conversation_id);
-    else await createConversation();
+    else { showEmpty(); await createConversation(); }
   })().catch(showInitError);
 </script>
 </body>

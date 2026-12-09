@@ -28,7 +28,8 @@
 ```bash
 make evidence-capture \
   TRACE_ID=<32자 hex> \
-  FROM=<epoch_ms> TO=<epoch_ms> OUT=docs/evidence/<날짜>
+  FROM=<epoch_ms> TO=<epoch_ms> \
+  INTERVAL=<1m|5m> OUT=docs/evidence/<날짜>
 ```
 
 - 결과 확인
@@ -37,7 +38,7 @@ make evidence-capture \
 | --- | --- |
 | `metrics.png` | Grafana dashboard 전체 |
 | `trace.png` | Tempo Explore waterfall |
-| `evidence.json` | URL·time range·trace ID·경로 |
+| `evidence.json` | URL·time range·interval·trace ID·경로 |
 | `evidence.md` | 채팅·PR용 Markdown |
 
 - PNG 축·범례·데이터 유무 확인
@@ -56,13 +57,15 @@ make evidence-capture \
 
 | 구성 | 역할 |
 | --- | --- |
-| `GET /v1/evidence/latest` | 최신 manifest의 `metrics_url`·`trace_url` |
+| `GET /v1/evidence/latest?from=&to=` | 시간 범위 내 최신 manifest의 `metrics_url`·`trace_url` |
 | `GET /v1/evidence/{date}/{file}` | 이미지 바이트, 경로 탈출·비이미지 차단 |
-| `latest_evidence` 툴 | 에이전트가 manifest 조회, 실패 시 `available=false` |
+| `latest_evidence` 툴 | `from`·`to` ISO-8601로 manifest 조회, 실패 시 `available=false` |
 | chat UI | assistant content의 `![alt](url)` 중 증거 URL만 `<img>` |
 
 - `docs/evidence`는 chat-api 컨테이너에 읽기 전용 마운트
 - 이미지 URL은 상대 경로(`/v1/evidence/...`) 사용, 호스트·컨테이너 차이 제거
+- 채팅 UI `증거` 대화상자: 시작·끝 입력, 범위 밖이면 404 안내
+- 에이전트: "10시부터 11시 증거" -> `latest_evidence {from, to}`
 
 ## 보안
 
