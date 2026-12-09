@@ -42,6 +42,7 @@ make evidence-capture \
 
 - PNG 축·범례·데이터 유무 확인
 - 채팅: `evidence.md` 이미지 링크 첨부
+- 채팅 UI: `증거` 버튼 또는 에이전트 `latest_evidence` 툴 결과의 Markdown 이미지 렌더링
 
 ## 에이전트 규칙
 
@@ -50,6 +51,18 @@ make evidence-capture \
 - trace 부재 시 `trace.span_path` 근거와 "trace 화면 없음" 명시
 - 합성 차트·HTML 표의 실제 화면 대체 금지
 - 캡처 실패 시 원인(로그인·Chrome·Grafana·trace) 공개
+
+## 채팅 렌더링
+
+| 구성 | 역할 |
+| --- | --- |
+| `GET /v1/evidence/latest` | 최신 manifest의 `metrics_url`·`trace_url` |
+| `GET /v1/evidence/{date}/{file}` | 이미지 바이트, 경로 탈출·비이미지 차단 |
+| `latest_evidence` 툴 | 에이전트가 manifest 조회, 실패 시 `available=false` |
+| chat UI | assistant content의 `![alt](url)` 중 증거 URL만 `<img>` |
+
+- `docs/evidence`는 chat-api 컨테이너에 읽기 전용 마운트
+- 이미지 URL은 상대 경로(`/v1/evidence/...`) 사용, 호스트·컨테이너 차이 제거
 
 ## 보안
 

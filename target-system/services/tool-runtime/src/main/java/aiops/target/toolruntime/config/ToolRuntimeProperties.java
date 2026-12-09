@@ -20,6 +20,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param mcpDiscoveryThreads 외부 MCP 서버 병렬 발견 스레드 수
  * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
  * @param redisUri 멱등 기록 Redis URI. 실행 시 연결
+ * @param evidenceBaseUrl 증거 manifest 조회 chat-api base URL
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -33,7 +34,8 @@ public record ToolRuntimeProperties(
         int mcpDiscoveryThreads,
         List<McpClientProperties> mcpClients,
         String redisUri,
-        String idempotencyPrefix) {
+        String idempotencyPrefix,
+        String evidenceBaseUrl) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
@@ -42,6 +44,8 @@ public record ToolRuntimeProperties(
         idempotencyPrefix = idempotencyPrefix == null || idempotencyPrefix.isBlank()
                 ? "aiops:tool-runtime:idempotency:"
                 : idempotencyPrefix;
+        evidenceBaseUrl =
+                evidenceBaseUrl == null || evidenceBaseUrl.isBlank() ? "http://chat-api:8080" : evidenceBaseUrl;
         if (executionQueueCapacity < 1) {
             throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
         }

@@ -1,0 +1,53 @@
+package aiops.target.chat.evidence.api;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+class EvidenceControllerTests {
+
+    @TempDir
+    Path root;
+
+    MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(new EvidenceController(root.toString()))
+                .build();
+    }
+
+    @Test
+    void servesLatestManifestAndPng() throws Exception {
+        Path day = Files.createDirectories(root.resolve("2026-12-08"));
+        Files.write(day.resolve("metrics.png"), new byte[] {(byte) 0x89, 'P', 'N', 'G'});
+        Files.writeString(day.resolve("evidence.json"), """
+                {"generated_at": "2026-12-08T00:00:00Z", "trace_id": "abc"}
+                """);
+
+        mockMvc.perform(get("/v1/evidence/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metrics_url").value("/v1/evidence/2026-12-08/metrics.png"))
+                .andExpect(jsonPath("$.trace_id").value("abc"));
+        mockMvc.perform(get("/v1/evidence/2026-12-08/metrics.png"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG));
+    }
+
+    @Test
+    void rejectsTraversalAndNonImage() throws Exception {
+        Files.writeString(root.resolve("notes.txt"), "x");
+        mockMvc.perform(get("/v1/evidence/../secret.png")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/v1/evidence/notes.txt")).andExpect(status().isNotFound());
+    }
+}

@@ -268,7 +268,7 @@ public class ConversationService {
                     elapsedMillis(startedAt));
             return exchange;
         }
-        assistant.complete(reply.runId(), reply.content(), now());
+        assistant.complete(reply.runId(), EvidenceMarkdown.normalize(reply.content()), now());
         saveResponse(assistant);
         logEvent(
                 "assistant_message_completed",
