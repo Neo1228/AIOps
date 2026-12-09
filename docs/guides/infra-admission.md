@@ -60,3 +60,12 @@
 | Go 서비스 | 한도의 약 80%를 `GOMEMLIMIT`로 지정해 GC가 한도 앞에서 동작하게 함 |
 | CPU 한도 | 미설정. 지연 민감 서비스의 throttling 방지. 설정하려면 `container_cpu_cfs_throttled_periods_total` 전후 측정 필요 |
 | 검증 | 변경 후 `container_spec_memory_limit_bytes` 노출과 `working_set / 한도 < 0.9` 확인, `docker inspect`의 `OOMKilled` 0건 확인 |
+
+## 호스트 용량 규칙
+
+| 항목 | 규칙 |
+| --- | --- |
+| 한도 합계 / VM 메모리 | 목표 1.25 이하(가정). 서비스 추가·한도 상향 시 합계를 `docs/guides/colima-host.md` 명령으로 재계산해 ADR 또는 PR에 기록. 현재 14,400 MiB / 13,312 MiB = 1.08 |
+| VM 기동 | `brew services start colima`(launchd). 에이전트 도구 세션에서 `colima start` 직접 실행 금지 (ADR-0074) |
+| cAdvisor 설정 | `infra/alloy/config.alloy`의 `containerd_namespace` 값 `moby` 금지. 팩토리 등록 순서에 따라 `name` 라벨이 컨테이너 ID가 되어 `aiops-*` 지표가 소실 (ADR-0074) |
+| 호스트 크기 변경 | VM 재기동을 수반해 같은 VM의 타 스택이 중단. 사용자 승인 뒤 실행 |

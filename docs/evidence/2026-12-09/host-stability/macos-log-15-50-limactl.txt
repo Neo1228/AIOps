@@ -1,0 +1,211 @@
+Timestamp               Ty Process[PID:TID]
+2026-12-09 15:50:23.384 Df biomed[49916:319a5ae] [com.apple.xpc:connection] [0x79631417c0] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:23.530 Df ScreenTimeAgent[74759:319a38f] [com.apple.xpc:connection] [0x7b96dbae40] invalidated because the client process (pid 1087) either cancelled the connection or exited
+2026-12-09 15:50:23.624 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781249540] invalidated because the client process (pid 1446) either cancelled the connection or exited
+2026-12-09 15:50:23.624 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9047c00] invalidated because the client process (pid 1446) either cancelled the connection or exited
+2026-12-09 15:50:23.725 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9047700] invalidated because the client process (pid 1445) either cancelled the connection or exited
+2026-12-09 15:50:23.725 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x7781249180] invalidated because the client process (pid 1445) either cancelled the connection or exited
+2026-12-09 15:50:24.575 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124bd40] invalidated because the client process (pid 1435) either cancelled the connection or exited
+2026-12-09 15:50:24.575 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1435) either cancelled the connection or exited
+2026-12-09 15:50:24.575 Df mds[572:31980d4] [com.apple.xpc:connection] [0x775f0257c0] invalidated because the client process (pid 1435) either cancelled the connection or exited
+2026-12-09 15:50:24.575 Df syspolicyd[713:3195fed] [com.apple.xpc:connection] [0x7633418140] invalidated because the client process (pid 1435) either cancelled the connection or exited
+2026-12-09 15:50:24.575 Df lsd[669:319a00c] [com.apple.xpc:connection] [0x79307292c0] invalidated because the client process (pid 1435) either cancelled the connection or exited
+2026-12-09 15:50:24.653 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1434) either cancelled the connection or exited
+2026-12-09 15:50:24.653 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1434) either cancelled the connection or exited
+2026-12-09 15:50:24.752 Df backupd[58348:319a82e] [com.apple.xpc:connection] [0x756f040b40] invalidated because the client process (pid 22048) either cancelled the connection or exited
+2026-12-09 15:50:25.337 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1462) either cancelled the connection or exited
+2026-12-09 15:50:25.337 Df cfprefsd[948:319a402] [com.apple.xpc:connection] [0x7c09212f80] invalidated because the client process (pid 1462) either cancelled the connection or exited
+2026-12-09 15:50:25.468 Df launchd[1:319a8cc] [gui/501/local.headroom-watchdog [1457]:] exited due to exit(0), ran for 398ms
+2026-12-09 15:50:25.468 Df launchd[1:319a8cc] [gui/501/local.headroom-watchdog [1457]:] service state: exited
+2026-12-09 15:50:25.468 Df launchd[1:319a8cc] [gui/501/local.headroom-watchdog [1457]:] internal event: EXITED, code = 0
+2026-12-09 15:50:25.468 Df launchd[1:319a8cc] [gui/501/local.headroom-watchdog [1457]:] job state = exited
+2026-12-09 15:50:25.469 Df backgroundtaskmanagementd[720:319a255] [com.apple.libxpc.OSLaunchdJob:all] 0219E70C-441C-4F80-9F35-E10BD7CA8C53 monitor: got an update with info exited, wait4() status=0
+2026-12-09 15:50:25.667 Df containermanagerd[1053:317fdef] [com.apple.xpc:connection] [0x75cec9ed00] invalidated because the client process (pid 74761) either cancelled the connection or exited
+2026-12-09 15:50:27.508 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x77811e0000] invalidated because the client process (pid 993) either cancelled the connection or exited
+2026-12-09 15:50:27.508 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x77811e1180] invalidated because the client process (pid 992) either cancelled the connection or exited
+2026-12-09 15:50:27.508 Df cfprefsd[948:319a402] [com.apple.xpc:connection] [0x7c0902a800] invalidated because the client process (pid 992) either cancelled the connection or exited
+2026-12-09 15:50:27.509 Df cfprefsd[948:319a402] [com.apple.xpc:connection] [0x7c09028640] invalidated because the client process (pid 993) either cancelled the connection or exited
+2026-12-09 15:50:27.509 Df lsd[953:319a601] [com.apple.xpc:connection] [0x7a74745400] invalidated because the client process (pid 993) either cancelled the connection or exited
+2026-12-09 15:50:27.509 Df lsd[953:319a600] [com.apple.xpc:connection] [0x7a74746300] invalidated because the client process (pid 992) either cancelled the connection or exited
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.0D000000-0700-0000-0000-000000000000 [993]:] exited due to SIGKILL | sent by mds[572], ran for 85566ms
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.0D000000-0700-0000-0000-000000000000 [993]:] service state: exited
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.0D000000-0700-0000-0000-000000000000 [993]:] internal event: EXITED, code = 0
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.03000000-0500-0000-0000-000000000000 [992]:] exited due to SIGKILL | sent by mds[572], ran for 85570ms
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.03000000-0500-0000-0000-000000000000 [992]:] service state: exited
+2026-12-09 15:50:27.511 Df launchd[1:319a409] [user/501/com.apple.mdworker.shared.03000000-0500-0000-0000-000000000000 [992]:] internal event: EXITED, code = 0
+2026-12-09 15:50:28.465 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124bd40] invalidated because the client process (pid 1533) either cancelled the connection or exited
+2026-12-09 15:50:28.465 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1533) either cancelled the connection or exited
+2026-12-09 15:50:28.465 Df lsd[669:319a86a] [com.apple.xpc:connection] [0x79307292c0] invalidated because the client process (pid 1533) either cancelled the connection or exited
+2026-12-09 15:50:28.608 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1529) either cancelled the connection or exited
+2026-12-09 15:50:28.608 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1529) either cancelled the connection or exited
+2026-12-09 15:50:28.763 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1541) either cancelled the connection or exited
+2026-12-09 15:50:28.763 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124bd40] invalidated because the client process (pid 1541) either cancelled the connection or exited
+2026-12-09 15:50:28.957 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1537) either cancelled the connection or exited
+2026-12-09 15:50:28.957 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1537) either cancelled the connection or exited
+2026-12-09 15:50:30.358 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1546) either cancelled the connection or exited
+2026-12-09 15:50:30.358 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124bd40] invalidated because the client process (pid 1546) either cancelled the connection or exited
+2026-12-09 15:50:30.466 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1545) either cancelled the connection or exited
+2026-12-09 15:50:30.466 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1545) either cancelled the connection or exited
+2026-12-09 15:50:30.562 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:30.564 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:30.565 Df rapportd[1061:31994b2] [com.apple.xpc:connection] [0x768cac0140] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:31.055 Df ThemeWidgetControlViewService[96866:319aa25] [com.apple.xpc:connection] [0x7cd2c55b80] invalidated because the client process (pid 49466) either cancelled the connection or exited
+2026-12-09 15:50:31.617 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778122cc80] invalidated because the client process (pid 1313) either cancelled the connection or exited
+2026-12-09 15:50:31.619 Df launchd[1:319a511] [system/com.apple.ManagedClient [1313]:] exited due to exit(0), ran for 30701ms
+2026-12-09 15:50:31.619 Df launchd[1:319a511] [system/com.apple.ManagedClient [1313]:] service state: exited
+2026-12-09 15:50:31.619 Df launchd[1:319a511] [system/com.apple.ManagedClient [1313]:] internal event: EXITED, code = 0
+2026-12-09 15:50:31.628 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:31.629 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:31.629 Df sharingd[1077:2035] [com.apple.xpc:connection] [0x775bac66c0] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:31.630 Df rapportd[1061:31994b2] [com.apple.xpc:connection] [0x768cac0780] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:31.634 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 715) either cancelled the connection or exited
+2026-12-09 15:50:31.644 Df wifip2pd[55703:319a1a9] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 715) either cancelled the connection or exited
+2026-12-09 15:50:32.692 Df wifip2pd[55703:319a1a9] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:32.693 Df wifip2pd[55703:319a1a9] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 1061) either cancelled the connection or exited
+2026-12-09 15:50:32.700 Df wifip2pd[55703:319a900] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 715) either cancelled the connection or exited
+2026-12-09 15:50:32.718 Df wifip2pd[55703:319aa60] [com.apple.xpc:connection] [0x78a6eacc80] invalidated because the client process (pid 715) either cancelled the connection or exited
+2026-12-09 15:50:33.119 Df akd[1103:319a1b4] [com.apple.xpc:connection] [0x7a6d3e6d00] invalidated because the client process (pid 45603) either cancelled the connection or exited
+2026-12-09 15:50:35.453 Df launchd[1:319a511] [system/com.trendmicro.tmsm.monitor [1558]:] exited due to exit(0), ran for 749ms
+2026-12-09 15:50:35.453 Df launchd[1:319a511] [system/com.trendmicro.tmsm.monitor [1558]:] service state: exited
+2026-12-09 15:50:35.453 Df launchd[1:319a511] [system/com.trendmicro.tmsm.monitor [1558]:] internal event: EXITED, code = 0
+2026-12-09 15:50:35.453 Df launchd[1:319a511] [system/com.trendmicro.tmsm.monitor [1558]:] job state = exited
+2026-12-09 15:50:35.453 Df backgroundtaskmanagementd[720:319aa7c] [com.apple.libxpc.OSLaunchdJob:all] 76D0B5A7-A0D7-43C9-9A41-22A7257C5A72 monitor: got an update with info exited, wait4() status=0
+2026-12-09 15:50:36.687 Df homed[1201:319aa95] [com.apple.xpc:connection] [0x79c83e3d40] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.694 Df homeenergyd[1200:319a357] [com.apple.xpc:connection] [0x7c14d67340] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.701 Df spotlightknowledged.updater[42897:319aab2] [com.apple.xpc:connection] [0x78873eb840] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.705 Df homed[1201:319aa97] [com.apple.xpc:connection] [0x79c83e1040] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.710 Df homeenergyd[1200:319aab4] [com.apple.xpc:connection] [0x7c14d66f80] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.721 Df BiomeAgent[81150:3199b9a] [com.apple.xpc:connection] [0x782583ef80] invalidated because the client process (pid 42897) either cancelled the connection or exited
+2026-12-09 15:50:36.734 Df spotlightknowledged.updater[42897:319a2d3] [com.apple.xpc:connection] [0x78873e9540] invalidated because the client process (pid 596) either cancelled the connection or exited
+2026-12-09 15:50:36.941 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1572) either cancelled the connection or exited
+2026-12-09 15:50:36.941 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778124bd40] invalidated because the client process (pid 1572) either cancelled the connection or exited
+2026-12-09 15:50:37.111 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1571) either cancelled the connection or exited
+2026-12-09 15:50:37.111 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1571) either cancelled the connection or exited
+2026-12-09 15:50:37.649 Df configd[556:319aa6e] [com.apple.xpc:connection] [0x752f0afac0] invalidated because the client process (pid 1588) either cancelled the connection or exited
+2026-12-09 15:50:37.854 Df com.apple.CodeSigningHelper[95910:319a4f9] [com.apple.xpc:connection] [0x787cca8000] invalidated because the client process (pid 587) either cancelled the connection or exited
+2026-12-09 15:50:38.067 Df mdmclient[1314:319a421] [com.apple.xpc:connection] [0x7894c883c0] invalidated because the client process (pid 1594) either cancelled the connection or exited
+2026-12-09 15:50:38.067 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781249900] invalidated because the client process (pid 1594) either cancelled the connection or exited
+2026-12-09 15:50:38.078 Df ctkd[95445:319a562] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.079 Df ctkd[95445:319ab76] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.100 Df configd[556:319aa6e] [com.apple.xpc:connection] [0x752f0afac0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.100 Df configd[556:319aa6e] [com.apple.xpc:connection] [0x752f0afac0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.154 Df coreauthd[65324:319ab8e] [com.apple.xpc:connection] [0x76b8c812c0] invalidated because the client process (pid 76551) either cancelled the connection or exited
+2026-12-09 15:50:38.158 Df ctkd[95445:319a562] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.163 Df configd[556:319aa6e] [com.apple.xpc:connection] [0x752f0afac0] invalidated because the client process (pid 1597) either cancelled the connection or exited
+2026-12-09 15:50:38.164 Df configd[556:319aa6e] [com.apple.xpc:connection] [0x752f0ade00] invalidated because the client process (pid 1597) either cancelled the connection or exited
+2026-12-09 15:50:38.170 Df ctkd[95445:319a562] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.171 Df ctkd[95445:319ab76] [com.apple.xpc:connection] [0x7b6107cb40] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.179 Df ctkd[95445:319abab] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.190 Df coreauthd[65324:319a866] [com.apple.xpc:connection] [0x76b8c80f00] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.295 Df com.apple.CodeSigningHelper[95910:319ab39] [com.apple.xpc:connection] [0x787cca8000] invalidated because the client process (pid 587) either cancelled the connection or exited
+2026-12-09 15:50:38.356 Df ctkd[95445:319a562] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.465 Df biomed[49916:319abee] [com.apple.xpc:connection] [0x79631417c0] invalidated because the client process (pid 95731) either cancelled the connection or exited
+2026-12-09 15:50:38.465 Df biomed[49916:319a5ae] [com.apple.xpc:connection] [0x7963141540] invalidated because the client process (pid 95731) either cancelled the connection or exited
+2026-12-09 15:50:38.468 Df biomed[49916:319a5ae] [com.apple.xpc:connection] [0x79631417c0] invalidated because the client process (pid 95731) either cancelled the connection or exited
+2026-12-09 15:50:38.468 Df biomed[49916:319abee] [com.apple.xpc:connection] [0x7963141540] invalidated because the client process (pid 95731) either cancelled the connection or exited
+2026-12-09 15:50:38.470 Df coreauthd[65324:319a866] [com.apple.xpc:connection] [0x76b8c812c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.488 Df pbs[1051:319a5b6] [com.apple.xpc:connection] [0x7840c5c280] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:38.520 Df analyticsd[662:319aa6c] [com.apple.xpc:connection] [0x7cc5aa9680] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.520 Df WindowManager[1044:319abd4] [com.apple.xpc:connection] [0x79cfd003c0] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781248c80] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c09210a00] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df pboard[1052:319a01c] [com.apple.xpc:connection] [0x7c48c89cc0] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c53115040] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df usernoted[1062:319a0a1] [com.apple.xpc:connection] [0x7bf06aabc0] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df launchservicesd[587:319a81b] [com.apple.xpc:connection] [0x7c49334500] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.521 Df appleeventsd[831:319abe5] [com.apple.xpc:connection] [0x74d709cb40] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.534 Df CommCenter[95095:319aa72] [com.apple.CommCenter:CSIAppInfo.AppActObserver] Application exited: <private>,<private>; pid 1599
+2026-12-09 15:50:38.541 Df linkd[96799:319ab5c] [com.apple.xpc:connection] [0x7bc5173980] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.544 Df lsd[953:319a9a6] [com.apple.xpc:connection] [0x7a74747700] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.546 Df lsd[953:319ab42] [com.apple.xpc:connection] [0x7a74744140] invalidated because the client process (pid 1599) either cancelled the connection or exited
+2026-12-09 15:50:38.550 Df loginwindow[619:1363] [com.apple.loginwindow.logging:Standard] -[ApplicationManager handleCASEvent:withData:] | kLSNotifyApplicationExitedIncludingSubordinateProcesses for asn: LSASN:{0x0-0x46c56c1}
+2026-12-09 15:50:39.378 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c09210a00] invalidated because the client process (pid 1602) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781248c80] invalidated because the client process (pid 1602) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c53115040] invalidated because the client process (pid 1602) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x7781249400] invalidated because the client process (pid 1603) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c09211180] invalidated because the client process (pid 1603) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c531175c0] invalidated because the client process (pid 1603) either cancelled the connection or exited
+2026-12-09 15:50:39.378 Df fontd[1475:3199d3e] [com.apple.xpc:connection] [0x75f1a4ae40] invalidated because the client process (pid 1602) either cancelled the connection or exited
+2026-12-09 15:50:39.379 Df fontd[1475:319ab84] [com.apple.xpc:connection] [0x75f1a49b80] invalidated because the client process (pid 1603) either cancelled the connection or exited
+2026-12-09 15:50:39.379 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778124b480] invalidated because the client process (pid 1600) either cancelled the connection or exited
+2026-12-09 15:50:39.379 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c09213480] invalidated because the client process (pid 1600) either cancelled the connection or exited
+2026-12-09 15:50:39.379 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c531157c0] invalidated because the client process (pid 1600) either cancelled the connection or exited
+2026-12-09 15:50:39.379 Df fontd[1475:319ab84] [com.apple.xpc:connection] [0x75f1a4a940] invalidated because the client process (pid 1600) either cancelled the connection or exited
+2026-12-09 15:50:39.407 Df ctkd[95445:319abab] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.416 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x77812497c0] invalidated because the client process (pid 1597) either cancelled the connection or exited
+2026-12-09 15:50:39.416 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c09210b40] invalidated because the client process (pid 1597) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x7781249900] invalidated because the client process (pid 1596) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c092121c0] invalidated because the client process (pid 1596) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781249b80] invalidated because the client process (pid 1598) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c09210000] invalidated because the client process (pid 1598) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df lsd[953:319a9a6] [com.apple.xpc:connection] [0x7a74747980] invalidated because the client process (pid 1596) either cancelled the connection or exited
+2026-12-09 15:50:39.420 Df launchservicesd[587:319ab3d] [com.apple.xpc:connection] [0x7c49334500] invalidated because the client process (pid 1596) either cancelled the connection or exited
+2026-12-09 15:50:39.421 Df analyticsd[662:319aa6c] [com.apple.xpc:connection] [0x7cc5aa8a00] invalidated because the client process (pid 1596) either cancelled the connection or exited
+2026-12-09 15:50:39.433 Df analyticsd[662:319aa6c] [com.apple.xpc:connection] [0x7cc5aa8000] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c09212f80] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c53115a40] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df pboard[1052:319a61a] [com.apple.xpc:connection] [0x7c48c8bc00] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df launchservicesd[587:319ab3d] [com.apple.xpc:connection] [0x7c49334dc0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df usernoted[1062:319a0a1] [com.apple.xpc:connection] [0x7bf06a8dc0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df MenuBarAgent[1460:319aa40] [com.apple.xpc:connection] [0x791cb32080] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df WindowManager[1044:319aa27] [com.apple.xpc:connection] [0x79cfd00500] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df mds[572:319a3ce] [com.apple.xpc:connection] [0x775f0257c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df AuthenticationServicesAgent[76551:319a545] [com.apple.xpc:connection] [0x75430dcdc0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df secd[1038:319939d] [com.apple.xpc:connection] [0x7b8d2eabc0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df Dock[1743:3199ee6] [com.apple.xpc:connection] [0x74d6a56940] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df corespotlightd[1162:319abe8] [com.apple.xpc:connection] [0x7940c60dc0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.434 Df appleeventsd[831:319abd0] [com.apple.xpc:connection] [0x74d709e440] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.435 Df SafariLaunchAgent[1045:319abe6] [com.apple.xpc:connection] [0x7a42c7c280] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.438 Df lsd[953:319a9a6] [com.apple.xpc:connection] [0x7a74746300] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.438 Df ctkd[95445:319abab] [com.apple.xpc:connection] [0x7b6107c8c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.438 Df linkd[96799:319a515] [com.apple.xpc:connection] [0x7bc5173ac0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.438 Df fontd[1475:3199d3e] [com.apple.xpc:connection] [0x75f1a4a580] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.439 Df locationd[592:31993dc] [com.apple.xpc:connection] [0x7abcfb35c0] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.439 Df lsd[953:319a9a6] [com.apple.xpc:connection] [0x7a74745400] invalidated because the client process (pid 1590) either cancelled the connection or exited
+2026-12-09 15:50:39.441 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781248b40] invalidated because the client process (pid 1601) either cancelled the connection or exited
+2026-12-09 15:50:39.442 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c09210140] invalidated because the client process (pid 1601) either cancelled the connection or exited
+2026-12-09 15:50:39.447 Df CommCenter[95095:319aa72] [com.apple.CommCenter:CSIAppInfo.AppActObserver] Application exited: <private>,<private>; pid 1590
+2026-12-09 15:50:39.447 Df loginwindow[619:1363] [com.apple.loginwindow.logging:Standard] -[ApplicationManager handleCASEvent:withData:] | kLSNotifyApplicationExitedIncludingSubordinateProcesses for asn: LSASN:{0x0-0x46c46c0}
+2026-12-09 15:50:39.879 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x7781248b40] invalidated because the client process (pid 1606) either cancelled the connection or exited
+2026-12-09 15:50:39.879 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c09210140] invalidated because the client process (pid 1606) either cancelled the connection or exited
+2026-12-09 15:50:41.458 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778122c780] invalidated because the client process (pid 81759) either cancelled the connection or exited
+2026-12-09 15:50:41.458 Df cfprefsd[948:319aab6] [com.apple.xpc:connection] [0x7c0902be80] invalidated because the client process (pid 81759) either cancelled the connection or exited
+2026-12-09 15:50:41.459 Df com.apple.Virtualization.VirtualMachine[81765:319a44b] [com.apple.xpc:connection] [0x7a970748c0] invalidated because the client process (pid 81759) either cancelled the connection or exited
+2026-12-09 15:50:41.459 Df com.apple.Virtualization.VirtualMachine[81765:3198f7d] [com.apple.xpc:connection] [0x7a97074500] invalidated because the client process (pid 81759) either cancelled the connection or exited
+2026-12-09 15:50:41.462 Df mDNSResponder[715:1600] [com.apple.mDNSResponder:Default] [R3809390] DNSServiceCreateConnection STOP PID[81757](limactl)
+2026-12-09 15:50:41.463 Df launchd[1:319a8cc] [pid/81759 [limactl]:] removing active service: com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92
+2026-12-09 15:50:41.465 Df analyticsd[662:319a1a5] [com.apple.xpc:connection] [0x7cc58adcc0] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.473 Df WindowServer[615:133d] [com.apple.SkyLight:default] [ ConnectionDebug ] Closing conn 0x75df97, PID 81765 in session 257 on console ownedWindowCount=0 ownedCAContextCount=0 totalWindowCount=115
+2026-12-09 15:50:41.473 Df distnoted[929:3199b43] [com.apple.xpc:connection] [0x7c5326c8c0] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.473 Df cfprefsd[618:3199896] [com.apple.xpc:connection] [0x778122ed00] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.473 Df cfprefsd[948:319a91e] [com.apple.xpc:connection] [0x7c0902b5c0] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.473 Df lsd[953:319ab42] [com.apple.xpc:connection] [0x7a7402bd40] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.474 Df launchservicesd[587:319a4fb] [com.apple.xpc:connection] [0x7c4939aa80] invalidated because the client process (pid 81765) either cancelled the connection or exited
+2026-12-09 15:50:41.487 Df launchservicesd[587:319a4fb] [com.apple.processmanager:front-35286506] QUITTING: pid=81765 asn=0x-0x469268e foreground=0 wasFront=0
+2026-12-09 15:50:41.487 Df launchd[1:319a409] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] exited due to exit(0) during teardown of process-scoped services after host exited, ran for 3137953ms
+2026-12-09 15:50:41.487 Df launchd[1:319a409] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] process exited in a dirty state
+2026-12-09 15:50:41.488 Df launchd[1:319a409] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] service state: exited
+2026-12-09 15:50:41.488 Df launchd[1:319a409] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] internal event: EXITED, code = 0
+2026-12-09 15:50:41.488 Df launchd[1:319a409] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] job state = exited
+2026-12-09 15:50:41.488 Df launchd[1:319a409] [pid/81759 [limactl]:] service inactive: com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92
+2026-12-09 15:50:41.488 Df launchd[1:319a409] [system:] removing child: pid/81759
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:AppExit] -[ApplicationManager handleCASEvent:withData:] | CAS notification for appDeath for com.apple.Virtualization.VirtualMachine with asn: LSASN:{0x0-0x469268e} for bundle path: /System/Library/Frameworks/Virtualization.framework/Versions/A/XPCSer
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:Standard] -[Application setState:] | enter: <Application: 0x77b43bc0c0: com.apple.Virtualization.VirtualMachine> state 3
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport applicationQuit:] | for app:com.apple.Virtualization.VirtualMachine, _appTrackingState = 2
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:Standard] -[ApplicationManager handleCASEvent:withData:] | kLSNotifyApplicationExitedIncludingSubordinateProcesses for asn: LSASN:{0x0-0x469268e}
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:Standard] -[Application setState:] | enter: <Application: 0x77b43bc0c0: com.apple.Virtualization.VirtualMachine> state 4
+2026-12-09 15:50:41.490 Df loginwindow[619:1363] [com.apple.loginwindow.logging:TAL] -[PersistentAppsSupport applicationQuit:] | for app:com.apple.Virtualization.VirtualMachine, _appTrackingState = 2
+2026-12-09 15:50:41.490 Df CommCenter[95095:319ac22] [com.apple.CommCenter:CSIAppInfo.AppActObserver] Application exited: <private>,<private>; pid 81765
+2026-12-09 15:50:41.491 Df gamepolicyd[774:319abd3] [com.apple.runningboard:monitor] Received state update for 81765 (xpcservice<com.apple.Virtualization.VirtualMachine([anon<limactl>(501):81759])(501)>{vt hash: 0}[uuid:AA55C05F-0889-4D9A-8EDC-6E43CC94AD92]{definition:com.apple.Virtualization.VirtualMachine[standard][client]}:81
+2026-12-09 15:50:41.564 Df SubmitDiagInfo[1982:319aca0] [com.apple.xpc:connection] [0x76a305df40] invalidated because the client process (pid 1620) either cancelled the connection or exited
+2026-12-09 15:50:41.564 Df SubmitDiagInfo[1982:319aca0] [com.apple.xpc:connection] [0x76a305d2c0] invalidated because the client process (pid 1620) either cancelled the connection or exited
+2026-12-09 15:50:41.571 Df gamepolicyd[774:319abd3] [com.apple.runningboard:monitor] Received state update for 81759 (anon<limactl>(501), none-NotVisible
+2026-12-09 15:50:42.181 Df launchd[1:319a8cc] [system:] removing child: pid/81765
+2026-12-09 15:50:43.120 Df akd[1103:319a1b4] [com.apple.xpc:connection] [0x7a6d3e5180] invalidated because the client process (pid 45603) either cancelled the connection or exited
+2026-12-09 15:50:43.574 Df akd[1103:319a1b4] [com.apple.xpc:connection] [0x7a6d3e4780] invalidated because the client process (pid 45603) either cancelled the connection or exited
+2026-12-09 15:50:43.657 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x7781249b80] invalidated because the client process (pid 1624) either cancelled the connection or exited
+2026-12-09 15:50:43.657 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af90466c0] invalidated because the client process (pid 1624) either cancelled the connection or exited
+2026-12-09 15:50:43.724 Df distnoted[599:306d4fd] [com.apple.xpc:connection] [0x7af9046bc0] invalidated because the client process (pid 1622) either cancelled the connection or exited
+2026-12-09 15:50:43.724 Df cfprefsd[618:31996e9] [com.apple.xpc:connection] [0x778124b0c0] invalidated because the client process (pid 1622) either cancelled the connection or exited
+2026-12-09 15:50:44.288 Df backupd[58348:319a902] [com.apple.xpc:connection] [0x756f040b40] invalidated because the client process (pid 22048) either cancelled the connection or exited

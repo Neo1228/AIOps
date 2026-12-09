@@ -1,0 +1,6 @@
+container_memory_working_set_bytes{id="/",image="",name=""} 6.84292096e+09 1796814458515
+container_memory_working_set_bytes{id="/docker/035c84486371368e2039f299a83222c2b10ede38a5e730ec20cbde0b5913695d",image="grafana/k6:2.3.0@sha256:2dd4756ec6e14e62778916e1eb850108e4b499304c02df56760fa0bdb0fba0b8",name="atlas-hotsku-coord-d09fe9-k6-warm-2000"} 2.5
+container_memory_working_set_bytes{id="/docker/04ee1e7785e4aa5c78a20dd8231923df75710689132b82fc5823195f7580ad26",image="aiops-postgres-backup-exporter",name="aiops-postgres-backup-exporter-1"} 1.3848576e+07 1796814452652
+container_memory_working_set_bytes{id="/docker/05caa950f301ee58be6b4878fb5e4ea4beb37dc4c403d3ee17d7531a6c06bd9a",image="prometheuscommunity/postgres-exporter:v0.17.1",name="aiops-postgres-exporter-1"} 2.1221376e+07 1796814453795
+container_memory_working_set_bytes{id="/docker/0c1f9e5565839baabb2c72e1771ccc9984bb7a1f9d58c08e7be24af8bebbf4ee",image="redis:7.4-alpine",name="atlas-hotsku-coord-d09fe9-redis-1"} 3.74784e+06 1796814454209
+container_memory_working_set_bytes{id="/docker/13d36de9379fb1fdc993ef0453e2db7faee7bbbf36a34bb75caf4c31111cd00e",image="oliver006/redis_exporter:v1.67.0",name="aiops-redis-exporter-1"} 1.7793024e+07 1796814453621

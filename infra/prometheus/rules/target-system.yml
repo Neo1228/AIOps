@@ -203,7 +203,7 @@ groups:
           summary: "컨테이너 재시작 ({{ $labels.name }})"
           description: "최근 5분 안에 컨테이너 시작 시각이 바뀌었습니다. 메모리 한도 초과(OOM kill)나 프로세스 종료 후 자동 재시작 가능성이 있습니다."
 
-      # cAdvisor 컨테이너 이름 해석 실패 감지. Alloy 재생성 직후 name 라벨이 컨테이너 ID로 나오면 aiops-* 지표가 전부 버려진다 (ADR-0071)
+      # cAdvisor 컨테이너 이름 해석 실패 감지. name 라벨이 컨테이너 ID로 나오면 aiops-* 지표가 전부 버려진다. 원인과 대책: ADR-0074 (ADR-0071 도입 당시 감지용)
       - alert: CadvisorContainerSeriesMissing
         expr: absent(container_memory_working_set_bytes{job="cadvisor",name=~"aiops-.+"})
         for: 3m
@@ -212,7 +212,7 @@ groups:
           service: alloy
         annotations:
           summary: "cAdvisor 컨테이너 지표 없음"
-          description: "aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. Alloy 재기동 후 name 라벨 확인이 필요합니다 (docker restart aiops-alloy-1)."
+          description: "aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. cAdvisor가 name 라벨을 컨테이너 ID로 노출했을 가능성이 있습니다 (ADR-0074: infra/alloy/config.alloy의 containerd_namespace 확인, 복구는 Alloy 재생성)."
 
       # retention.size 한도 접근 감지. TSDB가 한도에 닿으면 retention.time(7d)보다 먼저 오래된 블록이 삭제된다
       - alert: PrometheusStorageNearLimit

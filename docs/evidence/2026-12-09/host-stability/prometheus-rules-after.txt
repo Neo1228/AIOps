@@ -1,0 +1,3 @@
+ContainerMemoryNearLimit inactive ok working set이 메모리 한도의 90%를 5분 이상 넘었습니다. OOM kill 위험입니다.
+ContainerRestarted inactive ok 최근 5분 안에 컨테이너 시작 시각이 바뀌었습니다. 메모리 한도 초과(OOM kill)나 프로세스 종료 후 자동 재시작 가능성이 있습니다.
+CadvisorContainerSeriesMissing inactive ok aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. Alloy 재기동 후 name 라벨 확인이 필요합니다 (docker restart aiops-alloy

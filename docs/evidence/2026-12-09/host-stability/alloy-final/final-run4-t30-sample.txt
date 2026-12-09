@@ -1,0 +1,6 @@
+container_memory_working_set_bytes{id="/",image="",name=""} 7.345369088e+09 1796814513867
+container_memory_working_set_bytes{id="/docker/04ee1e7785e4aa5c78a20dd8231923df75710689132b82fc5823195f7580ad26",image="aiops-postgres-backup-exporter",name="aiops-postgres-backup-exporter-1"} 1.3848576e+07 1796814525189
+container_memory_working_set_bytes{id="/docker/05caa950f301ee58be6b4878fb5e4ea4beb37dc4c403d3ee17d7531a6c06bd9a",image="prometheuscommunity/postgres-exporter:v0.17.1",name="aiops-postgres-exporter-1"} 2.091008e+07 1796814519039
+container_memory_working_set_bytes{id="/docker/0c1f9e5565839baabb2c72e1771ccc9984bb7a1f9d58c08e7be24af8bebbf4ee",image="redis:7.4-alpine",name="atlas-hotsku-coord-d09fe9-redis-1"} 1.2210176e+07 1796814526717
+container_memory_working_set_bytes{id="/docker/13d36de9379fb1fdc993ef0453e2db7faee7bbbf36a34bb75caf4c31111cd00e",image="oliver006/redis_exporter:v1.67.0",name="aiops-redis-exporter-1"} 1.8092032e+07 1796814514480
+container_memory_working_set_bytes{id="/docker/176652912bbb085a2a6fc20d399740872facf58f434ccdb1a4e671cb9c4521ad",image="aiops-evidence-capture",name="aiops-evidence-capture-1"} 6.1026304e+07 1796814514393

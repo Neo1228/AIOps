@@ -1,0 +1,42 @@
+##### boot -2 gaps >= 120s between consecutive journal entries
+last entry 15:40:13
+##### boot -1 gaps >= 120s between consecutive journal entries
+16:06:23 -> 16:14:04 gap=461s
+last entry 16:14:37
+##### boot 0 gaps >= 120s between consecutive journal entries
+16:29:04 -> 16:37:36 gap=512s
+16:49:31 -> 16:51:46 gap=135s
+16:57:05 -> 16:59:47 gap=162s
+17:01:56 -> 17:06:11 gap=255s
+17:08:22 -> 17:12:50 gap=267s
+17:17:52 -> 17:20:20 gap=148s
+17:49:44 -> 17:59:24 gap=579s
+17:59:24 -> 18:24:19 gap=1495s
+18:24:19 -> 18:57:17 gap=1977s
+18:57:52 -> 19:28:16 gap=1823s
+last entry 19:33:48
+##### boot -1 entries after 16:05
+488 lines
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.727391084+09:00" level=info msg="connecting to shim 221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f" address="unix:///run/cont
+2026-12-09T16:14:04+09:00 colima dockerd[1249]: time="2026-12-09T16:14:04.784860476+09:00" level=info msg="sbJoin: gwep4 ''->'dafdc4496c76', gwep6 ''->''" eid=dafdc4496c76 ep=relaxed_varahamihira net=bridge nid=ce8ccd233
+2026-12-09T16:14:04+09:00 colima dockerd[1249]: time="2026-12-09T16:14:04.961315361+09:00" level=info msg="received task-delete event from containerd" container=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f28
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961537861+09:00" level=info msg="shim disconnected" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=moby
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961610611+09:00" level=info msg="cleaning up after shim disconnected" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f names
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961758653+09:00" level=info msg="cleaning up dead shim" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=moby
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.970558691+09:00" level=warning msg="warnings while cleaning up dead shim" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f n
+2026-12-09T16:14:37+09:00 colima systemd[1]: Starting systemd-tmpfiles-clean.service - Cleanup of Temporary Directories...
+2026-12-09T16:14:37+09:00 colima systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+2026-12-09T16:14:37+09:00 colima systemd[1]: Finished systemd-tmpfiles-clean.service - Cleanup of Temporary Directories.
+##### boot -2 msgs 15:39:55..15:40:13 non-veth
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.593116282+09:00" level=info msg="stopping restart-manager" container=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc4
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.593740425+09:00" level=info msg="stopping restart-manager" container=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.651217736+09:00" level=info msg="shim disconnected" id=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc49a2b567 nam
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.651517997+09:00" level=info msg="cleaning up after shim disconnected" id=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.651644775+09:00" level=info msg="cleaning up dead shim" id=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc49a2b567
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.654039441+09:00" level=info msg="shim disconnected" id=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64 nam
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.654091144+09:00" level=info msg="cleaning up after shim disconnected" id=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334ab
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.654128848+09:00" level=info msg="cleaning up dead shim" id=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.660859185+09:00" level=info msg="received task-delete event from containerd" container=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.661320553+09:00" level=info msg="received task-delete event from containerd" container=c257191b8061760312d54d0f4b5f5c3ea8b8378
+2026-12-09T15:40:13+09:00 colima systemd[1]: run-docker-netns-1f53d805bc14.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: run-docker-netns-e0a0e4119aa7.mount: Deactivated successfully.

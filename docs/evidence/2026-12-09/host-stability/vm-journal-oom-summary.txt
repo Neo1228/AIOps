@@ -1,0 +1,21 @@
+##### boot -2
+     13 constraint=CONSTRAINT_MEMCG /docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64
+      6 constraint=CONSTRAINT_MEMCG /docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa
+      3 constraint=CONSTRAINT_MEMCG /docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc
+      1 2026-12-09T15:39:53+09:00 killed tail 32384kB
+      1 2026-12-09T15:39:12+09:00 killed tail 32384kB
+      1 2026-12-09T15:38:32+09:00 killed tail 32384kB
+      1 2026-12-09T15:37:52+09:00 killed tail 32384kB
+      1 2026-12-09T15:37:11+09:00 killed tail 32384kB
+      1 2026-12-09T15:36:31+09:00 killed tail 32384kB
+      1 2026-12-09T15:35:51+09:00 killed tail 32384kB
+      1 2026-12-09T15:35:10+09:00 killed tail 32384kB
+      1 2026-12-09T15:34:30+09:00 killed tail 32384kB
+##### boot -1
+##### boot 0
+##### full oom context sample (first event boot -2)
+2288:2026-12-09T15:09:36+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:39:53+09:00 colima kernel: memory: usage 32768kB, limit 32768kB, failcnt 59
+2026-12-09T15:39:53+09:00 colima kernel: Memory cgroup stats for /docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64:
+2026-12-09T15:39:53+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:39:53+09:00 colima kernel: [ 269387]     0 269387     8517     8288     8096      192         0   118784        0             0 tail

@@ -191,8 +191,10 @@ up: ## 로컬 실험 환경 시작(infra/compose.yaml). 주 작업 사본 한정
 	@if [ "$$(git rev-parse --git-common-dir)" != "$$(git rev-parse --git-dir)" ] && [ -z "$(ALLOW_WORKTREE_UP)" ]; then \
 	  echo "실패: 추가 git worktree에서 make up 금지 — bind mount가 이 사본 경로에 고정, 사본 삭제 시 trace 유실. 주 작업 사본에서 실행 또는 ALLOW_WORKTREE_UP=1" >&2; exit 2; fi
 	$(COMPOSE) up -d --build --wait
-	@# cAdvisor name 라벨이 재생성 직후 컨테이너 ID로 대체되는 경쟁 상태 회피 (EXP-0096, CadvisorContainerSeriesMissing)
-	@docker restart $$($(COMPOSE) ps -q alloy) >/dev/null
+	@# cAdvisor name 라벨 확인 (ADR-0074): 재기동(docker restart) 우회 제거. aiops-* 이름이 노출될 때까지 최대 60초 대기, 실패 시 경고
+	@ok=0; for i in $$(seq 1 12); do \
+	  if curl -s -m 4 http://127.0.0.1:12345/api/v0/component/prometheus.exporter.cadvisor.docker/metrics | grep -q '^container_memory_working_set_bytes{.*name="aiops-'; then ok=1; break; fi; sleep 5; done; \
+	  if [ $$ok -ne 1 ]; then echo "경고: cAdvisor name 라벨에 aiops-* 없음 — docs/decisions/0074-host-capacity-and-cadvisor-labels.md 점검 (알림 CadvisorContainerSeriesMissing)" >&2; fi
 
 down: ## 로컬 실험 환경 종료(볼륨 유지)
 	$(COMPOSE) down

@@ -1,0 +1,9 @@
+## window 14:52:20-14:53:10
+## window 15:49:30-15:50:45
+2026-12-09 15:50:41.463 Df launchd[1:319a8cc] [pid/81759/com.apple.Virtualization.VirtualMachine.AA55C05F-0889-4D9A-8EDC-6E43CC94AD92 [81765]:] service state: SIGTERMed
+2026-12-09 15:50:41.491 Df gamepolicyd[774:319abd3] [com.apple.runningboard:monitor] Received state update for 81765 (xpcservice<com.apple.Virtualization.VirtualMachine([anon<limactl>(501):81759])(501)>{vt hash: 0}[uuid:AA55C05F-0889-4D9A-8EDC-6E43CC94AD92]{de
+2026-12-09 15:50:41.571 Df gamepolicyd[774:319abd3] [com.apple.runningboard:monitor] Received state update for 81759 (anon<limactl>(501), none-NotVisible
+## window 16:13:00-16:28:00
+2026-12-09 16:18:59.204 Df launchd[1:31a5c41] [pid/3513/com.apple.Virtualization.VirtualMachine.121B66EF-1C69-420A-AB76-AE66F8471C95 [3520]:] service state: SIGTERMed
+2026-12-09 16:18:59.227 Df gamepolicyd[774:31a5ba8] [com.apple.runningboard:monitor] Received state update for 3520 (xpcservice<com.apple.Virtualization.VirtualMachine([anon<limactl>(501):3513])(501)>{vt hash: 0}[uuid:121B66EF-1C69-420A-AB76-AE66F8471C95]{defi
+2026-12-09 16:18:59.311 Df gamepolicyd[774:31a5ba8] [com.apple.runningboard:monitor] Received state update for 3513 (anon<limactl>(501), none-NotVisible

@@ -52,7 +52,7 @@ tests:
               job: cadvisor
             exp_annotations:
               summary: "cAdvisor 컨테이너 지표 없음"
-              description: "aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. Alloy 재기동 후 name 라벨 확인이 필요합니다 (docker restart aiops-alloy-1)."
+              description: "aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. cAdvisor가 name 라벨을 컨테이너 ID로 노출했을 가능성이 있습니다 (ADR-0074: infra/alloy/config.alloy의 containerd_namespace 확인, 복구는 Alloy 재생성)."
 
   # TSDB 크기 한도 접근: 블록 크기 / retention.size > 0.9가 10분 지속
   - interval: 1m
