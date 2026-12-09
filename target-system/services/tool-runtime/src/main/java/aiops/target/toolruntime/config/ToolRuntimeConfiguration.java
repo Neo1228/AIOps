@@ -9,6 +9,10 @@ import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.LettuceRedisIdempotencyCommands;
 import aiops.target.toolruntime.execution.infrastructure.RedisIdempotencyStore;
+import aiops.target.toolruntime.incident.infrastructure.AutomationKpiTool;
+import aiops.target.toolruntime.incident.infrastructure.IncidentDetailTool;
+import aiops.target.toolruntime.incident.infrastructure.IncidentListTool;
+import aiops.target.toolruntime.incident.infrastructure.IntelligenceApiClient;
 import aiops.target.toolruntime.knowledge.domain.KnowledgeIndex;
 import aiops.target.toolruntime.knowledge.infrastructure.ClasspathKnowledgeDocumentSource;
 import aiops.target.toolruntime.knowledge.infrastructure.KnowledgeSearchTool;
@@ -87,6 +91,28 @@ public class ToolRuntimeConfiguration {
             ToolRuntimeProperties properties, tools.jackson.databind.ObjectMapper objectMapper) {
         return new CaptureEvidenceTool(
                 java.net.URI.create(properties.captureBaseUrl()), properties.captureToken(), objectMapper);
+    }
+
+    @Bean
+    IntelligenceApiClient intelligenceApiClient(
+            ToolRuntimeProperties properties, tools.jackson.databind.ObjectMapper objectMapper) {
+        return new IntelligenceApiClient(
+                java.net.URI.create(properties.intelligenceBaseUrl()), properties.intelligenceToken(), objectMapper);
+    }
+
+    @Bean
+    IncidentListTool incidentListTool(IntelligenceApiClient client, ToolRuntimeProperties properties) {
+        return new IncidentListTool(client, properties.grafanaPublicUrl());
+    }
+
+    @Bean
+    IncidentDetailTool incidentDetailTool(IntelligenceApiClient client, ToolRuntimeProperties properties) {
+        return new IncidentDetailTool(client, properties.grafanaPublicUrl());
+    }
+
+    @Bean
+    AutomationKpiTool automationKpiTool(IntelligenceApiClient client) {
+        return new AutomationKpiTool(client);
     }
 
     /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). 실행 span·지표는 장식으로 부착 (ADR-0011). */

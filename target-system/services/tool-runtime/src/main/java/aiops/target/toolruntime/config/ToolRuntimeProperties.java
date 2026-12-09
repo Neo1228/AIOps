@@ -24,6 +24,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param captureBaseUrl 증거 캡처 서비스 base URL
  * @param captureToken 증거 캡처 서비스 bearer token
  * @param prometheusBaseUrl Prometheus query base URL
+ * @param intelligenceBaseUrl Incident Intelligence 조회 API base URL (읽기 전용, ADR-0069)
+ * @param intelligenceToken 조회 API bearer token
+ * @param grafanaPublicUrl 브라우저에서 열리는 Grafana base URL (Incident 근거 링크 생성)
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -41,7 +44,10 @@ public record ToolRuntimeProperties(
         String evidenceBaseUrl,
         String captureBaseUrl,
         String captureToken,
-        String prometheusBaseUrl) {
+        String prometheusBaseUrl,
+        String intelligenceBaseUrl,
+        String intelligenceToken,
+        String grafanaPublicUrl) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
@@ -52,6 +58,12 @@ public record ToolRuntimeProperties(
                 : idempotencyPrefix;
         evidenceBaseUrl =
                 evidenceBaseUrl == null || evidenceBaseUrl.isBlank() ? "http://chat-api:8080" : evidenceBaseUrl;
+        intelligenceBaseUrl = intelligenceBaseUrl == null || intelligenceBaseUrl.isBlank()
+                ? "http://intelligence-api:8093"
+                : intelligenceBaseUrl;
+        intelligenceToken = intelligenceToken == null ? "" : intelligenceToken;
+        grafanaPublicUrl =
+                grafanaPublicUrl == null || grafanaPublicUrl.isBlank() ? "http://127.0.0.1:13000" : grafanaPublicUrl;
         if (executionQueueCapacity < 1) {
             throw new IllegalArgumentException("execution-queue-capacity must be at least 1");
         }

@@ -1,0 +1,50 @@
+{
+  "label": "q2d-experiment-sample",
+  "prompt": "기록된 실험 표본 p8_p9의 인시던트를 보여줘. 자동 조치된 것, 사람이 필요했던 것, 그리고 p8_p9의 자동화 KPI를 알려줘.",
+  "http_status": 201,
+  "latency_s": 8.812,
+  "message_status": "COMPLETED",
+  "run_id": "96a6e09d-fc77-43fb-a0bf-c9906e256545",
+  "answer": "### 기록된 인시던트 (p8_p9 실험 표본)\n\n총 3개의 인시던트가 기록되었습니다:\n\n1. **인시던트 ID:** 37f42371-7605-4023-894e-09f5a5e047d0\n   - **발견 시간:** 2026-11-30 09:27:06 KST\n   - **결과:** HUMAN_REQUIRED\n   - **근본 원인:** llm-provider POST /v1/chat/completions timeout\n   - **대응:** REMEDIATE (NEW_SIGNATURE)\n   - **대시보드 링크:** [대시보드 보기](http://127.0.0.1:13000/d/aiops-target-system?orgId=1&from=1795998105000&to=1795998736209)\n   - **트레이스 링크:** [트레이스 보기](http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%2237bd81247702942a26d1b6d16cc4b3e0%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221795998105000%22%2C%22to%22%3A%221795998736209%22%7D%7D)\n\n2. **인시던트 ID:** 2a978b7b-42ce-4674-adde-fe2475b5737b\n   - **발견 시간:** 2026-11-30 09:22:50 KST\n   - **결과:** AUTO_REMEDIATED\n   - **근본 원인:** usage-service POST /v1/quota-reservations timeout\n   - **대응:** REMEDIATE (",
+  "run_status": "INCOMPLETE",
+  "incomplete_reason": "OUTPUT_LIMIT_REACHED",
+  "run_error_code": null,
+  "run_output_present": true,
+  "step_count": 4,
+  "steps": [
+    {
+      "sequence": 1,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 2692,
+      "output_tokens": 65
+    },
+    {
+      "sequence": 2,
+      "kind": "TOOL_CALL",
+      "tool": "incident_list",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 3,
+      "kind": "TOOL_CALL",
+      "tool": "automation_kpi",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 4,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 4883,
+      "output_tokens": 512
+    }
+  ],
+  "input_tokens": 7575,
+  "output_tokens": 577
+}

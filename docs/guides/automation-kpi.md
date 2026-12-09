@@ -70,3 +70,18 @@ make kpi DAYS=3650 ALL=1
 - 단위 fixture: 계산 규칙 검증용, 실제 운영 수치 아님
 - `p8_p25`: Phase 8 실험 trial 1개 실데이터
 - `ALL=1`: 실험 스키마 전체 단순 합산, 운영 KPI 아님
+
+## 채팅 에이전트 조회 (ADR-0069)
+
+`intelligence-api`(읽기 전용, 127.0.0.1:8093)와 tool-runtime 도구 3종이 같은 집계를 채팅 에이전트에 제공한다.
+
+| 도구 | API | 내용 |
+| --- | --- | --- |
+| `incident_list` | `GET /v1/incidents` | 최근 Incident와 처리 결과(`AUTO_REMEDIATED`·`REMEDIATED_WITH_APPROVAL`·`HUMAN_REQUIRED`·`AUTO_CLOSED`·`CORRELATED`), `capture_evidence` 인자와 Grafana 링크 |
+| `incident_detail` | `GET /v1/incidents/{id}` | 알림, TRIAGE 결정, 조치 상태 전이 타임라인(사람 개입 `human` 표시) |
+| `automation_kpi` | `GET /v1/kpi` | 이 문서의 지표와 `make kpi`와 같은 값 |
+
+- `make kpi` 대비 일치 확인: EXP-0094 (전 실험 스키마 569건, `p8_p25` 9건 모두 일치)
+- 응답의 `scope`: `operational`(`public`), `experiment_sample`(단일 실험 스키마), `experiment_sample_all`(`ALL=1`과 같은 합산). 실험 값을 운영 KPI로 인용 금지
+- `not_computed`: 사람 호출 정밀도, 오조치율은 정답 데이터가 필요해 API 계산 대상 아님
+- 재현: `docs/evidence/2026-12-09/incident-bridge/call-tool.sh automation_kpi '{"schema":"p8_p25","days":3650}'`

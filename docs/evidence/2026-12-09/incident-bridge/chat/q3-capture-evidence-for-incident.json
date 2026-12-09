@@ -1,0 +1,58 @@
+{
+  "label": "q3-capture-evidence-for-incident",
+  "prompt": "p8_p9 실험 표본에서 자동 조치된 인시던트 하나의 증거를 Grafana 캡처로 첨부해줘.",
+  "http_status": 201,
+  "latency_s": 33.773,
+  "message_status": "COMPLETED",
+  "run_id": "feb4a05a-a6be-4656-8f74-c1b01fad11b5",
+  "answer": "Grafana 캡처를 시도했으나, 서버 오류(502)로 인해 실패했습니다. 다른 방법으로 도움을 드릴 수 있는지 말씀해 주세요.",
+  "run_status": "COMPLETED",
+  "incomplete_reason": null,
+  "run_error_code": null,
+  "run_output_present": true,
+  "step_count": 5,
+  "steps": [
+    {
+      "sequence": 1,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 2721,
+      "output_tokens": 35
+    },
+    {
+      "sequence": 2,
+      "kind": "TOOL_CALL",
+      "tool": "incident_list",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 3,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 3198,
+      "output_tokens": 75
+    },
+    {
+      "sequence": 4,
+      "kind": "TOOL_CALL",
+      "tool": "capture_evidence",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 5,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 3295,
+      "output_tokens": 37
+    }
+  ],
+  "input_tokens": 9214,
+  "output_tokens": 147
+}

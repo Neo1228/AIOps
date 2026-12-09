@@ -1,0 +1,386 @@
+openapi: 3.1.0
+info:
+  title: Incident Intelligence Query API
+  version: 0.1.0
+  description: |
+    Incident Intelligence 읽기 전용 조회 API (ADR-0069). 분석 DB(`intelligence-db`)의 Incident, 조치 상태 전이,
+    자동화 KPI를 대상 시스템 에이전트 도구(tool-runtime)에 제공한다.
+    - 쓰기 엔드포인트 0건. 구현은 읽기 전용 DB 세션(`default_transaction_read_only=on`)만 사용
+    - 값은 DB 행에서 계산한 결과이며 추정 값 없음. 정답 데이터(`evaluation/`) 미접촉
+    - 시각은 ISO-8601 UTC. JSON 필드 snake_case
+servers:
+  - url: http://127.0.0.1:8093
+paths:
+  /health:
+    get:
+      operationId: queryApiHealth
+      summary: 서비스 상태와 DB 연결 확인
+      responses:
+        '200':
+          description: 준비 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string}
+        '503':
+          description: 분석 DB 연결 실패
+  /v1/scopes:
+    get:
+      operationId: listScopes
+      summary: 조회 가능한 스키마 범위와 Incident 수
+      description: |
+        `public`은 운영 범위, 그 밖의 `p7_*`·`p8_*`·`p9_*` 등 실험 스키마는 실험 표본 범위.
+        Incident·조치 테이블을 모두 가진 스키마만 포함한다.
+      parameters:
+        - $ref: '#/components/parameters/Authorization'
+      responses:
+        '200':
+          description: 범위 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScopeList'
+        '401':
+          description: 토큰 불일치
+        '503':
+          description: 분석 DB 연결 실패
+  /v1/incidents:
+    get:
+      operationId: listIncidents
+      summary: Incident 목록 (최신순)
+      parameters:
+        - $ref: '#/components/parameters/Authorization'
+        - $ref: '#/components/parameters/Schema'
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Days'
+        - name: outcome
+          in: query
+          required: false
+          description: 처리 결과 필터
+          schema:
+            $ref: '#/components/schemas/IncidentOutcome'
+        - name: primary_only
+          in: query
+          required: false
+          description: true면 진행 중 장애에 연결된(CORRELATED) 중복 Incident 제외. `total`·`items`에만 적용, `outcome_counts`는 제외 전 기준
+          schema: {type: boolean, default: false}
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: Incident 목록. 조건에 맞는 Incident가 없으면 빈 `items`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentList'
+        '401':
+          description: 토큰 불일치
+        '404':
+          description: 존재하지 않는 `schema`
+        '422':
+          description: 파라미터 오류 (`since`와 `days` 동시 지정 포함)
+        '503':
+          description: 분석 DB 연결 실패
+  /v1/incidents/{incident_id}:
+    get:
+      operationId: getIncident
+      summary: Incident 1건의 타임라인 (알림, 분류 결정, 조치 상태 전이)
+      parameters:
+        - $ref: '#/components/parameters/Authorization'
+        - $ref: '#/components/parameters/Schema'
+        - name: incident_id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Incident 상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentDetail'
+        '401':
+          description: 토큰 불일치
+        '404':
+          description: Incident 또는 `schema` 없음
+        '503':
+          description: 분석 DB 연결 실패
+  /v1/kpi:
+    get:
+      operationId: getAutomationKpi
+      summary: 자동화 KPI (docs/guides/automation-kpi.md 정의, `make kpi`와 같은 집계)
+      parameters:
+        - $ref: '#/components/parameters/Authorization'
+        - name: schema
+          in: query
+          required: false
+          description: 집계할 스키마. 반복 지정 가능. 생략 시 `public`
+          schema:
+            type: array
+            items: {type: string}
+          style: form
+          explode: true
+        - name: all_experiments
+          in: query
+          required: false
+          description: true면 `p7_`·`p8_`·`p9_` 실험 스키마 전체 합산 (운영 KPI 아님, 실험 표본 집계)
+          schema: {type: boolean, default: false}
+        - $ref: '#/components/parameters/Since'
+        - $ref: '#/components/parameters/Days'
+      responses:
+        '200':
+          description: KPI
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutomationKpi'
+        '401':
+          description: 토큰 불일치
+        '404':
+          description: 존재하지 않는 `schema`
+        '422':
+          description: 파라미터 오류
+        '503':
+          description: 분석 DB 연결 실패
+components:
+  parameters:
+    Authorization:
+      name: Authorization
+      in: header
+      required: false
+      description: '`Bearer <token>`. 서비스에 토큰이 설정된 경우 필수'
+      schema: {type: string}
+    Schema:
+      name: schema
+      in: query
+      required: false
+      description: 조회 스키마. 생략 시 `public`(운영 범위)
+      schema:
+        type: string
+        pattern: '^[a-z][a-z0-9_]{0,62}$'
+        default: public
+    Since:
+      name: since
+      in: query
+      required: false
+      description: 이 시각 이후 감지된 Incident. `days`와 동시 지정 불가
+      schema: {type: string, format: date-time}
+    Days:
+      name: days
+      in: query
+      required: false
+      description: 최근 N일. `since`와 동시 지정 불가. 기본 Incident 목록 7, KPI 30
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 3650
+  schemas:
+    IncidentOutcome:
+      type: string
+      description: |
+        Incident 처리 결과. 조치 상태가 있으면 조치 상태 우선, 없으면 TRIAGE 결정 기준.
+        - AUTO_REMEDIATED: 자율 조치(level 3) 후 신호 정상 확인 (VERIFIED)
+        - REMEDIATED_WITH_APPROVAL: 승인 게이트(level 2) 거쳐 조치 후 VERIFIED
+        - HUMAN_REQUIRED: 사람 호출(PAGED, AWAITING_APPROVAL, TRIAGE PAGE)
+        - AUTO_CLOSED: 반복 원인 자동 종료
+        - CORRELATED: 진행 중 장애에 연결
+        - IN_PROGRESS: 조치 제안·실행 중
+        - UNTRIAGED: 분류 결정 없음
+      enum:
+        - AUTO_REMEDIATED
+        - REMEDIATED_WITH_APPROVAL
+        - HUMAN_REQUIRED
+        - AUTO_CLOSED
+        - CORRELATED
+        - IN_PROGRESS
+        - UNTRIAGED
+    EvidenceWindow:
+      type: object
+      description: 근거 조회 구간. 첫 알림 5분 전부터 조치 종료(없으면 감지) 5분 후까지, 최대 24시간
+      required: [from, to]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+    TriageDecision:
+      type: object
+      required: [action, reason]
+      properties:
+        action:
+          type: string
+          enum: [PAGE, AUTO_CLOSE, CORRELATE, REMEDIATE]
+        reason: {type: string}
+    RemediationSummary:
+      type: object
+      required: [level, state]
+      properties:
+        runbook: {type: [string, 'null']}
+        level:
+          type: integer
+          minimum: 0
+          maximum: 3
+        state:
+          type: string
+          enum: [PROPOSED, AWAITING_APPROVAL, EXECUTING, VERIFIED, ROLLED_BACK, PAGED]
+        confidence:
+          type: string
+          enum: [STRONG, INSUFFICIENT]
+        novelty:
+          type: string
+          enum: [NEW, REPEAT]
+        reason: {type: [string, 'null']}
+        proposed_at: {type: string, format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+    IncidentSummary:
+      type: object
+      required: [incident_id, schema, detected_at, outcome, alert_count, human_interventions, rollbacks]
+      properties:
+        incident_id: {type: string, format: uuid}
+        schema: {type: string}
+        detected_at: {type: string, format: date-time}
+        first_alert_at: {type: [string, 'null'], format: date-time}
+        outcome:
+          $ref: '#/components/schemas/IncidentOutcome'
+        root_cause:
+          type: [string, 'null']
+          description: 분류·판정 기록의 원인 문장. 기록 없으면 null
+        root_service: {type: [string, 'null']}
+        alert_count: {type: integer, minimum: 0}
+        triage:
+          oneOf:
+            - $ref: '#/components/schemas/TriageDecision'
+            - type: 'null'
+        remediation:
+          oneOf:
+            - $ref: '#/components/schemas/RemediationSummary'
+            - type: 'null'
+        human_interventions:
+          type: integer
+          minimum: 0
+          description: actor가 `remediation`이 아닌 상태 전이 수 (KPI `human_interventions` 정의와 동일)
+        rollbacks: {type: integer, minimum: 0}
+        correlated_to:
+          type: [string, 'null']
+          format: uuid
+        repeat_of:
+          type: [string, 'null']
+          format: uuid
+        trace_id:
+          type: [string, 'null']
+          pattern: '^[0-9a-f]{32}$'
+          description: 근거 trace. 알림 근거에서 가장 이른 trace, 없으면 null
+        evidence_window:
+          oneOf:
+            - $ref: '#/components/schemas/EvidenceWindow'
+            - type: 'null'
+    IncidentList:
+      type: object
+      required: [schema, since, total, limit, items]
+      properties:
+        schema: {type: string}
+        since: {type: string, format: date-time}
+        total:
+          type: integer
+          minimum: 0
+          description: 조건에 맞는 전체 Incident 수 (`limit` 적용 전)
+        limit: {type: integer}
+        outcome_counts:
+          type: object
+          description: 조건(outcome 필터 제외)에 맞는 Incident의 처리 결과별 수
+          additionalProperties: {type: integer}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentSummary'
+    TimelineEntry:
+      type: object
+      required: [at, kind, name, actor]
+      properties:
+        at: {type: string, format: date-time}
+        kind:
+          type: string
+          enum: [ALERT, TRIAGE, REMEDIATION]
+        name:
+          type: string
+          description: ALERT=신호 이름, TRIAGE=결정 행동, REMEDIATION=전이 후 상태
+        actor:
+          type: string
+          description: 자동 = `watch`·`triage`·`remediation`, 사람 = 승인 사용자
+        human:
+          type: boolean
+          description: REMEDIATION 항목에서 actor가 `remediation`이 아니면 true
+        service: {type: [string, 'null']}
+        reason: {type: [string, 'null']}
+        detail:
+          type: object
+          additionalProperties: true
+          description: 항목별 부가 값. 긴 PromQL(`series`) 제외
+    IncidentDetail:
+      allOf:
+        - $ref: '#/components/schemas/IncidentSummary'
+        - type: object
+          required: [timeline]
+          properties:
+            timeline:
+              type: array
+              description: 시각 오름차순
+              items:
+                $ref: '#/components/schemas/TimelineEntry'
+            timeline_truncated:
+              type: boolean
+              description: 알림 항목이 상한(30건)을 넘어 일부 생략된 경우 true
+    AutomationKpi:
+      type: object
+      required:
+        - schemas
+        - since
+        - incidents
+        - auto_verified
+        - paged
+        - human_interventions
+        - human_calls
+        - rollbacks
+        - auto_resolution_rate
+        - mean_mttd_seconds
+        - mean_mttr_seconds
+      properties:
+        schemas:
+          type: array
+          items: {type: string}
+        since: {type: string, format: date-time}
+        incidents: {type: integer}
+        auto_verified: {type: integer}
+        paged: {type: integer}
+        human_interventions: {type: integer}
+        human_calls: {type: integer}
+        rollbacks: {type: integer}
+        auto_resolution_rate: {type: number}
+        mean_mttd_seconds: {type: [number, 'null']}
+        mean_mttr_seconds: {type: [number, 'null']}
+        not_computed:
+          type: array
+          description: 이 API가 계산하지 않는 KPI. 정답 데이터가 필요한 지표
+          items: {type: string}
+    ScopeList:
+      type: object
+      required: [scopes]
+      properties:
+        scopes:
+          type: array
+          items:
+            type: object
+            required: [schema, kind, incidents]
+            properties:
+              schema: {type: string}
+              kind:
+                type: string
+                enum: [OPERATIONAL, EXPERIMENT]
+              incidents: {type: integer, minimum: 0}
