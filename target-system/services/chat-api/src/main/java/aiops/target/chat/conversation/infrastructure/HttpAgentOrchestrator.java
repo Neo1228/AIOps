@@ -161,6 +161,9 @@ public final class HttpAgentOrchestrator implements AgentOrchestrator {
         if (run.output() == null || run.output().content() == null) {
             return AgentReply.incomplete(runId, run.incompleteReason() == null ? "UNKNOWN" : run.incompleteReason());
         }
+        if ("INCOMPLETE".equals(run.status()) && "MAX_STEPS_EXCEEDED".equals(run.incompleteReason())) {
+            return AgentReply.stepLimited(runId, run.output().content());
+        }
         return AgentReply.completed(runId, run.output().content());
     }
 

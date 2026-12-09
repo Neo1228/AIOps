@@ -85,6 +85,38 @@ class HttpAgentOrchestratorTests {
     }
 
     @Test
+    void stepLimitedRunWithOutputIsAnswerWithNotice() {
+        server.respond(
+                r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
+                {"run_id": "6f1c1f8e-7d43-4a8a-9f1e-1b2c3d4e5f60", "status": "INCOMPLETE",
+                 "incomplete_reason": "MAX_STEPS_EXCEEDED",
+                 "output": {"content": "PostgreSQL 연결 수는 12개입니다."}}
+                """, new CountDownLatch(0)));
+
+        var reply = orchestrator.createAgentRun(request);
+
+        assertThat(reply.error()).isNull();
+        assertThat(reply.content())
+                .startsWith("PostgreSQL 연결 수는 12개입니다.")
+                .endsWith("※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.");
+    }
+
+    @Test
+    void outputLimitRunKeepsTruncatedOutputWithoutStepLimitNotice() {
+        server.respond(
+                r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
+                {"run_id": "6f1c1f8e-7d43-4a8a-9f1e-1b2c3d4e5f60", "status": "INCOMPLETE",
+                 "incomplete_reason": "OUTPUT_LIMIT_REACHED",
+                 "output": {"content": "truncated"}}
+                """, new CountDownLatch(0)));
+
+        var reply = orchestrator.createAgentRun(request);
+
+        assertThat(reply.error()).isNull();
+        assertThat(reply.content()).isEqualTo("truncated");
+    }
+
+    @Test
     void incompleteRunWithoutOutputReturnsErrorReply() {
         server.respond(
                 r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """

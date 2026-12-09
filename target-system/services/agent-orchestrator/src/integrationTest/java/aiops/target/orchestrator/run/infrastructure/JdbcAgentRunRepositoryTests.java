@@ -159,6 +159,33 @@ class JdbcAgentRunRepositoryTests {
     }
 
     @Test
+    void stepLimitFinalizationStoresPartialOutputAndExtraModelCallStep() {
+        AgentRun run = testRuns.queued();
+        runs.add(run, "createAgentRun");
+        run.reserveQuota(new ReservationId(UUID.randomUUID()), now());
+        assertThat(runs.update(run, AgentRunStatus.QUEUED, "reserveQuota")).isTrue();
+        run.start(now());
+        assertThat(runs.update(run, AgentRunStatus.QUOTA_RESERVED, "invokeModel"))
+                .isTrue();
+        AgentStep finalization = run.startModelCall(AgentStepId.newId(), now());
+        assertThat(runs.update(run, AgentRunStatus.IN_PROGRESS, "invokeModel")).isTrue();
+        runs.addStep(finalization, "invokeModel");
+        finalization.completeModelCall(UUID.randomUUID(), "gpt", new TokenUsage(30, 5), now());
+        assertThat(runs.updateStep(finalization, AgentStepStatus.IN_PROGRESS, "invokeModel"))
+                .isTrue();
+        run.reachStepLimit("partial answer", now());
+        assertThat(runs.update(run, AgentRunStatus.IN_PROGRESS, "MAX_STEPS_EXCEEDED"))
+                .isTrue();
+
+        AgentRun found = runs.findById(run.id()).orElseThrow();
+
+        assertThat(found.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(found.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(found.output()).contains("partial answer");
+        assertThat(found.usage()).isEqualTo(new TokenUsage(30, 5));
+    }
+
+    @Test
     void staleTransitionIsRejectedWithoutWrite() {
         AgentRun run = testRuns.queued();
         runs.add(run, "createAgentRun");

@@ -128,7 +128,7 @@ components:
         - TOOL_EXECUTION_FAILED      # 502 툴 실행 오류 (tool-runtime)
         - UPSTREAM_TIMEOUT           # 504 하위 서비스·제공자 응답 시간 초과
         - TOOL_EXECUTION_TIMEOUT     # 504 툴 실행 시간 초과 (tool-runtime)
-        - AGENT_RUN_INCOMPLETE       # 500 에이전트 단계 한도 초과로 출력 없음 (chat-api 메시지 오류)
+        - AGENT_RUN_INCOMPLETE       # 500 에이전트 단계 한도 초과 후 최종 응답도 얻지 못해 출력 없음 (chat-api 메시지 오류)
         - OUTCOME_UNRESOLVED         # 504 결과 미확인 Run의 대사 시한 경과 (agent-orchestrator Run error, 재요청 응답)
     ProblemDetail:
       type: object
@@ -203,7 +203,7 @@ components:
     AgentRunIncompleteReason:
       description: |
         agent-orchestrator. status=INCOMPLETE 전용. 보상은 실제 사용량 capture
-        - MAX_STEPS_EXCEEDED: 새 스텝 시작 전 max_steps 도달
+        - MAX_STEPS_EXCEEDED: 새 스텝 시작 전 max_steps 도달. 툴 결과가 있으면 툴 없는 최종 모델 호출 1회(max_steps 초과 스텝)의 응답을 output에 기록, 없거나 실패하면 output 없음
         - OUTPUT_LIMIT_REACHED: 최종 응답의 finish_reason LENGTH (모델 출력 토큰 한도 도달, 잘린 응답)
       type: string
       enum: [MAX_STEPS_EXCEEDED, OUTPUT_LIMIT_REACHED]

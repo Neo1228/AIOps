@@ -1,0 +1,267 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000101",
+  "prompt": "현재 PostgreSQL 연결 수와 HTTP p95 지표를 infra_metrics preset으로 조회하고, 증거 사진과 Grafana trace 링크까지 포함해 설명해줘.",
+  "results": [
+    {
+      "label": "basic-max6",
+      "index": 1,
+      "http_status": 201,
+      "latency_s": 11.009,
+      "message_status": "COMPLETED",
+      "run_id": "a5f550b9-d179-4d73-8580-8e64e5f6991e",
+      "answer_present": true,
+      "answer_chars": 664,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수와 HTTP p95 지표는 다음과 같습니다:\n\n### PostgreSQL 연결 수\n- **chat**: 11 연결\n- **orchestrator**: 11 연결\n- **postgres**: 2 연결\n- **template0**: 0 연결\n- **template1**: 0 연결\n- **usage**: 11 연결\n\n### HTTP p95 지표 (ms)\n- **llm-gateway**: 94.33 ms\n- **usage-service**: 65.38 ms\n- **tool-runtime**: 132 ms\n- **chat-api**: 95.60 ms\n- **agent-orchestrator**: 152 ms\n\n### 증거 사진 및 Grafana 링크\n- ![Metrics Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/metrics.png?v=1796790705654)\n- ![Trace Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png?v=1796790705654)\n\n위의 링크를 통해 관련된 메트릭과 트레이스를 확인할 수 있습니다.",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "latest_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2362,
+          "output_tokens": 278
+        }
+      ],
+      "input_tokens": 4183,
+      "output_tokens": 341
+    },
+    {
+      "label": "basic-max6",
+      "index": 2,
+      "http_status": 504,
+      "latency_s": 9.491,
+      "message_status": null,
+      "run_id": null,
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": null
+    },
+    {
+      "label": "basic-max6",
+      "index": 3,
+      "http_status": 201,
+      "latency_s": 11.891,
+      "message_status": "COMPLETED",
+      "run_id": "c15a95eb-abe4-4235-a05a-139f708a4b91",
+      "answer_present": true,
+      "answer_chars": 714,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수와 HTTP p95 지표는 다음과 같습니다:\n\n### PostgreSQL 연결 수\n- **chat**: 11 connections\n- **orchestrator**: 12 connections\n- **postgres**: 2 connections\n- **template0**: 0 connections\n- **template1**: 0 connections\n- **usage**: 11 connections\n\n### HTTP p95 지표 (ms)\n- **llm-gateway**: 106 ms\n- **usage-service**: 66.61 ms\n- **tool-runtime**: 153 ms\n- **chat-api**: 107 ms\n- **agent-orchestrator**: 194 ms\n\n### 증거 사진 및 Grafana 링크\n- ![Metrics Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/metrics.png?v=1796790705654)\n- ![Trace Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png?v=1796790705654)\n\n위의 링크를 통해 관련된 메트릭과 트레이스를 확인할 수 있습니다.",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "latest_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2358,
+          "output_tokens": 274
+        }
+      ],
+      "input_tokens": 4179,
+      "output_tokens": 337
+    },
+    {
+      "label": "basic-max6",
+      "index": 4,
+      "http_status": 201,
+      "latency_s": 7.559,
+      "message_status": "COMPLETED",
+      "run_id": "2e70ea75-9341-4879-b5a8-364dc1edaaf5",
+      "answer_present": true,
+      "answer_chars": 713,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수와 HTTP p95 지표는 다음과 같습니다:\n\n### PostgreSQL 연결 수\n- **chat**: 11 connections\n- **orchestrator**: 11 connections\n- **postgres**: 1 connection\n- **template0**: 0 connections\n- **template1**: 0 connections\n- **usage**: 11 connections\n\n### HTTP p95 지표 (ms)\n- **tool-runtime**: 172 ms\n- **chat-api**: 111 ms\n- **agent-orchestrator**: 195 ms\n- **llm-gateway**: 106 ms\n- **usage-service**: 73.18 ms\n\n### 증거 사진 및 Grafana 링크\n- ![Metrics Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/metrics.png?v=1796790705654)\n- ![Trace Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png?v=1796790705654)\n\n위의 링크를 통해 관련된 메트릭과 트레이스를 확인할 수 있습니다.",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "latest_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2358,
+          "output_tokens": 274
+        }
+      ],
+      "input_tokens": 4179,
+      "output_tokens": 337
+    },
+    {
+      "label": "basic-max6",
+      "index": 5,
+      "http_status": 201,
+      "latency_s": 7.285,
+      "message_status": "COMPLETED",
+      "run_id": "6bff13bc-39c7-4a74-a61e-9331012f5989",
+      "answer_present": true,
+      "answer_chars": 713,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수와 HTTP p95 지표는 다음과 같습니다:\n\n### PostgreSQL 연결 수\n- **chat**: 11 connections\n- **orchestrator**: 11 connections\n- **postgres**: 1 connection\n- **template0**: 0 connections\n- **template1**: 0 connections\n- **usage**: 11 connections\n\n### HTTP p95 지표 (ms)\n- **llm-gateway**: 126 ms\n- **usage-service**: 79.25 ms\n- **tool-runtime**: 180 ms\n- **chat-api**: 118 ms\n- **agent-orchestrator**: 216 ms\n\n### 증거 사진 및 Grafana 링크\n- ![Metrics Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/metrics.png?v=1796790705654)\n- ![Trace Evidence](/v1/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png?v=1796790705654)\n\n위의 링크를 통해 관련된 메트릭과 트레이스를 확인할 수 있습니다.",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "latest_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2358,
+          "output_tokens": 274
+        }
+      ],
+      "input_tokens": 4179,
+      "output_tokens": 337
+    }
+  ]
+}

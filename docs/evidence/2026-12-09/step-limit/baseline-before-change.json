@@ -1,0 +1,118 @@
+[
+  {
+    "run_id": "d655c475-da8c-4009-9e1d-61294cbaa4f8",
+    "status": "INCOMPLETE",
+    "incomplete_reason": "MAX_STEPS_EXCEEDED",
+    "output_present": false,
+    "created_at": "2026-12-09T04:18:52.788228+00:00",
+    "completed_at": "2026-12-09T04:18:56.186679+00:00",
+    "steps": [
+      {
+        "sequence": 1,
+        "kind": "MODEL_CALL",
+        "tool": null,
+        "status": "COMPLETED",
+        "input_tokens": 2978,
+        "output_tokens": 216
+      },
+      {
+        "sequence": 2,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 3,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 4,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 5,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 6,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      }
+    ]
+  },
+  {
+    "run_id": "d40c10d2-8532-4ed8-a46d-497df6132b80",
+    "status": "INCOMPLETE",
+    "incomplete_reason": "MAX_STEPS_EXCEEDED",
+    "output_present": false,
+    "created_at": "2026-12-09T04:19:59.727524+00:00",
+    "completed_at": "2026-12-09T04:20:03.049738+00:00",
+    "steps": [
+      {
+        "sequence": 1,
+        "kind": "MODEL_CALL",
+        "tool": null,
+        "status": "COMPLETED",
+        "input_tokens": 3016,
+        "output_tokens": 50
+      },
+      {
+        "sequence": 2,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 3,
+        "kind": "TOOL_CALL",
+        "tool": "infra_metrics",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 4,
+        "kind": "MODEL_CALL",
+        "tool": null,
+        "status": "COMPLETED",
+        "input_tokens": 3398,
+        "output_tokens": 41
+      },
+      {
+        "sequence": 5,
+        "kind": "TOOL_CALL",
+        "tool": "latest_evidence",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      },
+      {
+        "sequence": 6,
+        "kind": "TOOL_CALL",
+        "tool": "latest_evidence",
+        "status": "COMPLETED",
+        "input_tokens": 0,
+        "output_tokens": 0
+      }
+    ]
+  }
+]

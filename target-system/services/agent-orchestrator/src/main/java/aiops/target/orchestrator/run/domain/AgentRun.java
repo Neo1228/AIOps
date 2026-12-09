@@ -174,6 +174,14 @@ public final class AgentRun {
         this.output = output;
     }
 
+    /**
+     * IN_PROGRESS → INCOMPLETE(MAX_STEPS_EXCEEDED). 한도 도달 종료, 보상은 실제 사용량 확정. 최종 응답 생성 호출(한도 초과분 MODEL_CALL 스텝, {@link
+     * #startModelCall})이 성공했으면 그 응답을 {@code partialOutput}으로 기록, 호출하지 않았거나 실패했으면 null (출력 없음).
+     */
+    public void reachStepLimit(String partialOutput, Instant now) {
+        markIncomplete(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED, partialOutput, now);
+    }
+
     /** IN_PROGRESS → INCOMPLETE. 한도 도달 종료, 보상은 실제 사용량 확정. 출력 없음 (MAX_STEPS_EXCEEDED). */
     public void markIncomplete(AgentRunIncompleteReason reason, Instant now) {
         if (reason == AgentRunIncompleteReason.OUTPUT_LIMIT_REACHED) {

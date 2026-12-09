@@ -1,0 +1,276 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000101",
+  "prompt": "현재 PostgreSQL 연결 수와 HTTP p95 지표를 infra_metrics preset으로 조회하고, 증거 사진과 Grafana trace 링크까지 포함해 설명해줘.",
+  "results": [
+    {
+      "label": "basic-max3",
+      "index": 1,
+      "http_status": 201,
+      "latency_s": 5.352,
+      "message_status": "COMPLETED",
+      "run_id": "b33a5533-6ad2-42dd-bd11-cf83467b0ebf",
+      "answer_present": true,
+      "answer_chars": 454,
+      "step_limit_notice": true,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- chat: 11 connections\n- orchestrator: 11 connections\n- postgres: 2 connections\n- template0: 0 connections\n- template1: 0 connections\n- usage: 11 connections\n\nHTTP p95 지표는 다음과 같습니다:\n\n- llm-gateway: 154 ms\n- usage-service: 79.49 ms\n- tool-runtime: 180 ms\n- chat-api: 118 ms\n- agent-orchestrator: 217 ms\n\nHTTP p95 지표에 대한 전체 데이터는 조회하지 못했습니다. 증거 사진과 Grafana trace 링크는 포함되지 않았습니다.\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.",
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 4,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1054,
+          "output_tokens": 140
+        }
+      ],
+      "input_tokens": 2875,
+      "output_tokens": 203
+    },
+    {
+      "label": "basic-max3",
+      "index": 2,
+      "http_status": 201,
+      "latency_s": 3.667,
+      "message_status": "COMPLETED",
+      "run_id": "67b1eb14-8cd4-4efb-b0e2-a76030848436",
+      "answer_present": true,
+      "answer_chars": 467,
+      "step_limit_notice": true,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- chat: 11 connections\n- orchestrator: 11 connections\n- postgres: 2 connections\n- template0: 0 connections\n- template1: 0 connections\n- usage: 11 connections\n\nHTTP p95 지표는 다음과 같습니다:\n\n- agent-orchestrator: 234 ms\n- llm-gateway: 154 ms\n- usage-service: 79.49 ms\n- tool-runtime: 180 ms\n- chat-api: 129 ms\n\n그러나 Grafana trace 링크와 증거 사진은 요청한 도구 호출의 단계 제한에 도달하여 실행되지 않았습니다. 추가 정보가 필요하시면 말씀해 주세요.\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.",
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 4,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1054,
+          "output_tokens": 149
+        }
+      ],
+      "input_tokens": 2875,
+      "output_tokens": 212
+    },
+    {
+      "label": "basic-max3",
+      "index": 3,
+      "http_status": 201,
+      "latency_s": 4.113,
+      "message_status": "COMPLETED",
+      "run_id": "24b1ab08-c771-4508-ae4a-8e2a24ffc8d5",
+      "answer_present": true,
+      "answer_chars": 467,
+      "step_limit_notice": true,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- chat: 11 connections\n- orchestrator: 11 connections\n- postgres: 2 connections\n- template0: 0 connections\n- template1: 0 connections\n- usage: 11 connections\n\nHTTP p95 지표는 다음과 같습니다:\n\n- llm-gateway: 157 ms\n- usage-service: 80.25 ms\n- tool-runtime: 188 ms\n- chat-api: 130 ms\n- agent-orchestrator: 236 ms\n\n그러나 Grafana trace 링크와 증거 사진은 요청한 도구 호출의 단계 제한에 도달하여 실행되지 않았습니다. 추가 정보가 필요하시면 말씀해 주세요.\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.",
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 4,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1054,
+          "output_tokens": 149
+        }
+      ],
+      "input_tokens": 2875,
+      "output_tokens": 212
+    },
+    {
+      "label": "basic-max3",
+      "index": 4,
+      "http_status": 201,
+      "latency_s": 3.652,
+      "message_status": "COMPLETED",
+      "run_id": "7a0ca2b2-5b6a-4e85-ab74-2eac85cf405a",
+      "answer_present": true,
+      "answer_chars": 445,
+      "step_limit_notice": true,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- chat: 11 connections\n- orchestrator: 11 connections\n- postgres: 2 connections\n- template0: 0 connections\n- template1: 0 connections\n- usage: 11 connections\n\nHTTP p95 지표는 다음과 같습니다:\n\n- agent-orchestrator: 236 ms\n- llm-gateway: 157 ms\n- usage-service: 80.25 ms\n- tool-runtime: 187 ms\n- chat-api: 130 ms\n\n그러나 Grafana trace 링크와 증거 사진은 요청한 도구 호출의 단계 제한으로 인해 가져올 수 없었습니다.\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.",
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 4,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1054,
+          "output_tokens": 138
+        }
+      ],
+      "input_tokens": 2875,
+      "output_tokens": 201
+    },
+    {
+      "label": "basic-max3",
+      "index": 5,
+      "http_status": 201,
+      "latency_s": 4.107,
+      "message_status": "COMPLETED",
+      "run_id": "4a1239d9-f84d-40d1-ae50-7ebaa1a75c24",
+      "answer_present": true,
+      "answer_chars": 486,
+      "step_limit_notice": true,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- chat: 11 connections\n- orchestrator: 11 connections\n- postgres: 2 connections\n- template0: 0 connections\n- template1: 0 connections\n- usage: 11 connections\n\nHTTP p95 지표는 다음과 같습니다:\n\n- usage-service: 79.13 ms\n- tool-runtime: 188 ms\n- chat-api: 130 ms\n- agent-orchestrator: 288 ms\n- llm-gateway: 235 ms\n\nHTTP p95 지표에 대한 추가 정보는 요청했으나, 도구 호출의 단계 제한으로 인해 모든 데이터를 가져오지 못했습니다. 증거 사진과 Grafana trace 링크는 포함되지 않았습니다.\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.",
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 4,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1821,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 1054,
+          "output_tokens": 156
+        }
+      ],
+      "input_tokens": 2875,
+      "output_tokens": 219
+    }
+  ]
+}

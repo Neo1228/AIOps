@@ -32,7 +32,8 @@ class JdbcAgentDefinitionRepositoryTests {
                                     "latest_evidence",
                                     "capture_evidence",
                                     "infra_metrics");
-                    assertThat(agent.maxSteps()).isEqualTo(6);
+                    assertThat(agent.maxSteps()).isEqualTo(10);
+                    assertThat(agent.systemPrompt()).contains("Batch independent tool calls in one turn");
                     assertThat(agent.reservedTokens()).isEqualTo(4000);
                 });
         assertThat(agents.findById(new AgentId(UUID.fromString("00000000-0000-4000-8000-000000000102"))))

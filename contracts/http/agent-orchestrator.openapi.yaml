@@ -20,7 +20,9 @@ paths:
       summary: Agent Run 생성·실행
       description: |
         - 201: status COMPLETED, INCOMPLETE(실제 사용량 capture) 또는 CANCELLED(실행 중 취소)
-          - INCOMPLETE incomplete_reason MAX_STEPS_EXCEEDED: max_steps 도달, output null
+          - INCOMPLETE incomplete_reason MAX_STEPS_EXCEEDED: max_steps 도달. 툴 결과가 1건 이상이면 툴 없는 모델 호출 1회(최종 응답 생성, max_steps 초과분 MODEL_CALL 스텝)로
+            얻은 응답을 output에 기록. 툴 결과 없음·최종 호출 실패·빈 응답이면 output null. 이 경로는 FAILED로 바뀌지 않음.
+            근거: Claude Agent SDK max_turns 최종 응답 1턴 추가, OpenAI Agents SDK max_turns 오류 핸들러 (ADR-0068)
           - INCOMPLETE incomplete_reason OUTPUT_LIMIT_REACHED: 최종 응답 finish_reason LENGTH, output = 잘린 응답
         - 404 AGENT_NOT_FOUND: Run 미생성. 404 WORKSPACE_NOT_FOUND: status REJECTED (하위 정책 거절 전달)
         - 429 QUOTA_EXCEEDED: status REJECTED
@@ -235,7 +237,10 @@ components:
             - $ref: './common.yaml#/components/schemas/Uuid'
             - type: 'null'
         output:
-          description: status=COMPLETED·INCOMPLETE(OUTPUT_LIMIT_REACHED) 전용. OUTPUT_LIMIT_REACHED는 잘린 응답
+          description: |
+            status=COMPLETED·INCOMPLETE 전용
+            - OUTPUT_LIMIT_REACHED: 잘린 응답
+            - MAX_STEPS_EXCEEDED: 툴 없는 최종 호출 1회로 만든 부분 응답. 최종 호출을 하지 못했거나 실패하면 null
           oneOf:
             - $ref: '#/components/schemas/AgentRunOutput'
             - type: 'null'
