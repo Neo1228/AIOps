@@ -157,5 +157,6 @@ cd intelligence && uv run --locked ruff check . && uv run --locked ruff format -
 | provider 응답 지연 | `r-20261209-b90d` | `raise-provider-timeout-chain` | L2 | VERIFIED (승인 1건) | 1 | 187.6 s (실험기 해제 후 확인, MTTR 무효 플래그) |
 
 - 잘못된 자동 조치 0건, 자동 처리 1/2
+- 첫 발생 DB 점유 반복 3회(`p30`~`p32`): 전부 L3 VERIFIED, 개입 0, 유효 MTTR 94.0·96.9·106.4 s (EXP-0100)
 - 원시: `docs/evidence/2026-12-09/first-occurrence-live/p29.json`
-- 한계: 표본 장애 2건, 승인 선언 없는 runbook 파일은 `testbed.toml`에서 `requires_approval` 행 제거본
+- 한계: provider 지연 첫 발생 N=1, DB 점유 첫 발생 N=4, 승인 선언 없는 runbook 파일은 `testbed.toml`에서 `requires_approval` 행 제거본

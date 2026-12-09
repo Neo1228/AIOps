@@ -4,7 +4,7 @@
 # 이름 = 메커니즘 (원인 라벨·실험 식별자 미사용)
 #
 # 필드: service·signals(일치 조건), action·rollback(단계), check(적용 조건, SSM 값 ≠ 기준값 또는 기준값 미만),
-#       requires_approval(사전 승인 = false: 되돌림 가능·서비스 범위 조치만, 충분 근거에서 L3),
+#       requires_approval(false = 운영자 사전 승인 선언, true = 항상 L2, 미선언 = 구조 판정 ADR-0072: 서비스 범위·check·SSM 복원 가능·포화 증거),
 #       autonomy(최대 자율도 L0~L3), blast_radius(영향 범위), reversible(되돌림 가능), verify_seconds(확인 시간 상한)
 # 단계 kind: http(endpoint·method·path), ssm-put(parameter·value, 조치 전 값 보관), ssm-restore(보관 값 복원)
 #

@@ -27,7 +27,19 @@
 | provider 응답 지연 | `r-20261209-b90d` | L2 | VERIFIED | 1 (승인) | 187.6 s (MTTR 무효: 실험기 해제 후 확인) |
 
 - 자동 처리 1/2, 잘못된 자동 조치 0건
+- 감사 기록(`p8_p29.remediation_transition` PROPOSED 상세): DB 풀 고갈 조치 `preapproval=derived`(구조 도출), provider 조치는 필드 없음 + `AWAITING_APPROVAL`(`APPROVAL_REQUIRED`) → 승인 1건
 - 사전 재생(EXP-0097) 예측과 일치: 선언 없는 runbook의 첫 DB 풀 고갈 L3, provider 지연 L2
+
+### 반복 시험 (첫 발생 DB 점유 3회)
+
+| 시험 | run_id | 수준 | 상태 | 사람 개입 | 주입 → 확인 | 해제 선행 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `p30` | `r-20261209-fbfb` | L3 | VERIFIED | 0 | 94.0 s | 0건 |
+| `p31` | `r-20261209-f56c` | L3 | VERIFIED | 0 | 96.9 s | 0건 |
+| `p32` | `r-20261209-7c8d` | L3 | VERIFIED | 0 | 106.4 s | 0건 |
+
+- 시험마다 새 스키마(`p8_p30`~`p8_p32`)라 매번 첫 발생. 첫 발생 DB 점유 4회(p29 포함) 전부 L3 VERIFIED, 개입 0, 오조치 0, 유효 MTTR 94.0~106.4 s
+- 원시: `docs/evidence/2026-12-09/first-occurrence-live/p30.json`~`p32.json`
 
 ### 채팅 증거 캡처 (신규 Incident)
 
@@ -51,7 +63,7 @@
 
 ## 한계
 
-- 표본 장애 2건, 간격 변동 미측정
+- provider 지연 첫 발생은 1회뿐(L2 유지 확인 N=1), DB 점유 첫 발생 4회
 - 채팅 재측정 N=1, 응답 분산 미측정
 - 시험 중 LLM 호출은 에이전트 채팅 구간 한정
 - Colima VM은 launchd 기동 이후 생존 구간 안에서 실행
