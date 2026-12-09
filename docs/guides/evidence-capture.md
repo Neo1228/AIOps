@@ -15,7 +15,7 @@
 | --- | --- |
 | Grafana | `http://127.0.0.1:13000` |
 | Tempo datasource | `uid: tempo` |
-| dashboard | `aiops-target-system` |
+| dashboard | `aiops-target-system`, `aiops-postgres`, `aiops-logs`, `aiops-spanmetrics`, `aiops-traces` |
 | Chrome | `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome` |
 | 인증 | `GRAFANA_USER`·`GRAFANA_PASSWORD` (기본 admin) |
 
@@ -36,7 +36,7 @@ make evidence-capture \
 
 | 파일 | 내용 |
 | --- | --- |
-| `metrics.png` | Grafana dashboard 전체 |
+| `metrics.png` | Grafana 단일 panel (`d-solo`) |
 | `trace.png` | Tempo Explore waterfall |
 | `evidence.json` | URL·time range·interval·trace ID·경로 |
 | `evidence.md` | 채팅·PR용 Markdown |
@@ -57,17 +57,19 @@ make evidence-capture \
 
 | 구성 | 역할 |
 | --- | --- |
-| `capture_evidence` 툴 | `trace_id`, `from`, `to`, `interval`, `panel_id`로 캡처 요청 |
+| `capture_evidence` 툴 | `trace_id`, `from`, `to`, `interval`, `dashboard_uid`, `panel_id`로 캡처 |
 | evidence-capture | 8092, Playwright Chromium, Grafana·Tempo 실제 화면 |
-| `POST /v1/captures` | 201, `capture_id`·`panel_title`·`panel_description`·URL |
-| timeout | tool 30s, tool read 40s, Agent Run 60s, chat read 70s |
+| `POST /v1/captures` | 201, `panel_title`·`panel_description`·`panel_observation`·`dashboard_url`·`trace_explore_url` |
+| timeout | tool 60s, tool read 70s, Agent Run 90s, chat read 100s |
 
 - 호스트 수동 캡처와 같은 `docs/evidence` 경로를 공유
 - 캡처 실패 시 `captured=false`, 에이전트의 성공 가장 금지
 - 동시 캡처 1건, 초과 요청 503
 - 시간 범위 24시간 상한, offset 필수
-- `panel_id` 기본 4(p95). 3 오류율, 6 DB active, 7 pending, 8 timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
-- 응답 `panel_title`·`panel_description`을 답변에 포함
+- target panel: 3 오류율, 4 p95, 6 DB active, 7 pending, 8 timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
+- PostgreSQL: 1 connections, 2 size, 3 tuples, 4 cache hit
+- Loki: 1 logs · spanmetrics: 1 calls, 2 p95, 3 top spans, 4 non-OK · Tempo: 1 trace search
+- 응답 `panel_title`·`panel_description`·`panel_observation`·`dashboard_url`·`trace_explore_url`을 답변에 포함
 
 ```bash
 curl -s -X POST http://127.0.0.1:8092/v1/captures \

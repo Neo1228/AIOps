@@ -39,6 +39,10 @@ export interface Evidence {
   panel_id: number;
   panel_title: string;
   panel_description: string;
+  panel_observation?: string;
+  dashboard_uid?: string;
+  dashboard_url?: string;
+  trace_explore_url?: string;
   from_ms: number;
   to_ms: number;
   metrics_url: string;

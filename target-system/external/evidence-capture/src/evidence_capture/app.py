@@ -16,20 +16,48 @@ from pydantic import BaseModel, Field, field_validator
 
 ROOT = Path(os.getenv("EVIDENCE_DIR", "/evidence"))
 GRAFANA = os.getenv("GRAFANA_URL", "http://grafana:3000")
+GRAFANA_PUBLIC = os.getenv("GRAFANA_PUBLIC_URL", "http://127.0.0.1:13000")
 GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
 GRAFANA_PASSWORD = os.getenv("GRAFANA_PASSWORD", "admin")
 TOKEN = os.getenv("EVIDENCE_CAPTURE_TOKEN", "")
 MAX_RANGE_MS = 24 * 60 * 60 * 1000
-PANELS = {
-    2: ("요청률", "서비스별 HTTP 요청률입니다."),
-    3: ("오류율 (5xx 비율)", "HTTP 5xx 응답 비율입니다."),
-    4: ("p95 지연", "HTTP 요청 지연 p95입니다."),
-    6: ("DB 사용 중", "HikariCP 활성 커넥션 수입니다."),
-    7: ("DB 대기", "커넥션 획득 대기 요청 수입니다."),
-    8: ("DB 획득 timeout", "커넥션 획득 timeout 횟수입니다."),
-    10: ("모델 호출 p95", "LLM 호출 지연 p95입니다."),
-    11: ("모델 호출 수", "error.type별 모델 호출 수입니다."),
-    15: ("툴 실행 p95", "툴 실행 지연 p95입니다."),
+DASHBOARDS = {
+    "aiops-target-system": {
+        2: ("요청률", "서비스별 HTTP 요청률입니다."),
+        3: ("오류율 (5xx 비율)", "HTTP 5xx 응답 비율입니다."),
+        4: ("p95 지연", "HTTP 요청 지연 p95입니다."),
+        6: ("DB 사용 중", "HikariCP 활성 커넥션 수입니다."),
+        7: ("DB 대기", "커넥션 획득 대기 요청 수입니다."),
+        8: ("DB 획득 timeout", "커넥션 획득 timeout 횟수입니다."),
+        10: ("모델 호출 p95", "LLM 호출 지연 p95입니다."),
+        11: ("모델 호출 수", "error.type별 모델 호출 수입니다."),
+        12: ("토큰", "모델 토큰 처리율입니다."),
+        13: ("Agent Run p95", "Agent Run 지연 p95입니다."),
+        14: ("Agent Run 수", "error.type별 Agent Run 수입니다."),
+        15: ("툴 실행 p95", "툴 실행 지연 p95입니다."),
+        17: ("SQS 발행", "model-usage-events 발행량입니다."),
+        18: ("SQS 소비·중복", "usage-service 소비와 중복입니다."),
+        19: ("SQS 처리 실패", "error.type별 처리 실패입니다."),
+    },
+    "aiops-postgres": {
+        1: ("PostgreSQL Connections", "PostgreSQL 연결 상태입니다."),
+        2: ("Database size", "데이터베이스 크기입니다."),
+        3: ("Tuple activity", "tuple 활동량입니다."),
+        4: ("Cache hit ratio", "버퍼 캐시 적중률입니다."),
+    },
+    "aiops-logs": {
+        1: ("Service logs", "Loki 서비스 로그입니다."),
+    },
+    "aiops-spanmetrics": {
+        1: ("Span calls/sec by service", "서비스별 span 호출률입니다."),
+        2: ("Span p95 latency (ms)", "span 지연 p95입니다."),
+        3: ("Top span names", "상위 span 이름입니다."),
+        4: ("Non-OK spans/sec", "비정상 span 비율입니다."),
+        5: ("Span count", "span 수입니다."),
+    },
+    "aiops-traces": {
+        1: ("Trace search", "Tempo trace 검색 결과입니다."),
+    },
 }
 _CAPTURE_LOCK = threading.Lock()
 
@@ -91,10 +119,16 @@ def capture(
 def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict[str, object]:
     from_ms = int(start.timestamp() * 1000)
     to_ms = int(end.timestamp() * 1000)
-    capture_id = f"{start.astimezone(UTC).strftime('%Y%m%dT%H%M%S')}-{request.trace_id[:8]}-{from_ms}"
+    capture_id = (
+        f"{start.astimezone(UTC).strftime('%Y%m%dT%H%M%S')}-{request.trace_id[:8]}-{from_ms}"
+        f"-{request.dashboard_uid}-{request.panel_id}"
+    )
     out = ROOT / capture_id
     out.mkdir(parents=True, exist_ok=True)
-    panel_title, panel_description = PANELS.get(request.panel_id, (f"패널 {request.panel_id}", ""))
+    dashboard_panels = DASHBOARDS.get(request.dashboard_uid)
+    if dashboard_panels is None or request.panel_id not in dashboard_panels:
+        raise HTTPException(status_code=422, detail="unknown dashboard_uid or panel_id")
+    panel_title, panel_description = dashboard_panels[request.panel_id]
     started = time.monotonic()
     from playwright.sync_api import sync_playwright
 
@@ -106,6 +140,7 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
             metrics = capture_panel(
                 page, out, to_ms, from_ms, request.interval, request.dashboard_uid, request.panel_id
             )
+            observation = panel_observation(page)
             trace = capture_trace(page, out, request.trace_id, from_ms, to_ms)
         finally:
             browser.close()
@@ -118,9 +153,15 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "to_ms": to_ms,
         "interval": request.interval,
         "trace_id": request.trace_id,
+        "dashboard_uid": request.dashboard_uid,
+        "dashboard_url": public_panel_url(
+            request.dashboard_uid, request.panel_id, from_ms, to_ms, request.interval
+        ),
+        "trace_explore_url": public_trace_url(request.trace_id, from_ms, to_ms),
         "panel_id": request.panel_id,
         "panel_title": panel_title,
         "panel_description": panel_description,
+        "panel_observation": observation,
         "metrics": metrics,
         "trace": trace,
     }
@@ -135,9 +176,13 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "from_ms": from_ms,
         "to_ms": to_ms,
         "interval": request.interval,
+        "dashboard_uid": request.dashboard_uid,
+        "dashboard_url": manifest["dashboard_url"],
+        "trace_explore_url": manifest["trace_explore_url"],
         "panel_id": request.panel_id,
         "panel_title": panel_title,
         "panel_description": panel_description,
+        "panel_observation": observation,
         "metrics_url": f"/v1/evidence/{capture_id}/metrics.png",
         "trace_url": f"/v1/evidence/{capture_id}/trace.png",
     }
@@ -160,6 +205,24 @@ def panel_url(from_ms: int, to_ms: int, interval: str, dashboard_uid: str, panel
         f"{GRAFANA.rstrip('/')}/d-solo/{quote(dashboard_uid)}"
         f"?orgId=1&panelId={panel_id}&from={from_ms}&to={to_ms}"
         f"&width=1100&height=650&kiosk&refresh=&interval={quote(interval)}"
+    )
+
+
+def public_panel_url(dashboard_uid: str, panel_id: int, from_ms: int, to_ms: int, interval: str) -> str:
+    return (
+        f"{GRAFANA_PUBLIC.rstrip('/')}/d-solo/{quote(dashboard_uid)}"
+        f"?orgId=1&panelId={panel_id}&from={from_ms}&to={to_ms}&kiosk&interval={quote(interval)}"
+    )
+
+
+def public_trace_url(trace_id: str, from_ms: int, to_ms: int) -> str:
+    left = {
+        "datasource": {"type": "tempo", "uid": "tempo"},
+        "queries": [{"refId": "A", "query": trace_id, "queryType": "traceql"}],
+        "range": {"from": str(from_ms), "to": str(to_ms)},
+    }
+    return f"{GRAFANA_PUBLIC.rstrip('/')}/explore?orgId=1&left=" + quote(
+        json.dumps(left, separators=(",", ":"))
     )
 
 
@@ -192,6 +255,15 @@ def capture_panel(
         "dashboard_uid": dashboard_uid,
         "url": url,
     }
+
+
+def panel_observation(page: Page) -> str:
+    text = " ".join(page.locator("body").inner_text().split())
+    if not any(char.isdigit() for char in text):
+        return ""
+    for prefix in ("Powered by ", "Series color "):
+        text = text.replace(prefix, "")
+    return text[:600]
 
 
 def capture_trace(page: Page, out: Path, trace_id: str, from_ms: int, to_ms: int) -> dict[str, object]:

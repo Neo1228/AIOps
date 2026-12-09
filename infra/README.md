@@ -134,11 +134,11 @@ curl -s -X DELETE localhost:8083/admin/faults/db-connection-hold
 
 | 파라미터 | 초기값 | 대상 호출 |
 |---|---|---|
-| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | `70s` | chat-api → agent-orchestrator |
-| `/aiops/target/agent-orchestrator/agent-run-timeout` | `60s` | Agent Run 전체 |
+| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | `100s` | chat-api → agent-orchestrator |
+| `/aiops/target/agent-orchestrator/agent-run-timeout` | `90s` | Agent Run 전체 |
 | `/aiops/target/agent-orchestrator/usage-service-read-timeout` | `2s` | agent-orchestrator → usage-service |
 | `/aiops/target/agent-orchestrator/llm-gateway-read-timeout` | `12s` | agent-orchestrator → llm-gateway |
-| `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `40s` | agent-orchestrator → tool-runtime |
+| `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `70s` | agent-orchestrator → tool-runtime |
 | `/aiops/target/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
 | `/aiops/target/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
 | `/aiops/target/usage-service/reservation-ttl` | `5m` | usage-service 쿼터 예약 유효 시간 (기동 시 1회 조회) |
