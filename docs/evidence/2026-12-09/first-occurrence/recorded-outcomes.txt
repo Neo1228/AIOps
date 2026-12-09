@@ -1,0 +1,16 @@
+실제 실행된 조치 (기록 그대로, 제외 trial: p19,p19b)
+  건수  runbook                        발생   등급 최종상태
+     9  raise-db-pool-size             NEW    L2  VERIFIED
+     3  raise-db-pool-size             NEW    L3  VERIFIED
+     1  raise-db-pool-size             REPEAT L2  VERIFIED
+     6  raise-db-pool-size             REPEAT L3  VERIFIED
+     1  raise-provider-read-timeout    NEW    L3  PAGED
+     2  raise-provider-timeout-chain   NEW    L3  PAGED
+     1  raise-provider-timeout-chain   NEW    L3  VERIFIED
+     1  raise-provider-timeout-chain   REPEAT L2  PAGED
+     1  raise-provider-timeout-chain   REPEAT L3  PAGED
+     1  raise-provider-timeout-chain   REPEAT L3  VERIFIED
+     3  restore-db-pool-size           NEW    L2  VERIFIED
+     1  restore-db-pool-size           NEW    L3  VERIFIED
+     3  restore-db-pool-size           REPEAT L3  VERIFIED
+조치 실행 뒤 PAGED 5건 중 되돌림(ROLLBACK_EXECUTED) 실행 5건
