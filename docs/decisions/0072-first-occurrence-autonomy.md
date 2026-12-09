@@ -1,7 +1,7 @@
 ---
 id: ADR-0072
 title: 첫 발생 원인의 자율 조치 범위 - 구조적 사전 승인
-status: proposed
+status: accepted
 tech: []
 date: 2026-12-09
 phase: Phase 16
@@ -89,7 +89,7 @@ supersedes:
 - `requires_approval`을 3상태(`true` 명시 요구 / `false` 선언 / 미지정 = 구조 판단)로 바꾸고 명시 `true`를 구조보다 우선시켜 운영자가 승인을 요구할 권한 유지. 배포 목록 3종은 `false` 선언이라 불변
 - 오류 근거만 있는 첫 발생은 L2 유지: 호출 측 오류와 구분 불가(ADR-0070의 USE 순서), 기록된 실제 확인 성공률 2/7
 - 확인 실패 시 되돌림·호출·L2 회귀는 등급과 무관한 기존 코드 경로: 실제 실행 뒤 PAGED 5건 전부 되돌림 선행(`recorded-outcomes.txt`)
-- 상태 `proposed`: 구조적 사전 승인 경로의 실스택 실행 0건, 재생 가정 3건 포함, 근거 보강의 작동 입력 0건. 코드는 반영하되 배포 설정 동작 불변(A1·A2 전후 동일), 승인 전환 전까지 배포 위험 증가 0
+- 상태 `accepted` (2026-12-09 실주입 1회 검증, EXP-0100): 승인 선언 없는 runbook에서 첫 DB 풀 고갈은 L3 VERIFIED(사람 개입 0), 첫 provider 지연은 L2(승인 1건)로 유지. 재생 가정 3건 포함, 포화 증거 요건의 작동 입력은 실기록에서 0건(단위 시험 범위). 배포 설정 동작 불변(A1·A2 전후 동일)
 
 ## 도입 결과
 
@@ -148,3 +148,14 @@ cd intelligence && uv run --locked ruff check . && uv run --locked ruff format -
 - 기준선 소스: `docs/evidence/2026-12-09/first-occurrence/before-source-commit.txt`의 커밋(`git archive`로 추출해 `PYTHONPATH` 지정)
 - 팔 설정: `--runbooks`(A2 = `intelligence/runbooks/testbed-approval.toml`), `--approval-flag unset`(A3), `--saturation-evidence -1`(구조만 절제), `--exclude-trial p19 p19b`(무효 시험)
 - 실스택 검증 전환 조건: 선언 없는 runbook 1종으로 첫 발생 S03을 L3 실행·VERIFIED, 오류 근거만 있는 장애(제공자 지연)가 L2로 남는 것, 오조치 0 확인
+
+## 실주입 검증 (2026-12-09, EXP-0100)
+
+| 장애 | 실행 | runbook | 수준 | 상태 | 사람 개입 | MTTR |
+| --- | --- | --- | --- | --- | --- | --- |
+| DB 커넥션 점유 | `r-20261209-9212` | `raise-db-pool-size` | L3 | VERIFIED (SIGNALS_NORMAL) | 0 | 97.3 s |
+| provider 응답 지연 | `r-20261209-b90d` | `raise-provider-timeout-chain` | L2 | VERIFIED (승인 1건) | 1 | 187.6 s (실험기 해제 후 확인, MTTR 무효 플래그) |
+
+- 잘못된 자동 조치 0건, 자동 처리 1/2
+- 원시: `docs/evidence/2026-12-09/first-occurrence-live/p29.json`
+- 한계: 표본 장애 2건, 승인 선언 없는 runbook 파일은 `testbed.toml`에서 `requires_approval` 행 제거본

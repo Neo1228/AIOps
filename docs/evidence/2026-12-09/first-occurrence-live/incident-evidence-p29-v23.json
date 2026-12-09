@@ -1,0 +1,68 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000101",
+  "prompt": "p8_p29 실험 범위의 최근 인시던트를 incident_list로 조회하고, 가장 최근 인시던트의 원인 시각대 지표 증거 사진(capture_evidence)과 Grafana 링크까지 포함해 설명해줘.",
+  "results": [
+    {
+      "label": "incident-evidence-p29-v23",
+      "index": 1,
+      "http_status": 201,
+      "latency_s": 24.041,
+      "message_status": "COMPLETED",
+      "run_id": "4e6e3a09-ead5-44a6-9d59-ae0b4caf3d3c",
+      "answer_present": true,
+      "answer_chars": 1259,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "최근 인시던트는 다음과 같습니다:\n\n1. **인시던트 ID**: 098bba33-7a35-4d89-aa3e-53fcfdb6af4d\n   - **발견 시각**: 2026-12-09 20:25:05 KST\n   - **결과**: 승인된 복구\n   - **원인**: llm-provider POST /v1/chat/completions timeout\n\n가장 최근 인시던트의 지표 증거 사진과 Grafana 링크는 다음과 같습니다:\n\n- **패널 제목**: p95 지연\n- **패널 설명**: HTTP 요청 지연 p95입니다.\n- **패널 관찰**: p95 지연 Name Mean Max\n  - agent-orchestrator: 7.41 s, 22.6 s\n  - chat-api: 7.03 s, 22.6 s\n  - llm-gateway: 5.36 s, 16.9 s\n  - tool-runtime: 10.7 s, 14.2 s\n  - usage-service: 2.82 s, 30 s\n- **트레이스 관찰**: 46 spans, 5 services, 16.71s\n\n![Metrics](/v1/evidence/20261209T111945-f8ac1a62-1796815185000-aiops-target-system-4/metrics.png)\n![Trace](/v1/evidence/20261209T111945-f8ac1a62-1796815185000-aiops-target-system-4/trace.png)\n\n- **Grafana 링크**: [대시보드](http://127.0.0.1:13000/d-solo/aiops-target-system?orgId=1&panelId=4&from=1796815185000&to=1796815943309&kiosk&interval=1m)\n- **트레이스 탐색 링크**: [트레이스 탐색](http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22f8ac1a62223ea16dc6b6bfdb931f0c23%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796815185000%22%2C%22to%22%3A%221796815943309%22%7D%7D)",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2740,
+          "output_tokens": 26
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "incident_list",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 3588,
+          "output_tokens": 78
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "capture_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 4257,
+          "output_tokens": 674
+        }
+      ],
+      "input_tokens": 10585,
+      "output_tokens": 778
+    }
+  ]
+}

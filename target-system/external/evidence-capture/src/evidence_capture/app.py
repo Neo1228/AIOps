@@ -70,7 +70,7 @@ DASHBOARDS = {
 _CAPTURE_LOCK = threading.Lock()
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Page
+    from playwright.sync_api import Locator, Page
 
 app = FastAPI(title="evidence-capture", version="0.1.0")
 
@@ -281,7 +281,7 @@ def capture_trace(
 ) -> tuple[dict[str, object], str]:
     """Grafana Explore의 Tempo trace panel을 확장해 실제 waterfall을 캡처한다."""
     url = trace_url(trace_id, from_ms, to_ms)
-    page.set_viewport_size({"width": 1600, "height": 1000})
+    page.set_viewport_size({"width": 1600, "height": TRACE_VIEWPORT_HEIGHT})
     page.goto(url, wait_until="networkidle")
     panel = page.locator('section[data-testid="data-testid Panel header Trace"]').last
     panel.wait_for(state="visible", timeout=15_000)
@@ -290,12 +290,29 @@ def capture_trace(
     if show_all.count() > 0:
         show_all.first.click()
         page.wait_for_timeout(500)
-    panel.screenshot(path=str(out / "trace.png"))
+    page.screenshot(path=str(out / "trace.png"), clip=trace_clip(panel))
     text = " ".join(panel.inner_text().split())
     return (
         {"path": str(out / "trace.png"), "trace_id": trace_id, "panel": "Trace", "url": url},
         trace_observation(text),
     )
+
+
+TRACE_MAX_HEIGHT = 1400
+TRACE_VIEWPORT_HEIGHT = 2400  # span 목록이 가상 스크롤이라 뷰포트가 낮으면 하단 행이 렌더되지 않음
+
+
+def trace_clip(panel: Locator) -> dict[str, float]:
+    """Trace panel 높이 상한 고정. 뷰포트가 패널 하단까지 커야 clip이 유효하다."""
+    box = panel.bounding_box()
+    if box is None:
+        raise HTTPException(status_code=502, detail="trace panel has no bounding box")
+    return {
+        "x": box["x"],
+        "y": box["y"],
+        "width": box["width"],
+        "height": min(box["height"], TRACE_MAX_HEIGHT),
+    }
 
 
 def trace_observation(text: str) -> str:

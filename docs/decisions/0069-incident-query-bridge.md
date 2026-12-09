@@ -113,3 +113,8 @@ docker compose -p aiops -f infra/compose.yaml up -d --build intelligence-api too
 docs/evidence/2026-12-09/incident-bridge/call-tool.sh incident_list '{"schema":"p8_p9"}'
 python3 docs/evidence/2026-12-09/incident-bridge/chat-probe.py --label q2f --out /tmp --prompt '기록된 실험 표본 p8_p9의 인시던트를 보여줘. 자동 조치된 것, 사람이 필요했던 것, 그리고 p8_p9의 자동화 KPI를 알려줘.'
 ```
+
+## 개정 (2026-12-09): 신규 Incident 증거 캡처 검증
+
+- 보존 기간 내 신규 Incident(`p8_p29`)에서 `incident_list` → `capture_evidence` 성공 (EXP-0100)
+- 이전 502는 Prometheus 보존 7일 밖 Incident가 원인
