@@ -29,7 +29,8 @@ class JdbcAgentDefinitionRepositoryTests {
                                     "mcp_catalog_service_status",
                                     "mcp_catalog_service_list",
                                     "mcp_catalog_service_history",
-                                    "latest_evidence");
+                                    "latest_evidence",
+                                    "capture_evidence");
                     assertThat(agent.maxSteps()).isEqualTo(6);
                     assertThat(agent.reservedTokens()).isEqualTo(4000);
                 });

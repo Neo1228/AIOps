@@ -20,6 +20,7 @@ flowchart LR
     orch -->|POST /v1/quota-reservations| usage[usage-service :8083]
     orch -->|POST /v1/model-invocations| lgw[llm-gateway :8082]
     orch -->|POST /v1/tool-executions| tools[tool-runtime :8084]
+    tools -->|POST /v1/captures| evidence[evidence-capture :8092<br/>Playwright]
     lgw -->|POST /v1/chat/completions| llm[llm-provider :8090<br/>제공자 프록시 + 장애 주입]
     llm -->|OpenAI 호환 API| ollama[(Ollama :11435<br/>호스트 로컬 모델)]
     lgw -. ModelUsageRecorded .-> sqs[[SQS model-usage-events<br/>Floci :4566]]
@@ -38,7 +39,8 @@ flowchart LR
 | `agent-orchestrator` | Agent Run 실행. 쿼터 예약 → 모델 호출 → 툴 호출 → 반복 → 확정/보상. 툴 호출 2건 이상은 tool-runtime 일괄 API로 병렬 실행, 단건·예산 부족은 순차. assistant-basic은 외부 MCP 카탈로그 툴 4종 허용 (ADR-0043). Run·Step 상태 머신. `POST /v1/conversation-summaries`로 L2 대화 요약 | orchestrator DB: 에이전트 정의, Agent Run, Agent Step | 토큰 계산, 툴 구현 |
 | `llm-gateway` | LLM 게이트웨이. 모델 별칭 → 배포 라우팅, 제공자 호출(timeout·재시도), 토큰 사용량 측정, 사용량 이벤트 발행 | 미보유 (설정은 SSM) | 쿼터 판단 |
 | `usage-service` | 워크스페이스 토큰 쿼터. 예약·확정·해제, 사용량 이벤트 소비 | usage DB: 쿼터, 예약, 처리 이벤트 ID | 요청 흐름 조율 |
-| `tool-runtime` | 툴 레지스트리와 실행. 멱등 기록은 Redis 공유 (ADR-0046). 허용 목록, 입력 스키마 검증, 실행 timeout. 실제 동작 툴: `calculator`(산술식 계산), `evaluate_expressions`(다건 산술식 계산), `knowledge_search`(번들 문서 키워드 검색), `current_time`. 툴 입력은 객체 배열·중첩 객체를 포함한 스키마 부분 집합으로 검증하며 `POST /v1/tools/{tool_name}/validate`로 실행 전 확인 가능. `POST /v1/tool-executions/batch`는 호출별 멱등 키로 최대 16건을 병렬 실행하고 요청 순서로 항목별 결과를 반환. MCP `POST /mcp`로 `tools/list`·`tools/call` 노출. 설정된 외부 MCP 서버 툴을 레지스트리로 가져오기 (ADR-0029) | 미보유 (문서 묶음은 이미지에 포함) | 툴 사용 판단 (오케스트레이터 담당) |
+| `tool-runtime` | 툴 레지스트리와 실행. 멱등 기록은 Redis 공유 (ADR-0046). 허용 목록, 입력 스키마 검증, 실행 timeout. 실제 동작 툴: `calculator`(산술식 계산), `evaluate_expressions`(다건 산술식 계산), `knowledge_search`(번들 문서 키워드 검색), `current_time`, `latest_evidence`(증거 범위 조회), `capture_evidence`(실제 증거 캡처, ADR-0063). 툴 입력은 객체 배열·중첩 객체를 포함한 스키마 부분 집합으로 검증하며 `POST /v1/tools/{tool_name}/validate`로 실행 전 확인 가능. `POST /v1/tool-executions/batch`는 호출별 멱등 키로 최대 16건을 병렬 실행하고 요청 순서로 항목별 결과를 반환. MCP `POST /mcp`로 `tools/list`·`tools/call` 노출. 설정된 외부 MCP 서버 툴을 레지스트리로 가져오기 (ADR-0029) | 미보유 (문서 묶음은 이미지에 포함) | 툴 사용 판단 (오케스트레이터 담당) |
+| `evidence-capture` | 에이전트 증거 캡처. Grafana dashboard와 Tempo trace를 Playwright Chromium으로 PNG 저장, `docs/evidence` 공유 (ADR-0063). `POST /v1/captures`, `/health` | PNG·evidence.json | 대상 시스템 비즈니스 로직 |
 | `mcp-catalog` | 외부 MCP 카탈로그 서버. `catalog_search`(상태 포함)·`service_status`·`service_list`·`service_history` 툴, `catalog://services/<name>` 리소스, `service-overview` 프롬프트를 Streamable HTTP JSON-RPC로 제공. 상태는 Actuator health 2초 캐시, 서비스별 60표본 이력·가동률, `/metrics` Prometheus 지표 (ADR-0039·0042). `/mcp`는 선택적 bearer token·분당 요청 제한·감사 로그 (ADR-0041) | 메모리(정적 요약·상태 캐시) | 인증·동적 서비스 상태 |
 | `llm-provider` | 외부 LLM 제공자 API. 모델 매핑(`model_aliases`), 결정성 기본값(temperature 0, seed) 주입, 장애 주입 Admin API. 실제 추론은 호스트 Ollama(업스트림)에 전달 (ADR-0003) | 메모리(장애 주입 상태) | 프롬프트 가공 |
 | Ollama (호스트) | 로컬 모델 실행. 모델 별칭 `aiops-chat-small` → 업스트림 모델 `qwen2.5:1.5b`, `aiops-chat-large` → `qwen2.5:3b` (초기값) | 모델 파일 | — |
@@ -52,6 +54,7 @@ flowchart LR
 | llm-gateway | 8082 |
 | usage-service | 8083 |
 | tool-runtime | 8084 |
+| evidence-capture | 8092 |
 | llm-provider | 8090 |
 | mcp-catalog | 8091 |
 | Floci | 4566 |

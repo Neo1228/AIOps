@@ -46,6 +46,12 @@ purpose = "사용자 대화 API"
 decision = "ADR-0009"
 remove_when = "대상 시스템 폐기 시"
 
+[services.evidence-capture]
+kind = "code"
+purpose = "Grafana·Tempo 인프라 증거 PNG 캡처"
+decision = "ADR-0063"
+remove_when = "에이전트 증거 캡처 경로 교체 시"
+
 [services.floci]
 kind = "external"
 image_sha256 = "849ca5c112e1c4c2ce1babd0a8cf5f3bf5b1950e79cb1b3fdb0a5ad0e1af71f9"

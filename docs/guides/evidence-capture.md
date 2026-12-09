@@ -53,6 +53,27 @@ make evidence-capture \
 - 합성 차트·HTML 표의 실제 화면 대체 금지
 - 캡처 실패 시 원인(로그인·Chrome·Grafana·trace) 공개
 
+## 에이전트 캡처
+
+| 구성 | 역할 |
+| --- | --- |
+| `capture_evidence` 툴 | `trace_id`, `from`, `to`, `interval`로 캡처 요청 |
+| evidence-capture | 8092, Playwright Chromium, Grafana·Tempo 실제 화면 |
+| `POST /v1/captures` | 201, `capture_id`·`metrics_url`·`trace_url` |
+| timeout | tool 30s, tool read 40s, Agent Run 60s, chat read 70s |
+
+- 호스트 수동 캡처와 같은 `docs/evidence` 경로를 공유
+- 캡처 실패 시 `captured=false`, 에이전트의 성공 가장 금지
+- 동시 캡처 1건, 초과 요청 503
+- 시간 범위 24시간 상한, offset 필수
+
+```bash
+curl -s -X POST http://127.0.0.1:8092/v1/captures \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer local-capture-token' \
+  -d '{"trace_id":"<32hex>","from":"2026-12-08T22:17:00+09:00","to":"2026-12-08T22:33:00+09:00","interval":"1m"}'
+```
+
 ## 채팅 렌더링
 
 | 구성 | 역할 |

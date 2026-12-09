@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: Evidence Capture API
+  version: 0.1.0
+  description: 에이전트 증거 캡처 내부 API. Grafana dashboard와 Tempo trace를 실제 PNG로 저장한다 (ADR-0063).
+servers:
+  - url: http://127.0.0.1:8092
+paths:
+  /health:
+    get:
+      operationId: captureHealth
+      summary: 서비스 상태
+      responses:
+        '200':
+          description: 준비 완료
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string}
+  /v1/captures:
+    post:
+      operationId: captureEvidence
+      summary: 증거 캡처
+      parameters:
+        - name: Authorization
+          in: header
+          required: false
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureRequest'
+      responses:
+        '201':
+          description: 캡처 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureResult'
+        '401':
+          description: 토큰 불일치
+        '422':
+          description: 시간 형식·범위 오류 (offset 필수, 24시간 이하)
+        '502':
+          description: 브라우저·Grafana 캡처 실패
+        '503':
+          description: 다른 캡처 진행 중
+components:
+  schemas:
+    CaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [trace_id, from, to]
+      properties:
+        trace_id:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+        from:
+          type: string
+          format: date-time
+          description: ISO-8601 시작. offset 필수
+        to:
+          type: string
+          format: date-time
+          description: ISO-8601 끝. offset 필수
+        interval:
+          type: string
+          pattern: '^[0-9]+(ms|s|m|h)$'
+          default: 1m
+        dashboard_uid:
+          type: string
+          pattern: '^[a-z0-9-]+$'
+          default: aiops-target-system
+    CaptureResult:
+      type: object
+      required: [captured, capture_id, generated_at, trace_id, metrics_url, trace_url]
+      properties:
+        captured: {type: boolean}
+        capture_id: {type: string}
+        generated_at: {type: string, format: date-time}
+        trace_id: {type: string}
+        from_ms: {type: integer, format: int64}
+        to_ms: {type: integer, format: int64}
+        interval: {type: string}
+        metrics_url: {type: string}
+        trace_url: {type: string}

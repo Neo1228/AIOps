@@ -99,7 +99,7 @@ curl -s -o /tmp/metrics.png localhost:8080/v1/evidence/<날짜>/metrics.png
 
 ## 개정 (2026-12-09): 범위 조회와 UI
 
-- `GET /v1/evidence/latest`에 `from`·`to`(ISO-8601) 추가, `generated_at` 기준 필터
+- `GET /v1/evidence/latest`에 `from`·`to`(ISO-8601) 추가, 캡처 구간 겹침 필터
 - `latest_evidence` 툴에 `from`·`to` 선택 인자 추가, V12 프롬프트로 범위 호출 유도
 - 채팅 UI 증거 대화상자에서 시작·끝 조회 (ADR-0062)
 - `make evidence-capture`에 `INTERVAL` 추가, Grafana query interval 전달

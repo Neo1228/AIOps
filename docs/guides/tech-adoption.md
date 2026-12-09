@@ -48,7 +48,7 @@
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
-| L0 **현재** | 코드 상태 머신 + DB (`AgentRunSaga`) | Agent Run 1건 20초 이내, 단계 수 `max_steps` 이하 | 재시작 시 진행 중 Run 재개 실패 건수, 타이머 동작(만료·대사(reconciliation)) 요구 |
+| L0 **현재** | 코드 상태 머신 + DB (`AgentRunSaga`) | Agent Run 1건 60초 이내, 단계 수 `max_steps` 이하 | 재시작 시 진행 중 Run 재개 실패 건수, 타이머 동작(만료·대사(reconciliation)) 요구 |
 | L1 | DB 폴링 스케줄러 (sweeper) | `EXPIRED` 예약 정리, `OUTCOME_UNKNOWN` Run 대사 | 폴링 지연의 허용 범위 초과, 분 단위 이상 장시간 실행, 단계별 재시도·타이머 정책 증가로 인한 코드 복잡도 |
 | L2 | Step Functions 또는 Temporal | 사람 검토 대기 포함 Investigation 장시간 실행 | — |
 

@@ -249,7 +249,7 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | 규칙 | 내용 |
 | --- | --- |
 | timeout 명시 | 모든 HTTP 클라이언트에 connect/read timeout 설정. 기본값 의존 금지 |
-| timeout 예산 | 하위 timeout 합 < 상위 timeout (deadline 전파). Run 안 예약·모델·툴 호출은 남은 deadline(`remaining()`)으로 제한, 정산 호출(capture·release)은 deadline 밖 고정 timeout(usage-service read 2s) 적용. 최악 Run 시간 = Run timeout + 정산 timeout (20s + 2s = 22s) < chat-api read timeout(25s). 값은 SSM 파라미터(`/aiops/target/<service>/<key>`) |
+| timeout 예산 | 하위 timeout 합 < 상위 timeout (deadline 전파). Run 안 예약·모델·툴 호출은 남은 deadline(`remaining()`)으로 제한, 정산 호출(capture·release)은 deadline 밖 고정 timeout(usage-service read 2s) 적용. 최악 Run 시간 = Run timeout + 정산 timeout (60s + 2s = 62s) < chat-api read timeout(70s). 값은 SSM 파라미터(`/aiops/target/<service>/<key>`) |
 | 재시도 | 멱등 호출만. 최대 2회, 지수 백오프 + 지터. 모델 호출은 재시도 금지 (중복 과금 방지) |
 | 격벽(bulkhead) | 하위 서비스마다 HTTP 클라이언트 커넥션 풀 분리 |
 | 표준 헤더 | `traceparent`, `baggage`(workspace_id), `Idempotency-Key`, `X-Request-Id` |
@@ -259,11 +259,11 @@ Phase 0 timeout 초기값 (측정 전 가정, SSM 파라미터로 변경):
 
 | 호출 | read timeout | SSM 키 |
 | --- | --- | --- |
-| chat-api → agent-orchestrator | 25s | `/aiops/target/chat-api/agent-orchestrator-read-timeout` |
-| agent-orchestrator: Agent Run 전체 | 20s | `/aiops/target/agent-orchestrator/agent-run-timeout` |
+| chat-api → agent-orchestrator | 70s | `/aiops/target/chat-api/agent-orchestrator-read-timeout` |
+| agent-orchestrator: Agent Run 전체 | 60s | `/aiops/target/agent-orchestrator/agent-run-timeout` |
 | agent-orchestrator → usage-service | 2s | `/aiops/target/agent-orchestrator/usage-service-read-timeout` |
 | agent-orchestrator → llm-gateway | 12s | `/aiops/target/agent-orchestrator/llm-gateway-read-timeout` |
-| agent-orchestrator → tool-runtime | 5s | `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` |
+| agent-orchestrator → tool-runtime | 40s | `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` |
 | llm-gateway → LLM 제공자 | 10s | `/aiops/target/llm-gateway/llm-provider-read-timeout` |
 | llm-provider → Ollama (모의 제공자 업스트림) | 9s | 환경 변수 `LLM_PROVIDER_UPSTREAM_TIMEOUT_SECONDS` (SSM 미사용, 호출 측 10s 아래로 유지해 게이트웨이 포기 뒤 업스트림 호출 지속 방지) |
 | llm-provider 응답 유실 주입 무응답 유지 | 120s | 환경 변수 `LLM_PROVIDER_DROP_HOLD_SECONDS` (장애 주입 전용, 호출 측 timeout 발생 보장 목적으로 의도적 초과) |

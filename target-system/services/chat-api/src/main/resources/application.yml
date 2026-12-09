@@ -51,7 +51,7 @@ aiops:
         base-url: ${AGENT_ORCHESTRATOR_BASE_URL:http://localhost:8081}
         connect-timeout: 1s
         # 요청 전체 상한(연결 포함). 대체값, SSM /aiops/target/chat-api/agent-orchestrator-read-timeout 우선. Agent Run 제한 20s 대비 여유
-        read-timeout: 25s
+        read-timeout: 70s
     # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
     aws:
       region: ${AWS_REGION:us-east-1}

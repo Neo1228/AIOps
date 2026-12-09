@@ -21,6 +21,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param mcpClients 외부 MCP 서버 목록. 비어 있으면 원격 툴 미등록
  * @param redisUri 멱등 기록 Redis URI. 실행 시 연결
  * @param evidenceBaseUrl 증거 manifest 조회 chat-api base URL
+ * @param captureBaseUrl 증거 캡처 서비스 base URL
+ * @param captureToken 증거 캡처 서비스 bearer token
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -35,7 +37,9 @@ public record ToolRuntimeProperties(
         List<McpClientProperties> mcpClients,
         String redisUri,
         String idempotencyPrefix,
-        String evidenceBaseUrl) {
+        String evidenceBaseUrl,
+        String captureBaseUrl,
+        String captureToken) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);
