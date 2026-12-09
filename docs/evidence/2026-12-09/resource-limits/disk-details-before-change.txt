@@ -1,0 +1,59 @@
+# date: 2026-12-09T06:06:25Z
+## prometheus-data: top-level (KiB) and block time ranges
+159164	/p/data
+sh: can't open /p/01*/meta.json: no such file
+## postgres pg_wal and base (KiB)
+81932	/p/pg_wal
+161420	/p/base
+7
+log_min_duration_statement=200ms
+logging_collector=off
+max_connections=100
+max_wal_size=1024MB
+min_wal_size=80MB
+shared_buffers=163848kB
+wal_keep_size=0MB
+## intelligence-db pg_wal
+147468	/p/pg_wal
+142480	/p/base
+## loki ingest
+## max_over_time(rate(loki_distributor_bytes_received_total[5m])[7d:1m])
+loki 8283.024561403508
+## sum(increase(loki_distributor_bytes_received_total[1h]))
+None 7262717.304681366
+## max_over_time(sum(rate(loki_distributor_lines_received_total[5m]))[7d:1m])
+None 15.182456140350876
+## sum(loki_discarded_samples_total)
+None 183005
+## loki_boltdb_shipper_retention_sweeper_marker_files_deleted_total
+loki 0
+## sum(increase(tempo_distributor_bytes_received_total[1h]))
+None 14957323.179916317
+## prometheus blocks (data dir)
+81076	wal
+20776	01M9CJREA1C3YR68T9K4Q9RA0X
+15260	chunks_head
+10300	01M9CBWRBDXWDSE882ESFGS9ED
+8824	01M9BQ9JQS741AR3AANAC0E7H7
+5676	01M9CJRJQHFCM3BEAX4G2PC2VH
+4820	01M9B2PBNGSGZRE8KWS7HFMJV4
+2980	01M982Y10EMYZP2Z9V674D0QYJ
+2728	01M98J3WRC5X1HBRF6E4GTF7FM
+2368	01M9AMYX31Y06Z45T667SQNA6B
+2108	01M99ZCS4JBS2HJEDKXQ8QS6S4
+1776	01M97P1XAFZDQS3YP37899XWFZ
+01M97P1XAFZDQS3YP37899XWFZ/meta.json
+01M982Y10EMYZP2Z9V674D0QYJ/meta.json
+01M98J3WRC5X1HBRF6E4GTF7FM/meta.json
+01M99HJPY5RFE65ZTETNE79CGR/meta.json
+01M99ZCS4JBS2HJEDKXQ8QS6S4/meta.json
+01M9AMYX31Y06Z45T667SQNA6B/meta.json
+01M9B2PBNGSGZRE8KWS7HFMJV4/meta.json
+01M9BQ9JQS741AR3AANAC0E7H7/meta.json
+01M9CBWRBDXWDSE882ESFGS9ED/meta.json
+01M9CJREA1C3YR68T9K4Q9RA0X/meta.json
+01M9CJRJQHFCM3BEAX4G2PC2VH/meta.json
+## loki chunks (/loki/chunks, retention_period 24h)
+oldest_age_hours=21 files=323 kib=5680
+## tempo blocks (/var/tempo/blocks, block_retention 24h)
+oldest_age_hours=21 files=94 kib=29812

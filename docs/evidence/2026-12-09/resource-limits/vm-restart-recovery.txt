@@ -1,0 +1,32 @@
+# VM(colima) 재기동 후 자동 복구 관찰. colima start 완료 2026-12-09T06:59:47Z, 관찰 시각 2026-12-09T07:00:36Z 이전 약 06:50Z 호스트 프로세스 종료(ha.stderr.log 15:50:34 KST 이후 로그 없음)
+aiops-agent-orchestrator-1	Up 54 seconds (healthy)
+aiops-alert-sink-1	Up 54 seconds (healthy)
+aiops-alertmanager-1-1	Up 54 seconds (healthy)
+aiops-alertmanager-2-1	Up 54 seconds (healthy)
+aiops-alertmanager-3-1	Up 54 seconds (healthy)
+aiops-alloy-1	Up 54 seconds
+aiops-chat-api-1	Up 54 seconds (healthy)
+aiops-evidence-capture-1	Up 54 seconds (healthy)
+aiops-floci-1	Up 54 seconds (healthy)
+aiops-grafana-1	Up 54 seconds (healthy)
+aiops-intelligence-api-1	Up 54 seconds (healthy)
+aiops-intelligence-db-1	Up 54 seconds (healthy)
+aiops-llm-gateway-1	Up 54 seconds (healthy)
+aiops-llm-provider-1	Up 54 seconds (healthy)
+aiops-loki-1	Up 54 seconds (healthy)
+aiops-mcp-catalog-1	Up 54 seconds (healthy)
+aiops-otel-collector-1	Up 54 seconds
+aiops-postgres-1	Up 54 seconds (healthy)
+aiops-postgres-backup-1	Up 54 seconds
+aiops-postgres-backup-exporter-1	Up 54 seconds (healthy)
+aiops-postgres-exporter-1	Up 54 seconds
+aiops-prometheus-1	Up 54 seconds (healthy)
+aiops-redis-1	Up 54 seconds (healthy)
+aiops-redis-exporter-1	Up 54 seconds
+aiops-redis-replica-1	Up 54 seconds (healthy)
+aiops-redis-sentinel-1-1	Up 54 seconds (healthy)
+aiops-redis-sentinel-2-1	Up 54 seconds (healthy)
+aiops-redis-sentinel-3-1	Up 54 seconds (healthy)
+aiops-tempo-1	Up 54 seconds (healthy)
+aiops-tool-runtime-1	Up 54 seconds (healthy)
+aiops-usage-service-1	Up 54 seconds (healthy)

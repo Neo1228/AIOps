@@ -1,0 +1,9 @@
+# pg_dump 백업 1회 실행 중 aiops-postgres-backup-1 자원 (docker stats 1초 간격, 한도 256m). 2026-12-09T06:26:53Z
+backup duration_s=3 exit=0
+samples=2
+14.24MiB / 256MiB 87.17%
+16.62MiB / 256MiB 64.60%
+max cpu: 87.17%
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+backup=/backups/20261209T062653Z keep=7

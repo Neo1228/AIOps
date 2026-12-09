@@ -1,0 +1,4 @@
+## loki chunks (/loki/chunks, retention_period 24h)
+oldest_age_hours=22 files=353 kib=6676
+## tempo blocks (/var/tempo/blocks, block_retention 24h)
+oldest_age_hours=22 files=106 kib=41636

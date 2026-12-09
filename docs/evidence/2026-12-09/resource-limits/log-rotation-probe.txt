@@ -1,0 +1,5 @@
+# log rotation probe: 2026-12-09T06:24:52Z. 컨테이너 exp0096-logprobe, compose와 동일 옵션(--log-opt max-size=10m --log-opt max-file=3), 약 40 MB stdout 출력
+-rw-r-----    1 root     root       1042956 Dec  9 06:24 b18961b18a10f2aa3d50e2025e1c2bf24536d663d30ac491186cc33dea19780c-json.log
+-rw-r-----    1 root     root      10000004 Dec  9 06:24 b18961b18a10f2aa3d50e2025e1c2bf24536d663d30ac491186cc33dea19780c-json.log.1
+-rw-r-----    1 root     root      10000093 Dec  9 06:24 b18961b18a10f2aa3d50e2025e1c2bf24536d663d30ac491186cc33dea19780c-json.log.2
+docker logs line count (rotated window only): 137641 of 400000 lines written

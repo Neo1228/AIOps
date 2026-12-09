@@ -1,0 +1,34 @@
+# 주: 1차 시험. 이 시점 Alloy는 name 라벨이 컨테이너 ID여서 aiops-oomprobe 시계열이 없다(cadvisor-name-race.txt). 커널 oom-kill 로그만 유효. 2차 시험은 oom-probe-2-alloy-v1.22.0.txt
+# oom probe: 2026-12-09T06:09:06Z container aiops-oomprobe --memory 32m, tail /dev/zero after 30s, restart unless-stopped
+t+15s inspect: OOMKilled=false RestartCount=0 Status=running ExitCode=0
+  alloy: 
+t+30s inspect: OOMKilled=false RestartCount=1 Status=running ExitCode=0
+  alloy: 
+t+45s inspect: OOMKilled=false RestartCount=1 Status=running ExitCode=0
+  alloy: 
+t+60s inspect: OOMKilled=true RestartCount=2 Status=restarting ExitCode=137
+  alloy: 
+t+75s inspect: OOMKilled=false RestartCount=2 Status=running ExitCode=0
+  alloy: 
+t+90s inspect: OOMKilled=false RestartCount=2 Status=running ExitCode=0
+  alloy: 
+t+105s inspect: OOMKilled=false RestartCount=3 Status=running ExitCode=0
+  alloy: 
+t+120s inspect: OOMKilled=false RestartCount=3 Status=running ExitCode=0
+  alloy: 
+prometheus:
+{"status":"success","data":{"resultType":"vector","result":[]}}
+dmesg:
+[  701.472654] oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task=tail,pid=80126,uid=0
+[  733.099238] tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+[  733.100000] oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task=tail,pid=83794,uid=0
+## post-probe raw alloy metrics (container still present, restart policy unless-stopped)
+OOMKilled=false RestartCount=4 Status=running
+## all oom_events series (any container)
+35
+container_oom_events_total{image="",name=""} 0 1796796657237
+container_oom_events_total{image="docker.io/library/aiops-postgres-backup-exporter:latest",name="13fba09b92de44e695f975418fe65248c4e37d6078e444f6e6d80284a9907db8"} 0 1796796653461
+container_oom_events_total{image="docker.io/oliver006/redis_exporter:v1.67.0",name="17fa9714f3b791955fd4933ae7ab849ccf318a15efac48e0b0cbd6ad5d6dfea0"} 0 1796796668107
+## prometheus
+{"status":"success","data":{"resultType":"vector","result":[]}}
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796796677.736,"1"]}]}}

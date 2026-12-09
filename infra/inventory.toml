@@ -198,3 +198,9 @@ kind = "code"
 purpose = "사용량 예약·정산과 이벤트 소비"
 decision = "ADR-0004"
 remove_when = "대상 시스템 폐기 시"
+
+[services.intelligence-api]
+kind = "code"
+purpose = "Incident Intelligence 읽기 전용 조회 API (Incident·조치·KPI)"
+decision = "ADR-0069"
+remove_when = "Incident 조회 경로 교체 시"

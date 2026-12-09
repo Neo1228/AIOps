@@ -1,0 +1,7 @@
+Checking ../rules/target-system.yml
+  SUCCESS: 19 rules found
+
+  SUCCESS
+
+  SUCCESS
+

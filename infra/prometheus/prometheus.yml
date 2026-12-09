@@ -70,6 +70,14 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["redis-exporter:9121"]
+  # Prometheus 자체 지표: TSDB 크기·보존 한도 알림(ADR-0071). 시계열 증가 상한을 위해 필요한 지표만 유지
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: "prometheus_tsdb_(storage_blocks_bytes|retention_limit_bytes|wal_storage_size_bytes|head_series|lowest_timestamp)|process_resident_memory_bytes|up"
+        action: keep
   # 컨테이너 CPU·메모리·디스크 I/O·네트워크: Alloy 내장 cAdvisor exporter. 근거: ADR-0067
   # - 컨테이너: Compose 프로젝트 aiops 한정(이름 접두사 aiops-) + 호스트 합계(name 빈 값). 같은 Docker VM의 다른 스택은 제외
   # - 지표: 자원 사용·한도·재시작 판단용 목록만 유지 (시계열 증가 상한)

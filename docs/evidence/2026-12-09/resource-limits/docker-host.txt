@@ -1,0 +1,1 @@
+LoggingDriver=json-file MemTotal=8308355072 NCPU=4 Server=29.5.2 Root=/var/lib/docker

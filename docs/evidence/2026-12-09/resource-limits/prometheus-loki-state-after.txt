@@ -1,0 +1,9 @@
+# date: 2026-12-09T07:05:24Z
+prometheus_tsdb_storage_blocks_bytes => [('prometheus', '84440141')]
+prometheus_tsdb_retention_limit_bytes => [('prometheus', '1073741824')]
+prometheus_tsdb_wal_storage_size_bytes{job="prometheus"} => [('prometheus', '19954989')]
+prometheus_tsdb_head_series => [('prometheus', '24378')]
+time()-prometheus_tsdb_lowest_timestamp/1000 => [('prometheus', '182640.99500012398')]
+process_resident_memory_bytes{job="prometheus"} => [('prometheus', '195342336')]
+sum by (reason) (loki_discarded_samples_total) => []
+sum(rate(loki_distributor_bytes_received_total[5m])) => [(None, '2132.5614035087715')]

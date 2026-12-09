@@ -1,0 +1,1 @@
+{"expression": "rate(container_cpu_cfs_throttled_periods_total{job=\"cadvisor\",name=~\"aiops-.+\"}[1m])/ rate(container_cpu_cfs_periods_total{job=\"cadvisor\",name=~\"aiops-.+\"}[1m])", "start": 1796774689.355149, "end": 1796796289.0, "step": 15, "status": "success", "data": {"resultType": "matrix", "result": []}}

@@ -1,0 +1,57 @@
+# date: 2026-12-09T07:05:24Z
+## docker log files (KiB, json-file, name = container)
+976	aiops-usage-service-1	adef84b32786d681b77f2279d4df937ff8d830c7a8660414800d0976ddea6b33-json.log
+680	aiops-loki-1	c1db1222aa3b8cf066badefe1f547278016f1df82e77a92f447e69003d0b0ba6-json.log
+664	aiops-agent-orchestrator-1	8bf2a365b60648ee4408d8b349b104ee6bcac38bd50de50315eb24414b998d68-json.log
+656	aiops-intelligence-db-1	6602ce321f1eb773ac629c6c2dfd01ad02c024c3689871e65b8cb8ec42bef71c-json.log
+584	aiops-otel-collector-1	593118148c07aa005ef2271cd75ddec9e0e6b45a283d8d8d731f084ba2320cc0-json.log
+544	aiops-floci-1	386da066d29a5540acac520e7d12cc614c4542225975c83fa9387056a104abcd-json.log
+464	aiops-grafana-1	22bbd971b5648e5130783fe177da78e9b28b6501c424cce340c54bb34b2405f9-json.log
+384	aiops-llm-provider-1	6c57296ed1f221a44aad78f2e7ad6626cfa3537376879b4395a4da82481b7de3-json.log
+368	aiops-chat-api-1	f756b35f116514c599fe5f2a665e516793628d7f13b52aad889d0373cb56e2c3-json.log
+340	aiops-llm-gateway-1	8bf7828f476ead79cf10482f9036e868081f2b9f99d1969ed7678f70b89eca8c-json.log
+92	aiops-intelligence-api-1	9804c9217c6054ab57a5ef6739dec5410d25cee7120ece67f6fc0b48822d1df5-json.log
+84	aiops-mcp-catalog-1	3a37f3e22fe714895dc8f26136a0043a7b7dd27973051fa60e458c793b0ab463-json.log
+64	aiops-evidence-capture-1	176652912bbb085a2a6fc20d399740872facf58f434ccdb1a4e671cb9c4521ad-json.log
+32	aiops-tool-runtime-1	5bb6e72b13788feba649fc7355be983ce233e8dea1380bd17589061fc0a36491-json.log
+32	aiops-tempo-1	ec92b198a2f7a6eeb947d9186a44589bdb605a2c95204fdcb0a62367b098423a-json.log
+32	aiops-alloy-1	e575a84a286d60447c43fb9d3a94e669b91d0e956f00282e7eea3616a361efb0-json.log
+20	aiops-redis-replica-1	391a0338316bd763a1457915acc2d88c8b0507a8e9fae62888ede599a0396b12-json.log
+20	aiops-prometheus-1	40646337b76af3c3097acafa1c1327b045ba02875d66c1b830c96eed2712cc01-json.log
+12	aiops-redis-1	f48b68a1c17f84e7dd1ba52e3393baa84004b3bca2cdb2284ff902bc5ab1b69a-json.log
+12	aiops-postgres-exporter-1	05caa950f301ee58be6b4878fb5e4ea4beb37dc4c403d3ee17d7531a6c06bd9a-json.log
+8	aiops-redis-sentinel-3-1	3b3ac185886c9a920d05e0cf41f5a4566f646c24ac75b799b87961514007360c-json.log
+8	aiops-redis-sentinel-2-1	c164e0d5b23b6f6d0e603473a96200a2e1ca766dcae504dcb1f777f16ca93597-json.log
+8	aiops-redis-sentinel-1-1	1e96088c0e17ef4c3db8e2410b8e844ba799b61ffe4e2e379029e294d0792078-json.log
+8	aiops-postgres-1	b706311ebe85bae4f15ffb94bb910ef528a652e492be428a114f6a4698fc38a9-json.log
+8	aiops-alertmanager-3-1	bab2f0f2d21edbeef13b6778b935d0e6b72c2c7bf789578ef48567947b6f3220-json.log
+8	aiops-alertmanager-2-1	b765ef354423328a870ca5c0a49ad7ac8c9c800d6076711ff7835e279bacdd30-json.log
+8	aiops-alertmanager-1-1	9ceb0de266de3995df3d7ae379447a66f5a0226e97d327d849d6e5a7cd9654d2-json.log
+4	aiops-redis-exporter-1	13d36de9379fb1fdc993ef0453e2db7faee7bbbf36a34bb75caf4c31111cd00e-json.log
+4	aiops-postgres-backup-1	dfcbce8c380c3d139ccbd07c6f4f55233c167cff9fd0a61b2f41fd81db064c5b-json.log
+0	aiops-postgres-backup-exporter-1	04ee1e7785e4aa5c78a20dd8231923df75710689132b82fc5823195f7580ad26-json.log
+0	aiops-alert-sink-1	8533511c9ddf2818861c6623b8e4f36abccd3f88744454007849669eb77bde17-json.log
+## du of volume roots (KiB)
+259716	aiops_intelligence-db-data
+246192	aiops_postgres-data
+105052	aiops_prometheus-data
+62644	aiops_postgres-backup-data
+43600	aiops_tempo-data
+14936	aiops_loki-data
+364	aiops_alloy-data
+320	aiops_redis-data
+72	aiops_alert-sink-data
+20	aiops_redis-replica-data
+12	aiops_loki-rules-temp
+8	aiops_promtail-positions
+8	aiops_alertmanager-data-3
+8	aiops_alertmanager-data-2
+8	aiops_alertmanager-data-1
+8	aiops_alertmanager-data
+4	aiops_otel-queue
+## otel output (host path infra/otel/output, KiB)
+1024	../../../../infra/otel/output/queue
+262008	../../../../infra/otel/output/traces-2026-12-07T08-40-12.348-size.jsonl
+261892	../../../../infra/otel/output/traces-2026-12-07T12-16-40.197-size.jsonl
+262136	../../../../infra/otel/output/traces-2026-12-09T02-03-10.153-size.jsonl
+114692	../../../../infra/otel/output/traces.jsonl
