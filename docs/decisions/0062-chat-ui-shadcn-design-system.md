@@ -1,11 +1,12 @@
 ---
 id: ADR-0062
 title: 채팅 UI - shadcn 디자인 토큰 이식과 범위 증거 조회
-status: accepted
+status: superseded
 tech: []
 date: 2026-12-09
 phase: Phase 16
 supersedes:
+superseded_by: ADR-0064
 ---
 
 ## 문제

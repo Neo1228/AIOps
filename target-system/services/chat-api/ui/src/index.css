@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 2.5%;
+    --foreground: 0 0% 97%;
+    --card: 0 0% 5.5%;
+    --card-foreground: 0 0% 97%;
+    --popover: 0 0% 5.5%;
+    --popover-foreground: 0 0% 97%;
+    --primary: 0 0% 97%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 0 0% 11%;
+    --secondary-foreground: 0 0% 97%;
+    --muted: 0 0% 11%;
+    --muted-foreground: 0 0% 62%;
+    --accent: 0 0% 13%;
+    --accent-foreground: 0 0% 97%;
+    --destructive: 0 0% 20%;
+    --destructive-foreground: 0 0% 97%;
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
+    --ring: 0 0% 72%;
+    --radius: 0.65rem;
+    --sidebar-background: 0 0% 3.5%;
+    --sidebar-foreground: 0 0% 90%;
+    --sidebar-primary: 0 0% 97%;
+    --sidebar-primary-foreground: 0 0% 5%;
+    --sidebar-accent: 0 0% 11%;
+    --sidebar-accent-foreground: 0 0% 97%;
+    --sidebar-border: 0 0% 15%;
+    --sidebar-ring: 0 0% 72%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+@layer utilities {
+  .chat-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  .chat-prose {
+    @apply prose prose-invert max-w-none text-sm leading-relaxed;
+  }
+
+  .chat-prose p {
+    @apply my-2 first:mt-0 last:mb-0;
+  }
+
+  .chat-prose h1,
+  .chat-prose h2,
+  .chat-prose h3 {
+    @apply mt-4 mb-2 text-foreground first:mt-0;
+  }
+
+  .chat-prose ul,
+  .chat-prose ol {
+    @apply my-2 pl-5;
+  }
+
+  .chat-prose li {
+    @apply my-0.5;
+  }
+
+  .chat-prose a {
+    @apply text-foreground underline underline-offset-2 decoration-white/40;
+  }
+
+  .chat-prose code {
+    @apply rounded border border-border bg-secondary px-1.5 py-0.5 text-xs text-foreground before:content-none after:content-none;
+  }
+
+  .chat-prose pre code {
+    @apply border-0 bg-transparent p-0 text-xs;
+  }
+
+  .chat-prose blockquote {
+    @apply border-l-2 border-primary/60 bg-secondary/50 py-1 pl-3 text-muted-foreground;
+  }
+
+  .chat-prose table {
+    @apply my-3 w-full border-collapse text-xs;
+  }
+
+  .chat-prose th,
+  .chat-prose td {
+    @apply border border-border px-2 py-1.5 text-left align-top;
+  }
+
+  .chat-prose th {
+    @apply bg-secondary/60 font-semibold;
+  }
+
+  .chat-prose img.evidence {
+    @apply my-3 block w-full rounded-lg border border-border bg-black/30;
+  }
+
+  .chat-prose img:not(.evidence) {
+    @apply hidden;
+  }
+}

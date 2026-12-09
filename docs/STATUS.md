@@ -7,7 +7,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + shadcn 채팅 UI·범위 증거 |
+| Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + React shadcn UI·에이전트 증거 캡처 |
 | 진행 중 작업 | — |
 | 다음 작업 | 1순위: 자동화 KPI 실데이터 축적·해석. 2순위: 사람 개입·자동 처리 개선 실험 |
 
@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 채팅 UI: React·Vite·Tailwind·shadcn/ui·Sidebar 전면 교체, monochrome·icon-first, 기존 `static/index.html` 삭제 | ADR-0064 |
 | 2026-12-09 | 에이전트 증거 캡처: `capture_evidence` 툴, evidence-capture 8092, 실제 17.9초·PNG 2장, timeout 40/60/70s | ADR-0063 |
 | 2026-12-09 | 채팅 UI: shadcn 토큰·컴포넌트 이식, Markdown 7종, 증거 시작·끝 범위 조회, `from`·`to` 툴, `INTERVAL` 캡처 | ADR-0062, ADR-0061 |
 | 2026-12-09 | 자동화 KPI CLI: incidents·auto_verified·paged·human_interventions·MTTD·MTTR, 빈 DB 0/null, 테스트 3건 | ADR-0060, EXP-0089 |

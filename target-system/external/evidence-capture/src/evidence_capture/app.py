@@ -20,6 +20,17 @@ GRAFANA_USER = os.getenv("GRAFANA_USER", "admin")
 GRAFANA_PASSWORD = os.getenv("GRAFANA_PASSWORD", "admin")
 TOKEN = os.getenv("EVIDENCE_CAPTURE_TOKEN", "")
 MAX_RANGE_MS = 24 * 60 * 60 * 1000
+PANELS = {
+    2: ("요청률", "서비스별 HTTP 요청률입니다."),
+    3: ("오류율 (5xx 비율)", "HTTP 5xx 응답 비율입니다."),
+    4: ("p95 지연", "HTTP 요청 지연 p95입니다."),
+    6: ("DB 사용 중", "HikariCP 활성 커넥션 수입니다."),
+    7: ("DB 대기", "커넥션 획득 대기 요청 수입니다."),
+    8: ("DB 획득 timeout", "커넥션 획득 timeout 횟수입니다."),
+    10: ("모델 호출 p95", "LLM 호출 지연 p95입니다."),
+    11: ("모델 호출 수", "error.type별 모델 호출 수입니다."),
+    15: ("툴 실행 p95", "툴 실행 지연 p95입니다."),
+}
 _CAPTURE_LOCK = threading.Lock()
 
 if TYPE_CHECKING:
@@ -35,6 +46,7 @@ class CaptureRequest(BaseModel):
     from_time: str = Field(alias="from")
     to_time: str = Field(alias="to")
     interval: str = Field(default="1m", pattern=r"^[0-9]+(ms|s|m|h)$")
+    panel_id: int = Field(default=4, ge=1, le=30)
     dashboard_uid: str = Field(default="aiops-target-system", pattern=r"^[a-z0-9-]+$")
 
     @field_validator("from_time", "to_time")
@@ -82,6 +94,7 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
     capture_id = f"{start.astimezone(UTC).strftime('%Y%m%dT%H%M%S')}-{request.trace_id[:8]}-{from_ms}"
     out = ROOT / capture_id
     out.mkdir(parents=True, exist_ok=True)
+    panel_title, panel_description = PANELS.get(request.panel_id, (f"패널 {request.panel_id}", ""))
     started = time.monotonic()
     from playwright.sync_api import sync_playwright
 
@@ -90,7 +103,9 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         try:
             page = browser.new_page(viewport={"width": 1440, "height": 1100})
             login(page)
-            metrics = capture_dashboard(page, out, to_ms, from_ms, request.interval, request.dashboard_uid)
+            metrics = capture_panel(
+                page, out, to_ms, from_ms, request.interval, request.dashboard_uid, request.panel_id
+            )
             trace = capture_trace(page, out, request.trace_id, from_ms, to_ms)
         finally:
             browser.close()
@@ -103,6 +118,9 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "to_ms": to_ms,
         "interval": request.interval,
         "trace_id": request.trace_id,
+        "panel_id": request.panel_id,
+        "panel_title": panel_title,
+        "panel_description": panel_description,
         "metrics": metrics,
         "trace": trace,
     }
@@ -117,6 +135,9 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "from_ms": from_ms,
         "to_ms": to_ms,
         "interval": request.interval,
+        "panel_id": request.panel_id,
+        "panel_title": panel_title,
+        "panel_description": panel_description,
         "metrics_url": f"/v1/evidence/{capture_id}/metrics.png",
         "trace_url": f"/v1/evidence/{capture_id}/trace.png",
     }
@@ -134,10 +155,11 @@ def login(page: Page) -> None:
         page.wait_for_timeout(800)
 
 
-def dashboard_url(from_ms: int, to_ms: int, interval: str, dashboard_uid: str) -> str:
+def panel_url(from_ms: int, to_ms: int, interval: str, dashboard_uid: str, panel_id: int) -> str:
     return (
-        f"{GRAFANA.rstrip('/')}/d/{quote(dashboard_uid)}"
-        f"?orgId=1&from={from_ms}&to={to_ms}&kiosk&refresh=&interval={quote(interval)}"
+        f"{GRAFANA.rstrip('/')}/d-solo/{quote(dashboard_uid)}"
+        f"?orgId=1&panelId={panel_id}&from={from_ms}&to={to_ms}"
+        f"&width=1100&height=650&kiosk&refresh=&interval={quote(interval)}"
     )
 
 
@@ -150,14 +172,26 @@ def trace_url(trace_id: str, from_ms: int, to_ms: int) -> str:
     return f"{GRAFANA.rstrip('/')}/explore?orgId=1&left=" + quote(json.dumps(left, separators=(",", ":")))
 
 
-def capture_dashboard(
-    page: Page, out: Path, to_ms: int, from_ms: int, interval: str, dashboard_uid: str
+def capture_panel(
+    page: Page,
+    out: Path,
+    to_ms: int,
+    from_ms: int,
+    interval: str,
+    dashboard_uid: str,
+    panel_id: int,
 ) -> dict[str, object]:
-    url = dashboard_url(from_ms, to_ms, interval, dashboard_uid)
+    url = panel_url(from_ms, to_ms, interval, dashboard_uid, panel_id)
+    page.set_viewport_size({"width": 1100, "height": 700})
     page.goto(url, wait_until="networkidle")
-    page.wait_for_timeout(2500)
-    page.screenshot(path=str(out / "metrics.png"), full_page=True)
-    return {"path": str(out / "metrics.png"), "dashboard_uid": dashboard_uid, "url": url}
+    page.wait_for_timeout(1800)
+    page.screenshot(path=str(out / "metrics.png"), full_page=False)
+    return {
+        "path": str(out / "metrics.png"),
+        "panel_id": panel_id,
+        "dashboard_uid": dashboard_uid,
+        "url": url,
+    }
 
 
 def capture_trace(page: Page, out: Path, trace_id: str, from_ms: int, to_ms: int) -> dict[str, object]:

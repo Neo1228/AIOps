@@ -72,6 +72,11 @@ components:
           type: string
           pattern: '^[0-9]+(ms|s|m|h)$'
           default: 1m
+        panel_id:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 4
         dashboard_uid:
           type: string
           pattern: '^[a-z0-9-]+$'
@@ -87,5 +92,8 @@ components:
         from_ms: {type: integer, format: int64}
         to_ms: {type: integer, format: int64}
         interval: {type: string}
+        panel_id: {type: integer}
+        panel_title: {type: string}
+        panel_description: {type: string}
         metrics_url: {type: string}
         trace_url: {type: string}

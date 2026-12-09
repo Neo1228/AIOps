@@ -59,6 +59,9 @@ public class EvidenceController {
             Map<String, Object> response = new java.util.LinkedHashMap<>();
             response.put("generated_at", field(text, "generated_at"));
             response.put("trace_id", field(text, "trace_id"));
+            response.put("panel_id", number(text, "panel_id"));
+            response.put("panel_title", field(text, "panel_title"));
+            response.put("panel_description", field(text, "panel_description"));
             response.put("from_ms", number(text, "from_ms"));
             response.put("to_ms", number(text, "to_ms"));
             response.put("metrics_url", "/v1/evidence/" + relative + "/metrics.png");
