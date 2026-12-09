@@ -1,10 +1,11 @@
-import { Check, Copy, ExternalLink } from "lucide-react";
+import { Check, Copy, Download, Maximize2 } from "lucide-react";
 import { useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { evidenceSrc } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 function safeHref(url?: string): string | null {
   if (!url) return null;
@@ -62,20 +63,41 @@ export function Markdown({ content }: { content: string }) {
           img: ({ src, alt }) => {
             const normalized = evidenceSrc(typeof src === "string" ? src : undefined);
             if (!normalized) return null;
+            const label = alt === "Metrics" ? "Grafana 지표" : alt === "Trace" ? "Tempo 추적" : alt || "증거";
             return (
-              <Card className="my-3 overflow-hidden bg-black/20">
-                <CardHeader className="flex-row items-center justify-between space-y-0 border-b px-3 py-2">
-                  <CardTitle className="truncate text-xs">{alt === "Metrics" ? "Grafana 지표" : alt === "Trace" ? "Tempo 추적" : alt || "증거"}</CardTitle>
-                  <a href={normalized} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground" aria-label="원본" title="원본">
-                    <ExternalLink className="h-3.5 w-3.5" />
-                  </a>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <a href={normalized} target="_blank" rel="noopener noreferrer">
-                    <img className="evidence" src={normalized} alt={alt || "증거"} loading="lazy" />
-                  </a>
-                </CardContent>
-              </Card>
+              <Dialog>
+                <Card className="my-3 overflow-hidden bg-black/20">
+                  <CardHeader className="flex-row items-center justify-between space-y-0 border-b px-3 py-2">
+                    <CardTitle className="truncate text-xs">{label}</CardTitle>
+                    <div className="flex items-center gap-1">
+                      <a href={normalized} download className="text-muted-foreground hover:text-foreground" aria-label="저장" title="저장">
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                      <DialogTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="확대" title="확대">
+                          <Maximize2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </DialogTrigger>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <DialogTrigger asChild>
+                      <button type="button" className="block w-full rounded-md focus:outline-none focus-visible:ring-1 focus-visible:ring-white/25" aria-label={`${label} 확대`}>
+                        <img className="evidence" src={normalized} alt={label} loading="lazy" />
+                      </button>
+                    </DialogTrigger>
+                  </CardContent>
+                </Card>
+                <DialogContent className="max-w-6xl p-0">
+                  <DialogHeader className="px-5 py-4">
+                    <DialogTitle className="text-sm">{label}</DialogTitle>
+                    <DialogDescription>Grafana panel 원본</DialogDescription>
+                  </DialogHeader>
+                  <div className="overflow-auto bg-black/40 p-3">
+                    <img src={normalized} alt={label} className="mx-auto max-h-[78dvh] w-auto max-w-full object-contain" />
+                  </div>
+                </DialogContent>
+              </Dialog>
             );
           },
         }}
