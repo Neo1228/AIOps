@@ -49,6 +49,27 @@ class LatestEvidenceToolTests {
     }
 
     @Test
+    void forwardsIsoRange() throws Exception {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        java.util.concurrent.atomic.AtomicReference<String> query = new java.util.concurrent.atomic.AtomicReference<>();
+        server.createContext("/v1/evidence/latest", exchange -> {
+            query.set(exchange.getRequestURI().getQuery());
+            byte[] bytes =
+                    "{\"generated_at\":\"2026-12-08T00:00:00Z\",\"trace_id\":\"a\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        LatestEvidenceTool tool = new LatestEvidenceTool(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()));
+
+        tool.execute(tool.inputSchema().validate(Map.of("from", "2026-12-08T00:00:00Z", "to", "2026-12-08T01:00:00Z")));
+
+        assertThat(query.get()).contains("from=2026-12-08T00:00:00Z").contains("to=2026-12-08T01:00:00Z");
+    }
+
+    @Test
     void reportsMissingEvidence() throws Exception {
         URI base = start(404, "");
 

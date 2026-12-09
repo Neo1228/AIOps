@@ -7,7 +7,7 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + 최소 채팅 UI |
+| Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + shadcn 채팅 UI·범위 증거 |
 | 진행 중 작업 | — |
 | 다음 작업 | 1순위: 자동화 KPI 실데이터 축적·해석. 2순위: 사람 개입·자동 처리 개선 실험 |
 
@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 채팅 UI: shadcn 토큰·컴포넌트 이식, Markdown 7종, 증거 시작·끝 범위 조회, `from`·`to` 툴, `INTERVAL` 캡처 | ADR-0062, ADR-0061 |
 | 2026-12-09 | 자동화 KPI CLI: incidents·auto_verified·paged·human_interventions·MTTD·MTTR, 빈 DB 0/null, 테스트 3건 | ADR-0060, EXP-0089 |
 | 2026-12-08 | PostgreSQL 백업 age 암호화: `.dump.age`, 2.295초, 복원 1.328초, table 9=9, legacy fallback | ADR-0059, EXP-0088 |
 | 2026-12-08 | PostgreSQL 백업 상태 exporter: last_success·age·크기, Prometheus up=1, 알림 14개 | ADR-0058, EXP-0087 |

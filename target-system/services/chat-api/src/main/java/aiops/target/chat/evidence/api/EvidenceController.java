@@ -3,6 +3,8 @@ package aiops.target.chat.evidence.api;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -35,22 +38,32 @@ public class EvidenceController {
         this.root = Path.of(directory).toAbsolutePath().normalize();
     }
 
-    /** evidence.json의 metrics.png·trace.png를 상대 URL로 반환. 최신 생성 시각 우선. */
+    /**
+     * evidence.json의 metrics.png·trace.png를 상대 URL로 반환. 최신 생성 시각 우선.
+     *
+     * @param from ISO-8601 조회 시작. null이면 하한 없음
+     * @param to ISO-8601 조회 끝. null이면 상한 없음
+     */
     @GetMapping("/latest")
-    public Map<String, Object> latest() {
-        Path latest = latestManifest().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    public Map<String, Object> latest(
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to) {
+        Instant lower = instant(from);
+        Instant upper = instant(to);
+        if (lower != null && upper != null && upper.isBefore(lower)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "to must be after from");
+        }
+        Path latest = latestManifest(lower, upper).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         try {
             String text = Files.readString(latest);
             String relative = root.relativize(latest.getParent()).toString().replace('\\', '/');
-            return Map.of(
-                    "generated_at",
-                    field(text, "generated_at"),
-                    "trace_id",
-                    field(text, "trace_id"),
-                    "metrics_url",
-                    "/v1/evidence/" + relative + "/metrics.png",
-                    "trace_url",
-                    "/v1/evidence/" + relative + "/trace.png");
+            Map<String, Object> response = new java.util.LinkedHashMap<>();
+            response.put("generated_at", field(text, "generated_at"));
+            response.put("trace_id", field(text, "trace_id"));
+            response.put("from_ms", number(text, "from_ms"));
+            response.put("to_ms", number(text, "to_ms"));
+            response.put("metrics_url", "/v1/evidence/" + relative + "/metrics.png");
+            response.put("trace_url", "/v1/evidence/" + relative + "/trace.png");
+            return response;
         } catch (IOException error) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "evidence manifest read failed", error);
         }
@@ -71,14 +84,40 @@ public class EvidenceController {
                 .body(new FileSystemResource(target));
     }
 
-    private Optional<Path> latestManifest() {
+    private Optional<Path> latestManifest(Instant lower, Instant upper) {
         if (!Files.isDirectory(root)) return Optional.empty();
         try (var paths = Files.walk(root, 2)) {
             return paths.filter(path -> path.getFileName().toString().equals("evidence.json"))
+                    .filter(path -> inRange(path, lower, upper))
                     .max(Comparator.comparingLong(path -> path.toFile().lastModified()));
         } catch (IOException error) {
             return Optional.empty();
         }
+    }
+
+    private static boolean inRange(Path manifest, Instant lower, Instant upper) {
+        if (lower == null && upper == null) return true;
+        try {
+            Instant generated = Instant.parse(field(Files.readString(manifest), "generated_at"));
+            return (lower == null || !generated.isBefore(lower)) && (upper == null || !generated.isAfter(upper));
+        } catch (IOException | DateTimeParseException error) {
+            return false;
+        }
+    }
+
+    private static Instant instant(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid ISO-8601 time");
+        }
+    }
+
+    private static long number(String text, String name) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(name) + "\"\\s*:\\s*(\\d+)")
+                .matcher(text);
+        return matcher.find() ? Long.parseLong(matcher.group(1)) : 0L;
     }
 
     private static String field(String text, String name) {

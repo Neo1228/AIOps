@@ -503,6 +503,15 @@ paths:
       tags: [evidence]
       operationId: latestEvidence
       summary: 최신 인프라 증거 manifest
+      parameters:
+        - name: from
+          in: query
+          description: ISO-8601 조회 시작 (generated_at 기준)
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: ISO-8601 조회 끝
+          schema: {type: string, format: date-time}
       responses:
         '200':
           description: evidence.json의 생성 시각·trace ID와 이미지 URL
@@ -510,6 +519,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceManifest'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
         '404':
           $ref: './common.yaml#/components/responses/NotFound'
   /v1/evidence/{date}/{file}:
@@ -972,5 +983,7 @@ components:
       properties:
         generated_at: {type: string, format: date-time}
         trace_id: {type: string}
+        from_ms: {type: integer, format: int64}
+        to_ms: {type: integer, format: int64}
         metrics_url: {type: string}
         trace_url: {type: string}

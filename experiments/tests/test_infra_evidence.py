@@ -28,3 +28,9 @@ def test_trace_url_contains_tempo_datasource_and_trace_id() -> None:
     assert '"query":"abc123"' in left
     assert '"from":"100"' in left
     assert '"to":"200"' in left
+
+
+def test_dashboard_url_sets_interval() -> None:
+    url = module.dashboard_url("http://grafana:3000", "aiops-target", 100, 200, "5m")
+    query = parse_qs(urlparse(url).query, keep_blank_values=True)
+    assert query["interval"] == ["5m"]
