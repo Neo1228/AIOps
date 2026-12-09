@@ -169,10 +169,14 @@ services:
       POSTGRES_USER: intelligence
       POSTGRES_PASSWORD: intelligence
       POSTGRES_DB: intelligence
+      # SELECT 전용 조회 역할 intelligence_reader (ADR-0073). 신규 볼륨 최초 기동 시 provision-reader.sh 실행
+      INTELLIGENCE_READER_PASSWORD: ${INTELLIGENCE_READER_PASSWORD:-intelligence_reader}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - intelligence-db-data:/var/lib/postgresql/data
+      - ./intelligence-db:/intelligence-db:ro
+      - ./intelligence-db/provision-reader.sh:/docker-entrypoint-initdb.d/10-provision-reader.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U intelligence -d intelligence"]
       interval: 5s
@@ -512,7 +516,7 @@ services:
       retries: 30
       start_period: 10s
 
-  # Incident Intelligence 읽기 전용 조회 API (ADR-0069). 분석 DB를 읽기 전용 세션으로만 접근, 쓰기 엔드포인트 없음
+  # Incident Intelligence 읽기 전용 조회 API (ADR-0069). SELECT 전용 역할 intelligence_reader로 접속(ADR-0073) + 읽기 전용 세션, 쓰기 엔드포인트 없음
   intelligence-api:
     <<: *service-defaults
     mem_limit: 256m
@@ -521,7 +525,7 @@ services:
     ports:
       - "127.0.0.1:8093:8093"
     environment:
-      INTELLIGENCE_DATABASE_URL: postgresql://intelligence:intelligence@intelligence-db:5432/intelligence
+      INTELLIGENCE_DATABASE_URL: postgresql://intelligence_reader:${INTELLIGENCE_READER_PASSWORD:-intelligence_reader}@intelligence-db:5432/intelligence
       INTELLIGENCE_API_TOKEN: local-intelligence-token
     depends_on:
       intelligence-db:

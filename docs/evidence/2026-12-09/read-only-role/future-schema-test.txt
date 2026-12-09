@@ -1,0 +1,23 @@
+--- owner: create scratch schema + table AFTER role existed
+--- reader: SELECT without any extra GRANT
+ count 
+-------
+     2
+(1 row)
+
+--- reader: write still denied
+ERROR:  cannot execute INSERT in a read-only transaction
+--- owner: add table to existing schema later
+ count 
+-------
+     0
+(1 row)
+
+--- owner: drop scratch schema
+NOTICE:  drop cascades to 2 other objects
+drop cascades to table p0_rolecheck.t2
+ count 
+-------
+     0
+(1 row)
+
