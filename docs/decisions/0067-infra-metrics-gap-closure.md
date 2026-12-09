@@ -149,3 +149,9 @@ python3 docs/evidence/2026-12-09/infra-gaps/grafana-panel-check.py
   - SQS `GetQueueAttributes`: <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_GetQueueAttributes.html>
   - CloudWatch AWS/SQS 지표: <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-available-cloudwatch-metrics.html>
   - cAdvisor Docker 29 containerd snapshotter 이슈: <https://github.com/google/cadvisor/issues/3860>, <https://github.com/google/cadvisor/issues/3976>
+
+## 개정 (2026-12-09): 메모리 알림 규칙 검증
+
+- `ContainerMemoryNearLimit`을 promtool 규칙 단위 시험으로 검증: 한도 대비 95% 컨테이너는 5분 경과 후 firing, 50% 컨테이너와 3분 시점은 미발화
+- 재현: `docker run --rm --entrypoint promtool -v "$PWD/infra/prometheus:/p" prom/prometheus:v3.1.0 test rules /p/tests/container-memory.test.yml` (SUCCESS)
+- 실제 컨테이너 최대 비율은 약 0.57이라 운영 스택 실발화는 미확인
