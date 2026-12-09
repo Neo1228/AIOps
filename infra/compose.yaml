@@ -81,7 +81,9 @@ services:
 
   # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 최근 7개 보관
   postgres-backup:
-    image: postgres:17-alpine
+    build:
+      context: ./postgres/backup
+      dockerfile: backup.Dockerfile
     entrypoint: ["/bin/sh", "-c"]
     command: ["while true; do /scripts/backup.sh; sleep 21600; done"]
     environment:
@@ -91,9 +93,12 @@ services:
       BACKUP_KEEP: "7"
       BACKUP_DATABASES: "chat orchestrator usage"
       BACKUP_DIR: /backups
+      AGE_PUBLIC_KEY: ${AGE_PUBLIC_KEY:-}
+      AGE_IDENTITY_FILE: /keys/age.key
     volumes:
       - ./postgres/backup:/scripts:ro
       - postgres-backup-data:/backups
+      - ${HOME}/.aiops/age.key:/keys/age.key:ro
     depends_on:
       postgres:
         condition: service_healthy

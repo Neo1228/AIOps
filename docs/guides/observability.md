@@ -210,3 +210,15 @@ Tempo 일시 장애 중 trace 조회용 span을 디스크 큐에 보관한다. f
 | scrape | Prometheus `postgres-backup` |
 
 백업 파일 존재만이 아니라 마지막 성공 시각과 나이를 감시한다.
+
+### PostgreSQL 백업 암호화
+
+| 항목 | 값 |
+| --- | --- |
+| 형식 | age X25519, `.dump.age` |
+| 공개 키 | `AGE_PUBLIC_KEY` |
+| 개인 키 | `~/.aiops/age.key` |
+| 복원 | `make pg-restore-check` |
+| 결정 | ADR-0059 |
+
+백업 dump는 평문으로 저장하지 않는다. 키 분실 시 복구 불가.

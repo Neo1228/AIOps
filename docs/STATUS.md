@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-08 | PostgreSQL 백업 age 암호화: `.dump.age`, 2.295초, 복원 1.328초, table 9=9, legacy fallback | ADR-0059, EXP-0088 |
 | 2026-12-08 | PostgreSQL 백업 상태 exporter: last_success·age·크기, Prometheus up=1, 알림 14개 | ADR-0058, EXP-0087 |
 | 2026-12-08 | OTel Tempo 영구 큐: file_storage, Tempo 중지 큐 2, 복구 후 0, trace 3건, 규칙 12 | ADR-0057, EXP-0086 |
 | 2026-12-08 | PostgreSQL 논리 백업·복원 검증: 20MB 3.212초, 복원 1.760초, table 9=9, keep 7 | ADR-0055, EXP-0084 |
