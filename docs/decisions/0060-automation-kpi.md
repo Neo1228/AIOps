@@ -338,3 +338,11 @@ accepted.
 ## 종료
 
 ## 종료2
+
+## 개정 (2026-12-09): 실험 스키마 집계
+
+- `automation-kpi --schema <name>` 반복 지정, `--all-experiments`로 `p7_*`·`p8_*`·`p9_*` 집계
+- `information_schema`에서 `alert_incident`·`remediation`이 모두 있는 스키마만 선택
+- `schemas` 필드로 집계 대상 명시
+- 실측: `p8_p25` incidents 9, auto 2, MTTD 20.977 s, MTTR 137.571 s; 실험 전체 569, auto 17, MTTD 31.245 s, MTTR 101.317 s
+- `ALL=1`은 trial 단순 합산이며 운영 KPI가 아님

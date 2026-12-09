@@ -304,8 +304,8 @@ eval-knowledge: ## 지식 자동 검토, 사람 검토 대체(지식 후보 JSON
 
 INTEL := uv run --project intelligence --locked python -m incident_intelligence
 
-kpi: ## 자동화 KPI (최근 DAYS일, 기본 30)
-	uv run --project intelligence --locked python -m incident_intelligence automation-kpi --days $(or $(DAYS),30)
+kpi: ## 자동화 KPI (최근 DAYS일, 기본 30, SCHEMA=실험 스키마·SCHEMAS=여러 개·ALL=1)
+	uv run --project intelligence --locked python -m incident_intelligence automation-kpi --days $(or $(DAYS),30) $(if $(SCHEMA),--schema $(SCHEMA),) $(foreach s,$(SCHEMAS),--schema $(s)) $(if $(ALL),--all-experiments,)
 
 intel: ## 분석 CLI 실행. ARGS="ingest --runs-dir experiments/runs --run-id r-…" | "classify --method a2" | "export --method a2 --out …"
 	@test -n "$(ARGS)" || { echo "ARGS 필요: make intel ARGS=\"classify --method a2\"" >&2; exit 2; }
