@@ -92,6 +92,12 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 - 채팅 UI `증거` 대화상자: 시작·끝 입력, 범위 밖이면 404 안내
 - 에이전트: "10시부터 11시 증거" -> `latest_evidence {from, to}`
 
+## 검증
+
+- 5개 dashboard 단일 panel 캡처: EXP-0090
+- target p95, postgres connections, logs service logs, spanmetrics p95, traces search
+- 각 PNG 1100×700, 13.683~18.613초
+
 ## 보안
 
 - Grafana admin 세션 사용

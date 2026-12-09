@@ -109,6 +109,7 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 
 - 전체 dashboard 대신 `dashboard_uid`·`panel_id` 기반 Grafana `d-solo` 단일 패널 캡처
 - dashboard catalog: target-system·postgres·logs·spanmetrics·traces
+- 5개 dashboard 실측: EXP-0090, 13.683~18.613초, PNG 1100×700
 - 기본 `panel_id=4` (p95 지연), 선택: 3 오류율, 6 DB active, 7 DB pending, 8 DB timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
 - captureresponse에 `panel_title`·`panel_description`·`panel_observation`·`dashboard_url`·`trace_explore_url` 포함, agent V16이 답변에 설명·링크 포함
 - 실제 캡처 1100×700 단일 패널, 31,454 bytes

@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "generated_at": "2026-12-09T03:49:56.101870+00:00",
+  "capture_id": "20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2",
+  "elapsed_seconds": 14.655,
+  "from_ms": 1796735820000,
+  "to_ms": 1796736780000,
+  "interval": "1m",
+  "trace_id": "cd782b1e7ebbd15a03fe3adfd306bb42",
+  "dashboard_uid": "aiops-spanmetrics",
+  "dashboard_url": "http://127.0.0.1:13000/d-solo/aiops-spanmetrics?orgId=1&panelId=2&from=1796735820000&to=1796736780000&kiosk&interval=1m",
+  "trace_explore_url": "http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22cd782b1e7ebbd15a03fe3adfd306bb42%22%2C%22queryType%22%3A%22traceql%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796735820000%22%2C%22to%22%3A%221796736780000%22%7D%7D",
+  "panel_id": 2,
+  "panel_title": "Span p95 latency (ms)",
+  "panel_description": "span 지연 p95입니다.",
+  "panel_observation": "Span p95 latency (ms) agent-orchestrator llm-gateway tool-runtime usage-service",
+  "metrics": {
+    "path": "/evidence/20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2/metrics.png",
+    "panel_id": 2,
+    "dashboard_uid": "aiops-spanmetrics",
+    "url": "http://grafana:3000/d-solo/aiops-spanmetrics?orgId=1&panelId=2&from=1796735820000&to=1796736780000&width=1100&height=650&kiosk&refresh=&interval=1m"
+  },
+  "trace": {
+    "path": "/evidence/20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2/trace.png",
+    "url": "http://grafana:3000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22cd782b1e7ebbd15a03fe3adfd306bb42%22%2C%22queryType%22%3A%22traceql%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796735820000%22%2C%22to%22%3A%221796736780000%22%7D%7D"
+  }
+}

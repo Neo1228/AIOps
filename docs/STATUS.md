@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | dashboard 증거 검증: target·postgres·logs·spanmetrics·traces 5종 201, 13.683~18.613초, PNG 1100×700 | EXP-0090 |
 | 2026-12-09 | 증거 링크·다중 dashboard: target·postgres·logs·spanmetrics·traces catalog, `panel_observation`·`dashboard_url`·`trace_explore_url`, timeout 60/70/90/100s | ADR-0063 개정 |
 | 2026-12-09 | KPI 실험 스키마 집계: `p8_p25` 9건·auto 2·MTTD 20.977 s·MTTR 137.571 s, p7·p8·p9 전체 569건 | ADR-0060 개정 |
 | 2026-12-09 | 채팅 UI: React·Vite·Tailwind·shadcn/ui·Sidebar 전면 교체, monochrome·icon-first, 기존 `static/index.html` 삭제 | ADR-0064 |
