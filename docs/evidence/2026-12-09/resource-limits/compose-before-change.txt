@@ -1,0 +1,4 @@
+HEAD:infra/compose.yaml:35:  restart: "no"
+HEAD:infra/compose.yaml:36:  mem_limit: 768m
+HEAD:infra/compose.yaml:105:    restart: unless-stopped
+HEAD:infra/compose.yaml:458:    mem_limit: 2g

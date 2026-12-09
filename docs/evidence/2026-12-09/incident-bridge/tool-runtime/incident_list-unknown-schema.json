@@ -1,0 +1,1 @@
+{"invocation_id":"3581e651-ad6c-4693-b93d-f8cbf37f2429","run_id":"00000000-0000-4000-8000-000000000218","tool_call_id":"call_incident_list","tool_name":"incident_list","status":"COMPLETED","output":{"available":false,"reason":"unknown_schema"},"started_at":"2026-12-09T06:11:20.112817262Z","completed_at":"2026-12-09T06:11:20.158747786Z"}

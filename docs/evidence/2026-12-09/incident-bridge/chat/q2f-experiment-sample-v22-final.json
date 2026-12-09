@@ -1,0 +1,50 @@
+{
+  "label": "q2f-experiment-sample-v22-final",
+  "prompt": "기록된 실험 표본 p8_p9의 인시던트를 보여줘. 자동 조치된 것, 사람이 필요했던 것, 그리고 p8_p9의 자동화 KPI를 알려줘.",
+  "http_status": 201,
+  "latency_s": 6.867,
+  "message_status": "COMPLETED",
+  "run_id": "8572bbcb-9415-4748-a4e8-0d3c38d395d6",
+  "answer": "### 인시던트 목록 (p8_p9 실험 표본)\n- **총 인시던트 수**: 3\n- **자동 조치된 인시던트**: 1\n- **사람이 필요했던 인시던트**: 1\n- **승인된 조치 인시던트**: 1\n\n1. **인시던트 ID**: 37f42371-7605-4023-894e-09f5a5e047d0\n   - **발견 시간**: 2026-11-30 09:27 KST\n   - **결과**: HUMAN_REQUIRED\n   - **원인**: llm-provider POST /v1/chat/completions timeout\n\n2. **인시던트 ID**: 2a978b7b-42ce-4674-adde-fe2475b5737b\n   - **발견 시간**: 2026-11-30 09:22 KST\n   - **결과**: AUTO_REMEDIATED\n   - **원인**: usage-service POST /v1/quota-reservations timeout\n\n3. **인시던트 ID**: 4f5c6f8e-079a-49cb-99cb-e4988ab0430f\n   - **발견 시간**: 2026-11-30 09:18 KST\n   - **결과**: REMEDIATED_WITH_APPROVAL\n   - **원인**: usage-service POST /v1/quota-reservations timeout\n\n### 자동화 KPI (p8_p9 실험 표본)\n- **총 인시던트 수**: 31\n- **자동 확인된 인시던트**: 1\n- **사람이 개입한 인시던트**: 1\n- **자동 조치 비율**: 3.23%\n- **평균 MTTD (초)**: 22.87\n- **평균 MTTR (초)**: 56.73\n\n이 정보는 p8_p9 실험 표본에 대한 인시던트 및 자동화 KPI를 요약한 것입니다.",
+  "run_status": "COMPLETED",
+  "incomplete_reason": null,
+  "run_error_code": null,
+  "run_output_present": true,
+  "step_count": 4,
+  "steps": [
+    {
+      "sequence": 1,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 2730,
+      "output_tokens": 57
+    },
+    {
+      "sequence": 2,
+      "kind": "TOOL_CALL",
+      "tool": "incident_list",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 3,
+      "kind": "TOOL_CALL",
+      "tool": "automation_kpi",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 4,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 4255,
+      "output_tokens": 474
+    }
+  ],
+  "input_tokens": 6985,
+  "output_tokens": 531
+}

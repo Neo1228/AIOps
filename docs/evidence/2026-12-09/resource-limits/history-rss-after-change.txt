@@ -1,0 +1,66 @@
+# date: 2026-12-09T07:06:37Z
+### count_over_time(jvm_memory_used_bytes{job="chat-api",area="heap",id="Eden Space"}[7d])
+{'area': 'heap', 'id': 'Eden Space', 'job': 'chat-api'} 6258
+### max by (job) (max_over_time(process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 46.2 MiB
+{'job': 'alloy'} 281.0 MiB
+{'job': 'grafana'} 418.8 MiB
+{'job': 'loki'} 205.5 MiB
+{'job': 'postgres'} 18.7 MiB
+{'job': 'prometheus'} 270.3 MiB
+{'job': 'redis'} 15.7 MiB
+{'job': 'tempo'} 723.1 MiB
+### max by (job) (quantile_over_time(0.95, process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 45.3 MiB
+{'job': 'alloy'} 232.5 MiB
+{'job': 'grafana'} 371.5 MiB
+{'job': 'loki'} 171.3 MiB
+{'job': 'postgres'} 17.1 MiB
+{'job': 'prometheus'} 242.1 MiB
+{'job': 'redis'} 14.9 MiB
+{'job': 'tempo'} 635.4 MiB
+### max by (job) (quantile_over_time(0.5, process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 35.8 MiB
+{'job': 'alloy'} 90.4 MiB
+{'job': 'grafana'} 231.9 MiB
+{'job': 'loki'} 122.5 MiB
+{'job': 'postgres'} 13.1 MiB
+{'job': 'prometheus'} 237.9 MiB
+{'job': 'redis'} 12.2 MiB
+{'job': 'tempo'} 126.7 MiB
+### max by (job) (max_over_time(sum by (job, instance) (jvm_memory_used_bytes{area="heap"})[7d:15s]))
+{'job': 'agent-orchestrator'} 140.4 MiB
+{'job': 'chat-api'} 145.2 MiB
+{'job': 'llm-gateway'} 147.4 MiB
+{'job': 'tool-runtime'} 83.7 MiB
+{'job': 'usage-service'} 99.2 MiB
+### max by (job) (max_over_time(sum by (job, instance) (jvm_memory_used_bytes{area="nonheap"})[7d:15s]))
+{'job': 'agent-orchestrator'} 180.3 MiB
+{'job': 'chat-api'} 162.6 MiB
+{'job': 'llm-gateway'} 160.6 MiB
+{'job': 'tool-runtime'} 155.5 MiB
+{'job': 'usage-service'} 178.2 MiB
+### max by (job) (max_over_time(jvm_gc_live_data_size_bytes[7d]))
+{'job': 'agent-orchestrator'} 68.7 MiB
+{'job': 'chat-api'} 63.4 MiB
+{'job': 'llm-gateway'} 75.1 MiB
+{'job': 'tool-runtime'} 48.2 MiB
+{'job': 'usage-service'} 59.0 MiB
+### max by (job) (max_over_time(jvm_buffer_memory_used_bytes[7d]))
+{'job': 'agent-orchestrator'} 1.0 MiB
+{'job': 'chat-api'} 0.9 MiB
+{'job': 'llm-gateway'} 2.2 MiB
+{'job': 'tool-runtime'} 4.7 MiB
+{'job': 'usage-service'} 0.8 MiB
+### max by (job) (jvm_memory_max_bytes{area="heap"})
+{'job': 'agent-orchestrator'} 308.0 MiB
+{'job': 'chat-api'} 308.0 MiB
+{'job': 'llm-gateway'} 308.0 MiB
+{'job': 'tool-runtime'} 308.0 MiB
+{'job': 'usage-service'} 308.0 MiB
+### sum by (job) (jvm_memory_max_bytes{area="heap"})
+{'job': 'agent-orchestrator'} 446.6 MiB
+{'job': 'chat-api'} 446.6 MiB
+{'job': 'llm-gateway'} 446.6 MiB
+{'job': 'tool-runtime'} 446.6 MiB
+{'job': 'usage-service'} 446.6 MiB

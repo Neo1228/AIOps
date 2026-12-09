@@ -1,0 +1,22 @@
+# start 2026-12-09T06:31:08Z
+t+30s memprobe_ratio=0.948 oom_restart_count=0 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending')]
+t+60s memprobe_ratio=0.948 oom_restart_count=1 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+90s memprobe_ratio=0.948 oom_restart_count=2 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+120s memprobe_ratio=0.948 oom_restart_count=3 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+150s memprobe_ratio=0.948 oom_restart_count=3 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+180s memprobe_ratio=0.948 oom_restart_count=4 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+210s memprobe_ratio=0.948 oom_restart_count=5 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+240s memprobe_ratio=0.948 oom_restart_count=6 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+270s memprobe_ratio=0.948 oom_restart_count=6 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+300s memprobe_ratio=0.948 oom_restart_count=7 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'pending'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+330s memprobe_ratio=0.948 oom_restart_count=8 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+360s memprobe_ratio=0.948 oom_restart_count=9 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+390s memprobe_ratio=0.948 oom_restart_count=9 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+420s memprobe_ratio=0.948 oom_restart_count=10 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+450s memprobe_ratio=0.948 oom_restart_count=11 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+480s memprobe_ratio=0.948 oom_restart_count=12 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+510s memprobe_ratio=0.948 oom_restart_count=12 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+t+540s memprobe_ratio=0.948 oom_restart_count=13 alerts=[('ContainerMemoryNearLimit', 'aiops-memprobe', 'firing'), ('ContainerRestarted', 'aiops-oomprobe', 'firing')]
+# alertmanager active alerts:
+[('ContainerMemoryNearLimit', 'aiops-memprobe', 'active'), ('ContainerRestarted', 'aiops-oomprobe', 'active')]
+# end 2026-12-09T06:40:13Z

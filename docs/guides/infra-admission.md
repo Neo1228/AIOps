@@ -49,3 +49,14 @@
 - 등재 서비스 12개: 대상 시스템 6개(코드 빌드), 데이터·에뮬레이션·관측 6개(외부 이미지)
 - 추가 도입 0건. trace 저장 상향(Tempo·Jaeger)은 ADR-0005·ADR-0014의 상향 조건 미충족으로 보류
 - 전역 trace 회전 파일 약 768MB는 실행별 trace가 없는 배치 실행(p10~p18)의 유일한 근거라 삭제 보류. 실행별 추출이 채워진 뒤 ADR-0014 보관 규칙에 따라 정리
+
+## 자원 한도 규칙
+
+| 항목 | 규칙 |
+| --- | --- |
+| 메모리 한도 | 모든 서비스에 `mem_limit` 지정. 한도 없는 컨테이너는 `ContainerMemoryNearLimit` 대상 밖이라 OOM 전조 감시 불가 |
+| 산정 | 실측 working set 최대 × 1.5 이상의 다음 단계. 미측정 서비스는 가정값으로 표시하고 측정 후 조정 (ADR-0071 표) |
+| 재시작·로그 | `<<: *service-defaults`(restart `unless-stopped`, json-file 10 MB × 3 회전) 병합 |
+| Go 서비스 | 한도의 약 80%를 `GOMEMLIMIT`로 지정해 GC가 한도 앞에서 동작하게 함 |
+| CPU 한도 | 미설정. 지연 민감 서비스의 throttling 방지. 설정하려면 `container_cpu_cfs_throttled_periods_total` 전후 측정 필요 |
+| 검증 | 변경 후 `container_spec_memory_limit_bytes` 노출과 `working_set / 한도 < 0.9` 확인, `docker inspect`의 `OOMKilled` 0건 확인 |

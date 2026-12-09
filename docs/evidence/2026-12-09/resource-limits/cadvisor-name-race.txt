@@ -1,0 +1,5 @@
+# cAdvisor name 해석 재현 시험 (Alloy v1.22.0). 값 = name="aiops-*" 시계열 수 (정상 약 31, 실패 0)
+after VM auto-start (06:59:45Z start): 0
+after docker restart (15s 이후): 31
+after compose force-recreate: 0
+after docker restart (again): 31

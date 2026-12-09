@@ -31,7 +31,10 @@ class JdbcAgentDefinitionRepositoryTests {
                                     "mcp_catalog_service_history",
                                     "latest_evidence",
                                     "capture_evidence",
-                                    "infra_metrics");
+                                    "infra_metrics",
+                                    "incident_list",
+                                    "incident_detail",
+                                    "automation_kpi");
                     assertThat(agent.maxSteps()).isEqualTo(10);
                     assertThat(agent.systemPrompt()).contains("Batch independent tool calls in one turn");
                     assertThat(agent.reservedTokens()).isEqualTo(4000);

@@ -1,0 +1,5 @@
+# docker logs aiops-prometheus-1 | grep -E 'Deleting obsolete block|TSDB retention updated|Found healthy block' (07:00Z 기동 로그)
+time=2026-12-09T06:15:51.145Z level=INFO source=main.go:1148 msg="TSDB retention updated" duration=1w size=1GiB percentage=0
+time=2026-12-09T06:59:54.839Z level=INFO source=main.go:1148 msg="TSDB retention updated" duration=1w size=1GiB percentage=0
+time=2026-12-09T07:00:01.161Z level=INFO source=db.go:2384 msg="Deleting obsolete block" component=tsdb block=01M982Y10EMYZP2Z9V674D0QYJ
+# 삭제된 블록 01M982Y10EMYZP2Z9V674D0QYJ: meta.json maxTime 1796191200000 = 2026-12-02T06:00:00Z (retention.time 7d 초과). 블록 목록 시간 범위는 disk-details-before-change.txt 참고

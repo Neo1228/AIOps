@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + React shadcn UI·에이전트 증거 캡처 |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: 자동화 KPI 실데이터 축적·해석. 2순위: 사람 개입·자동 처리 개선 실험 |
+| 다음 작업 | 1순위: 첫 발생 원인 L2 승인 축소 실험. 2순위: 신규 Incident 증거 캡처 재측정 |
 
 ## 열린 질문
 
@@ -18,12 +18,16 @@
 | # | 작업 | 질문 | 기본안 |
 | --- | --- | --- | --- |
 | 1 | 운영 | 원시 실험 데이터(`experiments/runs/`) 공유 위치: git 제외 유지 vs 압축 보관 | git 제외 유지, 보고서에 run_id와 재현 명령 기재 |
-| 2 | Phase | 다음 Phase 1순위: 대표 원인 선정 안정성(첫 알림 고정·잔여 지연 신호 선점) vs 첫 발생 원인의 L2 승인 축소 | 대표 원인 선정 (EXP-0016: 오분류 1건이 불필요 호출과 자동 처리율 하락으로 이어짐) |
+| 2 | Phase | 다음 Phase 1순위: 첫 발생 원인의 L2 승인 축소 (EXP-0095: 대표 원인 선정 개선은 재생 57건 중 1건 영향, 자동 처리율은 첫 발생 승인이 지배) | 첫 발생 L2 승인 축소 |
+| 3 | 운영 | 신규 Incident로 `capture_evidence` 성공 재측정 (public 범위 0건, 실험 표본은 Prometheus 보존 7일 밖) | 장애 주입 1회 후 재측정 (EXP-0094 후속) |
 
 ## 결정 기록 (최근)
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 컨테이너 31개 전부 mem_limit·restart·로그 회전, 최대 사용률 0.554, 메모리 알림 실발화(0.948 probe 330초), `ContainerRestarted`·`CadvisorContainerSeriesMissing` 규칙, `container_oom_events_total` 사용 불가(alloy#7361) | ADR-0071, EXP-0096 |
+| 2026-12-09 | 대표 원인 선정: 해소된 Fault가 더 강한 증거 등급의 다른 서명 알림을 흡수하지 않음, 재생 57건 중 허위 자동 해결 1→0, 사람 호출 4→4, 첫 발생 L2 승인이 자동 처리율 주요 요인 | ADR-0070, EXP-0095 |
+| 2026-12-09 | Incident 조회 브리지: `intelligence-api`(8093, 읽기 전용) + 툴 `incident_list`·`incident_detail`·`automation_kpi`, KPI가 `make kpi`와 9개 지표 일치(569건), 채팅 답변이 DB 값과 일치 | ADR-0069, EXP-0094 |
 | 2026-12-09 | 단계 한도 도달 시 도구 없는 최종 모델 호출 1회로 응답 확보, `assistant-basic` max_steps 6→10: 한도 강제 5/5 응답, 변경 전 0/2, 원 요청 5스텝 완료 | ADR-0068, EXP-0092 |
 | 2026-12-09 | 미수집 지표 해소: SQS 큐 깊이 gauge, Alloy cAdvisor(462 series), Alertmanager preset, 알림 규칙 2종, Grafana panel 24~29 | ADR-0067, EXP-0093 |
 | 2026-12-09 | 전 인프라 지표: Loki·Tempo·Alertmanager·Grafana scrape, Redis exporter, Prometheus target 17 up, Redis preset 3종 | ADR-0066, EXP-0091 |

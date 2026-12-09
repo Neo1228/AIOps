@@ -1,0 +1,3 @@
+run	rps	n	status_201	p50_ms	p95_ms	max_ms	(source: experiments/runs/<run>/load.jsonl)
+r-20261209-e51e	2	300	300	1457	3816	7746	before limits (compose 이전 상태, 이미 java 768m)
+r-20261209-f4c9	3	360	360	1307	2154	3717	after limits

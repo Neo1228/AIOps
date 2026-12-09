@@ -190,3 +190,40 @@ groups:
         annotations:
           summary: "컨테이너 메모리 한도 90% 초과 ({{ $labels.name }})"
           description: "working set이 메모리 한도의 90%를 5분 이상 넘었습니다. OOM kill 위험입니다."
+
+      # OOM kill 감지. container_oom_events_total은 Alloy v1.20 이후 항상 0이라 사용 불가(ADR-0071, grafana/alloy#7361).
+      # restart: unless-stopped 컨테이너는 kill 후 같은 ID로 재시작되어 start_time이 바뀐다. 재생성(compose up)은 ID가 바뀌어 제외
+      - alert: ContainerRestarted
+        expr: changes(container_start_time_seconds{job="cadvisor",name=~"aiops-.+"}[5m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+          service: "{{ $labels.name }}"
+        annotations:
+          summary: "컨테이너 재시작 ({{ $labels.name }})"
+          description: "최근 5분 안에 컨테이너 시작 시각이 바뀌었습니다. 메모리 한도 초과(OOM kill)나 프로세스 종료 후 자동 재시작 가능성이 있습니다."
+
+      # cAdvisor 컨테이너 이름 해석 실패 감지. Alloy 재생성 직후 name 라벨이 컨테이너 ID로 나오면 aiops-* 지표가 전부 버려진다 (ADR-0071)
+      - alert: CadvisorContainerSeriesMissing
+        expr: absent(container_memory_working_set_bytes{job="cadvisor",name=~"aiops-.+"})
+        for: 3m
+        labels:
+          severity: warning
+          service: alloy
+        annotations:
+          summary: "cAdvisor 컨테이너 지표 없음"
+          description: "aiops-* 컨테이너 메모리 지표가 3분 이상 없습니다. Alloy 재기동 후 name 라벨 확인이 필요합니다 (docker restart aiops-alloy-1)."
+
+      # retention.size 한도 접근 감지. TSDB가 한도에 닿으면 retention.time(7d)보다 먼저 오래된 블록이 삭제된다
+      - alert: PrometheusStorageNearLimit
+        expr: |
+          prometheus_tsdb_storage_blocks_bytes{job="prometheus"}
+          /
+          prometheus_tsdb_retention_limit_bytes{job="prometheus"} > 0.9
+        for: 10m
+        labels:
+          severity: warning
+          service: prometheus
+        annotations:
+          summary: "Prometheus TSDB가 크기 보존 한도의 90% 초과"
+          description: "TSDB 블록 크기가 retention.size의 90%를 10분 이상 넘었습니다. 보존 기간(7d)보다 먼저 오래된 데이터가 삭제됩니다."

@@ -1,0 +1,1 @@
+{"detail":"capture failed: TimeoutError: Locator.wait_for: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator(\"section[data-testid=\\\"data-testid Panel header Trace\\\"]\").last to be visible\n"}

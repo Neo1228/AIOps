@@ -17,9 +17,16 @@ runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 초기값 (EXP-001
 """
 
 from collections.abc import Sequence
+from datetime import datetime, timedelta
 from enum import StrEnum
 
-from incident_intelligence.monitoring.domain.fault_correlation import AlertRef, evidence_class, signature_of
+from incident_intelligence.monitoring.domain.fault_correlation import (
+    AlertRef,
+    Fault,
+    FaultMember,
+    evidence_class,
+    signature_of,
+)
 from incident_intelligence.remediation.domain.runbook import Level
 
 MIN_SUPPORT = 2
@@ -85,3 +92,25 @@ def autonomy(
         confidence, novelty, runbook_verified, requires_approval, reversible, blast_radius, has_history
     )
     return min(runbook_level if runbook_level is not None else Level.L1, cap)
+
+
+def lead_evidence(signature: str, alerts: Sequence[AlertRef]) -> int:
+    """대표 서명 지지 알림의 최고 근거 등급 (포화 2, 오류 1, 지연 0, 없음 −1)."""
+    return max(
+        (evidence_class(alert) for alert in alerts if signature_of(alert.root_cause) == signature),
+        default=-1,
+    )
+
+
+def plan_deferred(fault: Fault, lead: FaultMember, now: datetime, evidence_window: timedelta) -> bool:
+    """조치 계획 보류 여부: 대표 감지 후 `evidence_window`까지 근거 누적·포화 근거 도착 대기.
+
+    - 근거 부족(`INSUFFICIENT`): 같은 장애의 후속 알림 상관 대기
+    - 대표 서명에 포화 근거 없음: 포화 근거 도착 대기 (USE 순서, 지연·호출 측 오류 선점 방지)
+    """
+    if now >= fault.primary.detected_at + evidence_window:
+        return False
+    signature = lead.signature
+    if confidence_of(signature, fault.alerts) is Confidence.INSUFFICIENT:
+        return True
+    return signature is not None and lead_evidence(signature, fault.alerts) < 2

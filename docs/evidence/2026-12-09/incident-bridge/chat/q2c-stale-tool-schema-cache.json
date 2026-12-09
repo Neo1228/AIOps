@@ -1,0 +1,58 @@
+{
+  "label": "q2c-experiment-sample-scope-default-days",
+  "prompt": "기록된 실험 표본 p8_p9의 인시던트를 보여줘. 자동 조치된 것, 사람이 필요했던 것, 그리고 p8_p9의 자동화 KPI를 알려줘.",
+  "http_status": 201,
+  "latency_s": 7.167,
+  "message_status": "COMPLETED",
+  "run_id": "594732b5-79e3-46ac-a104-82420d7889ab",
+  "answer": "기록된 실험 표본 p8_p9에 대한 인시던트 정보는 다음과 같습니다:\n\n- **자동 조치된 인시던트**: 해당 기간 동안 자동 조치된 인시던트는 없습니다.\n- **사람이 필요했던 인시던트**: 해당 기간 동안 사람이 필요했던 인시던트도 없습니다.\n\n### p8_p9의 자동화 KPI:\n- 총 인시던트 수: 31\n- 자동 확인된 인시던트: 1\n- 페이지된 인시던트: 1\n- 인간 개입 수: 1\n- 인간 호출 수: 0\n- 롤백 수: 0\n- 자동 해결 비율: 3.23%\n- 평균 MTTD(Mean Time to Detect): 22.87초\n- 평균 MTTR(Mean Time to Recover): 56.73초\n\n이 데이터는 p8_p9 실험의 자동화 성과를 보여줍니다.",
+  "run_status": "COMPLETED",
+  "incomplete_reason": null,
+  "run_error_code": null,
+  "run_output_present": true,
+  "step_count": 5,
+  "steps": [
+    {
+      "sequence": 1,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 2658,
+      "output_tokens": 108
+    },
+    {
+      "sequence": 2,
+      "kind": "TOOL_CALL",
+      "tool": "incident_list",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 3,
+      "kind": "TOOL_CALL",
+      "tool": "incident_list",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 4,
+      "kind": "TOOL_CALL",
+      "tool": "automation_kpi",
+      "status": "COMPLETED",
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    {
+      "sequence": 5,
+      "kind": "MODEL_CALL",
+      "tool": null,
+      "status": "COMPLETED",
+      "input_tokens": 3071,
+      "output_tokens": 210
+    }
+  ],
+  "input_tokens": 5729,
+  "output_tokens": 318
+}

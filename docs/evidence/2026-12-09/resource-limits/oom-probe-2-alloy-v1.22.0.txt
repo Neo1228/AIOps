@@ -1,0 +1,20 @@
+# oom probe 2: 2026-12-09T06:12:24Z aiops-oomprobe --memory 32m, tail /dev/zero after 40s, restart unless-stopped, Alloy v1.22.0 oom_event enabled, name labels resolved
+t+15s inspect: OOMKilled=false RestartCount=0 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796745966 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796742e+09 
+t+30s inspect: OOMKilled=false RestartCount=0 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796745966 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796742e+09 
+t+45s inspect: OOMKilled=false RestartCount=1 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796784800 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796784e+09 
+t+60s inspect: OOMKilled=false RestartCount=1 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796800250 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796784e+09 
+t+75s inspect: OOMKilled=false RestartCount=1 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796818750 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796784e+09 
+t+90s inspect: OOMKilled=false RestartCount=2 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796825242 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796825e+09 
+t+105s inspect: OOMKilled=false RestartCount=2 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796825242 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796825e+09 
+t+120s inspect: OOMKilled=false RestartCount=3 Status=running
+  alloy: container_oom_events_total{name="aiops-oomprobe"} 0 1796796865593 container_spec_memory_limit_bytes{name="aiops-oomprobe"} 3.3554432e+07 container_start_time_seconds{name="aiops-oomprobe"} 1.796796865e+09 
+kernel oom-kill lines for probe: 9
+prometheus:
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"container_oom_events_total","id":"/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa","image":"alpine:3.20","instance":"alloy:12345","job":"cadvisor","name":"aiops-oomprobe"},"value":[1796796866.576,"0"]},{"metric":{"__name__":"container_oom_events_total","id":"/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc","image":"alpine:3.20","instance":"alloy:12345","job":"cadvisor","name":"aiops-oomprobe"},"value":[1796796866.576,"0"]},{"metric":{"__name__":"container_spec_memory_limit_bytes","id":"/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc","image":"alpine:3.20","instance":"alloy:12345","job":"cadvisor","name":"aiops-oomprobe"},"value":[1796796866.576,"33554432"]},{"metric":{"__name__":"container_start_time_seconds","id":"/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc","image":"alpine:3.20","instance":"alloy:12345","job":"cadvisor","name":"aiops-oomprobe"},"value":[1796796866.576,"1796796825"]}]}}

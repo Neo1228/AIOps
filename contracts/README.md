@@ -12,6 +12,7 @@ target 서비스 간 HTTP API와 이벤트 계약. 구현보다 계약 변경 �
 | `http/usage-service.openapi.yaml` | OpenAPI 3.1 | usage-service | 쿼터 예약·확정(capture)·해제, 워크스페이스 쿼터 조회 |
 | `http/llm-gateway.openapi.yaml` | OpenAPI 3.1 | llm-gateway | 모델 호출 |
 | `http/tool-runtime.openapi.yaml` | OpenAPI 3.1 | tool-runtime | 툴 목록, 툴 실행 |
+| `http/intelligence-api.openapi.yaml` | OpenAPI 3.1 | intelligence | 읽기 전용 Incident 조회(목록, 타임라인, 처리 결과), 자동화 KPI, 조회 범위. 쓰기 엔드포인트 0건. 소비: tool-runtime `incident_list`·`incident_detail`·`automation_kpi` (ADR-0069). 시험: `intelligence/tests/test_incident_query.py` |
 | `events/model-usage-recorded.v1.schema.json` | JSON Schema 2020-12 | llm-gateway | `ModelUsageRecorded` v1 |
 | `events/judgment-export.v1.schema.json` | JSON Schema 2020-12 | intelligence | 판정 내보내기 JSONL 1줄(오류 Event 1건). a7 줄은 선택 필드 `root_cause_candidate`·`evidence_ref` 추가(필드 추가 = 같은 버전). 소비: evaluation. 생산자·소비자 각각 필드·형식 시험 (`intelligence/tests/test_judgment_export_contract.py`, `evaluation/tests/test_judgment_contract.py`) |
 | `events/configuration-change.v1.schema.json` | JSON Schema 2020-12 | 실험 실행기, intelligence | 설정 변경 기록 1줄(변경 시각·대상 서비스·종류·항목·이전/이후 값·버전·행위자). 생산: 실행별 `changes.jsonl`(실행기의 모든 SSM 변경), intelligence SSM 이력 정규화. 소비: intelligence `collect-changes`. 원인 여부 미기록. 시험: `experiments/tests/test_configuration_changes.py`, `intelligence/tests/test_change_tracking.py` |

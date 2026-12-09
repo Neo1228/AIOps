@@ -1,0 +1,19 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000101",
+  "prompt": "현재 PostgreSQL 연결 수와 HTTP p95 지표를 infra_metrics preset으로 조회하고, 증거 사진과 Grafana trace 링크까지 포함해 설명해줘.",
+  "results": [
+    {
+      "label": "smoke-after-limits",
+      "index": 1,
+      "http_status": 503,
+      "latency_s": 0.116,
+      "message_status": null,
+      "run_id": null,
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": null
+    }
+  ]
+}

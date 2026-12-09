@@ -1,0 +1,68 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000101",
+  "prompt": "현재 PostgreSQL 연결 수와 HTTP p95 지표를 infra_metrics preset으로 조회하고, 증거 사진과 Grafana trace 링크까지 포함해 설명해줘.",
+  "results": [
+    {
+      "label": "smoke-after-vm-restart",
+      "index": 1,
+      "http_status": 201,
+      "latency_s": 7.682,
+      "message_status": "COMPLETED",
+      "run_id": "7b55b0d9-2a40-488f-8395-735ff80227c6",
+      "answer_present": true,
+      "answer_chars": 606,
+      "step_limit_notice": false,
+      "message_error": null,
+      "answer": "현재 PostgreSQL 연결 수는 다음과 같습니다:\n\n- **chat**: 11 연결\n- **orchestrator**: 11 연결\n- **postgres**: 2 연결\n- **template0**: 0 연결\n- **template1**: 0 연결\n- **usage**: 11 연결\n\nHTTP p95 지표는 다음과 같습니다:\n\n- **chat-api**: 1761 ms\n- **agent-orchestrator**: 1703 ms\n- **llm-gateway**: 1517 ms\n- **usage-service**: 79.87 ms\n- **tool-runtime**: 130 ms\n\n증거 사진과 Grafana trace 링크는 아래와 같습니다:\n\n![Metrics Evidence](/v1/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/metrics.png?v=1796794823920)\n![Trace Evidence](/v1/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/trace.png?v=1796794823920)",
+      "run_status": "COMPLETED",
+      "incomplete_reason": null,
+      "run_error_code": null,
+      "run_output_present": true,
+      "step_count": 5,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 2721,
+          "output_tokens": 63
+        },
+        {
+          "sequence": 2,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 3,
+          "kind": "TOOL_CALL",
+          "tool": "infra_metrics",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 4,
+          "kind": "TOOL_CALL",
+          "tool": "latest_evidence",
+          "status": "COMPLETED",
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "sequence": 5,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 3261,
+          "output_tokens": 247
+        }
+      ],
+      "input_tokens": 5982,
+      "output_tokens": 310
+    }
+  ]
+}

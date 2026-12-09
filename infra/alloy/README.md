@@ -230,3 +230,10 @@ accepted.
 ## 링크
 
 - ADR-0049
+
+## 운영 메모: cAdvisor 컨테이너 이름 라벨 (ADR-0071)
+
+- Alloy v1.22.0 내장 cAdvisor는 컨테이너 생성(`compose up` 재생성)·VM 자동 기동 직후 `name` 라벨이 컨테이너 ID로 나오는 현상 재현. Prometheus `name=~"aiops-.+"` 필터가 전부 버려 컨테이너 지표 0건
+- `docker restart aiops-alloy-1`은 같은 조건에서 이름 정상 해석 (`docs/evidence/2026-12-09/resource-limits/cadvisor-name-race.txt`)
+- 감지: `CadvisorContainerSeriesMissing` 알림(3분). 복구: `docker restart aiops-alloy-1`
+- `container_oom_events_total`은 Alloy v1.20 이후 항상 0 (grafana/alloy#7361)이라 사용 제외. OOM·재시작 감지는 `ContainerRestarted`(start_time 변경) 사용

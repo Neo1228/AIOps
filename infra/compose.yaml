@@ -10,6 +10,7 @@
 # |---|---|
 # | 0 | infra/inventory.toml 등재 + accepted ADR (docs/guides/infra-admission.md, make lint-guardrails) |
 # | 1 | x-java-service 앵커 병합 + build(context ../target-system, dockerfile services/<svc>/Dockerfile), ports, environment 지정 |
+# | 1-1 | Java 외 서비스: `<<: *service-defaults`(restart·로그 회전)와 `mem_limit` 지정. 값은 실측 최대 × 1.5 이상의 다음 단계 (ADR-0071 표). 한도 없는 컨테이너는 ContainerMemoryNearLimit 대상 밖 |
 # | 2 | 헬스체크 test의 포트 수정 |
 # | 3 | 호출하는 서비스 environment에 <SERVICE>_BASE_URL 추가, depends_on 추가 |
 # | 4 | DB 필요 시 postgres/init/01-databases.sql에 DB·사용자 추가 (분석 시스템 DB는 intelligence-db, 대상 postgres 사용 금지) |
@@ -29,15 +30,28 @@ x-otel-env: &otel-env
   OTEL_LOGS_EXPORTER: none
   OTEL_SEMCONV_STABILITY_OPT_IN: database
 
-# JVM 서비스 메모리 상한: 미지정 시 힙이 Docker VM 전체(약 12.6 GiB, 다른 프로젝트 스택과 공유) 기준으로 잡혀 커널 OOM 종료 대상
+# Docker 로그 회전: json-file 기본값은 크기 무제한 (ADR-0071). 컨테이너당 최대 30 MB
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# 인프라·보조 서비스 공통: 호스트(Docker VM) 재시작 후 자동 기동, 로그 회전
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  logging: *default-logging
+
+# JVM 서비스 메모리 상한: 미지정 시 힙이 Docker VM 전체(현재 7.74 GiB, 다른 프로젝트 스택과 공유) 기준으로 잡혀 커널 OOM 종료 대상
 # (실측: usage-service OOMKilled 2026-11-29T15:10Z, 정상 사용량 서비스당 약 460~580 MiB)
 x-java-service: &java-service
-  restart: "no"
+  restart: unless-stopped
   mem_limit: 768m
+  logging: *default-logging
 
 x-jvm-env: &jvm-env
-  # 힙 상한 = 컨테이너 상한의 75% (약 576 MiB), 나머지는 메타스페이스·스레드·OTel agent
-  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75
+  # 힙 상한 = 컨테이너 상한의 60% (약 460 MiB), 나머지는 메타스페이스·스레드·OTel agent (ADR-0071: 비힙 최대 180 MiB 실측)
+  JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
 
 x-actuator-healthcheck: &actuator-healthcheck
   interval: 5s
@@ -47,6 +61,8 @@ x-actuator-healthcheck: &actuator-healthcheck
 
 services:
   postgres:
+    <<: *service-defaults
+    mem_limit: 768m
     image: postgres:17
     command:
       - postgres
@@ -81,6 +97,8 @@ services:
 
   # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 최근 7개 보관
   postgres-backup:
+    <<: *service-defaults
+    mem_limit: 128m
     build:
       context: ./postgres/backup
       dockerfile: backup.Dockerfile
@@ -106,6 +124,8 @@ services:
 
   # 백업 상태 exporter (ADR-0058). manifest에서 마지막 성공·age·DB 크기 노출
   postgres-backup-exporter:
+    <<: *service-defaults
+    mem_limit: 64m
     build:
       context: ./postgres/backup
     environment:
@@ -125,6 +145,8 @@ services:
 
   # PostgreSQL 지표 exporter (ADR-0050). postgres DB에 연결해 pg_* 지표를 노출
   postgres-exporter:
+    <<: *service-defaults
+    mem_limit: 64m
     image: prometheuscommunity/postgres-exporter:v0.17.1
     environment:
       DATA_SOURCE_NAME: postgresql://metrics:metrics@postgres:5432/postgres?sslmode=disable
@@ -139,6 +161,8 @@ services:
   # 분리 근거: 공유 PostgreSQL의 분석 작업과 실험 실행 시간 중첩 → 원인 미상 무효 실행 14회 (EXP-0008)
   # 대상 서비스 depends_on 없음: 분석 DB 상태와 실험 대상 기동 무관
   intelligence-db:
+    <<: *service-defaults
+    mem_limit: 512m
     # pgvector: Incident 검색 하이브리드(ADR-0019). 확장은 public, 마이그레이션 V0014
     image: pgvector/pgvector:pg17
     environment:
@@ -156,6 +180,8 @@ services:
       retries: 10
 
   redis:
+    <<: *service-defaults
+    mem_limit: 128m
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -170,6 +196,8 @@ services:
 
   # Redis 복제본 (ADR-0051). master 장애 시 sentinel이 승격
   redis-exporter:
+    <<: *service-defaults
+    mem_limit: 64m
     image: oliver006/redis_exporter:v1.67.0
     environment:
       REDIS_ADDR: redis://redis:6379
@@ -180,6 +208,8 @@ services:
         condition: service_healthy
 
   redis-replica:
+    <<: *service-defaults
+    mem_limit: 128m
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes", "--replicaof", "redis", "6379"]
     volumes:
@@ -195,6 +225,8 @@ services:
 
   # Redis Sentinel 3개 (quorum 2). 설정은 시작 시 /tmp로 복사
   redis-sentinel-1:
+    <<: *service-defaults
+    mem_limit: 64m
     image: redis:7.4-alpine
     command:
       - sh
@@ -214,6 +246,8 @@ services:
       retries: 20
 
   redis-sentinel-2:
+    <<: *service-defaults
+    mem_limit: 64m
     image: redis:7.4-alpine
     command:
       - sh
@@ -233,6 +267,8 @@ services:
       retries: 20
 
   redis-sentinel-3:
+    <<: *service-defaults
+    mem_limit: 64m
     image: redis:7.4-alpine
     command:
       - sh
@@ -252,6 +288,8 @@ services:
       retries: 20
 
   floci:
+    <<: *service-defaults
+    mem_limit: 768m
     image: floci/floci:2.5.0-compat
     ports:
       - "127.0.0.1:4566:4566"
@@ -277,6 +315,8 @@ services:
   # 외부 LLM 제공자 API: 별칭 → 호스트 Ollama 로컬 모델 프록시 + 장애 주입 Admin API
   # Ollama 미가동 시 /health는 UP, /v1/chat/completions는 502 (infra/README.md 참고)
   llm-provider:
+    <<: *service-defaults
+    mem_limit: 256m
     build:
       context: ../target-system/external/llm-provider
     extra_hosts:
@@ -418,6 +458,8 @@ services:
 
   # 외부 MCP 카탈로그: 서비스 상태·문서 검색 툴을 Streamable HTTP로 제공 (ADR-0039)
   mcp-catalog:
+    <<: *service-defaults
+    mem_limit: 128m
     build:
       context: ../target-system/external/mcp-catalog
     ports:
@@ -442,6 +484,7 @@ services:
       retries: 20
 
   evidence-capture:
+    <<: *service-defaults
     build:
       context: ../target-system/external/evidence-capture
     ports:
@@ -468,6 +511,31 @@ services:
       timeout: 3s
       retries: 30
       start_period: 10s
+
+  # Incident Intelligence 읽기 전용 조회 API (ADR-0069). 분석 DB를 읽기 전용 세션으로만 접근, 쓰기 엔드포인트 없음
+  intelligence-api:
+    <<: *service-defaults
+    mem_limit: 256m
+    build:
+      context: ../intelligence
+    ports:
+      - "127.0.0.1:8093:8093"
+    environment:
+      INTELLIGENCE_DATABASE_URL: postgresql://intelligence:intelligence@intelligence-db:5432/intelligence
+      INTELLIGENCE_API_TOKEN: local-intelligence-token
+    depends_on:
+      intelligence-db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8093/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
 
   tool-runtime:
     <<: *java-service
@@ -507,6 +575,10 @@ services:
 
   # 로그 조회 저장소 (ADR-0047). 서비스 stdout을 Docker socket으로 수집
   loki:
+    <<: *service-defaults
+    mem_limit: 512m
+    environment:
+      GOMEMLIMIT: 400MiB
     image: grafana/loki:3.4.2
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
@@ -524,6 +596,10 @@ services:
 
   # Promtail 대체 (ADR-0049). Docker socket·Loki push 파이프라인 유지
   alloy:
+    <<: *service-defaults
+    mem_limit: 512m
+    environment:
+      GOMEMLIMIT: 420MiB
     image: grafana/alloy:v1.22.0
     # cAdvisor가 호스트 cgroup을 읽기 위해 필요 (Alloy 공식 Docker 배포 예시). 로컬 격리 환경 한정
     privileged: true
@@ -550,6 +626,10 @@ services:
 
   # 조회용 trace 저장소 (ADR-0045). 실행별 산출물은 Collector file exporter 유지
   tempo:
+    <<: *service-defaults
+    mem_limit: 1280m
+    environment:
+      GOMEMLIMIT: 1000MiB
     image: grafana/tempo:2.6.1
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:
@@ -565,6 +645,10 @@ services:
 
   # 관측 (ADR-0005, ADR-0011, ADR-0045): trace = Collector file exporter + Tempo, 지표 = Prometheus scrape, 화면 = Grafana
   otel-collector:
+    <<: *service-defaults
+    mem_limit: 512m
+    environment:
+      GOMEMLIMIT: 420MiB
     image: otel/opentelemetry-collector-contrib:0.166.0
     command: ["--config=/etc/otelcol/collector.yaml"]
     volumes:
@@ -581,11 +665,18 @@ services:
         condition: service_started
 
   prometheus:
+    <<: *service-defaults
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/healthy"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
     image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
-      # 실측 31.5MB/7일의 약 30배 상한. 시계열 급증 시 공유 Docker VM 디스크 보호
+      # 실측 데이터 디렉터리 약 155 MiB(du, 7일 보존, head 시계열 52,029개)의 약 6.6배 상한 (EXP-0096). 시계열 급증 시 공유 Docker VM 디스크 보호
       - --storage.tsdb.retention.size=1GB
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -598,6 +689,8 @@ services:
   # 알림 라우팅·억제 (ADR-0048). Prometheus rule 평가 결과를 webhook으로 전달
   # Alertmanager 3-node cluster (ADR-0053). gossip 9094, web 9093
   alertmanager-1:
+    <<: *service-defaults
+    mem_limit: 128m
     image: prom/alertmanager:v0.28.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -618,6 +711,8 @@ services:
       retries: 20
 
   alertmanager-2:
+    <<: *service-defaults
+    mem_limit: 128m
     image: prom/alertmanager:v0.28.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -638,6 +733,8 @@ services:
       retries: 20
 
   alertmanager-3:
+    <<: *service-defaults
+    mem_limit: 128m
     image: prom/alertmanager:v0.28.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -659,6 +756,8 @@ services:
 
   # Alertmanager webhook 수신기 (ADR-0048). 로컬에서 알림 전달을 검증
   alert-sink:
+    <<: *service-defaults
+    mem_limit: 64m
     build:
       context: ./alert-sink
     ports:
@@ -672,8 +771,16 @@ services:
       retries: 20
 
   grafana:
+    <<: *service-defaults
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
     image: grafana/grafana:13.3.2
     environment:
+      GOMEMLIMIT: 800MiB
       PROMETHEUS_URL: http://prometheus:9090
       LOKI_URL: http://loki:3100
       GF_AUTH_ANONYMOUS_ENABLED: "true"

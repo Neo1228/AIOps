@@ -9,6 +9,7 @@
 | 경로 겹침 | Incident: 서비스 집합(이상 서비스 ∪ 근거 trace 경로 서비스 ∪ 원인 서비스) 교집합 존재 |
 | 판단 보류 그룹 | 근거 경로 없음 → 시간 겹침만 (원인 미상 이상 = 진행 중 장애의 영향으로 간주, 따로 호출 안 함) |
 | 진행 중 장애 우선 | 기존 장애와 겹치는 구성원 → CORRELATE. 장애 최근 onset = max(구성원 onset, 조치 활동 시각: 진행 중 = 지금, 종료 = 종료 시각) → 조치 직후 2차 증상 포함 |
+| 해소된 장애 | 조치 확인 완료(VERIFIED)로 닫힌 장애는 대표 서명의 근거 등급보다 강한 다른 서명 구성원을 받지 않음 → 새 장애 (EXP-0095: 자기 해소로 닫힌 장애가 직후 시작한 다른 장애를 흡수해 미조치) |
 | 새 장애 | 남은 Incident의 겹침 연결 요소 1개 = 장애 1건. 요소 최초 감지 후 `settle` 경과 시 결정 (동시 감지 Incident 대기) |
 | 대표 | 근거 순위 최고 서명: 포화 신호 지지 수 → 오류·timeout 근거 수 → 전체 지지 수 (USE 순서), 동률 = 이른 onset → 그 서명의 가장 이른 Incident. 결정 후 늦게 도착한 근거는 `Fault.lead`(조치 계획 기준)에 반영 |
 | 원인 서명 | 원인 후보 서비스 + 연산 (오류 유형 제외) |
@@ -17,7 +18,7 @@
 조치 단계의 확인(신호 정상화)이 묶인 신호 전부를 확인 → 다른 장애가 섞이면 확인 실패 → 사람 호출로 노출.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -107,6 +108,7 @@ class Fault:
     active_until: datetime | None = (
         None  # 조치 진행 중 = 현재 시각, 조치 종료 = 종료 시각 (상관 시간 범위 연장)
     )
+    resolved: bool = False  # 조치 확인 완료(VERIFIED): 더 강한 다른 서명 근거는 이 장애에 합치지 않음
 
     @property
     def lead(self) -> FaultMember:
@@ -159,6 +161,7 @@ class _Cluster:
     members: list[FaultMember] = field(default_factory=list)
     primary: FaultMember | None = None
     active_until: datetime | None = None
+    resolved: bool = False
 
     @property
     def first_onset(self) -> datetime:
@@ -175,6 +178,8 @@ class _Cluster:
 
     def accepts(self, member: FaultMember, window: timedelta) -> bool:
         if not self.first_onset - window <= member.onset <= self.last_onset + window:
+            return False
+        if self.resolved and outranks_lead(member, self.members):
             return False
         return member.incident_id is None or bool(member.services & self.services)
 
@@ -219,6 +224,32 @@ def signature_rank(signature: str, alerts: Sequence[AlertRef]) -> tuple[int, int
     return classes.count(2), classes.count(1), len(support)
 
 
+def lead_evidence_class(members: Sequence[FaultMember]) -> tuple[str | None, int]:
+    """현재 구성원 기준 대표 서명과 그 서명 지지 알림의 최고 근거 등급 (대표 없음 = (None, −1))."""
+    if not any(member.signature for member in members):
+        return None, -1
+    signature = choose_primary(members).signature
+    alerts = [alert for member in members for alert in member.alerts]
+    return signature, max(
+        (evidence_class(alert) for alert in alerts if signature_of(alert.root_cause) == signature),
+        default=-1,
+    )
+
+
+def outranks_lead(member: FaultMember, members: Sequence[FaultMember]) -> bool:
+    """구성원이 기존 장애의 대표와 다른 서명이면서 더 강한 근거 등급(포화 > 오류 > 지연)을 가짐.
+
+    해소된 장애가 직후 시작한 다른 원인을 2차 증상으로 흡수하지 않기 위한 조건. 같은 등급 이하(지연 잔여·후속 증상)는 합침.
+    """
+    lead_signature, lead_class = lead_evidence_class(members)
+    if lead_signature is None or member.signature is None or member.signature == lead_signature:
+        return False
+    own = [
+        evidence_class(alert) for alert in member.alerts if signature_of(alert.root_cause) == member.signature
+    ]
+    return max(own) > lead_class
+
+
 def choose_primary(members: Sequence[FaultMember]) -> FaultMember:
     """대표 = 근거 순위 최고 서명(포화 신호 지지 → 오류 근거 → 전체 지지 수, 동률 이른 onset)의 가장 이른 Incident.
 
@@ -249,7 +280,9 @@ def correlate(
 ) -> list[Assignment]:
     """분류 전 구성원 배정. 결과 순서: 기존 장애 연결 → 새 장애(대표, 구성원) → 판단 보류 그룹."""
     window, settle = settings.window, settings.settle
-    clusters = [_Cluster(list(fault.members), fault.primary, fault.active_until) for fault in faults]
+    clusters = [
+        _Cluster(list(fault.members), fault.primary, fault.active_until, fault.resolved) for fault in faults
+    ]
     assignments: list[Assignment] = []
     rest: list[FaultMember] = []
     for member in sorted(pending, key=lambda m: (m.onset, m.subject)):
@@ -347,8 +380,11 @@ def assemble(
     members: Sequence[FaultMember],
     records: Sequence[TriageRecord],
     activity: Mapping[UUID, datetime] | None = None,
+    resolved: Collection[UUID] = (),
 ) -> tuple[tuple[FaultMember, ...], tuple[Fault, ...]]:
-    """구성원 + 분류 결정 → (분류 전 구성원, 결정된 장애). 조회 범위 밖 대표의 장애는 제외. activity = 대표별 조치 활동 시각."""
+    """구성원 + 분류 결정 → (분류 전 구성원, 결정된 장애). 조회 범위 밖 대표의 장애는 제외.
+
+    activity = 대표별 조치 활동 시각, resolved = 조치 확인 완료(VERIFIED) 대표 Incident."""
     by_subject = {member.subject: member for member in members}
     decided = {record.subject: record for record in records}
     pending = tuple(member for member in members if member.subject not in decided)
@@ -363,5 +399,7 @@ def assemble(
             continue
         members_of = (primary, *joined.get(record.incident_id, ()))
         active = (activity or {}).get(record.incident_id)
-        faults.append(Fault(primary, members_of, record.action, record.reason, active))
+        faults.append(
+            Fault(primary, members_of, record.action, record.reason, active, record.incident_id in resolved)
+        )
     return pending, tuple(faults)

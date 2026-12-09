@@ -1,0 +1,62 @@
+# date: 2026-12-09T06:05:02Z
+# 주: 첫 질의(이력 시작 시각 조회)는 스크립트 결함으로 오류가 나 현재 스크립트에서 표본 수 질의로 교체. 아래 값은 오류와 무관하게 수집된 원본
+### max by (job) (max_over_time(process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 45.0 MiB
+{'job': 'alloy'} 281.0 MiB
+{'job': 'grafana'} 362.1 MiB
+{'job': 'loki'} 172.6 MiB
+{'job': 'postgres'} 18.7 MiB
+{'job': 'redis'} 15.7 MiB
+{'job': 'tempo'} 723.1 MiB
+### max by (job) (quantile_over_time(0.95, process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 39.6 MiB
+{'job': 'alloy'} 196.1 MiB
+{'job': 'grafana'} 335.4 MiB
+{'job': 'loki'} 155.3 MiB
+{'job': 'postgres'} 13.8 MiB
+{'job': 'redis'} 15.0 MiB
+{'job': 'tempo'} 646.1 MiB
+### max by (job) (quantile_over_time(0.5, process_resident_memory_bytes[7d]))
+{'job': 'alertmanager'} 34.9 MiB
+{'job': 'alloy'} 90.2 MiB
+{'job': 'grafana'} 225.5 MiB
+{'job': 'loki'} 118.6 MiB
+{'job': 'postgres'} 13.1 MiB
+{'job': 'redis'} 12.2 MiB
+{'job': 'tempo'} 124.8 MiB
+### max by (job) (max_over_time(sum by (job, instance) (jvm_memory_used_bytes{area="heap"})[7d:15s]))
+{'job': 'agent-orchestrator'} 140.4 MiB
+{'job': 'chat-api'} 145.2 MiB
+{'job': 'llm-gateway'} 147.4 MiB
+{'job': 'tool-runtime'} 83.7 MiB
+{'job': 'usage-service'} 99.2 MiB
+### max by (job) (max_over_time(sum by (job, instance) (jvm_memory_used_bytes{area="nonheap"})[7d:15s]))
+{'job': 'agent-orchestrator'} 180.3 MiB
+{'job': 'chat-api'} 162.6 MiB
+{'job': 'llm-gateway'} 160.6 MiB
+{'job': 'tool-runtime'} 155.5 MiB
+{'job': 'usage-service'} 178.2 MiB
+### max by (job) (max_over_time(jvm_gc_live_data_size_bytes[7d]))
+{'job': 'agent-orchestrator'} 68.7 MiB
+{'job': 'chat-api'} 63.4 MiB
+{'job': 'llm-gateway'} 75.1 MiB
+{'job': 'tool-runtime'} 48.1 MiB
+{'job': 'usage-service'} 59.0 MiB
+### max by (job) (max_over_time(jvm_buffer_memory_used_bytes[7d]))
+{'job': 'agent-orchestrator'} 1.0 MiB
+{'job': 'chat-api'} 0.9 MiB
+{'job': 'llm-gateway'} 2.2 MiB
+{'job': 'tool-runtime'} 4.7 MiB
+{'job': 'usage-service'} 0.8 MiB
+### max by (job) (jvm_memory_max_bytes{area="heap"})
+{'job': 'agent-orchestrator'} 384.0 MiB
+{'job': 'chat-api'} 384.0 MiB
+{'job': 'llm-gateway'} 384.0 MiB
+{'job': 'tool-runtime'} 384.0 MiB
+{'job': 'usage-service'} 384.0 MiB
+### sum by (job) (jvm_memory_max_bytes{area="heap"})
+{'job': 'agent-orchestrator'} 556.8 MiB
+{'job': 'chat-api'} 556.8 MiB
+{'job': 'llm-gateway'} 556.8 MiB
+{'job': 'tool-runtime'} 556.8 MiB
+{'job': 'usage-service'} 556.8 MiB
