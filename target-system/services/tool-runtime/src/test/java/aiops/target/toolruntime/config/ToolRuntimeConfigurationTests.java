@@ -24,7 +24,7 @@ class ToolRuntimeConfigurationTests {
                 .extracting(definition -> definition.name().value(), ToolDefinition::timeout)
                 .containsExactly(
                         tuple("calculator", Duration.ofSeconds(1)),
-                        tuple("capture_evidence", Duration.ofSeconds(30)),
+                        tuple("capture_evidence", Duration.ofSeconds(60)),
                         tuple("current_time", Duration.ofSeconds(1)),
                         tuple("evaluate_expressions", Duration.ofSeconds(1)),
                         tuple("knowledge_search", Duration.ofSeconds(2)),

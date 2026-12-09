@@ -727,7 +727,23 @@ export default function App() {
               <div className="mt-4 overflow-hidden rounded-lg border bg-card">
                 <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-[11px] text-muted-foreground">
                   <span>{evidence.generated_at}</span>
-                  <Badge variant="outline">추적 {evidence.trace_id.slice(0, 8)}</Badge>
+                  <div className="flex items-center gap-1">
+                    {evidence.dashboard_url && (
+                      <IconTip label="Grafana panel">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
+                          <a href={evidence.dashboard_url} target="_blank" rel="noopener noreferrer" aria-label="Grafana panel"><ExternalLink className="h-3 w-3" /></a>
+                        </Button>
+                      </IconTip>
+                    )}
+                    {evidence.trace_explore_url && (
+                      <IconTip label="Tempo trace">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
+                          <a href={evidence.trace_explore_url} target="_blank" rel="noopener noreferrer" aria-label="Tempo trace"><ExternalLink className="h-3 w-3" /></a>
+                        </Button>
+                      </IconTip>
+                    )}
+                    <Badge variant="outline">추적 {evidence.trace_id.slice(0, 8)}</Badge>
+                  </div>
                 </div>
                 <div className="space-y-3 p-3">
                   <EvidenceFigure label={evidence.panel_title || "Grafana 지표"} description={evidence.panel_description} src={evidence.metrics_url} />

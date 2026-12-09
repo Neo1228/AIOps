@@ -95,5 +95,9 @@ components:
         panel_id: {type: integer}
         panel_title: {type: string}
         panel_description: {type: string}
+        panel_observation: {type: string}
+        dashboard_uid: {type: string}
+        dashboard_url: {type: string}
+        trace_explore_url: {type: string}
         metrics_url: {type: string}
         trace_url: {type: string}

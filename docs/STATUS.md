@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 증거 링크·다중 dashboard: target·postgres·logs·spanmetrics·traces catalog, `panel_observation`·`dashboard_url`·`trace_explore_url`, timeout 60/70/90/100s | ADR-0063 개정 |
 | 2026-12-09 | KPI 실험 스키마 집계: `p8_p25` 9건·auto 2·MTTD 20.977 s·MTTR 137.571 s, p7·p8·p9 전체 569건 | ADR-0060 개정 |
 | 2026-12-09 | 채팅 UI: React·Vite·Tailwind·shadcn/ui·Sidebar 전면 교체, monochrome·icon-first, 기존 `static/index.html` 삭제 | ADR-0064 |
 | 2026-12-09 | 에이전트 증거 캡처: `capture_evidence` 툴, evidence-capture 8092, 실제 17.9초·PNG 2장, timeout 40/60/70s | ADR-0063 |

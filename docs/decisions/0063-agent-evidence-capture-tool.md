@@ -24,7 +24,7 @@ supersedes:
 | trace PNG | 1100×700 | 같은 디렉터리 |
 | Grafana render API | HTTP 500 | `/render/d/aiops-target-system` |
 | 기존 timeout | tool read 5s, Run 20s | `application.yml` |
-| 변경 timeout | tool read 40s, Run 60s, chat read 70s | SSM·application.yml |
+| 변경 timeout | tool read 70s, Run 90s, chat read 100s | SSM·application.yml |
 
 ## 기존 방식
 
@@ -72,9 +72,9 @@ Playwright 캡처를 독립 서비스로 두면 target 에이전트가 HTTP 툴�
 - `POST /v1/captures`: `trace_id`, `from`, `to`, `interval`, `dashboard_uid`
 - 출력: `/evidence/<YYYYMMDDTHHMMSS>-<trace8>-<from_ms>/`
 - chat-api가 `docs/evidence`를 공유 마운트해 `/v1/evidence/...`로 서빙
-- tool-runtime `capture_evidence`: 30초 timeout, 실패 시 `captured=false`
+- tool-runtime `capture_evidence`: 60초 timeout, 실패 시 `captured=false`
 - agent `assistant-basic`: V14 툴 허용·프롬프트
-- timeout: tool read 40s, Agent Run 60s, chat-api read 70s, SSM 초기값 동일
+- timeout: tool read 70s, Agent Run 90s, chat-api read 100s, SSM 초기값 동일
 - 단일 캡처 락, 동시 요청 503, 범위 24시간 상한
 
 ## 도입 결과
@@ -101,15 +101,16 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 ## 트레이드오프
 
 - Playwright 이미지 약 1GB대, 컨테이너 메모리 2GB
-- 캡처 1건이 15~20초, Agent Run timeout 60초로 증가
+- 캡처 1건이 15~25초, Agent Run timeout 90초로 증가
 - 동시 캡처 1건 제한, 대기 요청 503
 - 브라우저·Grafana 로그인 실패 시 502
 
 ## 개정 (2026-12-09): 단일 패널·설명
 
-- 전체 dashboard 대신 `panel_id` 기반 Grafana `d-solo` 단일 패널 캡처
+- 전체 dashboard 대신 `dashboard_uid`·`panel_id` 기반 Grafana `d-solo` 단일 패널 캡처
+- dashboard catalog: target-system·postgres·logs·spanmetrics·traces
 - 기본 `panel_id=4` (p95 지연), 선택: 3 오류율, 6 DB active, 7 DB pending, 8 DB timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
-- captureresponse에 `panel_title`·`panel_description` 포함, agent V15가 답변에 설명 포함
+- captureresponse에 `panel_title`·`panel_description`·`panel_observation`·`dashboard_url`·`trace_explore_url` 포함, agent V16이 답변에 설명·링크 포함
 - 실제 캡처 1100×700 단일 패널, 31,454 bytes
 - 전체 dashboard 캡처는 제거하지 않고 `panel_id` 미지정 시 기본 패널 사용
 

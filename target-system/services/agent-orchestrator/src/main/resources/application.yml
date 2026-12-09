@@ -50,7 +50,7 @@ aiops:
     agent-run:
       # Agent Run 전체 제한 시간. 예약·모델·툴 호출은 남은 deadline으로 제한, 정산(capture·release)은 deadline 밖 고정 2s.
       # 최악 Run 시간 20s + 2s = 22s < chat-api read timeout(25s) (design-conventions §6)
-      timeout: 60s # /aiops/target/agent-orchestrator/agent-run-timeout
+      timeout: 90s # /aiops/target/agent-orchestrator/agent-run-timeout
     # 하위 서비스 호출 설정. 하위 서비스마다 HTTP 클라이언트 분리(격벽)
     downstream:
       usage-service:
@@ -64,7 +64,7 @@ aiops:
       tool-runtime:
         base-url: ${TOOL_RUNTIME_BASE_URL:http://localhost:8084}
         connect-timeout: 1s
-        read-timeout: 40s # /aiops/target/agent-orchestrator/tool-runtime-read-timeout
+        read-timeout: 70s # /aiops/target/agent-orchestrator/tool-runtime-read-timeout
     # AWS SDK(SSM) 공통. Compose: AWS_ENDPOINT_URL=http://floci:4566
     aws:
       region: ${AWS_REGION:us-east-1}

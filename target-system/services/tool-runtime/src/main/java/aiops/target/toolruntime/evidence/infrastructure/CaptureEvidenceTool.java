@@ -57,8 +57,10 @@ public final class CaptureEvidenceTool implements Tool {
 
     @Override
     public String description() {
-        return "Captures real Grafana metrics and Tempo trace screenshots for a time range. "
-                + "Returns a focused Grafana panel image, trace image, panel_title, and panel_description. "
+        return "Captures a real Grafana panel and Tempo trace for a time range. "
+                + "Dashboards: aiops-target-system (2 request, 3 error, 4 p95, 6 DB active, 7 DB pending, 8 DB timeout, 10 model p95, 11 model calls, 12 tokens, 13 agent p95, 15 tool p95, 17-19 SQS), "
+                + "aiops-postgres (1 connections, 2 size, 3 tuples, 4 cache hit), aiops-logs (1 logs), aiops-spanmetrics (1 calls, 2 p95, 3 top spans, 4 non-OK), aiops-traces (1 trace search). "
+                + "Returns panel_title, panel_description, panel_observation, dashboard_url, trace_explore_url, metrics_url, and trace_url. "
                 + "Use only when the user asks to capture evidence, not to query existing evidence.";
     }
 
@@ -81,7 +83,7 @@ public final class CaptureEvidenceTool implements Tool {
                     (HttpURLConnection) baseUrl.resolve("/v1/captures").toURL().openConnection();
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(800);
-            connection.setReadTimeout(30_000);
+            connection.setReadTimeout(60_000);
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             if (!token.isBlank()) connection.setRequestProperty("Authorization", "Bearer " + token);
@@ -108,8 +110,12 @@ public final class CaptureEvidenceTool implements Tool {
                 "generated_at",
                 "trace_id",
                 "interval",
+                "dashboard_uid",
+                "dashboard_url",
+                "trace_explore_url",
                 "panel_title",
                 "panel_description",
+                "panel_observation",
                 "metrics_url",
                 "trace_url"
             }) {
