@@ -2,18 +2,29 @@ package aiops.target.chat.conversation.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 
 class ChatUiResourceTests {
 
     @Test
-    void servesChatUiFromClasspath() throws Exception {
-        ClassPathResource resource = new ClassPathResource("static/index.html");
+    void inlineStaticUiIsRemoved() {
+        assertThat(new ClassPathResource("static/index.html").exists()).isFalse();
+        assertThat(Path.of("src/main/resources/static/index.html")).doesNotExist();
+    }
 
-        assertThat(resource.exists()).isTrue();
-        String html = resource.getContentAsString(StandardCharsets.UTF_8);
-        assertThat(html).contains("AIOps Chat").contains("/v1/conversations").contains("/messages");
+    @Test
+    void shadcnSourceUiIsPresent() throws Exception {
+        Path packageJson = Path.of("ui/package.json");
+        Path app = Path.of("ui/src/App.tsx");
+
+        assertThat(packageJson).exists();
+        assertThat(app).exists();
+        assertThat(Files.readString(app))
+                .contains("@/components/ui/button")
+                .contains("@/components/ui/dialog")
+                .contains("인프라 증거");
     }
 }

@@ -1,16 +1,20 @@
 {
   "ok": true,
-  "generated_at": "2026-12-09T01:54:02.867858+00:00",
+  "generated_at": "2026-12-09T02:23:59.166301+00:00",
   "capture_id": "20261208T131700-cd782b1e-1796735820000",
-  "elapsed_seconds": 21.573,
+  "elapsed_seconds": 16.219,
   "from_ms": 1796735820000,
   "to_ms": 1796736780000,
   "interval": "1m",
   "trace_id": "cd782b1e7ebbd15a03fe3adfd306bb42",
+  "panel_id": 4,
+  "panel_title": "p95 지연",
+  "panel_description": "HTTP 요청 지연 p95입니다.",
   "metrics": {
     "path": "/evidence/20261208T131700-cd782b1e-1796735820000/metrics.png",
+    "panel_id": 4,
     "dashboard_uid": "aiops-target-system",
-    "url": "http://grafana:3000/d/aiops-target-system?orgId=1&from=1796735820000&to=1796736780000&kiosk&refresh=&interval=1m"
+    "url": "http://grafana:3000/d-solo/aiops-target-system?orgId=1&panelId=4&from=1796735820000&to=1796736780000&width=1100&height=650&kiosk&refresh=&interval=1m"
   },
   "trace": {
     "path": "/evidence/20261208T131700-cd782b1e-1796735820000/trace.png",

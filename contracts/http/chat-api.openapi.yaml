@@ -983,6 +983,9 @@ components:
       properties:
         generated_at: {type: string, format: date-time}
         trace_id: {type: string}
+        panel_id: {type: integer}
+        panel_title: {type: string}
+        panel_description: {type: string}
         from_ms: {type: integer, format: int64}
         to_ms: {type: integer, format: int64}
         metrics_url: {type: string}

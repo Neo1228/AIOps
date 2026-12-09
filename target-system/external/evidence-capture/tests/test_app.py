@@ -6,11 +6,12 @@ from pydantic import ValidationError
 from evidence_capture import app as module
 
 
-def test_dashboard_url_includes_range_and_interval() -> None:
-    url = module.dashboard_url(100, 200, "5m", "aiops-target-system")
+def test_panel_url_includes_range_and_interval() -> None:
+    url = module.panel_url(100, 200, "5m", "aiops-target-system", 4)
     assert "from=100" in url
     assert "to=200" in url
     assert "interval=5m" in url
+    assert "panelId=4" in url
     assert "kiosk" in url
 
 

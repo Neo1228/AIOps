@@ -32,6 +32,12 @@ public final class CaptureEvidenceTool implements Tool {
                     "from", "ISO-8601 start with offset. Example: 2026-12-08T22:00:00+09:00", 20, 40),
             InputProperty.requiredString("to", "ISO-8601 end with offset. Example: 2026-12-08T22:30:00+09:00", 20, 40),
             InputProperty.optionalString("interval", "Grafana query interval. Example: 1m, 5m", 2, 8, "1m"),
+            InputProperty.optionalInteger(
+                    "panel_id",
+                    "Grafana panel ID. 4=p95 latency, 3=error rate, 6=DB active, 7=DB pending, 8=DB timeout",
+                    1,
+                    30,
+                    4),
             InputProperty.optionalString("dashboard_uid", "Grafana dashboard UID", 1, 64, "aiops-target-system"));
 
     private final URI baseUrl;
@@ -52,7 +58,7 @@ public final class CaptureEvidenceTool implements Tool {
     @Override
     public String description() {
         return "Captures real Grafana metrics and Tempo trace screenshots for a time range. "
-                + "Returns metrics_url and trace_url to embed as Markdown images. "
+                + "Returns a focused Grafana panel image, trace image, panel_title, and panel_description. "
                 + "Use only when the user asks to capture evidence, not to query existing evidence.";
     }
 
@@ -69,6 +75,7 @@ public final class CaptureEvidenceTool implements Tool {
             body.put("from", arguments.string("from"));
             body.put("to", arguments.string("to"));
             body.put("interval", arguments.string("interval"));
+            body.put("panel_id", arguments.integer("panel_id"));
             body.put("dashboard_uid", arguments.string("dashboard_uid"));
             HttpURLConnection connection =
                     (HttpURLConnection) baseUrl.resolve("/v1/captures").toURL().openConnection();
@@ -96,8 +103,16 @@ public final class CaptureEvidenceTool implements Tool {
             }
             Map<String, Object> output = new LinkedHashMap<>();
             output.put("captured", true);
-            for (String field :
-                    new String[] {"capture_id", "generated_at", "trace_id", "interval", "metrics_url", "trace_url"}) {
+            for (String field : new String[] {
+                "capture_id",
+                "generated_at",
+                "trace_id",
+                "interval",
+                "panel_title",
+                "panel_description",
+                "metrics_url",
+                "trace_url"
+            }) {
                 output.put(field, field(text, field));
             }
             return output;

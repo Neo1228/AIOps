@@ -20,8 +20,8 @@ supersedes:
 | 측정 | 결과 | 원시 경로 |
 | --- | --- | --- |
 | 실제 캡처 | 17.939초 | evidence-capture API 실행 |
-| metrics PNG | 1440×2126, 123,841 bytes | `docs/evidence/20261208T131700-cd782b1e-1796735820000/metrics.png` |
-| trace PNG | 1440×1100 | 같은 디렉터리 |
+| metrics PNG | 1100×700, 31,454 bytes | `docs/evidence/20261208T131700-cd782b1e-1796735820000/metrics.png` |
+| trace PNG | 1100×700 | 같은 디렉터리 |
 | Grafana render API | HTTP 500 | `/render/d/aiops-target-system` |
 | 기존 timeout | tool read 5s, Run 20s | `application.yml` |
 | 변경 timeout | tool read 40s, Run 60s, chat read 70s | SSM·application.yml |
@@ -104,6 +104,14 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 - 캡처 1건이 15~20초, Agent Run timeout 60초로 증가
 - 동시 캡처 1건 제한, 대기 요청 503
 - 브라우저·Grafana 로그인 실패 시 502
+
+## 개정 (2026-12-09): 단일 패널·설명
+
+- 전체 dashboard 대신 `panel_id` 기반 Grafana `d-solo` 단일 패널 캡처
+- 기본 `panel_id=4` (p95 지연), 선택: 3 오류율, 6 DB active, 7 DB pending, 8 DB timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
+- captureresponse에 `panel_title`·`panel_description` 포함, agent V15가 답변에 설명 포함
+- 실제 캡처 1100×700 단일 패널, 31,454 bytes
+- 전체 dashboard 캡처는 제거하지 않고 `panel_id` 미지정 시 기본 패널 사용
 
 ## 남은 한계
 

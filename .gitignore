@@ -40,3 +40,8 @@ infra/otel/output/*
 .gjc/
 .githooks/
 CLAUDE.md
+
+# chat-ui
+target-system/services/chat-api/ui/node_modules/
+target-system/services/chat-api/ui/dist/
+target-system/services/chat-api/ui/*.tsbuildinfo

@@ -1,11 +1,19 @@
 # syntax=docker/dockerfile:1
 # 빌드 컨텍스트: target-system/
+FROM node:22-alpine AS ui
+WORKDIR /ui
+COPY services/chat-api/ui/package.json services/chat-api/ui/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY services/chat-api/ui ./
+RUN npm run build
+
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY gradlew settings.gradle.kts build.gradle.kts ./
 COPY gradle ./gradle
 COPY libs ./libs
 COPY services/chat-api ./services/chat-api
+COPY --from=ui /ui/dist ./services/chat-api/src/main/resources/static
 RUN --mount=type=cache,target=/root/.gradle,sharing=locked \
     ./gradlew --no-daemon --console=plain :services:chat-api:bootJar :services:chat-api:otelAgentJar
 

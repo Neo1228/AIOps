@@ -57,15 +57,17 @@ make evidence-capture \
 
 | 구성 | 역할 |
 | --- | --- |
-| `capture_evidence` 툴 | `trace_id`, `from`, `to`, `interval`로 캡처 요청 |
+| `capture_evidence` 툴 | `trace_id`, `from`, `to`, `interval`, `panel_id`로 캡처 요청 |
 | evidence-capture | 8092, Playwright Chromium, Grafana·Tempo 실제 화면 |
-| `POST /v1/captures` | 201, `capture_id`·`metrics_url`·`trace_url` |
+| `POST /v1/captures` | 201, `capture_id`·`panel_title`·`panel_description`·URL |
 | timeout | tool 30s, tool read 40s, Agent Run 60s, chat read 70s |
 
 - 호스트 수동 캡처와 같은 `docs/evidence` 경로를 공유
 - 캡처 실패 시 `captured=false`, 에이전트의 성공 가장 금지
 - 동시 캡처 1건, 초과 요청 503
 - 시간 범위 24시간 상한, offset 필수
+- `panel_id` 기본 4(p95). 3 오류율, 6 DB active, 7 pending, 8 timeout, 10 모델 p95, 11 모델 호출, 15 툴 p95
+- 응답 `panel_title`·`panel_description`을 답변에 포함
 
 ```bash
 curl -s -X POST http://127.0.0.1:8092/v1/captures \
