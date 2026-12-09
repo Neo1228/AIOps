@@ -9,6 +9,7 @@ export PGPASSWORD="${PGPASSWORD:-postgres}"
 root="${BACKUP_DIR:-/backups}"
 keep="${BACKUP_KEEP:-7}"
 databases="${BACKUP_DATABASES:-chat orchestrator usage}"
+public_key="${AGE_PUBLIC_KEY:?AGE_PUBLIC_KEY required}"
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 target="${root}/${timestamp}"
 
@@ -18,10 +19,10 @@ printf '{"started_at":"%s","host":"%s","databases":[' \
   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$host" >"$manifest"
 first=1
 for db in $databases; do
-  file="${target}/${db}.dump"
+  file="${target}/${db}.dump.age"
   started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   pg_dump -h "$host" -p "$port" -U "$user" --no-owner --no-privileges \
-    -Fc -f "$file" "$db"
+    -Fc "$db" | age -r "$public_key" -o "$file"
   finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   size="$(wc -c <"$file" | tr -d ' ')"
   sha="$(sha256sum "$file" | awk '{print $1}')"

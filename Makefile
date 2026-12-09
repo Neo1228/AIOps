@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup pg-restore-check pg-backup-status evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup-key pg-backup pg-restore-check pg-backup-status evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
 
 ##@ 종합
 
@@ -233,6 +233,10 @@ evidence-capture: ## 인프라 증거 캡처. TRACE_ID=... FROM=<epoch_ms> TO=<e
 	@test -n "$(TRACE_ID)" || { echo "TRACE_ID 필요" >&2; exit 2; }
 	@test -n "$(FROM)" && test -n "$(TO)" || { echo "FROM·TO(epoch ms) 필요" >&2; exit 2; }
 	uv run --project experiments python experiments/tools/infra_evidence.py --trace-id $(TRACE_ID) --from $(FROM) --to $(TO) --out $(or $(OUT),evidence)
+
+pg-backup-key: ## age 백업 키 생성·공개 키 출력 (~/.aiops/age.key)
+	mkdir -p $(HOME)/.aiops
+	docker run --rm -v $(HOME)/.aiops:/keys alpine:3.22 sh -c 'apk add --no-cache age >/dev/null; test -f /keys/age.key || age-keygen -o /keys/age.key; grep "public key" /keys/age.key'
 
 pg-backup: ## PostgreSQL 논리 백업 1회 (postgres-backup 컨테이너)
 	docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh postgres-backup

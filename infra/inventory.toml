@@ -106,10 +106,9 @@ decision = "ADR-0058"
 remove_when = "백업 모니터링 방식 교체 시"
 
 [services.postgres-backup]
-kind = "external"
-image_sha256 = "fc0cf5409512f1d0236b7a8f296275fe413dbbe3d76f36bbe6de6bb47d151cdb"
-purpose = "PostgreSQL 논리 백업·복원 검증"
-decision = "ADR-0055"
+kind = "code"
+purpose = "PostgreSQL 논리 백업·age 암호화·복원 검증"
+decision = "ADR-0059"
 remove_when = "백업 방식 교체 시"
 
 [services.postgres]
