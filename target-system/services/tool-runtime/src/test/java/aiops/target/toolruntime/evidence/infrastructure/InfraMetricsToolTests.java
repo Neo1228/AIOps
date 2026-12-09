@@ -56,4 +56,64 @@ class InfraMetricsToolTests {
                 .containsEntry("available", false)
                 .containsEntry("reason", "unknown_preset");
     }
+
+    @Test
+    void returnsSqsQueueDepthWithQueueAndStateLabels() throws Exception {
+        URI base = start("""
+                {"status":"success","data":{"resultType":"vector","result":[
+                  {"metric":{"messaging_destination_name":"model-usage-events","state":"visible"},"value":[1,"12"]},
+                  {"metric":{"messaging_destination_name":"model-usage-events-dlq","state":"visible"},"value":[1,"1"]}
+                ]}}
+                """);
+        InfraMetricsTool tool = new InfraMetricsTool(base, new ObjectMapper());
+
+        Map<String, Object> result = tool.execute(tool.inputSchema().validate(Map.of("preset", "sqs_queue_messages")));
+
+        assertThat(result).containsEntry("available", true).containsEntry("unit", "messages");
+        assertThat(result.get("query").toString()).contains("aiops_sqs_queue_messages");
+        assertThat(result.get("items").toString())
+                .contains("messaging_destination_name=model-usage-events-dlq")
+                .contains("state=visible")
+                .contains("12.00 messages");
+    }
+
+    @Test
+    void returnsContainerResourcePresetsLimitedToComposeProjectContainers() throws Exception {
+        URI base = start("""
+                {"status":"success","data":{"resultType":"vector","result":[
+                  {"metric":{"name":"aiops-usage-service-1"},"value":[1,"412.4"]}
+                ]}}
+                """);
+        InfraMetricsTool tool = new InfraMetricsTool(base, new ObjectMapper());
+
+        Map<String, Object> memory = tool.execute(tool.inputSchema().validate(Map.of("preset", "container_memory_mb")));
+        Map<String, Object> cpu = tool.execute(tool.inputSchema().validate(Map.of("preset", "container_cpu_percent")));
+
+        assertThat(memory.get("query").toString()).contains("container_memory_working_set_bytes", "aiops-.+");
+        assertThat(memory.get("items").toString())
+                .contains("name=aiops-usage-service-1")
+                .contains("412 MiB");
+        assertThat(cpu.get("query").toString()).contains("container_cpu_usage_seconds_total", "aiops-.+");
+        assertThat(cpu).containsEntry("unit", "% of one core");
+    }
+
+    @Test
+    void returnsFiringAlertsAndAlertmanagerState() throws Exception {
+        URI base = start("""
+                {"status":"success","data":{"resultType":"vector","result":[
+                  {"metric":{"alertname":"SqsDeadLetterQueueNotEmpty"},"value":[1,"1"]}
+                ]}}
+                """);
+        InfraMetricsTool tool = new InfraMetricsTool(base, new ObjectMapper());
+
+        Map<String, Object> firing = tool.execute(tool.inputSchema().validate(Map.of("preset", "alerts_firing")));
+        Map<String, Object> members =
+                tool.execute(tool.inputSchema().validate(Map.of("preset", "alertmanager_cluster_members")));
+
+        assertThat(firing.get("query").toString()).contains("ALERTS{alertstate=\"firing\"}");
+        assertThat(firing.get("items").toString())
+                .contains("alertname=SqsDeadLetterQueueNotEmpty")
+                .contains("1.00 alerts");
+        assertThat(members).containsEntry("available", true).containsEntry("unit", "members");
+    }
 }

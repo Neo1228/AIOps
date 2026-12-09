@@ -68,6 +68,7 @@
 | 하위 HTTP 호출 지표 (P0-11 확정) | `http.client.request.duration`, `http.server.request.duration` (Stable) | <https://opentelemetry.io/docs/specs/semconv/http/http-metrics/> | 채택 | 원인 위치 추적 근거 |
 | HikariCP active·pending·timeout | `db.client.connection.count{db.client.connection.state=used\|idle}`, `db.client.connection.pending_requests`, `db.client.connection.timeouts`, `db.client.connection.wait_time` | <https://opentelemetry.io/docs/specs/semconv/db/database-metrics/> | 변경 → 문서·알림 규칙은 OTel 이름, 계측 기본 이름(`hikaricp.connections.*`)은 대응표로 연결 | S03 근거 지표의 표준 이름 |
 | SQS 지표 (P0-11 확정) | `messaging.client.sent.messages`, `messaging.client.consumed.messages`, `messaging.process.duration`, `messaging.system.name=aws.sqs` | <https://opentelemetry.io/docs/specs/semconv/messaging/messaging-metrics/> | 채택 | `aws_sqs`는 폐기 값, 현행 `aws.sqs` (<https://opentelemetry.io/docs/specs/semconv/registry/attributes/messaging/>) |
+| SQS 큐 깊이 지표 (ADR-0067) | `aiops.sqs.queue.messages`, 태그 `messaging.destination.name`, `state=visible\|in_flight\|delayed` (SQS 속성 ApproximateNumberOfMessages·NotVisible·Delayed 대응) | <https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_GetQueueAttributes.html> | 채택 | OTel messaging 시맨틱 규약에 큐 깊이 지표 부재, 도메인 접두 `aiops.` 사용 |
 
 ## 3. 에이전트·채팅 객체 모델과 상태
 

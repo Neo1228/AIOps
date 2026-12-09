@@ -29,9 +29,9 @@ remove_when = "알림 수신 경로 교체 시"
 
 [services.alloy]
 kind = "external"
-image_sha256 = "3ddbd6a91452b9a4cc4652bb2158afb685824ad7ed78d58d8844932e158c8d49"
-purpose = "Docker 컨테이너 로그 수집"
-decision = "ADR-0049"
+image_sha256 = "72f0f7e03c9fd31bfb2d3c70f74f80a7b2c8279e4f6a9768337eda529d6c43f3"
+purpose = "Docker 컨테이너 로그 수집, 컨테이너 자원 지표(내장 cAdvisor)"
+decision = "ADR-0067"
 remove_when = "로그 수집 방식 교체 시"
 
 [services.agent-orchestrator]

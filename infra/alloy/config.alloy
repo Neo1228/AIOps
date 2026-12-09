@@ -1,4 +1,5 @@
 // Docker 컨테이너 로그 → Loki. Promtail 대체. 근거: ADR-0049
+// 컨테이너 CPU·메모리·디스크 I/O·네트워크 지표: 내장 cAdvisor exporter. 근거: ADR-0067
 logging {
   level  = "info"
   format = "logfmt"
@@ -45,4 +46,20 @@ loki.write "loki" {
   endpoint {
     url = "http://loki:3100/loki/api/v1/push"
   }
+}
+
+// cAdvisor 내장 exporter. Alloy HTTP 서버가 /api/v0/component/prometheus.exporter.cadvisor.docker/metrics 로 노출하고
+// Prometheus가 직접 scrape한다 (remote_write 수신 비활성 유지, 근거: ADR-0067).
+// - 지표 종류를 cpu·memory·diskIO·network로 한정, 컨테이너 라벨 변환 끔 (시계열 증가 상한)
+// - containerd 소켓: Docker 29 containerd 이미지 스토어(overlayfs snapshotter)에서 컨테이너 식별에 필요
+//   (v1.8.3 내장 cAdvisor는 이 스토어에서 컨테이너 0건, ADR-0067 측정 근거)
+prometheus.exporter.cadvisor "docker" {
+  docker_host                = "unix:///var/run/docker.sock"
+  containerd_host            = "/run/containerd/containerd.sock"
+  containerd_namespace       = "moby"
+  docker_only                = true
+  store_container_labels     = false
+  housekeeping_interval      = "15s"
+  allow_dynamic_housekeeping = false
+  enabled_metrics            = ["cpu", "memory", "diskIO", "network"]
 }

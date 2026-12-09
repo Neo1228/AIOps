@@ -40,6 +40,12 @@ DASHBOARDS = {
         17: ("SQS 발행", "model-usage-events 발행량입니다."),
         18: ("SQS 소비·중복", "usage-service 소비와 중복입니다."),
         19: ("SQS 처리 실패", "error.type별 처리 실패입니다."),
+        24: ("SQS 대기 메시지", "model-usage-events 큐 상태별 메시지 수입니다."),
+        25: ("SQS DLQ 메시지", "model-usage-events-dlq 큐 상태별 메시지 수입니다."),
+        26: ("컨테이너 메모리", "컨테이너별 working set 메모리입니다."),
+        27: ("컨테이너 CPU", "컨테이너별 CPU 사용률입니다."),
+        28: ("메모리 한도 대비", "컨테이너 메모리 한도 대비 사용 비율입니다."),
+        29: ("컨테이너 네트워크", "컨테이너별 수신·송신 처리량입니다."),
     },
     "aiops-postgres": {
         1: ("PostgreSQL Connections", "PostgreSQL 연결 상태입니다."),

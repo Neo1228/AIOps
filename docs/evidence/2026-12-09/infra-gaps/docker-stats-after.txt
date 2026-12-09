@@ -1,0 +1,2 @@
+aiops-alloy-1 cpu=1.72% mem=104.3MiB / 7.738GiB
+aiops-prometheus-1 cpu=2.41% mem=266.7MiB / 7.738GiB

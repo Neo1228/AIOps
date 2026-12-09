@@ -1,0 +1,3 @@
+<Name>ApproximateNumberOfMessages</Name>	<Value>0</Value>
+<Name>ApproximateNumberOfMessagesNotVisible</Name>	<Value>0</Value>
+<Name>ApproximateNumberOfMessagesDelayed</Name>	<Value>0</Value>

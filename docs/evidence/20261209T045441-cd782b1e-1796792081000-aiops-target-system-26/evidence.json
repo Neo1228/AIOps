@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "generated_at": "2026-12-09T05:25:03.507883+00:00",
+  "capture_id": "20261209T045441-cd782b1e-1796792081000-aiops-target-system-26",
+  "elapsed_seconds": 21.991,
+  "from_ms": 1796792081000,
+  "to_ms": 1796793881000,
+  "interval": "1m",
+  "trace_id": "cd782b1e7ebbd15a03fe3adfd306bb42",
+  "trace_observation": "4 spans, 1 services, 5.85ms",
+  "dashboard_uid": "aiops-target-system",
+  "dashboard_url": "http://127.0.0.1:13000/d-solo/aiops-target-system?orgId=1&panelId=26&from=1796792081000&to=1796793881000&kiosk&interval=1m",
+  "trace_explore_url": "http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22cd782b1e7ebbd15a03fe3adfd306bb42%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796792081000%22%2C%22to%22%3A%221796793881000%22%7D%7D",
+  "panel_id": 26,
+  "panel_title": "컨테이너 메모리",
+  "panel_description": "컨테이너별 working set 메모리입니다.",
+  "panel_observation": "컨테이너 메모리 working set (상위 10) Name Mean Max aiops-agent-orchestrator-1 418 MiB 425 MiB aiops-alloy-1 121 MiB 155 MiB aiops-chat-api-1 410 MiB 415 MiB aiops-evidence-capture-1 431 MiB 654 MiB aiops-floci-1 125 MiB 128 MiB aiops-grafana-1 336 MiB 433 MiB aiops-llm-gateway-1 416 MiB 418 MiB aiops-loki-1 133 MiB 148 MiB aiops-otel-collector-1 116 MiB 124 MiB aiops-postgres-1 209 MiB 217 MiB aiops-prometheus-1 266 MiB 305 MiB aiops-tempo-1 295 MiB 656 MiB aiops-tool-runtime-1 405 MiB 411 MiB aiops-usage-service-1 412 MiB 437 MiB",
+  "metrics": {
+    "path": "/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/metrics.png",
+    "panel_id": 26,
+    "dashboard_uid": "aiops-target-system",
+    "url": "http://grafana:3000/d-solo/aiops-target-system?orgId=1&panelId=26&from=1796792081000&to=1796793881000&width=1100&height=650&kiosk&refresh=&interval=1m"
+  },
+  "trace": {
+    "path": "/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/trace.png",
+    "trace_id": "cd782b1e7ebbd15a03fe3adfd306bb42",
+    "panel": "Trace",
+    "url": "http://grafana:3000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22cd782b1e7ebbd15a03fe3adfd306bb42%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796792081000%22%2C%22to%22%3A%221796793881000%22%7D%7D"
+  }
+}

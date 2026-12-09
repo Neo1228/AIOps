@@ -1,0 +1,6 @@
+<GetMetricStatisticsResponse xmlns="http://monitoring.amazonaws.com/doc/2010-08-01/"><GetMetricStatisticsResult><Label>ApproximateNumberOfMessagesNotVisible</Label><Datapoints>
+<member><Timestamp>2026-12-09T05:01:00Z</Timestamp><Maximum>20.0</Maximum>
+<member><Timestamp>2026-12-09T05:02:00Z</Timestamp><Maximum>0.0</Maximum>
+<member><Timestamp>2026-12-09T05:03:00Z</Timestamp><Maximum>0.0</Maximum>
+<member><Timestamp>2026-12-09T05:04:00Z</Timestamp><Maximum>0.0</Maximum>
+<member><Timestamp>2026-12-09T05:05:00Z</Timestamp><Maximum>0.0</Maximum>
