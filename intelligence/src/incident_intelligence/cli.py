@@ -128,6 +128,10 @@ from incident_intelligence.knowledge.application.review_knowledge import (
 )
 from incident_intelligence.knowledge.domain.knowledge import KnowledgeKind, KnowledgeStatus
 from incident_intelligence.monitor_cli import add_monitor_parser, run_monitor
+from incident_intelligence.monitoring.adapters.postgres_monitoring_repository import (
+    PostgresMonitoringRepository,
+)
+from incident_intelligence.monitoring.application.automation_kpi import compute
 from incident_intelligence.persistence.database import connect
 from incident_intelligence.persistence.schema_migrator import migrate
 from incident_intelligence.remediation_cli import add_remediation_parser, run_remediation_command
@@ -316,6 +320,8 @@ def build_parser() -> argparse.ArgumentParser:
     work.add_argument("--fault-seed", type=int, default=0)
     alert_commands.add_parser("reprocess-dlq", help="미재처리 DLQ 그룹 작업 → PENDING (시도 수 초기화)")
     alert_commands.add_parser("status", help="그룹 작업 상태별 수, 적체, 미재처리 DLQ 수")
+    kpi = commands.add_parser("automation-kpi", help="자동화 KPI: 사람 개입·자동 처리·MTTD·MTTR")
+    kpi.add_argument("--days", type=int, default=30, help="최근 N일 (기본 30)")
     add_monitor_parser(commands)
     add_remediation_parser(commands)
 
@@ -387,11 +393,21 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
             return _alerts(args, connection, out)
         case "knowledge":
             return _knowledge(args, connection, out)
+        case "automation-kpi":
+            return _automation_kpi(args, connection, out)
         case "monitor":
             return run_monitor(args, connection, out)
         case "remediation":
             return run_remediation_command(args, connection, out)
     raise AssertionError(args.command)
+
+
+def _automation_kpi(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    since = datetime.now(UTC) - timedelta(days=max(1, args.days))
+    repository = PostgresMonitoringRepository(connection)
+    kpi = compute(repository.automation_kpi(since))
+    print(json.dumps(kpi.to_dict(), ensure_ascii=False), file=out)
+    return 0
 
 
 def _embed_documents(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:

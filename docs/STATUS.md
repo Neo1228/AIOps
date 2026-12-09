@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + 최소 채팅 UI |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: 알림 임계값 부하 기준 조정. 2순위: 실제 스택 일괄 실행 E2E·지연 측정 |
+| 다음 작업 | 1순위: 자동화 KPI 실데이터 축적·해석. 2순위: 사람 개입·자동 처리 개선 실험 |
 
 ## 열린 질문
 
@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 자동화 KPI CLI: incidents·auto_verified·paged·human_interventions·MTTD·MTTR, 빈 DB 0/null, 테스트 3건 | ADR-0060, EXP-0089 |
 | 2026-12-08 | PostgreSQL 백업 age 암호화: `.dump.age`, 2.295초, 복원 1.328초, table 9=9, legacy fallback | ADR-0059, EXP-0088 |
 | 2026-12-08 | PostgreSQL 백업 상태 exporter: last_success·age·크기, Prometheus up=1, 알림 14개 | ADR-0058, EXP-0087 |
 | 2026-12-08 | OTel Tempo 영구 큐: file_storage, Tempo 중지 큐 2, 복구 후 0, trace 3건, 규칙 12 | ADR-0057, EXP-0086 |
