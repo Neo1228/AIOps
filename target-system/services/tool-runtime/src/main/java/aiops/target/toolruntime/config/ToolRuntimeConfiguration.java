@@ -2,6 +2,7 @@ package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
+import aiops.target.toolruntime.evidence.infrastructure.LatestEvidenceTool;
 import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
 import aiops.target.toolruntime.execution.infrastructure.LettuceRedisIdempotencyCommands;
@@ -66,6 +67,11 @@ public class ToolRuntimeConfiguration {
     @Bean
     CurrentTimeTool currentTimeTool(Clock clock) {
         return new CurrentTimeTool(clock);
+    }
+
+    @Bean
+    LatestEvidenceTool latestEvidenceTool(ToolRuntimeProperties properties) {
+        return new LatestEvidenceTool(java.net.URI.create(properties.evidenceBaseUrl()));
     }
 
     /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). 실행 span·지표는 장식으로 부착 (ADR-0011). */

@@ -498,6 +498,42 @@ paths:
         '422':
           $ref: './common.yaml#/components/responses/UnprocessableContent'
 
+  /v1/evidence/latest:
+    get:
+      tags: [evidence]
+      operationId: latestEvidence
+      summary: 최신 인프라 증거 manifest
+      responses:
+        '200':
+          description: evidence.json의 생성 시각·trace ID와 이미지 URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceManifest'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+  /v1/evidence/{date}/{file}:
+    get:
+      tags: [evidence]
+      operationId: getEvidenceImage
+      summary: 인프라 증거 이미지
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema: {type: string, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'}
+        - name: file
+          in: path
+          required: true
+          schema: {type: string, pattern: '^(metrics|trace)\.(png|jpg|jpeg|webp)$'}
+      responses:
+        '200':
+          description: 이미지 바이트
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
 components:
   parameters:
     ConversationId:
@@ -930,3 +966,11 @@ components:
                 type: string
               rank:
                 type: number
+    EvidenceManifest:
+      type: object
+      required: [generated_at, trace_id, metrics_url, trace_url]
+      properties:
+        generated_at: {type: string, format: date-time}
+        trace_id: {type: string}
+        metrics_url: {type: string}
+        trace_url: {type: string}

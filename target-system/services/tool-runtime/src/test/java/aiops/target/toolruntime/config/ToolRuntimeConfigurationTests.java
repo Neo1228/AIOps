@@ -26,6 +26,7 @@ class ToolRuntimeConfigurationTests {
                         tuple("calculator", Duration.ofSeconds(1)),
                         tuple("current_time", Duration.ofSeconds(1)),
                         tuple("evaluate_expressions", Duration.ofSeconds(1)),
-                        tuple("knowledge_search", Duration.ofSeconds(2)));
+                        tuple("knowledge_search", Duration.ofSeconds(2)),
+                        tuple("latest_evidence", Duration.ofSeconds(2)));
     }
 }

@@ -64,6 +64,7 @@
     <header>
       <h1>AIOps Chat</h1>
       <span class="status" id="status">연결 준비</span>
+      <button id="latestEvidence" type="button" title="최근 인프라 증거">증거</button>
     </header>
     <div id="lineage"></div>
     <div id="attachments"><input id="attachmentSearch" type="search" placeholder="첨부 내용 검색" aria-label="첨부 내용 검색"></div>
@@ -105,7 +106,9 @@
   const add = (role, text, meta, messageId) => {
     const node = document.createElement("div");
     node.className = `message ${role}`;
-    node.textContent = text;
+    const body = document.createElement("div");
+    renderContent(body, role, text);
+    node.appendChild(body);
     if (role === "assistant" && messageId) {
       const fork = document.createElement("button");
       fork.className = "fork";
@@ -123,6 +126,48 @@
     messages.appendChild(node);
     messages.scrollTop = messages.scrollHeight;
   };
+
+  function renderContent(target, role, text) {
+    if (role !== "assistant") {
+      target.textContent = text;
+      return;
+    }
+    const pattern = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+    let cursor = 0;
+    for (const match of text.matchAll(pattern)) {
+      target.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+      const source = evidenceSrc(match[2]);
+      if (source) {
+        const image = document.createElement("img");
+        image.className = "evidence";
+        image.alt = match[1] || "증거";
+        image.loading = "lazy";
+        image.src = source;
+        target.appendChild(image);
+      } else {
+        target.appendChild(document.createTextNode(match[0]));
+      }
+      cursor = match.index + match[0].length;
+    }
+    target.appendChild(document.createTextNode(text.slice(cursor)));
+  }
+
+  function evidenceSrc(url) {
+    try {
+      const parsed = new URL(url, location.origin);
+      const marker = parsed.pathname.indexOf("/v1/evidence/");
+      return marker >= 0 ? parsed.pathname.slice(marker) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function showLatestEvidence() {
+    const latest = await json("/v1/evidence/latest");
+    add("assistant", `![주입 구간 메트릭](${latest.metrics_url})\n![추적](${latest.trace_url})`, latest.generated_at || "evidence");
+  }
+
+  document.getElementById("latestEvidence").onclick = () => showLatestEvidence().catch(showInitError);
 
   async function json(url, options) {
     const response = await fetch(url, options);

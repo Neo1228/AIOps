@@ -20,7 +20,16 @@ class JdbcAgentDefinitionRepositoryTests {
                 .hasValueSatisfying(agent -> {
                     assertThat(agent.name()).isEqualTo("assistant-basic");
                     assertThat(agent.model()).isEqualTo("aiops-chat-small");
-                    assertThat(agent.allowedTools()).containsExactly("calculator", "knowledge_search", "current_time");
+                    assertThat(agent.allowedTools())
+                            .containsExactly(
+                                    "calculator",
+                                    "knowledge_search",
+                                    "current_time",
+                                    "mcp_catalog_catalog_search",
+                                    "mcp_catalog_service_status",
+                                    "mcp_catalog_service_list",
+                                    "mcp_catalog_service_history",
+                                    "latest_evidence");
                     assertThat(agent.maxSteps()).isEqualTo(6);
                     assertThat(agent.reservedTokens()).isEqualTo(4000);
                 });

@@ -178,7 +178,7 @@ docker compose -f infra/compose.yaml exec postgres psql -U usage -d usage \
 
 | agent_id | 이름 | 허용 툴 | `max_steps` | 예약 토큰 |
 |---|---|---|---|---|
-| `00000000-0000-4000-8000-000000000101` | `assistant-basic` | `calculator`, `knowledge_search`, `current_time`, `mcp_catalog_*` 4종 | 6 | 4,000 |
+| `00000000-0000-4000-8000-000000000101` | `assistant-basic` | `calculator`, `knowledge_search`, `current_time`, `mcp_catalog_*` 4종, `latest_evidence` | 6 | 4,000 |
 | `00000000-0000-4000-8000-000000000102` | `assistant-plain` | 미해당 | 1 | 2,000 |
 
 ```sh
@@ -277,6 +277,7 @@ docker compose -f infra/compose.yaml ps
 | 3 | 이 문서 SSM 표 갱신, timeout이면 timeout 예산(하위 합 < 상위) 재확인 |
 
 - V8: `assistant-basic`에 `mcp_catalog_*` 4종 허용. 외부 MCP 서버 미설정 시 툴 목록에서 제외.
+- V9: `assistant-basic`에 `latest_evidence` 허용. 증거 manifest 조회, 이미지 렌더링은 chat-api UI 담당 (ADR-0061).
 
 ## Redis
 
