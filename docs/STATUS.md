@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + React shadcn UI·에이전트 증거 캡처 |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: 첫 발생 원인 L2 승인 축소 실험. 2순위: 신규 Incident 증거 캡처 재측정 |
+| 다음 작업 | 1순위: ADR-0072 실주입 검증. 2순위: 신규 Incident 증거 캡처 재측정. 3순위: Colima 장시간 생존 관찰 |
 
 ## 열린 질문
 
@@ -18,13 +18,16 @@
 | # | 작업 | 질문 | 기본안 |
 | --- | --- | --- | --- |
 | 1 | 운영 | 원시 실험 데이터(`experiments/runs/`) 공유 위치: git 제외 유지 vs 압축 보관 | git 제외 유지, 보고서에 run_id와 재현 명령 기재 |
-| 2 | Phase | 다음 Phase 1순위: 첫 발생 원인의 L2 승인 축소 (EXP-0095: 대표 원인 선정 개선은 재생 57건 중 1건 영향, 자동 처리율은 첫 발생 승인이 지배) | 첫 발생 L2 승인 축소 |
+| 2 | 자율 조치 | ADR-0072 proposed → accepted 조건: flag 없는 runbook 실주입 1회(첫 DB 풀 고갈 L3 VERIFIED, provider 지연 L2 유지) | 실주입 후 판정 |
 | 3 | 운영 | 신규 Incident로 `capture_evidence` 성공 재측정 (public 범위 0건, 실험 표본은 Prometheus 보존 7일 밖) | 장애 주입 1회 후 재측정 (EXP-0094 후속) |
 
 ## 결정 기록 (최근)
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | cAdvisor `name` 라벨 경쟁 근본 원인(factory 등록 순서 무작위): `containerd_namespace` 변경으로 재생성 실패 4/5→0/16, Colima VM 오늘 4회 종료(guest OOM·sleep·디스크 배제, 원인 미확정), launchd(`brew services`) 기동 | ADR-0074, EXP-0099 |
+| 2026-12-09 | intelligence-api 전용 SELECT 전용 role `intelligence_reader`: 쓰기·DDL·`SET ROLE` 전부 거부, 이후 생성 스키마 자동 조회, KPI 569·17·20 동일 | ADR-0073, EXP-0098 |
+| 2026-12-09 | 첫 발생 자율 조치 구조 판정(proposed): 선언 없는 runbook 재생 승인 28→9, 호출 2→2, 오조치 0, 배포 카탈로그는 이미 첫 발생 승인 0 | ADR-0072, EXP-0097 |
 | 2026-12-09 | 컨테이너 31개 전부 mem_limit·restart·로그 회전, 최대 사용률 0.554, 메모리 알림 실발화(0.948 probe 330초), `ContainerRestarted`·`CadvisorContainerSeriesMissing` 규칙, `container_oom_events_total` 사용 불가(alloy#7361) | ADR-0071, EXP-0096 |
 | 2026-12-09 | 대표 원인 선정: 해소된 Fault가 더 강한 증거 등급의 다른 서명 알림을 흡수하지 않음, 재생 57건 중 허위 자동 해결 1→0, 사람 호출 4→4, 첫 발생 L2 승인이 자동 처리율 주요 요인 | ADR-0070, EXP-0095 |
 | 2026-12-09 | Incident 조회 브리지: `intelligence-api`(8093, 읽기 전용) + 툴 `incident_list`·`incident_detail`·`automation_kpi`, KPI가 `make kpi`와 9개 지표 일치(569건), 채팅 답변이 DB 값과 일치 | ADR-0069, EXP-0094 |

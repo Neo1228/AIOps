@@ -1,0 +1,278 @@
+{
+  "source": {
+    "trial": "p25",
+    "run_id": "r-20261207-4d7f",
+    "exports": [
+      "experiments/runs/p25/p25-logs/export.json",
+      "experiments/runs/p25/p25-logs/remediation.json"
+    ],
+    "extract": "python experiments/tools/lead_replay.py --label fixture --out /dev/null --trial p25 --fixture-run r-20261207-4d7f --fixture-out <경로>"
+  },
+  "alerts": [
+    {
+      "alert_key": "TIMEOUT:chat-api@2026-12-07T08:09:45+00:00",
+      "group_key": "ca64d66dcf35d59a@2026-12-07T08:05:00+00:00",
+      "onset": "2026-12-07T08:09:45+00:00",
+      "sent_at": "2026-12-07T08:10:05.035697+00:00",
+      "received_at": "2026-12-07T08:10:05.067888+00:00",
+      "signal": "TIMEOUT",
+      "service": "chat-api",
+      "value": 30.663940983023735,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "12deed83-607a-4b46-bce5-0ce4aa744d51"
+    },
+    {
+      "alert_key": "TIMEOUT:llm-gateway@2026-12-07T08:09:45+00:00",
+      "group_key": "0966c3515b6b633d@2026-12-07T08:05:00+00:00",
+      "onset": "2026-12-07T08:09:45+00:00",
+      "sent_at": "2026-12-07T08:10:05.079736+00:00",
+      "received_at": "2026-12-07T08:10:05.081743+00:00",
+      "signal": "TIMEOUT",
+      "service": "llm-gateway",
+      "value": 25.333333333333332,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "a9c63380-ee6c-4656-b5d3-a1bd3d07382f"
+    },
+    {
+      "alert_key": "ERROR_RATIO:agent-orchestrator@2026-12-07T08:10:00+00:00",
+      "group_key": "4d840999de40a5be@2026-12-07T08:10:00+00:00",
+      "onset": "2026-12-07T08:10:00+00:00",
+      "sent_at": "2026-12-07T08:10:20.027250+00:00",
+      "received_at": "2026-12-07T08:10:20.033365+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "agent-orchestrator",
+      "value": 0.8055555555555555,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "d8003d0f-c6f1-44bf-bf1c-006094c3b36b"
+    },
+    {
+      "alert_key": "ERROR_RATIO:chat-api@2026-12-07T08:10:00+00:00",
+      "group_key": "4fc1d15e00451bc2@2026-12-07T08:10:00+00:00",
+      "onset": "2026-12-07T08:10:00+00:00",
+      "sent_at": "2026-12-07T08:10:20.038711+00:00",
+      "received_at": "2026-12-07T08:10:20.040353+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "chat-api",
+      "value": 1.0,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "82a9e70d-8868-448c-a56b-f71c23e348e6"
+    },
+    {
+      "alert_key": "ERROR_RATIO:llm-gateway@2026-12-07T08:10:00+00:00",
+      "group_key": "bae6541e33bd00fe@2026-12-07T08:10:00+00:00",
+      "onset": "2026-12-07T08:10:00+00:00",
+      "sent_at": "2026-12-07T08:10:20.042840+00:00",
+      "received_at": "2026-12-07T08:10:20.044948+00:00",
+      "signal": "ERROR_RATIO",
+      "service": "llm-gateway",
+      "value": 0.9714285714285714,
+      "baseline": 0.0,
+      "threshold": 0.2,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "45939602-7537-48bf-b726-b802c1c5b31b"
+    },
+    {
+      "alert_key": "TIMEOUT:agent-orchestrator@2026-12-07T08:10:00+00:00",
+      "group_key": "1b14f3d9b5a117ae@2026-12-07T08:10:00+00:00",
+      "onset": "2026-12-07T08:10:00+00:00",
+      "sent_at": "2026-12-07T08:10:20.049105+00:00",
+      "received_at": "2026-12-07T08:10:20.051415+00:00",
+      "signal": "TIMEOUT",
+      "service": "agent-orchestrator",
+      "value": 38.666666666666664,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "NEW",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "8107d340-c194-4d19-a4fd-f7de0e1f2fe2"
+    },
+    {
+      "alert_key": "TIMEOUT:chat-api@2026-12-07T08:14:45+00:00",
+      "group_key": "ca64d66dcf35d59a@2026-12-07T08:10:00+00:00",
+      "onset": "2026-12-07T08:14:45+00:00",
+      "sent_at": "2026-12-07T08:15:05.031015+00:00",
+      "received_at": "2026-12-07T08:15:05.061939+00:00",
+      "signal": "TIMEOUT",
+      "service": "chat-api",
+      "value": 14.666666666666666,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "REPEAT",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "e7ac342f-528a-448a-a0c5-f856d7c15f15"
+    },
+    {
+      "alert_key": "TIMEOUT:agent-orchestrator@2026-12-07T08:15:00+00:00",
+      "group_key": "1b14f3d9b5a117ae@2026-12-07T08:15:00+00:00",
+      "onset": "2026-12-07T08:15:00+00:00",
+      "sent_at": "2026-12-07T08:15:20.037184+00:00",
+      "received_at": "2026-12-07T08:15:20.043909+00:00",
+      "signal": "TIMEOUT",
+      "service": "agent-orchestrator",
+      "value": 14.666666666666666,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "REPEAT",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "d071c734-1063-431b-bb03-c74c4a4a9e8d"
+    },
+    {
+      "alert_key": "TIMEOUT:llm-gateway@2026-12-07T08:15:00+00:00",
+      "group_key": "0966c3515b6b633d@2026-12-07T08:15:00+00:00",
+      "onset": "2026-12-07T08:15:00+00:00",
+      "sent_at": "2026-12-07T08:15:20.052646+00:00",
+      "received_at": "2026-12-07T08:15:20.055085+00:00",
+      "signal": "TIMEOUT",
+      "service": "llm-gateway",
+      "value": 14.667970486265446,
+      "baseline": 0.0,
+      "threshold": 1.0,
+      "decision": "REPEAT",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "incident_id": "a7b6e5e2-e4e3-417a-85ea-fb04fc40802d"
+    }
+  ],
+  "incidents": [
+    {
+      "incident_id": "12deed83-607a-4b46-bce5-0ce4aa744d51",
+      "group_key": "ca64d66dcf35d59a@2026-12-07T08:05:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on chat-api | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:06.035580+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:09:45+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "a9c63380-ee6c-4656-b5d3-a1bd3d07382f",
+      "group_key": "0966c3515b6b633d@2026-12-07T08:05:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on llm-gateway | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:06.084423+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:09:45+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "d8003d0f-c6f1-44bf-bf1c-006094c3b36b",
+      "group_key": "4d840999de40a5be@2026-12-07T08:10:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on agent-orchestrator | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:21.005142+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:10:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "82a9e70d-8868-448c-a56b-f71c23e348e6",
+      "group_key": "4fc1d15e00451bc2@2026-12-07T08:10:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on chat-api | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:21.026973+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:10:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "45939602-7537-48bf-b726-b802c1c5b31b",
+      "group_key": "bae6541e33bd00fe@2026-12-07T08:10:00+00:00",
+      "fingerprint": "ANOMALY_ERRORS | errors anomaly on llm-gateway | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:21.049370+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:10:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "8107d340-c194-4d19-a4fd-f7de0e1f2fe2",
+      "group_key": "1b14f3d9b5a117ae@2026-12-07T08:10:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on agent-orchestrator | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:10:21.078959+00:00",
+      "repeat_of": null,
+      "first_onset": "2026-12-07T08:10:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "e7ac342f-528a-448a-a0c5-f856d7c15f15",
+      "group_key": "ca64d66dcf35d59a@2026-12-07T08:10:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on chat-api | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:15:06.023771+00:00",
+      "repeat_of": "12deed83-607a-4b46-bce5-0ce4aa744d51",
+      "first_onset": "2026-12-07T08:14:45+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "d071c734-1063-431b-bb03-c74c4a4a9e8d",
+      "group_key": "1b14f3d9b5a117ae@2026-12-07T08:15:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on agent-orchestrator | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:15:20.729181+00:00",
+      "repeat_of": "8107d340-c194-4d19-a4fd-f7de0e1f2fe2",
+      "first_onset": "2026-12-07T08:15:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    },
+    {
+      "incident_id": "a7b6e5e2-e4e3-417a-85ea-fb04fc40802d",
+      "group_key": "0966c3515b6b633d@2026-12-07T08:15:00+00:00",
+      "fingerprint": "ANOMALY_TIMEOUT | timeout anomaly on llm-gateway | root_cause=llm-provider POST /v1/chat/completions timeout",
+      "detected_at": "2026-12-07T08:15:20.762861+00:00",
+      "repeat_of": "a9c63380-ee6c-4656-b5d3-a1bd3d07382f",
+      "first_onset": "2026-12-07T08:15:00+00:00",
+      "root_cause": "llm-provider POST /v1/chat/completions timeout",
+      "evidence_kinds": [
+        "TRACE"
+      ]
+    }
+  ],
+  "remediations": [
+    {
+      "incident_id": "12deed83-607a-4b46-bce5-0ce4aa744d51",
+      "state": "VERIFIED",
+      "reason": "SIGNALS_NORMAL",
+      "runbook": "raise-provider-timeout-chain",
+      "root_service": "llm-provider",
+      "proposed_at": "2026-12-07T08:11:37.952349+00:00",
+      "finished_at": "2026-12-07T08:13:04.792415+00:00"
+    },
+    {
+      "incident_id": "e7ac342f-528a-448a-a0c5-f856d7c15f15",
+      "state": "VERIFIED",
+      "reason": "SIGNALS_NORMAL",
+      "runbook": "raise-provider-timeout-chain",
+      "root_service": "llm-provider",
+      "proposed_at": "2026-12-07T08:16:36.880934+00:00",
+      "finished_at": "2026-12-07T08:16:42.409094+00:00"
+    }
+  ]
+}

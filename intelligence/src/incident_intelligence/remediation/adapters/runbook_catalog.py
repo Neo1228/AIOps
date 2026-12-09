@@ -57,7 +57,7 @@ def parse_catalog(document: Mapping[str, Any]) -> Catalog:
                 verify_seconds=float(raw["verify_seconds"]),
                 rollback=_steps(raw.get("rollbacks", raw.get("rollback"))) or None,
                 check=_check(check) if check else None,
-                requires_approval=bool(raw.get("requires_approval", True)),
+                requires_approval=None if "requires_approval" not in raw else bool(raw["requires_approval"]),
                 verify_signals=frozenset(raw.get("verify_signals", [])),
             )
         )

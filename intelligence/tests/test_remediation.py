@@ -20,7 +20,13 @@ from incident_intelligence.remediation.adapters.target_actions import TargetActi
 from incident_intelligence.remediation.application.decide_approval import ApprovalError, decide_approval
 from incident_intelligence.remediation.application.ports import StepResult
 from incident_intelligence.remediation.application.run_remediation import RunRemediation
-from incident_intelligence.remediation.domain.policy import Confidence, Novelty, autonomy, confidence_of
+from incident_intelligence.remediation.domain.policy import (
+    Confidence,
+    Novelty,
+    autonomy,
+    confidence_of,
+    structural_preapproval,
+)
 from incident_intelligence.remediation.domain.remediation import (
     InvalidTransitionError,
     Reason,
@@ -371,6 +377,7 @@ def value_catalog(value: str) -> Catalog:
                     "blast_radius": "service",
                     "reversible": True,
                     "verify_seconds": 60,
+                    "requires_approval": True,  # 운영자 승인 요구: 구조적 사전 승인 무시 (ADR-0072)
                     "check": {"parameter": "/p", "differs_from": "0"},
                     "action": {"kind": "ssm-put", "parameter": "/p", "value": value},
                     "rollback": {"kind": "ssm-restore", "parameter": "/p"},
@@ -899,3 +906,234 @@ def test_multi_step_actions_apply_in_order_and_rollback_in_reverse():
     (rolled,) = store.items.values()
     assert rolled.state is State.PAGED
     assert (State.ROLLED_BACK, State.PAGED, Reason.VERIFICATION_FAILED) in store.reasons()
+
+
+# --- 구조적 사전 승인: 운영자 선언 없는 runbook의 첫 발생 L3 (ADR-0072) ---
+
+
+def runbook_entry(**overrides) -> dict:
+    entry = {
+        "name": "set-value",
+        "service": "usage-service",
+        "signals": ["POOL_PENDING", "POOL_TIMEOUT", "ERROR_RATIO"],
+        "autonomy": "L3",
+        "blast_radius": "service",
+        "reversible": True,
+        "verify_seconds": 60,
+        "check": {"parameter": "/p", "differs_from": "20"},
+        "action": {"kind": "ssm-put", "parameter": "/p", "value": "20"},
+        "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+    }
+    entry.update(overrides)
+    return {k: v for k, v in entry.items() if v is not None}
+
+
+def undeclared_catalog(**overrides) -> Catalog:
+    return parse_catalog(
+        {"endpoints": {"svc": "http://svc", "ssm": "http://ssm"}, "runbook": [runbook_entry(**overrides)]}
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "derived"),
+    [
+        ({}, True),
+        ({"check": None}, False),  # 적용 조건(조치 전 확인) 없음
+        ({"blast_radius": "instance"}, False),  # 서비스 범위 아님
+        (
+            {
+                "action": {"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/ops/drain"},
+                "rollback": {"kind": "http", "endpoint": "svc", "method": "POST", "path": "/ops/restore"},
+            },
+            False,  # HTTP 조치: 조치 전 상태 복원 보장 없음 (재시작·배수류)
+        ),
+        ({"reversible": False, "rollback": None}, False),
+        (
+            {
+                "actions": [
+                    {"kind": "ssm-put", "parameter": "/p", "value": "20"},
+                    {"kind": "ssm-put", "parameter": "/q", "value": "5"},
+                ],
+                "action": None,
+                "rollback": {"kind": "ssm-restore", "parameter": "/p"},
+            },
+            False,  # 지정한 파라미터 일부만 복원
+        ),
+    ],
+)
+def test_derives_preapproval_needs_service_scope_check_and_exact_restore(overrides, derived):
+    (runbook,) = undeclared_catalog(**overrides).runbooks
+    assert runbook.requires_approval is None  # 운영자 미선언
+    assert runbook.derives_preapproval() is derived
+
+
+@pytest.mark.parametrize(
+    ("requires_approval", "derived", "has_history", "verified", "expected"),
+    [
+        (None, True, False, False, Level.L3),  # 첫 발생 + 구조·근거 충족
+        (None, True, True, True, Level.L3),  # 최신 VERIFIED
+        (None, True, True, False, Level.L2),  # 최신 실행 실패 → 승인
+        (None, False, False, False, Level.L2),  # 구조·근거 미충족
+        (True, True, False, False, Level.L2),  # 운영자 승인 요구는 구조 조건보다 우선
+        (False, False, False, False, Level.L2),  # 선언 사전 승인도 되돌림·서비스 범위 필수 (기존 규칙 불변)
+    ],
+)
+def test_structural_preapproval_policy_matrix(requires_approval, derived, has_history, verified, expected):
+    level = autonomy(
+        Level.L3,
+        Confidence.STRONG,
+        Novelty.NEW,
+        verified,
+        requires_approval=requires_approval,
+        reversible=derived,
+        blast_radius="service" if derived else "host",
+        has_history=has_history,
+        derived_preapproval=derived,
+    )
+    assert level is expected
+
+
+def test_structural_preapproval_requires_saturation_evidence_and_targets():
+    (runbook,) = undeclared_catalog().runbooks
+    saturated = [
+        alert("p", ROOT, "POOL_PENDING", "usage-service"),
+        alert("q", ROOT, "POOL_TIMEOUT", "usage-service"),
+    ]
+    errors = [
+        alert("a", ROOT, "ERROR_RATIO", "usage-service"),
+        alert("b", ROOT, "ERROR_RATIO", "usage-service"),
+    ]
+    assert structural_preapproval(runbook, SIG, saturated, 2) is True
+    assert structural_preapproval(runbook, SIG, errors, 2) is False  # 오류 근거만: 호출 측 오류 선점 방지
+    assert structural_preapproval(runbook, SIG, saturated, 0) is False  # 확인 대상 없음 = 신호 정상 확인 불가
+    assert structural_preapproval(runbook, None, saturated, 2) is False
+    (declared_true,) = undeclared_catalog(requires_approval=True).runbooks
+    assert structural_preapproval(declared_true, SIG, saturated, 2) is False  # 운영자 요구 우선
+
+
+def test_undeclared_runbook_first_occurrence_runs_at_l3_and_records_basis():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(setting="3"),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock, catalog=undeclared_catalog())
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.novelty, item.level, item.state) == (Novelty.NEW, Level.L3, State.EXECUTING)
+    assert notices == []  # 승인 요청 0
+    assert runner.calls == ["ssm-put /p=20"]
+    proposed = next(t for t in store.transitions if t.reason is Reason.PROPOSED)
+    assert proposed.detail["preapproval"] == "derived"
+
+
+def test_undeclared_runbook_failed_verification_rolls_back_then_falls_back_to_approval():
+    """안전 불변식: 확인 실패 = 값 복원 + 사람 호출, 같은 서명·정의의 다음 발생은 L2."""
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(setting="3"),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    catalog = undeclared_catalog()
+    loop, notices = make(store, runner, probe, clock, catalog=catalog)
+    loop.run()
+    clock.advance(60)
+    loop.run()
+    (first,) = store.items.values()
+    assert (first.state, first.reason) == (State.PAGED, Reason.VERIFICATION_FAILED)
+    assert runner.setting == "3"  # 조치 전 값 복원
+    assert [n.pages_human for n in notices] == [True]
+    store.faults.append(fault())
+    runner.setting = "3"
+    loop, notices = make(store, runner, probe, clock, catalog=catalog)
+    loop.run()
+    second = next(i for i in store.items.values() if i.incident_id == store.faults[-1].incident_id)
+    assert (second.level, second.state) == (Level.L2, State.AWAITING_APPROVAL)
+    assert [n.requests_approval for n in notices] == [True]
+
+
+def test_undeclared_runbook_changed_definition_returns_to_approval():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(setting="3"),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock, catalog=undeclared_catalog())
+    loop.run()
+    probe.values = dict(NORMAL)
+    clock.advance(15)
+    loop.run()
+    (first,) = store.items.values()
+    assert first.state is State.VERIFIED
+    store.faults.append(fault())
+    changed = undeclared_catalog(action={"kind": "ssm-put", "parameter": "/p", "value": "25"})
+    runner.setting = "3"  # 첫 조치 뒤 설정 원복 가정: 적용 조건 재충족
+    loop, _ = make(store, runner, FakeProbe(dict(ABNORMAL)), clock, catalog=changed)
+    loop.run()
+    second = next(i for i in store.items.values() if i.incident_id == store.faults[-1].incident_id)
+    assert (second.novelty, second.level) == (Novelty.REPEAT, Level.L2)  # 정의 지문 불일치
+
+
+def test_undeclared_runbook_first_occurrence_without_saturation_stays_at_approval():
+    refs = tuple(AlertRef(f"e{i}", "ERROR_RATIO", "usage-service", T0, 0.9, ROOT) for i in range(2))
+    primary = FaultMember("incident:err", "g", T0, refs, uuid4(), ROOT)
+    store, runner, probe, clock = (
+        InMemoryRemediations([Fault(primary, (primary,), "REMEDIATE", "NEW_SIGNATURE")]),
+        FakeRunner(setting="3"),
+        FakeProbe({"ERROR_RATIO": {"usage-service": 1.0}}),
+        Clock(),
+    )
+    loop, notices = make(store, runner, probe, clock, catalog=undeclared_catalog())
+    assert loop.run() == []  # 포화 근거 대기
+    clock.advance(91)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.confidence, item.level, item.state) == (Confidence.STRONG, Level.L2, State.AWAITING_APPROVAL)
+    assert runner.calls == [] and [n.requests_approval for n in notices] == [True]
+
+
+def test_undeclared_http_runbook_first_occurrence_stays_at_approval():
+    catalog = undeclared_catalog(
+        check=None,
+        action={"kind": "http", "endpoint": "svc", "method": "DELETE", "path": "/ops/drain"},
+        rollback={"kind": "http", "endpoint": "svc", "method": "POST", "path": "/ops/restore"},
+    )
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock, catalog=catalog)
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.level, item.state) == (Level.L2, State.AWAITING_APPROVAL)
+    assert runner.calls == []
+
+
+def test_explicit_approval_requirement_overrides_structure():
+    store, runner, probe, clock = (
+        InMemoryRemediations([fault("NEW_SIGNATURE")]),
+        FakeRunner(setting="3"),
+        FakeProbe(dict(ABNORMAL)),
+        Clock(),
+    )
+    loop, _ = make(store, runner, probe, clock, catalog=undeclared_catalog(requires_approval=True))
+    loop.run()
+    (item,) = store.items.values()
+    assert (item.level, item.state) == (Level.L2, State.AWAITING_APPROVAL)
+
+
+def test_unspecified_requires_approval_parses_as_undeclared_and_fingerprint_differs():
+    (undeclared,) = undeclared_catalog().runbooks
+    (required,) = undeclared_catalog(requires_approval=True).runbooks
+    (preapproved,) = undeclared_catalog(requires_approval=False).runbooks
+    assert (undeclared.requires_approval, required.requires_approval, preapproved.requires_approval) == (
+        None,
+        True,
+        False,
+    )
+    assert len({undeclared.fingerprint(), required.fingerprint(), preapproved.fingerprint()}) == 3

@@ -53,10 +53,14 @@ loki.write "loki" {
 // - 지표 종류를 cpu·memory·diskIO·network로 한정, 컨테이너 라벨 변환 끔 (시계열 증가 상한)
 // - containerd 소켓: Docker 29 containerd 이미지 스토어(overlayfs snapshotter)에서 컨테이너 식별에 필요
 //   (v1.8.3 내장 cAdvisor는 이 스토어에서 컨테이너 0건, ADR-0067 측정 근거)
+// - containerd_namespace: Docker 컨테이너가 없는 이름 공간으로 지정 (ADR-0074). cAdvisor는 containerd·docker 두 컨테이너 팩토리를
+//   무작위 순서로 등록하고 먼저 등록된 쪽이 컨테이너를 처리한다. containerd 팩토리가 먼저면 name 라벨이 컨테이너 ID가 되어
+//   Prometheus `name=~"aiops-.+"` 필터가 전부 버린다(재생성 5회 중 4회). 이름 공간이 moby가 아니면 containerd 팩토리는
+//   Docker 컨테이너를 찾지 못해 처리하지 않고, docker 팩토리가 항상 처리한다. docker 팩토리의 containerd 조회는 이 값과 무관
 prometheus.exporter.cadvisor "docker" {
   docker_host                = "unix:///var/run/docker.sock"
   containerd_host            = "/run/containerd/containerd.sock"
-  containerd_namespace       = "moby"
+  containerd_namespace       = "aiops-cadvisor-unused"
   docker_only                = true
   store_container_labels     = false
   housekeeping_interval      = "15s"

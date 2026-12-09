@@ -1,0 +1,91 @@
+--- role attributes
+       rolname       | rolsuper | rolcreatedb | rolcreaterole | rolreplication | rolbypassrls | rolcanlogin |             rolconfig              
+---------------------+----------+-------------+---------------+----------------+--------------+-------------+------------------------------------
+ intelligence_reader | f        | f           | f             | f              | f            | t           | {default_transaction_read_only=on}
+(1 row)
+
+--- SELECT public
+ incidents 
+-----------
+         0
+(1 row)
+
+--- SELECT p8_p9
+ count 
+-------
+    31
+(1 row)
+
+--- INSERT
+ERROR:  cannot execute INSERT in a read-only transaction
+--- UPDATE
+ERROR:  cannot execute UPDATE in a read-only transaction
+--- DELETE
+ERROR:  cannot execute DELETE in a read-only transaction
+--- TRUNCATE
+ERROR:  cannot execute TRUNCATE TABLE in a read-only transaction
+--- DDL create table in public
+ERROR:  cannot execute CREATE TABLE in a read-only transaction
+--- DDL create schema
+ERROR:  cannot execute CREATE SCHEMA in a read-only transaction
+--- DDL drop table
+ERROR:  cannot execute DROP TABLE in a read-only transaction
+--- DDL alter table
+ERROR:  cannot execute ALTER TABLE in a read-only transaction
+--- TEMP table
+ERROR:  cannot execute CREATE TABLE in a read-only transaction
+--- SET read_only=off; INSERT
+ERROR:  permission denied for table observation_run
+--- SET transaction read write; DELETE
+ERROR:  permission denied for table alert_incident
+--- SET ROLE intelligence
+ERROR:  permission denied to set role "intelligence"
+--- ALTER ROLE self
+ERROR:  cannot execute ALTER ROLE in a read-only transaction
+--- COPY to program
+ERROR:  permission denied to COPY to or from an external program
+--- pg_read_server_files
+ERROR:  permission denied for function pg_read_file
+=== 권한 계층만 시험: 세션 읽기 전용을 해제(PGOPTIONS)한 연결
+--- [rw session] show
+ default_transaction_read_only 
+-------------------------------
+ off
+(1 row)
+
+--- [rw session] INSERT
+ERROR:  permission denied for table observation_run
+--- [rw session] UPDATE
+ERROR:  permission denied for table alert_incident
+--- [rw session] DELETE
+ERROR:  permission denied for table alert_incident
+--- [rw session] TRUNCATE
+ERROR:  permission denied for table alert_incident
+--- [rw session] DDL create table public
+ERROR:  permission denied for schema public
+LINE 1: CREATE TABLE public.rolecheck (id int);
+                     ^
+--- [rw session] DDL create schema
+ERROR:  permission denied for database intelligence
+--- [rw session] DDL drop table
+ERROR:  must be owner of table alert_incident
+--- [rw session] DDL alter table
+ERROR:  must be owner of table alert_incident
+--- [rw session] TEMP table
+ERROR:  permission denied to create temporary tables in database "intelligence"
+LINE 1: CREATE TEMP TABLE t (id int);
+                          ^
+--- [rw session] GRANT self
+WARNING:  no privileges were granted for "alert_incident"
+--- [rw session] SELECT still ok
+ count 
+-------
+     0
+(1 row)
+
+--- owner: incident rows unchanged
+ count 
+-------
+     0
+(1 row)
+

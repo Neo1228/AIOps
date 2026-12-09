@@ -1,6 +1,7 @@
 """PostgreSQL 읽기 전용 Incident 조회 (ADR-0069).
 
-연결은 `default_transaction_read_only=on`으로 열려 INSERT·UPDATE·DDL이 DB에서 거절된다.
+접속 계정은 SELECT 전용 역할 `intelligence_reader`(ADR-0073, 권한 경계)이고, 연결은 `default_transaction_read_only=on`으로
+열려(심층 방어) INSERT·UPDATE·DDL이 DB에서 거절된다.
 자동화 KPI 행은 `make kpi`와 같은 `PostgresMonitoringRepository.automation_kpi`를 재사용한다.
 """
 

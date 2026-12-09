@@ -1,0 +1,33 @@
+{
+ "dashboard_uid": "aiops-target-system",
+ "panels": [
+  {
+   "panel_id": 26,
+   "found": true,
+   "title": "컨테이너 메모리 working set (상위 10)",
+   "series": 11,
+   "points": 610
+  },
+  {
+   "panel_id": 27,
+   "found": true,
+   "title": "컨테이너 CPU 사용률 (상위 10, 1.0 = 1 core)",
+   "series": 28,
+   "points": 606
+  },
+  {
+   "panel_id": 28,
+   "found": true,
+   "title": "컨테이너 메모리 / 한도 (한도 설정 컨테이너)",
+   "series": 31,
+   "points": 1829
+  },
+  {
+   "panel_id": 29,
+   "found": true,
+   "title": "컨테이너 네트워크 (수신·송신, 상위 10)",
+   "series": 48,
+   "points": 1212
+  }
+ ]
+}

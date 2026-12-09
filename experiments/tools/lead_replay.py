@@ -28,7 +28,7 @@ import json
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -52,8 +52,10 @@ from incident_intelligence.monitoring.domain.fault_correlation import (  # noqa:
     signature_of,
 )
 from incident_intelligence.remediation.adapters.runbook_catalog import load_catalog  # noqa: E402
+from incident_intelligence.remediation.application.run_remediation import targets_of  # noqa: E402
+from incident_intelligence.remediation.domain import policy as _policy  # noqa: E402
 from incident_intelligence.remediation.domain.policy import Confidence, Novelty, autonomy, confidence_of  # noqa: E402
-from incident_intelligence.remediation.domain.runbook import Level  # noqa: E402
+from incident_intelligence.remediation.domain.runbook import Catalog, Level, Runbook  # noqa: E402
 
 try:
     from incident_intelligence.remediation.domain.policy import plan_deferred
@@ -74,6 +76,9 @@ except ImportError:  # 이전 판본: 조치 계획 보류 규칙이 RunRemediat
         return max(support, default=-1) < 2
 
 
+# 이전 판본(구조적 사전 승인 도입 전)에는 `structural_preapproval`·`derived_preapproval` 없음 → 기존 인자만 전달
+_STRUCTURAL = getattr(_policy, "structural_preapproval", None)
+_UNSET_APPROVAL = Runbook.__dataclass_fields__["requires_approval"].default  # 이 판본의 "운영자 미선언" 값
 _ASSEMBLE_HAS_RESOLVED = "resolved" in inspect.signature(assemble).parameters
 ENTRY_SERVICE = "chat-api"
 TICK = timedelta(seconds=5)
@@ -118,6 +123,9 @@ class Plan:
     finish_at: datetime | None = None
     unobserved: bool = False
     alert_keys: list[str] = field(default_factory=list)
+    basis: str | None = None  # L3 근거: declared(운영자 사전 승인)·derived(구조적)·repeat(반복 + 검증 이력)
+    lead_evidence: int = -1
+    approval_wait_s: float = 0.0  # 이 계획의 L2 승인 대기 가정(기록된 승인 대기 중앙값) 또는 기록 대기
 
 
 @dataclass
@@ -227,7 +235,23 @@ def recorded_by_incident(trial: Trial) -> dict[str, dict[str, Any]]:
     }
 
 
-def simulate(trial: Trial, catalog: Any) -> tuple[list[Plan], list[dict[str, Any]]]:
+def recorded_approval_waits(trial: Trial) -> dict[str, float]:
+    """기록된 승인 대기 시간(초): incident_id → (승인 시각 − 승인 요청 시각). 승인자 = 시험 하네스(고정 지연), 사람 지연 아님."""
+    proposed = {
+        r["remediation_id"]: (r["incident_id"], at(r["proposed_at"]))
+        for r in trial.remediation["remediations"]
+    }
+    waits: dict[str, float] = {}
+    for t in trial.remediation["transitions"]:
+        if t["reason"] == "APPROVED" and t["remediation_id"] in proposed:
+            incident, started = proposed[t["remediation_id"]]
+            waits[incident] = (at(t["at"]) - started).total_seconds()
+    return waits
+
+
+def simulate(
+    trial: Trial, catalog: Any, approval_wait_s: float = 0.0
+) -> tuple[list[Plan], list[dict[str, Any]]]:
     rows = judged_rows(trial)
     if not rows:
         return [], []
@@ -240,6 +264,7 @@ def simulate(trial: Trial, catalog: Any) -> tuple[list[Plan], list[dict[str, Any
         for d in trial.monitor["decisions"]
         if d["action"] == "REMEDIATE" and d["incident_id"]
     }
+    recorded_wait = recorded_approval_waits(trial)
     recorded_finish = {
         row["incident_id"]: at(row["finished_at"])
         for row in trial.remediation["remediations"]
@@ -311,6 +336,10 @@ def simulate(trial: Trial, catalog: Any) -> tuple[list[Plan], list[dict[str, Any
                 recorded_finish,
                 recorded_primaries,
             )
+            if plan.executed and plan.finish_at is not None:
+                # 종료 시각 보정: 기록된 승인 대기(기록 종료 시각에 포함)를 빼고 이 정책의 승인 대기를 더함
+                plan.approval_wait_s = approval_wait_s if plan.approvals else 0.0
+                plan.finish_at += timedelta(seconds=plan.approval_wait_s - recorded_wait.get(key, 0.0))
             plans[key] = plan
             history.append(
                 (
@@ -327,6 +356,12 @@ def simulate(trial: Trial, catalog: Any) -> tuple[list[Plan], list[dict[str, Any
         if str(fault.incident_id) in plans:
             plans[str(fault.incident_id)].alert_keys = [a.alert_key for a in fault.alerts]
     return list(plans.values()), decisions
+
+
+def _lead_evidence(signature: str | None, alerts: Any) -> int:
+    if signature is None:
+        return -1
+    return max((evidence_class(a) for a in alerts if signature_of(a.root_cause) == signature), default=-1)
 
 
 def plan_fingerprint(catalog: Any, plan: Plan) -> str | None:
@@ -363,6 +398,12 @@ def plan_of(
         )
     fingerprint = runbook.fingerprint() if runbook else None
     verified_now = bool(latest and latest[0] == "VERIFIED" and latest[1] == fingerprint)
+    extra: dict[str, Any] = {}
+    derived = False
+    if _STRUCTURAL is not None and runbook is not None:
+        targets = targets_of(fault, runbook.verify_signals)
+        derived = bool(_STRUCTURAL(runbook, signature, fault.alerts, len(targets)))
+        extra["derived_preapproval"] = derived
     level = autonomy(
         runbook.autonomy if runbook else None,
         confidence,
@@ -372,7 +413,20 @@ def plan_of(
         reversible=runbook.reversible if runbook else False,
         blast_radius=runbook.blast_radius if runbook else "",
         has_history=latest is not None,
+        **extra,
     )
+    basis = None
+    if level is Level.L3 and runbook is not None:
+        declared = (
+            runbook.requires_approval is False and runbook.reversible and runbook.blast_radius == "service"
+        )
+        history_ok = latest is None or verified_now
+        if declared and history_ok:
+            basis = "declared"
+        elif derived and history_ok:
+            basis = "derived"
+        else:
+            basis = "repeat"
     plan = Plan(
         incident_id,
         now,
@@ -386,6 +440,8 @@ def plan_of(
         novelty.value,
         alert_keys=[a.alert_key for a in fault.alerts],
     )
+    plan.basis = basis
+    plan.lead_evidence = _lead_evidence(signature, fault.alerts)
     return plan
 
 
@@ -477,8 +533,8 @@ def attribute(
     return result
 
 
-def score_trial(trial: Trial, catalog: Any) -> dict[str, Any]:
-    plans, decisions = simulate(trial, catalog)
+def score_trial(trial: Trial, catalog: Any, approval_wait_s: float = 0.0) -> dict[str, Any]:
+    plans, decisions = simulate(trial, catalog, approval_wait_s)
     onsets = {a["alert_key"]: at(a["onset"]) for a in trial.monitor["alerts"]}
     runs = attribute(plans, onsets, trial.faults)
     out_faults = []
@@ -517,6 +573,9 @@ def score_trial(trial: Trial, catalog: Any) -> dict[str, Any]:
                         "approvals": p.approvals,
                         "wrong_action": p.wrong_action,
                         "assumption": p.assumption,
+                        "basis": p.basis,
+                        "lead_evidence": p.lead_evidence,
+                        "runbook_signature": p.lead_signature,
                         "planned_after_inject_s": round(
                             (
                                 p.planned_at - (at(fault.get("inject_started")) or p.planned_at)
@@ -528,6 +587,7 @@ def score_trial(trial: Trial, catalog: Any) -> dict[str, Any]:
                 ],
                 "lead_correct": None if not mine else handled,
                 "first_plan_lead_correct": first_correct,
+                "time_to_verified_s": time_to_verified(fault, mine),
                 "plan_count": len(mine),
                 "extra_plans_wrong_lead": sum(
                     1 for p in mine[1:] if p.lead_service != fault["expected_service"]
@@ -578,6 +638,19 @@ def score_trial(trial: Trial, catalog: Any) -> dict[str, Any]:
     return {"trial": trial.name, "faults": out_faults, "unattributed_plans": len(stray), "fidelity": fidelity}
 
 
+def time_to_verified(fault: dict[str, Any], plans: list[Plan]) -> float | None:
+    """MTTR 대용: 장애 주입 시작 → 정답 서비스 대표 계획의 확인 완료(가정·기록 종료 시각 + 승인 대기 보정)."""
+    start = at(fault.get("inject_started")) or at(fault.get("injection_applied"))
+    done = [
+        p.finish_at
+        for p in plans
+        if p.state == "VERIFIED" and p.lead_service == fault["expected_service"] and p.finish_at
+    ]
+    if start is None or not done:
+        return None
+    return round((min(done) - start).total_seconds(), 1)
+
+
 def window_has(fault: dict[str, Any], onset: datetime) -> bool:
     start = at(fault.get("inject_started")) or at(fault.get("injection_applied"))
     if start is None:
@@ -605,6 +678,9 @@ def aggregate(faults: list[dict[str, Any]]) -> dict[str, Any]:
     calls = sum(f["human_calls"] for f in valid)
     approvals = sum(f["human_approvals"] for f in valid)
     correct_calls = sum(f["human_calls"] - f["calls_on_wrong_lead"] for f in valid)
+    plans = [p for f in valid for p in f["plans"] if p["state"] != "UNOBSERVED"]
+    first = [p for p in plans if p["novelty"] == "NEW"]
+    times = sorted(f["time_to_verified_s"] for f in valid if f.get("time_to_verified_s") is not None)
     return {
         "faults": len(valid),
         "faults_with_plan": len(planned),
@@ -626,6 +702,15 @@ def aggregate(faults: list[dict[str, Any]]) -> dict[str, Any]:
         "wrong_actions": sum(f["wrong_actions"] for f in valid),
         "wrong_action_rate": rate(sum(f["wrong_actions"] for f in valid), len(valid)),
         "human_call_precision_proxy": rate(correct_calls, calls),
+        "first_occurrence_plans": len(first),
+        "first_occurrence_l2_approval_plans": sum(1 for p in first if p["approvals"]),
+        "first_occurrence_l3_plans": sum(1 for p in first if p["level"] == 3),
+        "first_occurrence_l3_declared": sum(1 for p in first if p["basis"] == "declared"),
+        "first_occurrence_l3_derived": sum(1 for p in first if p["basis"] == "derived"),
+        "first_occurrence_wrong_actions": sum(1 for p in first if p["wrong_action"]),
+        "time_to_verified_faults": len(times),
+        "time_to_verified_mean_s": round(sum(times) / len(times), 1) if times else None,
+        "time_to_verified_median_s": times[len(times) // 2] if times else None,
     }
 
 
@@ -696,6 +781,20 @@ def git_head() -> str | None:
     return done.stdout.strip() or None
 
 
+def plan_key(plan: dict[str, Any]) -> tuple[Any, ...]:
+    """전후 비교용 계획 식별 (근거 기록·시각 보정 필드 제외)."""
+    return (
+        plan["lead_root_cause"],
+        plan["runbook"],
+        plan["level"],
+        plan["novelty"],
+        plan["state"],
+        plan["approvals"],
+        plan["human_calls"],
+        plan["wrong_action"],
+    )
+
+
 def compare(before_path: Path, after_path: Path, out: Path | None) -> int:
     """같은 입력 재생 결과 2개의 지표별 전후 표와 계획이 달라진 장애 목록."""
     before = json.loads(before_path.read_text(encoding="utf-8"))
@@ -711,7 +810,7 @@ def compare(before_path: Path, after_path: Path, out: Path | None) -> int:
     index = {(f["trial"], f["run_id"]): f for f in after["faults"]}
     for fault in before["faults"]:
         other = index[(fault["trial"], fault["run_id"])]
-        if fault["plans"] != other["plans"]:
+        if [plan_key(x) for x in fault["plans"]] != [plan_key(x) for x in other["plans"]]:
             changed.append(
                 {
                     "trial": fault["trial"],
@@ -741,29 +840,151 @@ def compare(before_path: Path, after_path: Path, out: Path | None) -> int:
     return 0
 
 
+def breakdown(paths: list[Path], out: Path | None) -> int:
+    """재생 결과별 계획 분포: 발생(NEW 첫 발생·REPEAT 반복) × runbook × 등급 × 근거 × 결과, 승인·호출·오조치 합계."""
+    lines: list[str] = []
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows: Counter[tuple[Any, ...]] = Counter()
+        sums: dict[tuple[Any, ...], list[int]] = {}
+        for fault in data["faults"]:
+            if fault["status"] != "completed" or not fault["expected_service"]:
+                continue
+            for plan in fault["plans"]:
+                if plan["state"] == "UNOBSERVED":
+                    continue
+                key = (
+                    plan["novelty"],
+                    plan["runbook"] or "-",
+                    f"L{plan['level']}",
+                    plan["basis"] or "-",
+                    plan["state"],
+                    plan["lead_evidence"],
+                )
+                rows[key] += 1
+                total = sums.setdefault(key, [0, 0, 0])
+                total[0] += plan["approvals"]
+                total[1] += plan["human_calls"]
+                total[2] += int(plan["wrong_action"])
+        lines.append(f"[{data['label']}] arm={data['arm']}")
+        lines.append(
+            "  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치"
+        )
+        for key, count in sorted(rows.items(), key=str):
+            approvals, calls, wrong = sums[key]
+            lines.append(
+                f"  {count:5}  {key[0]:6} {key[1]:30} {key[2]:3} {key[3]:9} {key[4]:9} {key[5]:8}  {approvals:3} {calls:3} {wrong:3}"
+            )
+        lines.append("")
+    text = "\n".join(lines)
+    print(text)
+    if out is not None:
+        out.write_text(text + "\n", encoding="utf-8")
+    return 0
+
+
+def recorded_outcomes(runs_dir: Path, exclude: list[str], out: Path | None) -> int:
+    """기록된 실제 조치 실행(ACTION_EXECUTED)의 runbook × 발생(NEW·REPEAT) × 등급 × 최종 상태 집계 (재생 가정 없음)."""
+    rows: Counter[tuple[str, str, int, str]] = Counter()
+    failed = rolled_back = 0
+    for trial in load_trials(runs_dir, None):
+        if trial.name in exclude:
+            continue
+        executed = {
+            t["remediation_id"] for t in trial.remediation["transitions"] if t["reason"] == "ACTION_EXECUTED"
+        }
+        for row in trial.remediation["remediations"]:
+            if row["remediation_id"] in executed:
+                rows[(row["runbook"], row["novelty"], row["level"], row["state"])] += 1
+                if row["state"] == "PAGED":
+                    failed += 1
+                    reasons = {
+                        t["reason"]
+                        for t in trial.remediation["transitions"]
+                        if t["remediation_id"] == row["remediation_id"]
+                    }
+                    rolled_back += "ROLLBACK_EXECUTED" in reasons
+    lines = [
+        "실제 실행된 조치 (기록 그대로, 제외 trial: " + ",".join(exclude) + ")",
+        "  건수  runbook                        발생   등급 최종상태",
+    ]
+    for (runbook, novelty, level, state), count in sorted(rows.items(), key=str):
+        lines.append(f"  {count:4}  {runbook:30} {novelty:6} L{level}  {state}")
+    lines.append(f"조치 실행 뒤 PAGED {failed}건 중 되돌림(ROLLBACK_EXECUTED) 실행 {rolled_back}건")
+    text = "\n".join(lines)
+    print(text)
+    if out is not None:
+        out.write_text(text + "\n", encoding="utf-8")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--label", help="결과 표지 (before·after)")
     parser.add_argument(
         "--compare", nargs=2, type=Path, metavar=("BEFORE", "AFTER"), help="재생 결과 2개 비교"
     )
+    parser.add_argument(
+        "--breakdown", nargs="+", type=Path, metavar="REPLAY", help="재생 결과별 계획 분포 표 (--out에 저장)"
+    )
+    parser.add_argument(
+        "--recorded-outcomes", action="store_true", help="기록된 실제 조치 실행 결과 집계 (--out에 저장)"
+    )
     parser.add_argument("--runs-dir", type=Path, default=ROOT / "experiments" / "runs")
     parser.add_argument("--trial", action="append", help="특정 trial만 (반복 지정)")
+    parser.add_argument(
+        "--exclude-trial",
+        nargs="+",
+        default=[],
+        metavar="TRIAL",
+        help="재생 제외 trial (무효 시험: EXP-0032 p19·p19b 두 프로세스 동시 실행)",
+    )
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--runbooks",
+        type=Path,
+        default=ROOT / "intelligence" / "runbooks" / "testbed.toml",
+        help="runbook 목록 (기본 testbed.toml, 승인 요구 변형 testbed-approval.toml)",
+    )
+    parser.add_argument(
+        "--approval-flag",
+        choices=("declared", "unset"),
+        default="declared",
+        help="declared = 목록의 requires_approval 그대로, unset = 전부 미선언(운영자 선언 없는 runbook 가정)",
+    )
+    parser.add_argument(
+        "--saturation-evidence",
+        type=int,
+        default=None,
+        help="절제 시험: 구조적 사전 승인의 근거 보강 등급 하한 재정의 (기본 = 판본 값, -1 = 보강 없음)",
+    )
     parser.add_argument("--fixture-run", help="재생 대신 이 장애 실행 주변 알림을 단위 시험 입력으로 추출")
     parser.add_argument("--fixture-out", type=Path, help="--fixture-run 출력 경로")
     args = parser.parse_args(argv)
     if args.compare:
         return compare(args.compare[0], args.compare[1], args.out)
+    if args.recorded_outcomes:
+        return recorded_outcomes(args.runs_dir, args.exclude_trial, args.out)
+    if args.breakdown:
+        return breakdown(args.breakdown, args.out)
     if not args.label or (args.out is None and not args.fixture_run):
         parser.error("재생에는 --label과 --out 필요")
     if args.fixture_run:
         (trial,) = load_trials(args.runs_dir, args.trial)
         export_fixture(trial, args.fixture_run, args.fixture_out)
         return 0
-    catalog = load_catalog(ROOT / "intelligence" / "runbooks" / "testbed.toml")
-    trials = load_trials(args.runs_dir, args.trial)
-    results = [score_trial(trial, catalog) for trial in trials]
+    if args.saturation_evidence is not None:
+        _policy.SATURATION_EVIDENCE = args.saturation_evidence  # type: ignore[attr-defined]
+    catalog = load_catalog(args.runbooks)
+    if args.approval_flag == "unset":
+        catalog = Catalog(
+            tuple(replace(rb, requires_approval=_UNSET_APPROVAL) for rb in catalog.runbooks),
+            catalog.endpoints,
+        )
+    trials = [t for t in load_trials(args.runs_dir, args.trial) if t.name not in args.exclude_trial]
+    waits = sorted(w for trial in trials for w in recorded_approval_waits(trial).values())
+    approval_wait_s = round(waits[len(waits) // 2], 1) if waits else 0.0
+    results = [score_trial(trial, catalog, approval_wait_s) for trial in trials]
     faults = [
         {**f, "trial": r["trial"], "split": split_of(f["run_id"])} for r in results for f in r["faults"]
     ]
@@ -792,6 +1013,16 @@ def main(argv: list[str] | None = None) -> int:
         "git_head": git_head(),
         "split_rule": f"개발 = 실행 날짜 ≤ {DEV_SPLIT_LAST_RUN_DATE}(p9~p18d), 보류 = 이후(p19~p28o). 분할 전 열람 실행: {sorted(SEEN_BEFORE_SPLIT)}",
         "trials": [t.name for t in trials],
+        "arm": {
+            "runbooks": str(args.runbooks.relative_to(ROOT))
+            if args.runbooks.is_relative_to(ROOT)
+            else str(args.runbooks),
+            "approval_flag": args.approval_flag,
+            "excluded_trials": sorted(args.exclude_trial),
+            "saturation_evidence": getattr(_policy, "SATURATION_EVIDENCE", None),
+            "approval_wait_median_s": approval_wait_s,
+            "approval_wait_samples": len(waits),
+        },
         "summary": summary,
         "recorded_as_run": recorded,
         "replay_fidelity": fidelity,

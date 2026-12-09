@@ -1,0 +1,4 @@
+ts=2026-12-09T11:02:01.781301786Z level=info msg="Registration of the containerd container factory successfully" component_path=/ component_id=prometheus.exporter.cadvisor.docker
+ts=2026-12-09T11:02:01.781608291Z level=info msg="Registration of the crio container factory failed: Get \"http://%2Fvar%2Frun%2Fcrio%2Fcrio.sock/info\": dial unix /var/run/crio/crio.sock: connect: no such file or directory" component_path=/ component_id=prometheus.exporter.cadvisor.docker
+ts=2026-12-09T11:02:01.796407357Z level=info msg="Registration of the docker container factory successfully" component_path=/ component_id=prometheus.exporter.cadvisor.docker
+ts=2026-12-09T11:02:01.796456316Z level=info msg="Registration of the systemd container factory successfully" component_path=/ component_id=prometheus.exporter.cadvisor.docker

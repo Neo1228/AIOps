@@ -1,0 +1,108 @@
+[A1-declared-before] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'declared', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': None, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L3  declared  VERIFIED         2    0   0   0
+      2  NEW    raise-provider-timeout-chain   L3  declared  PAGED            1    0   2   0
+      8  NEW    raise-provider-timeout-chain   L3  declared  VERIFIED         1    0   0   0
+      4  NEW    restore-db-pool-size           L3  declared  VERIFIED         2    0   0   0
+      4  REPEAT raise-db-pool-size             L3  declared  VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  declared  VERIFIED         1    0   0   0
+      9  REPEAT restore-db-pool-size           L3  declared  VERIFIED         2    0   0   0
+
+[A1-declared-after] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'declared', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': 2, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L3  declared  VERIFIED         2    0   0   0
+      2  NEW    raise-provider-timeout-chain   L3  declared  PAGED            1    0   2   0
+      8  NEW    raise-provider-timeout-chain   L3  declared  VERIFIED         1    0   0   0
+      4  NEW    restore-db-pool-size           L3  declared  VERIFIED         2    0   0   0
+      4  REPEAT raise-db-pool-size             L3  declared  VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  declared  VERIFIED         1    0   0   0
+      9  REPEAT restore-db-pool-size           L3  declared  VERIFIED         2    0   0   0
+
+[A2-approval-required-before] arm={'runbooks': 'intelligence/runbooks/testbed-approval.toml', 'approval_flag': 'declared', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': None, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      8  NEW    -                              L1  -         PAGED            1    0   8   0
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      3  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L2  -         VERIFIED         2   15   0   0
+      4  NEW    restore-db-pool-size           L2  -         VERIFIED         2    4   0   0
+      2  REPEAT -                              L1  -         PAGED            1    0   2   0
+      4  REPEAT raise-db-pool-size             L3  repeat    VERIFIED         2    0   0   0
+      8  REPEAT restore-db-pool-size           L3  repeat    VERIFIED         2    0   0   0
+
+[A2-approval-required-after] arm={'runbooks': 'intelligence/runbooks/testbed-approval.toml', 'approval_flag': 'declared', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': 2, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      8  NEW    -                              L1  -         PAGED            1    0   8   0
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      3  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L2  -         VERIFIED         2   15   0   0
+      4  NEW    restore-db-pool-size           L2  -         VERIFIED         2    4   0   0
+      2  REPEAT -                              L1  -         PAGED            1    0   2   0
+      4  REPEAT raise-db-pool-size             L3  repeat    VERIFIED         2    0   0   0
+      8  REPEAT restore-db-pool-size           L3  repeat    VERIFIED         2    0   0   0
+
+[A3-undeclared-before] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'unset', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': None, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L2  -         VERIFIED         2   15   0   0
+      2  NEW    raise-provider-timeout-chain   L2  -         PAGED            1    1   2   0
+      8  NEW    raise-provider-timeout-chain   L2  -         VERIFIED         1    8   0   0
+      4  NEW    restore-db-pool-size           L2  -         VERIFIED         2    4   0   0
+      4  REPEAT raise-db-pool-size             L3  repeat    VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  repeat    VERIFIED         1    0   0   0
+      8  REPEAT restore-db-pool-size           L3  repeat    VERIFIED         2    0   0   0
+
+[A3-undeclared-after] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'unset', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': 2, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  NEW    raise-provider-timeout-chain   L2  -         PAGED            1    1   2   0
+      8  NEW    raise-provider-timeout-chain   L2  -         VERIFIED         1    8   0   0
+      4  NEW    restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+      4  REPEAT raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  repeat    VERIFIED         1    0   0   0
+      9  REPEAT restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+
+[A3-structure-only-after] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'unset', 'excluded_trials': ['p19', 'p19b'], 'saturation_evidence': -1, 'approval_wait_median_s': 30.9, 'approval_wait_samples': 14}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+     15  NEW    raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  NEW    raise-provider-timeout-chain   L2  -         PAGED            1    1   2   0
+      8  NEW    raise-provider-timeout-chain   L2  -         VERIFIED         1    8   0   0
+      4  NEW    restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+      4  REPEAT raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  repeat    VERIFIED         1    0   0   0
+      9  REPEAT restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+
+[S1-undeclared-incl-invalid-before] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'unset', 'excluded_trials': [], 'saturation_evidence': None, 'approval_wait_median_s': 31.0, 'approval_wait_samples': 16}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+      2  NEW    raise-db-pool-size             L2  -         PAGED            2    2   2   0
+     15  NEW    raise-db-pool-size             L2  -         VERIFIED         2   15   0   0
+      2  NEW    raise-provider-timeout-chain   L2  -         PAGED            1    1   2   0
+      8  NEW    raise-provider-timeout-chain   L2  -         VERIFIED         1    8   0   0
+      4  NEW    restore-db-pool-size           L2  -         VERIFIED         2    4   0   0
+      4  REPEAT raise-db-pool-size             L3  repeat    VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  repeat    VERIFIED         1    0   0   0
+      8  REPEAT restore-db-pool-size           L3  repeat    VERIFIED         2    0   0   0
+
+[S1-undeclared-incl-invalid-after] arm={'runbooks': 'intelligence/runbooks/testbed.toml', 'approval_flag': 'unset', 'excluded_trials': [], 'saturation_evidence': 2, 'approval_wait_median_s': 31.0, 'approval_wait_samples': 16}
+  계획수  발생   runbook                        등급 근거      결과      포화등급  승인 호출 오조치
+      1  NEW    -                              L1  -         VERIFIED         0    0   0   0
+      1  NEW    -                              L1  -         VERIFIED         1    0   0   0
+      2  NEW    raise-db-pool-size             L3  derived   PAGED            2    0   2   0
+     15  NEW    raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  NEW    raise-provider-timeout-chain   L2  -         PAGED            1    1   2   0
+      8  NEW    raise-provider-timeout-chain   L2  -         VERIFIED         1    8   0   0
+      4  NEW    restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+      4  REPEAT raise-db-pool-size             L3  derived   VERIFIED         2    0   0   0
+      2  REPEAT raise-provider-timeout-chain   L3  repeat    VERIFIED         1    0   0   0
+      9  REPEAT restore-db-pool-size           L3  derived   VERIFIED         2    0   0   0
+

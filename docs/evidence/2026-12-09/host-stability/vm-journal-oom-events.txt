@@ -1,0 +1,91 @@
+##### boot -3: oom lines
+##### boot -2: oom lines
+2026-12-09T15:09:36+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:09:36+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:09:36+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:09:36+09:00 colima kernel: Memory cgroup out of memory: Killed process 76853 (tail) total-vm:34060kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:10:06+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:10:06+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:10:06+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:10:06+09:00 colima kernel: Memory cgroup out of memory: Killed process 80126 (tail) total-vm:34072kB, anon-rss:32256kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:10:38+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:10:38+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:10:38+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:10:38+09:00 colima kernel: Memory cgroup out of memory: Killed process 83794 (tail) total-vm:34060kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:11:09+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:11:09+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:11:09+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:11:09+09:00 colima kernel: Memory cgroup out of memory: Killed process 87108 (tail) total-vm:34056kB, anon-rss:32256kB, file-rss:896kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:11:39+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:11:39+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:11:39+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:11:39+09:00 colima kernel: Memory cgroup out of memory: Killed process 90412 (tail) total-vm:34072kB, anon-rss:32256kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:116kB oom_score_adj:0
+2026-12-09T15:12:10+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0x100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+2026-12-09T15:12:10+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:12:10+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,mems_allowed=0,oom_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe47217d00ec42187dd12aa,task_memcg=/docker/5e13b7d62fbcdd7b282bb4e0acf9b18d735abd929fe4721
+2026-12-09T15:12:10+09:00 colima kernel: Memory cgroup out of memory: Killed process 93306 (tail) total-vm:34068kB, anon-rss:32256kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:13:04+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0x100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+2026-12-09T15:13:04+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:13:04+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,mems_allowed=0,oom_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,task_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f259
+2026-12-09T15:13:04+09:00 colima kernel: Memory cgroup out of memory: Killed process 97354 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+2026-12-09T15:13:44+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0x100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+2026-12-09T15:13:44+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:13:44+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,mems_allowed=0,oom_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,task_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f259
+2026-12-09T15:13:44+09:00 colima kernel: Memory cgroup out of memory: Killed process 101126 (tail) total-vm:34072kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+2026-12-09T15:14:25+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0x100cca(GFP_HIGHUSER_MOVABLE), order=0, oom_score_adj=0
+2026-12-09T15:14:25+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:14:25+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,mems_allowed=0,oom_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f25905631faf6b49b05fc,task_memcg=/docker/117a73ae89b6ea89c061fcf4258db95dd89e4818b35f259
+2026-12-09T15:14:25+09:00 colima kernel: Memory cgroup out of memory: Killed process 104520 (tail) total-vm:34068kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:31:49+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:31:49+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:31:49+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:31:49+09:00 colima kernel: Memory cgroup out of memory: Killed process 222114 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:32:29+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:32:29+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:32:29+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:32:29+09:00 colima kernel: Memory cgroup out of memory: Killed process 226622 (tail) total-vm:34080kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:33:09+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:33:09+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:33:09+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:33:09+09:00 colima kernel: Memory cgroup out of memory: Killed process 232113 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:33:50+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:33:50+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:33:50+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:33:50+09:00 colima kernel: Memory cgroup out of memory: Killed process 236873 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+2026-12-09T15:34:30+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:34:30+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:34:30+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:34:30+09:00 colima kernel: Memory cgroup out of memory: Killed process 240472 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+2026-12-09T15:35:10+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:35:10+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:35:10+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:35:10+09:00 colima kernel: Memory cgroup out of memory: Killed process 244056 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:35:51+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:35:51+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:35:51+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:35:51+09:00 colima kernel: Memory cgroup out of memory: Killed process 247701 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:108kB oom_score_adj:0
+2026-12-09T15:36:31+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:36:31+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:36:31+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:36:31+09:00 colima kernel: Memory cgroup out of memory: Killed process 251302 (tail) total-vm:34072kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:37:11+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:37:11+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:37:11+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:37:11+09:00 colima kernel: Memory cgroup out of memory: Killed process 254900 (tail) total-vm:34072kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:37:52+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:37:52+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:37:52+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:37:52+09:00 colima kernel: Memory cgroup out of memory: Killed process 258540 (tail) total-vm:34072kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:38:32+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:38:32+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:38:32+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:38:32+09:00 colima kernel: Memory cgroup out of memory: Killed process 262146 (tail) total-vm:34076kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:112kB oom_score_adj:0
+2026-12-09T15:39:12+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:39:12+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:39:12+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:39:12+09:00 colima kernel: Memory cgroup out of memory: Killed process 265786 (tail) total-vm:34068kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:116kB oom_score_adj:0
+2026-12-09T15:39:53+09:00 colima kernel: tail invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
+2026-12-09T15:39:53+09:00 colima kernel: Tasks state (memory values in pages):
+2026-12-09T15:39:53+09:00 colima kernel: oom-kill:constraint=CONSTRAINT_MEMCG,nodemask=(null),cpuset=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,mems_allowed=0,oom_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64,task_memcg=/docker/c257191b8061760312d54d0f4b5f5c3ea8b8378b1a28433
+2026-12-09T15:39:53+09:00 colima kernel: Memory cgroup out of memory: Killed process 269387 (tail) total-vm:34068kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:116kB oom_score_adj:0
+##### boot -1: oom lines

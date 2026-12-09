@@ -10,6 +10,7 @@
 | 확인 | 조치 후 `verify_seconds` 안에 장애 감지 신호 전부 감지 임계 미만 |
 | 자율도 | `autonomy` = 이 runbook의 최대 등급 (정책 `policy.autonomy`가 근거 신뢰도 상한과 비교) |
 | 사전 승인 | `requires_approval = false` + 되돌림 가능(`rollback` 필수 불변식) + 서비스 범위 → 이력 0건 또는 최신 VERIFIED에서 L3, 최신 실행 실패는 L2 |
+| 구조적 사전 승인 | `requires_approval` 미지정 + `derives_preapproval()`(서비스 범위·적용 조건 `check`·SSM 값 지정만·전부 값 복원 되돌림) + 정책의 근거 보강 조건 → 사전 승인과 같은 L3. `requires_approval = true` = 운영자 승인 요구(항상 L2, 구조 조건 무시) |
 
 조치 이름 = 메커니즘 (예: 풀 크기 상향). 장애 원인 라벨·실험 식별자 미사용, 장애 주입 관리 API 호출 금지 (R4, make lint-guardrails).
 """
@@ -104,7 +105,9 @@ class Runbook:
     verify_seconds: float
     rollback: tuple[Step, ...] | None = None
     check: Check | None = None
-    requires_approval: bool = True  # false = 사전 승인 runbook (되돌림 가능·서비스 범위 조건)
+    # false = 운영자 사전 승인(되돌림 가능·서비스 범위), true = 운영자 승인 요구(항상 L2),
+    # None(미지정) = 구조 조건으로 판단(`derives_preapproval`, 정책 `structural_preapproval`)
+    requires_approval: bool | None = None
     verify_signals: frozenset[str] = frozenset()  # 확인 대상 신호 한정. 빈 값 = 장애 신호 전부
 
     def __post_init__(self) -> None:
@@ -125,6 +128,21 @@ class Runbook:
             raise ValueError(f"{self.name}: verify_signals는 signals의 부분집합")
         if self.verify_seconds <= 0:
             raise ValueError(f"{self.name}: verify_seconds는 0 초과")
+
+    def restores_state(self) -> bool:
+        """조치가 SSM 값 지정뿐이고 되돌림이 지정한 파라미터 전부를 조치 전 값으로 복원 (정확한 상태 복원 가능)."""
+        if not self.reversible or not self.rollback:
+            return False
+        if any(step.kind is not StepKind.SSM_PUT for step in self.actions):
+            return False
+        if any(step.kind is not StepKind.SSM_RESTORE for step in self.rollback):
+            return False
+        put = {step.parameter for step in self.actions}
+        return put == {step.parameter for step in self.rollback}
+
+    def derives_preapproval(self) -> bool:
+        """운영자 선언 없이 사전 승인 후보가 되는 구조 조건: 서비스 범위 + 적용 조건(조치 전 확인) + 정확한 상태 복원."""
+        return self.blast_radius == "service" and self.check is not None and self.restores_state()
 
     def fingerprint(self) -> str:
         """정의 지문: 이름·서비스·신호·단계·적용 조건·등급·확인 시간. 값이 바뀌면 지문도 바뀜."""

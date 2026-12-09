@@ -26,6 +26,7 @@ from incident_intelligence.remediation.domain.policy import (
     autonomy,
     confidence_of,
     plan_deferred,
+    structural_preapproval,
 )
 from incident_intelligence.remediation.domain.remediation import (
     Reason,
@@ -45,6 +46,13 @@ DEFAULT_APPROVAL_TIMEOUT = timedelta(minutes=5)
 DEFAULT_EVIDENCE_WINDOW = timedelta(seconds=90)
 # 조치 없는 원인의 자기 해소 확인 상한: 지연 지표 창(60초)이 비워질 때까지 재확인 (EXP-0019)
 DEFAULT_RESOLUTION_WINDOW = timedelta(seconds=120)
+
+
+def preapproval_basis(runbook: Runbook, derived: bool) -> str | None:
+    """L3 근거 기록: 운영자 선언(`declared`), 구조적 사전 승인(`derived`), 해당 없음 = None."""
+    if runbook.requires_approval is False and runbook.reversible and runbook.blast_radius == "service":
+        return "declared"
+    return "derived" if derived else None
 
 
 def targets_of(fault: Fault, verify_signals: frozenset[str] = frozenset()) -> tuple[Target, ...]:
@@ -129,6 +137,8 @@ class RunRemediation:
         fingerprint = runbook.fingerprint() if runbook else None
         latest = self._store.runbook_latest(runbook.name, signature) if runbook and signature else None
         verified_now = bool(latest and latest[0] == "VERIFIED" and latest[1] == fingerprint)
+        targets = targets_of(fault, runbook.verify_signals if runbook else frozenset())
+        derived = bool(runbook) and structural_preapproval(runbook, signature, fault.alerts, len(targets))
         level = autonomy(
             runbook_level,
             confidence,
@@ -138,6 +148,7 @@ class RunRemediation:
             reversible=runbook.reversible if runbook else False,
             blast_radius=runbook.blast_radius if runbook else "",
             has_history=latest is not None,
+            derived_preapproval=derived,
         )
         proposed = Remediation(
             remediation_id=self._new_id(),
@@ -151,7 +162,7 @@ class RunRemediation:
             novelty=novelty,
             state=State.PROPOSED,
             proposed_at=now,
-            targets=targets_of(fault, runbook.verify_signals if runbook else frozenset()),
+            targets=targets,
             runbook_fingerprint=fingerprint,
         )
         created = Transition(
@@ -168,6 +179,7 @@ class RunRemediation:
                 "action": ", ".join(step.describe() for step in runbook.actions) if runbook else None,
                 "blast_radius": runbook.blast_radius if runbook else None,
                 "reversible": runbook.reversible if runbook else None,
+                "preapproval": preapproval_basis(runbook, derived) if runbook else None,
             },
         )
         state = initial_state(level)

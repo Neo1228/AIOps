@@ -231,9 +231,10 @@ accepted.
 
 - ADR-0049
 
-## 운영 메모: cAdvisor 컨테이너 이름 라벨 (ADR-0071)
+## 운영 메모: cAdvisor 컨테이너 이름 라벨 (ADR-0071, ADR-0074)
 
-- Alloy v1.22.0 내장 cAdvisor는 컨테이너 생성(`compose up` 재생성)·VM 자동 기동 직후 `name` 라벨이 컨테이너 ID로 나오는 현상 재현. Prometheus `name=~"aiops-.+"` 필터가 전부 버려 컨테이너 지표 0건
-- `docker restart aiops-alloy-1`은 같은 조건에서 이름 정상 해석 (`docs/evidence/2026-12-09/resource-limits/cadvisor-name-race.txt`)
-- 감지: `CadvisorContainerSeriesMissing` 알림(3분). 복구: `docker restart aiops-alloy-1`
+- 원인: 내장 cAdvisor가 containerd·docker 컨테이너 팩토리를 무작위 순서로 등록하고, 먼저 등록된 팩토리가 컨테이너를 처리. containerd 팩토리가 먼저면 `name` 라벨이 컨테이너 ID가 되어 Prometheus `name=~"aiops-.+"` 필터가 전부 버림. 재생성 5회 중 4회 재현, 120초 안에 자연 회복 0건 (`docs/evidence/2026-12-09/host-stability/alloy-before/`)
+- 대책: `containerd_namespace`를 Docker 컨테이너가 없는 이름 공간(`aiops-cadvisor-unused`)으로 지정. containerd 팩토리가 Docker 컨테이너를 처리하지 못해 docker 팩토리가 항상 처리. 이 값을 `moby`로 되돌리면 재발
+- `docker restart aiops-alloy-1`은 같은 무작위 추첨의 재시행이라 해결책 아님 (폐기)
+- 감지: `CadvisorContainerSeriesMissing` 알림(3분). 복구: Alloy 재생성
 - `container_oom_events_total`은 Alloy v1.20 이후 항상 0 (grafana/alloy#7361)이라 사용 제외. OOM·재시작 감지는 `ContainerRestarted`(start_time 변경) 사용

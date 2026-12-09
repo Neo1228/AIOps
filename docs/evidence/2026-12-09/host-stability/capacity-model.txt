@@ -1,0 +1,42 @@
+# 2026-12-09T10:42:00Z aiops containers=31 with_limit=31 sum_limits_MiB=14400
+docker stats usage (cgroup usage incl. page cache) aiops=4596 MiB other=55 MiB (['buildx_buildkit_pax-deploy0'])
+limit_MiB name
+    2048 aiops-evidence-capture-1
+    1280 aiops-tempo-1
+    1024 aiops-grafana-1
+     768 aiops-agent-orchestrator-1
+     768 aiops-chat-api-1
+     768 aiops-tool-runtime-1
+     768 aiops-usage-service-1
+     768 aiops-llm-gateway-1
+     768 aiops-floci-1
+     768 aiops-postgres-1
+     768 aiops-prometheus-1
+     512 aiops-alloy-1
+no-limit containers: []
+               total        used        free      shared  buff/cache   available
+Mem:           12940        4099        5868          70        3269        8841
+Swap:              0           0           0
+
+some avg10=0.00 avg60=0.00 avg300=0.00 total=5137
+Active(file):    1824736 kB
+Inactive(file):  1312364 kB
+AnonPages:       3578276 kB
+Shmem:             72676 kB
+Slab:             262864 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+vm.swapusage: total = 6144.00M  used = 5674.06M  free = 469.94M  (encrypted)
+hw.memsize: 19327352832
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                    11514.
+Pages active:                                 196333.
+Pages inactive:                               194463.
+2256 MiB com.apple.Virtu
+385 MiB omp
+312 MiB omp
+292 MiB python3.13
+195 MiB gjc
+180 MiB gjc
+161 MiB Aside
+105 MiB aside-daemon

@@ -1,0 +1,94 @@
+##### boot -3 tail
+2026-12-09T14:54:34+09:00 colima dockerd[3550]: time="2026-12-09T14:54:34.494834343+09:00" level=error msg="failed to start container" container=76d086b6b94431840cc1e8af5245897c2acca23adda1e981660d193f398d05e6 error="failed to set
+2026-12-09T14:54:34+09:00 colima kernel: evm: overlay not supported
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-76d086b6b94431840cc1e8af5245897c2acca23adda1e981660d193f398d05e6.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-76d086b6b94431840cc1e8af5245897c2acca23adda1e981660d193f398d05e6.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-545eba7497641a9a9ed53bcdeb7cabc37241b53aa732b38ed56f17304fcb2ec8.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-545eba7497641a9a9ed53bcdeb7cabc37241b53aa732b38ed56f17304fcb2ec8.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-d892e0cda45fffa96a4570005c925102aec7636f1db1c926f6a856a4b0967332.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-d892e0cda45fffa96a4570005c925102aec7636f1db1c926f6a856a4b0967332.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-8c84dbed1d946f92961d7b9cd023c090b3c9fd185fa9e0de8fb218243ec3f71b.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-8c84dbed1d946f92961d7b9cd023c090b3c9fd185fa9e0de8fb218243ec3f71b.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-3a134a6f549440a251abfefeb3b652703f6152afb3f62c631d7073e096b0244b.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-3a134a6f549440a251abfefeb3b652703f6152afb3f62c631d7073e096b0244b.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-33606f527f6feee7b1898c1bed047c76faff9b0ee4b1c6e4614bd1cf81e644b8.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-33606f527f6feee7b1898c1bed047c76faff9b0ee4b1c6e4614bd1cf81e644b8.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-bdce5753befd40473866eb9aa132ed5de8abda6eca929d55fd78418bd3bd2e0e.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-bdce5753befd40473866eb9aa132ed5de8abda6eca929d55fd78418bd3bd2e0e.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-3befc191049f8a9813a3361144d8d3704fef2a0ebd44ab89045e06a8b5bc9e88.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-3befc191049f8a9813a3361144d8d3704fef2a0ebd44ab89045e06a8b5bc9e88.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-1d907c95585d3644f8b2b80060ff8f833975303a4907763f52e6545a3b1b0ac9.mount: Deactivated successfully.
+2026-12-09T14:54:34+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-1d907c95585d3644f8b2b80060ff8f833975303a4907763f52e6545a3b1b0ac9.mount: Deactivated successfully.
+2026-12-09T14:54:35+09:00 colima systemd-networkd[364]: vethe12a6d5: Gained IPv6LL
+2026-12-09T14:54:35+09:00 colima systemd-networkd[364]: docker0: Gained IPv6LL
+2026-12-09T14:54:36+09:00 colima systemd-networkd[364]: vethe15ea97: Gained IPv6LL
+2026-12-09T14:54:40+09:00 colima systemd[1]: systemd-fsckd.service: Deactivated successfully.
+2026-12-09T14:54:44+09:00 colima systemd[1]: systemd-hostnamed.service: Deactivated successfully.
+##### boot -2 tail
+2026-12-09T15:40:13+09:00 colima containerd[2526]: time="2026-12-09T15:40:13.654128848+09:00" level=info msg="cleaning up dead shim" id=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64 namespace=moby
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.660859185+09:00" level=info msg="received task-delete event from containerd" container=ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc49a2b567 modu
+2026-12-09T15:40:13+09:00 colima dockerd[2718]: time="2026-12-09T15:40:13.661320553+09:00" level=info msg="received task-delete event from containerd" container=c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64 modu
+2026-12-09T15:40:13+09:00 colima systemd-networkd[365]: vetha10d043: Lost carrier
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 3(vetha10d043) entered disabled state
+2026-12-09T15:40:13+09:00 colima kernel: veth7771819: renamed from eth0
+2026-12-09T15:40:13+09:00 colima systemd-networkd[365]: veth66ada49: Lost carrier
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 2(veth66ada49) entered disabled state
+2026-12-09T15:40:13+09:00 colima kernel: veth6652950: renamed from eth0
+2026-12-09T15:40:13+09:00 colima systemd-networkd[365]: veth66ada49: Link DOWN
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 2(veth66ada49) entered disabled state
+2026-12-09T15:40:13+09:00 colima kernel: veth66ada49 (unregistering): left allmulticast mode
+2026-12-09T15:40:13+09:00 colima kernel: veth66ada49 (unregistering): left promiscuous mode
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 2(veth66ada49) entered disabled state
+2026-12-09T15:40:13+09:00 colima systemd-networkd[365]: vetha10d043: Link DOWN
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 3(vetha10d043) entered disabled state
+2026-12-09T15:40:13+09:00 colima kernel: vetha10d043 (unregistering): left allmulticast mode
+2026-12-09T15:40:13+09:00 colima kernel: vetha10d043 (unregistering): left promiscuous mode
+2026-12-09T15:40:13+09:00 colima kernel: docker0: port 3(vetha10d043) entered disabled state
+2026-12-09T15:40:13+09:00 colima systemd[1]: run-docker-netns-1f53d805bc14.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-c257191b8061760312d54d0f4b5f5c3ea8b8378b1a284334abd68b750bb3ba64.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: run-docker-netns-e0a0e4119aa7.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc49a2b567.mount: Deactivated successfully.
+2026-12-09T15:40:13+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-ae1a1dc5afa3d8c7ab4e28fb37eb2ee58539cea3a2ecc084ac3d81cc49a2b567.mount: Deactivated successfully.
+##### boot -1 tail
+2026-12-09T16:14:04+09:00 colima kernel: vethbfb59c4: entered promiscuous mode
+2026-12-09T16:14:04+09:00 colima systemd-networkd[369]: vethbfb59c4: Link UP
+2026-12-09T16:14:04+09:00 colima kernel: eth0: renamed from veth2259226
+2026-12-09T16:14:04+09:00 colima systemd-networkd[369]: vethbfb59c4: Gained carrier
+2026-12-09T16:14:04+09:00 colima kernel: docker0: port 2(vethbfb59c4) entered blocking state
+2026-12-09T16:14:04+09:00 colima kernel: docker0: port 2(vethbfb59c4) entered forwarding state
+2026-12-09T16:14:04+09:00 colima dockerd[1249]: time="2026-12-09T16:14:04.784860476+09:00" level=info msg="sbJoin: gwep4 ''->'dafdc4496c76', gwep6 ''->''" eid=dafdc4496c76 ep=relaxed_varahamihira net=bridge nid=ce8ccd233a4e
+2026-12-09T16:14:04+09:00 colima dockerd[1249]: time="2026-12-09T16:14:04.961315361+09:00" level=info msg="received task-delete event from containerd" container=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f modu
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961537861+09:00" level=info msg="shim disconnected" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=moby
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961610611+09:00" level=info msg="cleaning up after shim disconnected" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=moby
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.961758653+09:00" level=info msg="cleaning up dead shim" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=moby
+2026-12-09T16:14:04+09:00 colima containerd[1163]: time="2026-12-09T16:14:04.970558691+09:00" level=warning msg="warnings while cleaning up dead shim" id=221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f namespace=m
+2026-12-09T16:14:04+09:00 colima kernel: docker0: port 2(vethbfb59c4) entered disabled state
+2026-12-09T16:14:04+09:00 colima kernel: veth2259226: renamed from eth0
+2026-12-09T16:14:04+09:00 colima systemd-networkd[369]: vethbfb59c4: Lost carrier
+2026-12-09T16:14:05+09:00 colima systemd-networkd[369]: vethbfb59c4: Link DOWN
+2026-12-09T16:14:05+09:00 colima kernel: docker0: port 2(vethbfb59c4) entered disabled state
+2026-12-09T16:14:05+09:00 colima kernel: vethbfb59c4 (unregistering): left allmulticast mode
+2026-12-09T16:14:05+09:00 colima kernel: vethbfb59c4 (unregistering): left promiscuous mode
+2026-12-09T16:14:05+09:00 colima kernel: docker0: port 2(vethbfb59c4) entered disabled state
+2026-12-09T16:14:05+09:00 colima systemd[1]: mnt-lima\x2dcolima-docker-rootfs-overlayfs-221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f.mount: Deactivated successfully.
+2026-12-09T16:14:05+09:00 colima systemd[1]: var-lib-docker-rootfs-overlayfs-221a4b436ca2e28ae16b6a899194e17c8fa83aadd3d849b842d34cc2f284033f.mount: Deactivated successfully.
+2026-12-09T16:14:37+09:00 colima systemd[1]: Starting systemd-tmpfiles-clean.service - Cleanup of Temporary Directories...
+2026-12-09T16:14:37+09:00 colima systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+2026-12-09T16:14:37+09:00 colima systemd[1]: Finished systemd-tmpfiles-clean.service - Cleanup of Temporary Directories.
+##### boot -2 priority<=warning count & sample
+2026-12-09T15:39:53+09:00 colima kernel:  mem_cgroup_out_of_memory+0x15c/0x1b8
+2026-12-09T15:39:53+09:00 colima kernel:  try_charge_memcg+0x59c/0x688
+2026-12-09T15:39:53+09:00 colima kernel:  __mem_cgroup_charge+0x60/0xe8
+2026-12-09T15:39:53+09:00 colima kernel:  do_anonymous_page+0xa0/0x400
+2026-12-09T15:39:53+09:00 colima kernel:  do_pte_missing+0xe4/0x3f8
+2026-12-09T15:39:53+09:00 colima kernel:  handle_pte_fault+0x12c/0x1a0
+2026-12-09T15:39:53+09:00 colima kernel:  __handle_mm_fault+0x24c/0x400
+2026-12-09T15:39:53+09:00 colima kernel:  handle_mm_fault+0xac/0x2e0
+2026-12-09T15:39:53+09:00 colima kernel:  do_page_fault+0x104/0x538
+2026-12-09T15:39:53+09:00 colima kernel:  do_translation_fault+0x7c/0xd8
+2026-12-09T15:39:53+09:00 colima kernel:  do_mem_abort+0x50/0xd0
+2026-12-09T15:39:53+09:00 colima kernel:  el0_da+0x4c/0x178
+2026-12-09T15:39:53+09:00 colima kernel:  el0t_64_sync_handler+0xdc/0x158
+2026-12-09T15:39:53+09:00 colima kernel:  el0t_64_sync+0x1b0/0x1b8
+2026-12-09T15:39:53+09:00 colima kernel: Memory cgroup out of memory: Killed process 269387 (tail) total-vm:34068kB, anon-rss:32384kB, file-rss:768kB, shmem-rss:0kB, UID:0 pgtables:116kB oom_score_adj:0

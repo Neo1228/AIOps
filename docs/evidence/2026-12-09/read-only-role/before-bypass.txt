@@ -1,0 +1,22 @@
+ default_transaction_read_only 
+-------------------------------
+ on
+(1 row)
+
+ERROR:  cannot execute INSERT in a read-only transaction
+ inserted_in_tx 
+----------------
+              1
+(1 row)
+
+ remaining 
+-----------
+         0
+(1 row)
+
+       rolname       | rolsuper 
+---------------------+----------
+ intelligence        | t
+ intelligence_reader | f
+(2 rows)
+

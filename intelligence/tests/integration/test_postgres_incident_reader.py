@@ -1,4 +1,4 @@
-"""읽기 전용 Incident 조회 SQL: 임시 스키마에 행을 넣고 분류·타임라인·KPI 일치·쓰기 거절 확인 (ADR-0069)."""
+"""읽기 전용 Incident 조회 SQL: 임시 스키마에 행을 넣고 분류·타임라인·KPI 일치·쓰기 거절 확인 (ADR-0069), 전용 SELECT 역할의 권한 경계 (ADR-0073)."""
 
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
 
 from incident_intelligence.incident_query.adapters.postgres_incident_reader import (
     PostgresIncidentReader,
@@ -18,6 +19,7 @@ from incident_intelligence.monitoring.adapters.postgres_monitoring_repository im
     PostgresMonitoringRepository,
 )
 from incident_intelligence.monitoring.application.automation_kpi import compute
+from incident_intelligence.persistence.database import database_url
 
 pytestmark = pytest.mark.integration
 
@@ -226,3 +228,67 @@ def test_read_only_connection_rejects_writes(seeded, schema) -> None:
 def test_connect_read_only_rejects_malformed_schema_name() -> None:
     with pytest.raises(ValueError, match="형식"):
         connect_read_only("public; DROP TABLE x")
+
+
+READER_ROLE = "intelligence_reader"
+
+
+def reader_url() -> str:
+    """SELECT 전용 역할로 접속하는 URL. 선행: infra/intelligence-db/provision-reader.sh (신규 볼륨은 자동)."""
+    return make_conninfo(database_url(), user=READER_ROLE, password=READER_ROLE)
+
+
+def read_write_session(schema: str) -> psycopg.Connection:
+    """세션 읽기 전용 옵션을 해제한 reader 연결: 남는 보호는 권한(GRANT)뿐."""
+    options = f"-c search_path={schema} -c default_transaction_read_only=off"
+    return psycopg.connect(reader_url(), autocommit=True, connect_timeout=5, options=options)
+
+
+def test_reader_role_has_no_privileged_attributes(connection) -> None:
+    row = connection.execute(
+        "SELECT rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles"
+        " WHERE rolname = %s",
+        (READER_ROLE,),
+    ).fetchone()
+    assert row == (False, False, False, False, False)
+
+
+def test_reader_privilege_boundary_holds_when_session_read_only_is_disabled(seeded, schema) -> None:
+    with read_write_session(schema) as reader:
+        assert reader.execute("SHOW default_transaction_read_only").fetchone() == ("off",)
+        assert reader.execute("SELECT count(*) FROM alert_incident").fetchone() == (3,)
+        for statement in (
+            "INSERT INTO observation_run (run_id, started_at) VALUES ('x', now())",
+            "UPDATE alert_incident SET fingerprint = 'x'",
+            "DELETE FROM alert_incident",
+            "TRUNCATE alert_incident",
+        ):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                reader.execute(statement)
+        for statement in ("DROP TABLE alert_incident", "ALTER TABLE alert_incident ADD COLUMN x int"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege, match="must be owner"):
+                reader.execute(statement)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute(f"CREATE TABLE {schema}.should_not_exist (id int)")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("CREATE SCHEMA reader_should_not_create")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("CREATE TEMP TABLE should_not_exist (id int)")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("SET ROLE intelligence")
+        assert reader.execute("SELECT count(*) FROM alert_incident").fetchone() == (3,)
+
+
+def test_schema_created_after_role_is_readable_without_extra_grant(schema) -> None:
+    """DEFAULT PRIVILEGES: 역할 생성 뒤 소유자가 만든 스키마·테이블(실험 임시 스키마)도 별도 GRANT 없이 SELECT 가능."""
+    with connect_read_only(schema, reader_url()) as reader:
+        assert reader.execute(
+            "SELECT count(*) FROM pg_tables WHERE schemaname = %s", (schema,)
+        ).fetchone() == (0,)
+    with psycopg.connect(database_url(), autocommit=True) as owner:
+        owner.execute(f"CREATE TABLE {schema}.later_table (id int)")
+        owner.execute(f"INSERT INTO {schema}.later_table VALUES (1)")
+    with connect_read_only(schema, reader_url()) as reader:
+        assert reader.execute("SELECT count(*) FROM later_table").fetchone() == (1,)
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+            reader.execute("INSERT INTO later_table VALUES (2)")

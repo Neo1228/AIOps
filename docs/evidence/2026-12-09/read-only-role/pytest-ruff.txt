@@ -1,0 +1,8 @@
+All checks passed!
+218 files already formatted
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+518 passed, 57 deselected, 1 warning in 1.50s
+FAILED tests/integration/test_postgres_full_text_matcher.py::test_search_cli_prints_top_k_for_text - AssertionError: assert 2 == 0
+ +  where 2 = <function main at 0x108d67ba0>(['search', '--text', 'alpha hikari pool', '--k', '1'], stdout=<_io.StringIO object at 0x109ea7400>)
+1 failed, 56 passed, 518 deselected, 1 warning in 14.33s

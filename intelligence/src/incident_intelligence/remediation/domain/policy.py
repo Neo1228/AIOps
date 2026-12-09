@@ -5,6 +5,7 @@
 | 충분 (STRONG) | 반복 (REPEAT: 같은 서명의 이전 장애 존재) + 이 runbook의 검증 완료 이력 | L3 자율 조치 |
 | 충분 (STRONG) | 신규 (NEW) 또는 이 runbook 검증 이력 0건 | L2 승인 후 조치 |
 | 충분 (STRONG) | 사전 승인 runbook(`requires_approval = false`, 되돌림 가능·서비스 범위), 실행 이력 0건 또는 최신 VERIFIED | L3 자율 조치 |
+| 충분 (STRONG) | 구조적 사전 승인 runbook(`requires_approval` 미지정, 아래 조건), 실행 이력 0건 또는 최신 VERIFIED | L3 자율 조치 |
 | 충분 (STRONG) | 같은 서명·runbook의 최신 실행이 실패·되돌림 | L2 승인 후 조치 |
 | 부족 (INSUFFICIENT) | 무관 | L1 제안 (사람 호출) |
 
@@ -12,6 +13,15 @@
 | --- | --- |
 | STRONG | 원인 서명의 최고 등급 지지 알림 ≥ `MIN_SUPPORT` 그리고 같은 등급 이상 다른 서명 지지 알림 수보다 많음 |
 | INSUFFICIENT | 그 밖 (원인 후보 없음, 지지 알림 부족, 같은 등급 경쟁 후보 동수 이상) |
+
+| 구조적 사전 승인 (ADR-0072, 첫 발생 승인 축소) | 조건 (전부 충족, 미충족 = 기존대로 L2) |
+| --- | --- |
+| runbook 구조 | `Runbook.derives_preapproval()`: 서비스 범위, 적용 조건(`check`) 있음, 조치가 SSM 값 지정뿐, 되돌림이 같은 파라미터 전부 복원 |
+| 확인 | 확인 대상 신호 1개 이상 (조치 후 신호 정상 확인 불가 시 L2) |
+| 근거 보강 | 대표 서명 지지 알림에 포화 근거(`evidence_class` 2) 있음. 오류·지연 근거만 = L2 (USE 순서: 호출 측 오류 선점 방지) |
+| 운영자 선언 | `requires_approval = true` = 구조 조건 무시하고 항상 L2. `false` = 기존 사전 승인(구조 조건 불요) |
+
+확인 실패 시 자동 되돌림 후 사람 호출은 등급과 무관하게 `RunRemediation._verify`가 수행 (되돌림 없는 runbook은 확인 실패 = 호출).
 
 runbook 없음 = L1 (사람 호출 + 분석 보고). 상수 = 초기값 (EXP-0014에서 측정 대상).
 """
@@ -27,9 +37,10 @@ from incident_intelligence.monitoring.domain.fault_correlation import (
     evidence_class,
     signature_of,
 )
-from incident_intelligence.remediation.domain.runbook import Level
+from incident_intelligence.remediation.domain.runbook import Level, Runbook
 
 MIN_SUPPORT = 2
+SATURATION_EVIDENCE = 2  # `evidence_class` 포화 등급
 
 
 class Confidence(StrEnum):
@@ -59,19 +70,30 @@ def confidence_of(signature: str | None, alerts: Sequence[AlertRef]) -> Confiden
     return Confidence.STRONG
 
 
+def structural_preapproval(
+    runbook: Runbook, signature: str | None, alerts: Sequence[AlertRef], target_count: int
+) -> bool:
+    """운영자 선언 없는 runbook의 구조적 사전 승인 (ADR-0072): 구조 조건 + 확인 대상 + 포화 근거 보강."""
+    if runbook.requires_approval is not None or signature is None or target_count < 1:
+        return False
+    return runbook.derives_preapproval() and lead_evidence(signature, alerts) >= SATURATION_EVIDENCE
+
+
 def confidence_cap(
     confidence: Confidence,
     novelty: Novelty,
     runbook_verified: bool,
-    requires_approval: bool,
+    requires_approval: bool | None,
     reversible: bool,
     blast_radius: str,
     has_history: bool,
+    derived_preapproval: bool = False,
 ) -> Level:
     if confidence is Confidence.INSUFFICIENT:
         return Level.L1
-    preapproved = not requires_approval and reversible and blast_radius == "service"
-    if preapproved and (not has_history or runbook_verified):
+    declared = requires_approval is False and reversible and blast_radius == "service"
+    derived = requires_approval is None and derived_preapproval
+    if (declared or derived) and (not has_history or runbook_verified):
         return Level.L3  # 사전 승인 runbook: 이력 0건 또는 최신 VERIFIED (최신 실패 = L2)
     if novelty is Novelty.REPEAT and runbook_verified:
         return Level.L3
@@ -83,13 +105,21 @@ def autonomy(
     confidence: Confidence,
     novelty: Novelty,
     runbook_verified: bool,
-    requires_approval: bool = True,
+    requires_approval: bool | None = True,
     reversible: bool = False,
     blast_radius: str = "",
     has_history: bool = False,
+    derived_preapproval: bool = False,
 ) -> Level:
     cap = confidence_cap(
-        confidence, novelty, runbook_verified, requires_approval, reversible, blast_radius, has_history
+        confidence,
+        novelty,
+        runbook_verified,
+        requires_approval,
+        reversible,
+        blast_radius,
+        has_history,
+        derived_preapproval,
     )
     return min(runbook_level if runbook_level is not None else Level.L1, cap)
 
