@@ -48,17 +48,17 @@ class EvidenceControllerTests {
     void filtersByIsoRange() throws Exception {
         Path older = Files.createDirectories(root.resolve("2026-12-07"));
         Files.writeString(older.resolve("evidence.json"), """
-                {"generated_at": "2026-12-07T00:00:00Z", "trace_id": "old", "from_ms": 1, "to_ms": 2}
+                {"generated_at": "2026-12-07T00:00:00Z", "trace_id": "old", "from_ms": 1796601600000, "to_ms": 1796605200000}
                 """);
         Path newer = Files.createDirectories(root.resolve("2026-12-08"));
         Files.writeString(newer.resolve("evidence.json"), """
-                {"generated_at": "2026-12-08T00:00:00Z", "trace_id": "new", "from_ms": 3, "to_ms": 4}
+                {"generated_at": "2026-12-08T00:00:00Z", "trace_id": "new", "from_ms": 1796688000000, "to_ms": 1796691600000}
                 """);
 
         mockMvc.perform(get("/v1/evidence/latest").param("from", "2026-12-08T00:00:00Z"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trace_id").value("new"))
-                .andExpect(jsonPath("$.from_ms").value(3));
+                .andExpect(jsonPath("$.from_ms").value(1796688000000L));
         mockMvc.perform(get("/v1/evidence/latest").param("to", "2026-12-07T12:00:00Z"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trace_id").value("old"));

@@ -43,6 +43,7 @@ aiops:
       tool-timeouts:
         "[knowledge_search]": 2s
         "[latest_evidence]": 2s
+        "[capture_evidence]": 30s
       # 툴 실행 스레드 수 (플랫폼 스레드, 가정값)
       execution-threads: 8
       # 실행 대기열 상한 (가정값). 스레드·대기열 모두 사용 중이면 503 UPSTREAM_UNAVAILABLE, 무제한 대기열의 작업 누적 방지
@@ -55,6 +56,8 @@ aiops:
       idempotency-prefix: "aiops:tool-runtime:idempotency:"
       # 증거 manifest 조회 (chat-api). 채팅 이미지 렌더링용
       evidence-base-url: ${CHAT_API_BASE_URL:http://chat-api:8080}
+      capture-base-url: ${EVIDENCE_CAPTURE_BASE_URL:http://evidence-capture:8092}
+      capture-token: ${EVIDENCE_CAPTURE_TOKEN:}
       # 일괄 실행 동시 호출 수 (가정값). 툴 실행 풀과 분리해 대기 교착 방지
       batch-threads: 4
       # 외부 MCP 서버 병렬 발견 스레드 수 (가정값)

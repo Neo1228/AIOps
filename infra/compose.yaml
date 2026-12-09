@@ -431,6 +431,33 @@ services:
       timeout: 3s
       retries: 20
 
+  evidence-capture:
+    build:
+      context: ../target-system/external/evidence-capture
+    ports:
+      - "127.0.0.1:8092:8092"
+    environment:
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_USER: ${GRAFANA_USER:-admin}
+      GRAFANA_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      EVIDENCE_DIR: /evidence
+      EVIDENCE_CAPTURE_TOKEN: local-capture-token
+    volumes:
+      - ../docs/evidence:/evidence
+    mem_limit: 2g
+    depends_on:
+      - grafana
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health', timeout=2)"
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
   tool-runtime:
     <<: *java-service
     build:
@@ -442,6 +469,8 @@ services:
       <<: [*aws-env, *otel-env, *jvm-env]
       OTEL_SERVICE_NAME: tool-runtime
       CHAT_API_BASE_URL: http://chat-api:8080
+      EVIDENCE_CAPTURE_BASE_URL: http://evidence-capture:8092
+      EVIDENCE_CAPTURE_TOKEN: local-capture-token
       REDIS_URI: redis-sentinel://redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379/0#mymaster
     # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
     command:
@@ -457,6 +486,8 @@ services:
       redis:
         condition: service_healthy
       mcp-catalog:
+        condition: service_healthy
+      evidence-capture:
         condition: service_healthy
     healthcheck:
       <<: *actuator-healthcheck

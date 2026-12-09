@@ -24,6 +24,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 에이전트 증거 캡처: `capture_evidence` 툴, evidence-capture 8092, 실제 17.9초·PNG 2장, timeout 40/60/70s | ADR-0063 |
 | 2026-12-09 | 채팅 UI: shadcn 토큰·컴포넌트 이식, Markdown 7종, 증거 시작·끝 범위 조회, `from`·`to` 툴, `INTERVAL` 캡처 | ADR-0062, ADR-0061 |
 | 2026-12-09 | 자동화 KPI CLI: incidents·auto_verified·paged·human_interventions·MTTD·MTTR, 빈 DB 0/null, 테스트 3건 | ADR-0060, EXP-0089 |
 | 2026-12-08 | PostgreSQL 백업 age 암호화: `.dump.age`, 2.295초, 복원 1.328초, table 9=9, legacy fallback | ADR-0059, EXP-0088 |

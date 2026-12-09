@@ -26,7 +26,8 @@
 | `agent-orchestrator` | 127.0.0.1:8081 | `GET /actuator/health` | postgres, floci, usage-service, llm-gateway, tool-runtime |
 | `llm-gateway` | 127.0.0.1:8082 | `GET /actuator/health` | floci, llm-provider |
 | `usage-service` | 127.0.0.1:8083 | `GET /actuator/health` | postgres, floci |
-| `tool-runtime` | 127.0.0.1:8084 | `GET /actuator/health` | floci |
+| `tool-runtime` | 127.0.0.1:8084 | `GET /actuator/health` | floci, evidence-capture |
+| `evidence-capture` | 127.0.0.1:8092 | `GET /health` | grafana |
 | `otel-collector` | 127.0.0.1:4317(gRPC), 127.0.0.1:4318(HTTP) | — (distroless, 셸 부재) | — |
 | `prometheus` | 127.0.0.1:19090 | — | 서비스 5개 (scrape 실패는 `up == 0`으로 표시) |
 | `grafana` | 127.0.0.1:13000 (익명 Viewer) | — | prometheus |
@@ -44,6 +45,7 @@
 | `USAGE_SERVICE_BASE_URL` | agent-orchestrator | `http://usage-service:8083` |
 | `LLM_GATEWAY_BASE_URL` | agent-orchestrator | `http://llm-gateway:8082` |
 | `TOOL_RUNTIME_BASE_URL` | agent-orchestrator | `http://tool-runtime:8084` |
+| `EVIDENCE_CAPTURE_BASE_URL`, `EVIDENCE_CAPTURE_TOKEN` | tool-runtime | `http://evidence-capture:8092`, `local-capture-token` |
 | `LLM_PROVIDER_BASE_URL` | llm-gateway | `http://llm-provider:8090` |
 | `SPRING_DATASOURCE_URL`, `_USERNAME`, `_PASSWORD` | chat-api, agent-orchestrator, usage-service | `jdbc:postgresql://postgres:5432/<db>`, 사용자·비밀번호는 DB 이름과 동일 |
 | `AWS_ENDPOINT_URL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 서비스 5개 | `http://floci:4566`, `us-east-1`, `test`, `test` |
@@ -132,11 +134,11 @@ curl -s -X DELETE localhost:8083/admin/faults/db-connection-hold
 
 | 파라미터 | 초기값 | 대상 호출 |
 |---|---|---|
-| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | `25s` | chat-api → agent-orchestrator |
-| `/aiops/target/agent-orchestrator/agent-run-timeout` | `20s` | Agent Run 전체 |
+| `/aiops/target/chat-api/agent-orchestrator-read-timeout` | `70s` | chat-api → agent-orchestrator |
+| `/aiops/target/agent-orchestrator/agent-run-timeout` | `60s` | Agent Run 전체 |
 | `/aiops/target/agent-orchestrator/usage-service-read-timeout` | `2s` | agent-orchestrator → usage-service |
 | `/aiops/target/agent-orchestrator/llm-gateway-read-timeout` | `12s` | agent-orchestrator → llm-gateway |
-| `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `5s` | agent-orchestrator → tool-runtime |
+| `/aiops/target/agent-orchestrator/tool-runtime-read-timeout` | `40s` | agent-orchestrator → tool-runtime |
 | `/aiops/target/llm-gateway/llm-provider-read-timeout` | `10s` | llm-gateway → LLM 제공자 |
 | `/aiops/target/usage-service/db-max-pool-size` | `10` | usage-service DB 커넥션 풀 최대 크기 |
 | `/aiops/target/usage-service/reservation-ttl` | `5m` | usage-service 쿼터 예약 유효 시간 (기동 시 1회 조회) |

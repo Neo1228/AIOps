@@ -2,6 +2,7 @@ package aiops.target.toolruntime.config;
 
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
+import aiops.target.toolruntime.evidence.infrastructure.CaptureEvidenceTool;
 import aiops.target.toolruntime.evidence.infrastructure.LatestEvidenceTool;
 import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
@@ -72,6 +73,13 @@ public class ToolRuntimeConfiguration {
     @Bean
     LatestEvidenceTool latestEvidenceTool(ToolRuntimeProperties properties) {
         return new LatestEvidenceTool(java.net.URI.create(properties.evidenceBaseUrl()));
+    }
+
+    @Bean
+    CaptureEvidenceTool captureEvidenceTool(
+            ToolRuntimeProperties properties, tools.jackson.databind.ObjectMapper objectMapper) {
+        return new CaptureEvidenceTool(
+                java.net.URI.create(properties.captureBaseUrl()), properties.captureToken(), objectMapper);
     }
 
     /** 등록 대상 = {@link Tool} 빈 전부 (허용 목록). 실행 span·지표는 장식으로 부착 (ADR-0011). */

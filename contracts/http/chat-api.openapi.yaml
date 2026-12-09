@@ -506,7 +506,7 @@ paths:
       parameters:
         - name: from
           in: query
-          description: ISO-8601 조회 시작 (generated_at 기준)
+          description: ISO-8601 조회 시작 (캡처 구간 겹침, 구간 없으면 generated_at)
           schema: {type: string, format: date-time}
         - name: to
           in: query

@@ -98,7 +98,15 @@ public class EvidenceController {
     private static boolean inRange(Path manifest, Instant lower, Instant upper) {
         if (lower == null && upper == null) return true;
         try {
-            Instant generated = Instant.parse(field(Files.readString(manifest), "generated_at"));
+            String text = Files.readString(manifest);
+            long fromMs = number(text, "from_ms");
+            long toMs = number(text, "to_ms");
+            if (fromMs > 0 && toMs > 0) {
+                long lowerMs = lower == null ? Long.MIN_VALUE : lower.toEpochMilli();
+                long upperMs = upper == null ? Long.MAX_VALUE : upper.toEpochMilli();
+                return fromMs <= upperMs && toMs >= lowerMs;
+            }
+            Instant generated = Instant.parse(field(text, "generated_at"));
             return (lower == null || !generated.isBefore(lower)) && (upper == null || !generated.isAfter(upper));
         } catch (IOException | DateTimeParseException error) {
             return false;

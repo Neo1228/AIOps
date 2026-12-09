@@ -21,11 +21,11 @@ QUEUES=(
 # SSM String 파라미터: "<이름> <값>". 경로 규칙 /aiops/target/<service>/<kebab-key>
 # timeout 초기값: docs/guides/design-conventions.md §6 (하위 timeout 합 < 상위 timeout)
 PARAMETERS=(
-  "/aiops/target/chat-api/agent-orchestrator-read-timeout 25s"
-  "/aiops/target/agent-orchestrator/agent-run-timeout 20s"
+  "/aiops/target/chat-api/agent-orchestrator-read-timeout 70s"
+  "/aiops/target/agent-orchestrator/agent-run-timeout 60s"
   "/aiops/target/agent-orchestrator/usage-service-read-timeout 2s"
   "/aiops/target/agent-orchestrator/llm-gateway-read-timeout 12s"
-  "/aiops/target/agent-orchestrator/tool-runtime-read-timeout 5s"
+  "/aiops/target/agent-orchestrator/tool-runtime-read-timeout 40s"
   "/aiops/target/llm-gateway/llm-provider-read-timeout 10s"
   "/aiops/target/usage-service/db-max-pool-size 10"
   "/aiops/target/usage-service/reservation-ttl 5m"
