@@ -322,6 +322,17 @@ def build_parser() -> argparse.ArgumentParser:
     alert_commands.add_parser("status", help="그룹 작업 상태별 수, 적체, 미재처리 DLQ 수")
     kpi = commands.add_parser("automation-kpi", help="자동화 KPI: 사람 개입·자동 처리·MTTD·MTTR")
     kpi.add_argument("--days", type=int, default=30, help="최근 N일 (기본 30)")
+    kpi.add_argument(
+        "--schema",
+        action="append",
+        default=[],
+        help="실험 스키마 (예: p8_p25). 반복 지정. 미지정 시 search_path 기본(public)",
+    )
+    kpi.add_argument(
+        "--all-experiments",
+        action="store_true",
+        help="p7_·p8_·p9_ 실험 스키마 전체 집계",
+    )
     add_monitor_parser(commands)
     add_remediation_parser(commands)
 
@@ -403,10 +414,37 @@ def _dispatch(args: argparse.Namespace, connection: psycopg.Connection, stdin: T
 
 
 def _automation_kpi(args: argparse.Namespace, connection: psycopg.Connection, out: TextIO) -> int:
+    schemas = list(args.schema)
+    if args.all_experiments:
+        rows = connection.execute(
+            """
+            SELECT t.table_schema
+            FROM information_schema.tables t
+            WHERE t.table_schema ~ '^p[789]_'
+              AND t.table_name IN ('alert_incident', 'remediation')
+            GROUP BY t.table_schema
+            HAVING count(*) = 2
+            ORDER BY t.table_schema
+            """
+        ).fetchall()
+        schemas.extend(str(row[0]) for row in rows)
+    schemas = list(dict.fromkeys(schemas))
     since = datetime.now(UTC) - timedelta(days=max(1, args.days))
     repository = PostgresMonitoringRepository(connection)
-    kpi = compute(repository.automation_kpi(since))
-    print(json.dumps(kpi.to_dict(), ensure_ascii=False), file=out)
+    rows = []
+    if schemas:
+        for schema in schemas:
+            connection.execute(
+                psycopg.sql.SQL("SET search_path TO {}").format(psycopg.sql.Identifier(schema))
+            )
+            rows.extend(repository.automation_kpi(since))
+    else:
+        schemas = ["public"]
+        rows.extend(repository.automation_kpi(since))
+    kpi = compute(rows)
+    payload = kpi.to_dict()
+    payload["schemas"] = schemas
+    print(json.dumps(payload, ensure_ascii=False), file=out)
     return 0
 
 
