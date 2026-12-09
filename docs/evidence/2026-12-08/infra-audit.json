@@ -1,0 +1,133 @@
+{
+  "generated_at": "2026-12-09T04:16:32.538912+00:00",
+  "containers": [
+    "aiops-tool-runtime-1\tUp 25 seconds (healthy)",
+    "aiops-redis-exporter-1\tUp About a minute",
+    "aiops-evidence-capture-1\tUp 3 minutes (healthy)",
+    "aiops-agent-orchestrator-1\tUp 13 minutes (healthy)",
+    "aiops-chat-api-1\tUp 47 minutes (healthy)",
+    "aiops-usage-service-1\tUp 4 hours (healthy)",
+    "aiops-llm-gateway-1\tUp 4 hours (healthy)",
+    "aiops-postgres-backup-1\tUp 4 hours",
+    "aiops-postgres-backup-exporter-1\tUp 7 hours (healthy)",
+    "aiops-otel-collector-1\tUp 13 hours",
+    "aiops-alertmanager-1-1\tUp 15 hours (healthy)",
+    "aiops-alertmanager-2-1\tUp 15 hours (healthy)",
+    "aiops-alertmanager-3-1\tUp 15 hours (healthy)",
+    "aiops-loki-1\tUp 16 hours (healthy)",
+    "aiops-redis-sentinel-3-1\tUp 16 hours (healthy)",
+    "aiops-redis-sentinel-2-1\tUp 16 hours (healthy)",
+    "aiops-redis-sentinel-1-1\tUp 16 hours (healthy)",
+    "aiops-redis-replica-1\tUp 16 hours (healthy)",
+    "aiops-postgres-exporter-1\tUp 17 hours",
+    "aiops-postgres-1\tUp 17 hours (healthy)",
+    "aiops-alloy-1\tUp 17 hours",
+    "aiops-prometheus-1\tUp About a minute",
+    "aiops-alert-sink-1\tUp 20 hours (healthy)",
+    "aiops-grafana-1\tUp 15 hours",
+    "aiops-mcp-catalog-1\tUp 20 hours (healthy)",
+    "aiops-redis-1\tUp 16 hours (healthy)",
+    "aiops-tempo-1\tUp 13 hours (healthy)",
+    "aiops-intelligence-db-1\tUp 24 hours (healthy)",
+    "aiops-floci-1\tUp 24 hours (healthy)",
+    "aiops-llm-provider-1\tUp 24 hours (healthy)",
+    "buildx_buildkit_pax-deploy0\tUp 24 hours"
+  ],
+  "prometheus_targets": [
+    {
+      "job": "agent-orchestrator",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "alertmanager",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "alertmanager",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "alertmanager",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "alloy",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "chat-api",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "grafana",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "llm-gateway",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "loki",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "otel-collector",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "otel-spanmetrics",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "postgres",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "postgres-backup",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "redis",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "tempo",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "tool-runtime",
+      "health": "up",
+      "last_error": ""
+    },
+    {
+      "job": "usage-service",
+      "health": "up",
+      "last_error": ""
+    }
+  ],
+  "http_health": {
+    "chat-api": 200,
+    "agent-orchestrator": 200,
+    "llm-gateway": 200,
+    "usage-service": 200,
+    "tool-runtime": 200,
+    "llm-provider": 200,
+    "mcp-catalog": 200,
+    "evidence-capture": 200
+  }
+}

@@ -66,10 +66,12 @@ public class EvidenceController {
             response.put("panel_title", field(text, "panel_title"));
             response.put("panel_description", field(text, "panel_description"));
             response.put("panel_observation", field(text, "panel_observation"));
+            response.put("trace_observation", field(text, "trace_observation"));
             response.put("from_ms", number(text, "from_ms"));
             response.put("to_ms", number(text, "to_ms"));
-            response.put("metrics_url", "/v1/evidence/" + relative + "/metrics.png");
-            response.put("trace_url", "/v1/evidence/" + relative + "/trace.png");
+            long version = latest.toFile().lastModified();
+            response.put("metrics_url", "/v1/evidence/" + relative + "/metrics.png?v=" + version);
+            response.put("trace_url", "/v1/evidence/" + relative + "/trace.png?v=" + version);
             return response;
         } catch (IOException error) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "evidence manifest read failed", error);
@@ -87,7 +89,7 @@ public class EvidenceController {
         MediaType type = target.toString().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
         return ResponseEntity.ok()
                 .contentType(type)
-                .cacheControl(CacheControl.noCache())
+                .cacheControl(CacheControl.noStore())
                 .body(new FileSystemResource(target));
     }
 

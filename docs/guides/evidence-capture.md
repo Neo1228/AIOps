@@ -78,6 +78,23 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
   -d '{"trace_id":"<32hex>","from":"2026-12-08T22:17:00+09:00","to":"2026-12-08T22:33:00+09:00","interval":"1m"}'
 ```
 
+## 수치 조회
+
+| preset | 내용 |
+| --- | --- |
+| `http_p95_ms` | application별 HTTP p95 |
+| `http_5xx_per_second` | application별 5xx 비율 |
+| `db_pool_active`·`db_pool_pending`·`db_pool_timeouts_1h` | HikariCP |
+| `postgres_connections`·`postgres_size_bytes`·`postgres_locks` | PostgreSQL |
+| `otel_export_queue` | OTel exporter queue |
+| `loki_dropped_entries_1h` | Loki drop |
+| `targets_up` | Prometheus scrape |
+
+- tool-runtime `infra_metrics`, 3초 timeout
+- panel PNG는 추세, `infra_metrics`는 정확한 수치
+- agent V17: preset 값 인용, 수치 창작 금지
+- Redis·SQS exporter는 미연결
+
 ## 채팅 렌더링
 
 | 구성 | 역할 |

@@ -3,6 +3,7 @@ package aiops.target.toolruntime.config;
 import aiops.target.toolruntime.calculator.infrastructure.CalculatorTool;
 import aiops.target.toolruntime.calculator.infrastructure.ExpressionBatchTool;
 import aiops.target.toolruntime.evidence.infrastructure.CaptureEvidenceTool;
+import aiops.target.toolruntime.evidence.infrastructure.InfraMetricsTool;
 import aiops.target.toolruntime.evidence.infrastructure.LatestEvidenceTool;
 import aiops.target.toolruntime.execution.application.BatchToolExecutionService;
 import aiops.target.toolruntime.execution.application.ToolExecutionService;
@@ -73,6 +74,12 @@ public class ToolRuntimeConfiguration {
     @Bean
     LatestEvidenceTool latestEvidenceTool(ToolRuntimeProperties properties) {
         return new LatestEvidenceTool(java.net.URI.create(properties.evidenceBaseUrl()));
+    }
+
+    @Bean
+    InfraMetricsTool infraMetricsTool(
+            ToolRuntimeProperties properties, tools.jackson.databind.ObjectMapper objectMapper) {
+        return new InfraMetricsTool(java.net.URI.create(properties.prometheusBaseUrl()), objectMapper);
     }
 
     @Bean

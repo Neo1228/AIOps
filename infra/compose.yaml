@@ -169,6 +169,16 @@ services:
       retries: 20
 
   # Redis 복제본 (ADR-0051). master 장애 시 sentinel이 승격
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.67.0
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    ports:
+      - "127.0.0.1:19121:9121"
+    depends_on:
+      redis:
+        condition: service_healthy
+
   redis-replica:
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes", "--replicaof", "redis", "6379"]
@@ -472,6 +482,7 @@ services:
       CHAT_API_BASE_URL: http://chat-api:8080
       EVIDENCE_CAPTURE_BASE_URL: http://evidence-capture:8092
       EVIDENCE_CAPTURE_TOKEN: local-capture-token
+      PROMETHEUS_BASE_URL: http://prometheus:9090
       REDIS_URI: redis-sentinel://redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379/0#mymaster
     # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
     command:

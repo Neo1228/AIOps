@@ -1,9 +1,11 @@
 """Grafana dashboard·Tempo trace를 실제 PNG로 캡처하는 내부 API (ADR-0063)."""
+# ruff: noqa: E501 — 생성 HTML 템플릿 줄 길이
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from datetime import UTC, datetime
@@ -141,7 +143,7 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
                 page, out, to_ms, from_ms, request.interval, request.dashboard_uid, request.panel_id
             )
             observation = panel_observation(page)
-            trace = capture_trace(page, out, request.trace_id, from_ms, to_ms)
+            trace, trace_observation = capture_trace(page, out, request.trace_id, from_ms, to_ms)
         finally:
             browser.close()
     manifest = {
@@ -153,6 +155,7 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "to_ms": to_ms,
         "interval": request.interval,
         "trace_id": request.trace_id,
+        "trace_observation": trace_observation,
         "dashboard_uid": request.dashboard_uid,
         "dashboard_url": public_panel_url(
             request.dashboard_uid, request.panel_id, from_ms, to_ms, request.interval
@@ -173,6 +176,7 @@ def run_capture(request: CaptureRequest, start: datetime, end: datetime) -> dict
         "capture_id": capture_id,
         "generated_at": manifest["generated_at"],
         "trace_id": request.trace_id,
+        "trace_observation": trace_observation,
         "from_ms": from_ms,
         "to_ms": to_ms,
         "interval": request.interval,
@@ -218,7 +222,7 @@ def public_panel_url(dashboard_uid: str, panel_id: int, from_ms: int, to_ms: int
 def public_trace_url(trace_id: str, from_ms: int, to_ms: int) -> str:
     left = {
         "datasource": {"type": "tempo", "uid": "tempo"},
-        "queries": [{"refId": "A", "query": trace_id, "queryType": "traceql"}],
+        "queries": [{"refId": "A", "query": trace_id, "queryType": "traceId"}],
         "range": {"from": str(from_ms), "to": str(to_ms)},
     }
     return f"{GRAFANA_PUBLIC.rstrip('/')}/explore?orgId=1&left=" + quote(
@@ -229,7 +233,7 @@ def public_trace_url(trace_id: str, from_ms: int, to_ms: int) -> str:
 def trace_url(trace_id: str, from_ms: int, to_ms: int) -> str:
     left = {
         "datasource": {"type": "tempo", "uid": "tempo"},
-        "queries": [{"refId": "A", "query": trace_id, "queryType": "traceql"}],
+        "queries": [{"refId": "A", "query": trace_id, "queryType": "traceId"}],
         "range": {"from": str(from_ms), "to": str(to_ms)},
     }
     return f"{GRAFANA.rstrip('/')}/explore?orgId=1&left=" + quote(json.dumps(left, separators=(",", ":")))
@@ -266,12 +270,35 @@ def panel_observation(page: Page) -> str:
     return text[:600]
 
 
-def capture_trace(page: Page, out: Path, trace_id: str, from_ms: int, to_ms: int) -> dict[str, object]:
+def capture_trace(
+    page: Page, out: Path, trace_id: str, from_ms: int, to_ms: int
+) -> tuple[dict[str, object], str]:
+    """Grafana Explore의 Tempo trace panel을 확장해 실제 waterfall을 캡처한다."""
     url = trace_url(trace_id, from_ms, to_ms)
+    page.set_viewport_size({"width": 1600, "height": 1000})
     page.goto(url, wait_until="networkidle")
-    page.wait_for_timeout(2500)
-    page.screenshot(path=str(out / "trace.png"), full_page=True)
-    return {"path": str(out / "trace.png"), "url": url}
+    panel = page.locator('section[data-testid="data-testid Panel header Trace"]').last
+    panel.wait_for(state="visible", timeout=15_000)
+    page.wait_for_timeout(1200)
+    show_all = page.get_by_role("button", name="Show all spans")
+    if show_all.count() > 0:
+        show_all.first.click()
+        page.wait_for_timeout(500)
+    panel.screenshot(path=str(out / "trace.png"))
+    text = " ".join(panel.inner_text().split())
+    return (
+        {"path": str(out / "trace.png"), "trace_id": trace_id, "panel": "Trace", "url": url},
+        trace_observation(text),
+    )
+
+
+def trace_observation(text: str) -> str:
+    spans = re.search(r"Spans\s+(\d+)", text)
+    services = re.search(r"Services\s+(\d+)", text)
+    duration = re.search(r"Duration\s+([0-9.]+\s*(?:ms|s|µs))", text)
+    if not spans or not services or not duration:
+        return ""
+    return f"{spans.group(1)} spans, {services.group(1)} services, {duration.group(1)}"
 
 
 def parse_instant(value: str) -> datetime:

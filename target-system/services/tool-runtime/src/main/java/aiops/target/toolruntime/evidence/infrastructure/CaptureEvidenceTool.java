@@ -116,6 +116,7 @@ public final class CaptureEvidenceTool implements Tool {
                 "panel_title",
                 "panel_description",
                 "panel_observation",
+                "trace_observation",
                 "metrics_url",
                 "trace_url"
             }) {

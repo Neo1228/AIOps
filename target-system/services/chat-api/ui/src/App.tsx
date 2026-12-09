@@ -162,10 +162,6 @@ function SidebarBody(props: {
           <IconTip label="내보내기"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={props.onExport} aria-label="내보내기"><Download className="h-3.5 w-3.5" /></Button></IconTip>
           <IconTip label="가져오기"><Button variant="ghost" size="icon" className="h-7 w-7" onClick={props.onImport} aria-label="가져오기"><Upload className="h-3.5 w-3.5" /></Button></IconTip>
         </div>
-        <div className="flex items-center gap-2 px-2 py-0.5 text-[10px] text-sidebar-foreground/60 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
-          <span className="group-data-[collapsible=icon]:hidden">로컬 · assistant-basic</span>
-        </div>
       </SidebarFooter>
     </>
   );
@@ -605,9 +601,7 @@ export default function App() {
           </IconTip>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold">{active?.title || (conversationId ? `대화 ${conversationId.slice(0, 8)}` : "새 대화")}</h1>
-            <p className="truncate text-[11px] text-muted-foreground">{conversationId ? `대화 ${conversationId.slice(0, 8)} · assistant-basic` : "워크스페이스 · assistant-basic"}</p>
           </div>
-          <Badge variant="outline" className="hidden gap-1.5 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-foreground" /> 로컬</Badge>
           <IconTip label="첨부">
             <Button variant="outline" size="icon" onClick={() => setAttachmentsOpen(true)} aria-label="첨부" className="relative">
               <Paperclip className="h-4 w-4" />
@@ -747,7 +741,7 @@ export default function App() {
                 </div>
                 <div className="space-y-3 p-3">
                   <EvidenceFigure label={evidence.panel_title || "Grafana 지표"} description={evidence.panel_description} src={evidence.metrics_url} />
-                  <EvidenceFigure label="Tempo 추적" src={evidence.trace_url} />
+                  <EvidenceFigure label="Tempo 추적" description={evidence.trace_observation} src={evidence.trace_url} />
                 </div>
               </div>
             ) : (
