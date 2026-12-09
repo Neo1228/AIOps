@@ -88,3 +88,9 @@ python3 $D/probe.py --agent-id 00000000-0000-4000-8000-000000000103 --label step
 docker exec aiops-postgres-1 psql -U usage -d usage -At -c "select run_id,status,reserved_tokens,used_tokens from quota_reservation where run_id='<run_id>'"
 cd target-system && ./gradlew :services:agent-orchestrator:test :services:chat-api:test --console=plain -q
 ```
+
+## 추가 조사: 쿼터 예약 timeout 1건
+
+- Run `0ca11523-7c2e-46b8-97da-109cc8176915`: 생성 04:46:49, 예약 레코드 생성 04:46:53.057, 호출 측 read timeout 2초 초과
+- 같은 시간대 usage-service 재빌드·재시작이 겹침(가설). 당시 로그는 재시작으로 소실, 원인 미확정
+- 이후 반복 측정 재발 0건

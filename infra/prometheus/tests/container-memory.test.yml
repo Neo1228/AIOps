@@ -1,0 +1,28 @@
+rule_files:
+  - ../rules/target-system.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="aiops-demo-1"}'
+        values: '950+0x9'
+      - series: 'container_spec_memory_limit_bytes{job="cadvisor",name="aiops-demo-1"}'
+        values: '1000+0x9'
+      - series: 'container_memory_working_set_bytes{job="cadvisor",name="aiops-ok-1"}'
+        values: '500+0x9'
+      - series: 'container_spec_memory_limit_bytes{job="cadvisor",name="aiops-ok-1"}'
+        values: '1000+0x9'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ContainerMemoryNearLimit
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ContainerMemoryNearLimit
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: aiops-demo-1
+              name: aiops-demo-1
+            exp_annotations:
+              summary: "컨테이너 메모리 한도 90% 초과 (aiops-demo-1)"
+              description: "working set이 메모리 한도의 90%를 5분 이상 넘었습니다. OOM kill 위험입니다."

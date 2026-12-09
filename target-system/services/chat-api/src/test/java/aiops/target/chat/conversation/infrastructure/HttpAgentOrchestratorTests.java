@@ -102,7 +102,7 @@ class HttpAgentOrchestratorTests {
     }
 
     @Test
-    void outputLimitRunKeepsTruncatedOutputWithoutStepLimitNotice() {
+    void outputLimitRunKeepsTruncatedOutputWithTruncationNotice() {
         server.respond(
                 r -> new RecordingAgentOrchestratorServer.Reply(201, "application/json", """
                 {"run_id": "6f1c1f8e-7d43-4a8a-9f1e-1b2c3d4e5f60", "status": "INCOMPLETE",
@@ -113,7 +113,7 @@ class HttpAgentOrchestratorTests {
         var reply = orchestrator.createAgentRun(request);
 
         assertThat(reply.error()).isNull();
-        assertThat(reply.content()).isEqualTo("truncated");
+        assertThat(reply.content()).startsWith("truncated").endsWith("※ 응답이 길이 한도로 잘렸습니다. 이어서 요청하면 나머지를 답변합니다.");
     }
 
     @Test

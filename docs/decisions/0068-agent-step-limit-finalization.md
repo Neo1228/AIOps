@@ -110,3 +110,8 @@ docker compose -p aiops -f infra/compose.yaml build agent-orchestrator chat-api
 docker compose -p aiops -f infra/compose.yaml up -d agent-orchestrator chat-api
 python3 docs/evidence/2026-12-09/step-limit/probe.py --agent-id 00000000-0000-4000-8000-000000000101 --label basic-max10 --runs 5 --out /tmp/step-limit
 ```
+
+## 개정 (2026-12-09): 출력 한도 안내
+
+- `OUTPUT_LIMIT_REACHED` 잘린 답변에도 chat-api의 길이 한도 안내 문구 추가 (오류 없는 답변으로 저장)
+- 검증: `HttpAgentOrchestratorTests.outputLimitRunKeepsTruncatedOutputWithTruncationNotice`
