@@ -987,10 +987,11 @@ components:
         panel_title: {type: string}
         panel_description: {type: string}
         panel_observation: {type: string}
+        trace_observation: {type: string}
         dashboard_uid: {type: string}
         dashboard_url: {type: string}
         trace_explore_url: {type: string}
         from_ms: {type: integer, format: int64}
         to_ms: {type: integer, format: int64}
-        metrics_url: {type: string}
-        trace_url: {type: string}
+        metrics_url: {type: string, description: "상대 URL, 변경 감지용 ?v=<수정 시각 ms> 포함"}
+        trace_url: {type: string, description: "상대 URL, 변경 감지용 ?v=<수정 시각 ms> 포함"}

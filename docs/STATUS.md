@@ -24,6 +24,10 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 전 인프라 지표: Loki·Tempo·Alertmanager·Grafana scrape, Redis exporter, Prometheus target 17 up, Redis preset 3종 | ADR-0066, EXP-0091 |
+| 2026-12-09 | trace 증거: 자체 waterfall 제거, Grafana Trace panel `Show all spans` crop 1080×493 | ADR-0063 개정, EXP-0091 |
+| 2026-12-09 | 채팅 UI 로컬 라벨 제거: `로컬`·`assistant-basic` 표기 삭제, Grafana trace panel 단일 crop | ADR-0064 개정 |
+| 2026-12-09 | 인프라 수치 도구: `infra_metrics` preset 11종, HTTP p95·PostgreSQL·HikariCP·OTel·Loki 실제 조회, 3초 timeout | ADR-0065 |
 | 2026-12-09 | dashboard 증거 검증: target·postgres·logs·spanmetrics·traces 5종 201, 13.683~18.613초, PNG 1100×700 | EXP-0090 |
 | 2026-12-09 | 증거 링크·다중 dashboard: target·postgres·logs·spanmetrics·traces catalog, `panel_observation`·`dashboard_url`·`trace_explore_url`, timeout 60/70/90/100s | ADR-0063 개정 |
 | 2026-12-09 | KPI 실험 스키마 집계: `p8_p25` 9건·auto 2·MTTD 20.977 s·MTTR 137.571 s, p7·p8·p9 전체 569건 | ADR-0060 개정 |

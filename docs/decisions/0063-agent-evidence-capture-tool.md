@@ -121,3 +121,11 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 - 캡처 큐·재시도 0건
 - 캡처 결과의 자동 삭제·보존 정책 0건
 - Tempo trace 없음·Grafana 패널 빈 구간 판정 0건
+
+## 개정 (2026-12-09): trace 캡처 경로
+
+- Grafana Explore `traceId` 조회 후 Trace panel에서 `Show all spans` 클릭
+- `section[data-testid="data-testid Panel header Trace"]` panel 단위 screenshot
+- 자체 HTML waterfall 제거 (Grafana와 이중 경로 방지)
+- `trace_observation`은 Grafana panel text에서 spans·services·duration 추출
+- 실측: 1080×493 PNG, span 4, 5.85ms

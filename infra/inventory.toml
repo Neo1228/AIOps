@@ -180,6 +180,13 @@ purpose = "지표 수집과 7일 보관"
 decision = "ADR-0005"
 remove_when = "지표 저장 방식 교체 시"
 
+[services.redis-exporter]
+kind = "external"
+image_sha256 = "0f39d8ea9c80530e75398e0b85499afd7b9ed7fd7f47746c9adb5f70e1621d73"
+purpose = "Redis 지표 exporter"
+decision = "ADR-0066"
+remove_when = "Redis 지표 수집 방식 교체 시"
+
 [services.tool-runtime]
 kind = "code"
 purpose = "도구 실행과 검색"

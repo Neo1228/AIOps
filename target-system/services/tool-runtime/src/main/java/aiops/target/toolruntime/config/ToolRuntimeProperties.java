@@ -23,6 +23,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param evidenceBaseUrl 증거 manifest 조회 chat-api base URL
  * @param captureBaseUrl 증거 캡처 서비스 base URL
  * @param captureToken 증거 캡처 서비스 bearer token
+ * @param prometheusBaseUrl Prometheus query base URL
  */
 @ConfigurationProperties("aiops.target.tool-runtime")
 public record ToolRuntimeProperties(
@@ -39,7 +40,8 @@ public record ToolRuntimeProperties(
         String idempotencyPrefix,
         String evidenceBaseUrl,
         String captureBaseUrl,
-        String captureToken) {
+        String captureToken,
+        String prometheusBaseUrl) {
 
     public ToolRuntimeProperties {
         toolTimeouts = toolTimeouts == null ? Map.of() : Map.copyOf(toolTimeouts);

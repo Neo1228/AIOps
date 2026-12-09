@@ -37,7 +37,8 @@ class EvidenceControllerTests {
 
         mockMvc.perform(get("/v1/evidence/latest"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.metrics_url").value("/v1/evidence/2026-12-08/metrics.png"))
+                .andExpect(jsonPath("$.metrics_url")
+                        .value(org.hamcrest.Matchers.matchesPattern("/v1/evidence/2026-12-08/metrics\\.png\\?v=\\d+")))
                 .andExpect(jsonPath("$.trace_id").value("abc"));
         mockMvc.perform(get("/v1/evidence/2026-12-08/metrics.png"))
                 .andExpect(status().isOk())
