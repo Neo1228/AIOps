@@ -129,3 +129,9 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 - 자체 HTML waterfall 제거 (Grafana와 이중 경로 방지)
 - `trace_observation`은 Grafana panel text에서 spans·services·duration 추출
 - 실측: 1080×493 PNG, span 4, 5.85ms
+
+## 개정 (2026-12-09): trace 높은 패널 crop
+
+- span 목록이 가상 스크롤이라 뷰포트가 낮으면 높은 trace의 하단이 빈 영역으로 캡처
+- trace 캡처 뷰포트 높이 2400, 패널 clip 높이 상한 1400
+- 실측: 46 spans·5 services trace, 1080×1909(하단 빈 영역) → 1080×1400 전체 waterfall (EXP-0100)

@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "generated_at": "2026-12-09T11:32:44.953655+00:00",
+  "capture_id": "20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4",
+  "elapsed_seconds": 13.624,
+  "from_ms": 1796815200000,
+  "to_ms": 1796815800000,
+  "interval": "15s",
+  "trace_id": "f8ac1a62223ea16dc6b6bfdb931f0c23",
+  "trace_observation": "46 spans, 5 services, 16.71s",
+  "dashboard_uid": "aiops-target-system",
+  "dashboard_url": "http://127.0.0.1:13000/d-solo/aiops-target-system?orgId=1&panelId=4&from=1796815200000&to=1796815800000&kiosk&interval=15s",
+  "trace_explore_url": "http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22f8ac1a62223ea16dc6b6bfdb931f0c23%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796815200000%22%2C%22to%22%3A%221796815800000%22%7D%7D",
+  "panel_id": 4,
+  "panel_title": "p95 지연",
+  "panel_description": "HTTP 요청 지연 p95입니다.",
+  "panel_observation": "p95 지연 Name Mean Max agent-orchestrator 7.57 s 22.6 s chat-api 7.17 s 22.6 s llm-gateway 5.46 s 16.9 s tool-runtime 10.7 s 14.2 s usage-service 2.95 s 30 s agent-orchestrator 기준 chat-api 기준 llm-gateway 기준 tool-runtime 기준 866 ms 1.68 s usage-service 기준",
+  "metrics": {
+    "path": "/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/metrics.png",
+    "panel_id": 4,
+    "dashboard_uid": "aiops-target-system",
+    "url": "http://grafana:3000/d-solo/aiops-target-system?orgId=1&panelId=4&from=1796815200000&to=1796815800000&width=1100&height=650&kiosk&refresh=&interval=15s"
+  },
+  "trace": {
+    "path": "/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/trace.png",
+    "trace_id": "f8ac1a62223ea16dc6b6bfdb931f0c23",
+    "panel": "Trace",
+    "url": "http://grafana:3000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22f8ac1a62223ea16dc6b6bfdb931f0c23%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796815200000%22%2C%22to%22%3A%221796815800000%22%7D%7D"
+  }
+}

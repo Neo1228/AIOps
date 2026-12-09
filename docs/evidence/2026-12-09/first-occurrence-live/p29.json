@@ -1,0 +1,234 @@
+{
+  "name": "p29",
+  "schema": "p8_p29",
+  "started_at": "2026-12-09T11:17:56.058383+00:00",
+  "ended_at": "2026-12-09T11:27:46.528701+00:00",
+  "processes": {
+    "watch": {
+      "exit_code": 0,
+      "summary": {
+        "run_id": "watch-20261209T111756Z",
+        "ticks": 40,
+        "samples": 1980,
+        "failures": 0,
+        "outcomes": {
+          "ACCEPTED": 17
+        }
+      }
+    },
+    "work": {
+      "exit_code": 0,
+      "summary": {
+        "owner": "monitor-worker",
+        "outcomes": {
+          "IDLE": 1148,
+          "DONE": 17
+        },
+        "decisions": {
+          "REMEDIATE": 2,
+          "CORRELATE": 15,
+          "remediation_PROPOSED": 2,
+          "remediation_EXECUTING": 3,
+          "remediation_VERIFIED": 2,
+          "remediation_AWAITING_APPROVAL": 1
+        }
+      }
+    }
+  },
+  "approvals": [
+    {
+      "remediation_id": "c5ff9053-f514-4d58-91b0-fd8cb79b3c51",
+      "at": "2026-12-09T11:26:38.714816+00:00",
+      "exit": 0
+    }
+  ],
+  "terminal_wait_seconds": [
+    0.02454008301720023,
+    0.017342374892905354
+  ],
+  "parameter_original": {
+    "/aiops/target/usage-service/db-max-pool-size": "10"
+  },
+  "parameter_resets": [
+    {
+      "parameter": "/aiops/target/usage-service/db-max-pool-size",
+      "from": "20",
+      "to": "10",
+      "at": "2026-12-09T11:22:44.413587+00:00"
+    }
+  ],
+  "settings": {
+    "name": "p29",
+    "scenario": [
+      "evaluation/scenarios/S03-db-connection-pool-exhaustion.toml",
+      "evaluation/scenarios/S06-provider-latency.toml"
+    ],
+    "rps": 1.0,
+    "baseline_seconds": 20.0,
+    "inject_seconds": 10.0,
+    "hold_seconds": 150.0,
+    "remove_seconds": 10.0,
+    "recover_seconds": 20.0,
+    "no_fault_seconds": 75.0,
+    "settle_max_seconds": 150.0,
+    "quiet_seconds": 90.0,
+    "gap_seconds": 60.0,
+    "cooldown_seconds": 20.0,
+    "attribution_grace_seconds": 60.0,
+    "approval_delay_seconds": 0.0,
+    "approval_timeout_seconds": 120.0,
+    "evidence_window_seconds": 90.0,
+    "prometheus_url": "http://127.0.0.1:19090",
+    "traces_dir": "infra/otel/output",
+    "runbooks": "docs/evidence/2026-12-09/first-occurrence-live/testbed-undeclared.toml",
+    "ssm_endpoint_url": "http://127.0.0.1:4566",
+    "reset_parameter": null,
+    "reset_wait_seconds": 10.0,
+    "evaluate_only": false,
+    "out": "experiments/runs/p29/p29.json"
+  },
+  "faults_input": [
+    {
+      "run_id": "r-20261209-9212",
+      "scenario_id": "S03",
+      "status": "completed",
+      "exit_code": 0,
+      "expected_service": "usage-service",
+      "started_at": "2026-12-09T11:19:14.255+00:00",
+      "ended_at": "2026-12-09T11:22:44.322+00:00",
+      "inject_started": "2026-12-09T11:19:34.257+00:00",
+      "injection_applied": "2026-12-09T11:19:34.410+00:00",
+      "injection_removed": "2026-12-09T11:22:14.288+00:00"
+    },
+    {
+      "run_id": "r-20261209-b90d",
+      "scenario_id": "S06",
+      "status": "completed",
+      "exit_code": 0,
+      "expected_service": "llm-provider",
+      "started_at": "2026-12-09T11:23:55.672+00:00",
+      "ended_at": "2026-12-09T11:27:25.965+00:00",
+      "inject_started": "2026-12-09T11:24:15.672+00:00",
+      "injection_applied": "2026-12-09T11:24:15.706+00:00",
+      "injection_removed": "2026-12-09T11:26:55.700+00:00"
+    }
+  ],
+  "metrics": {
+    "faults": [
+      {
+        "run_id": "r-20261209-9212",
+        "scenario_id": "S03",
+        "status": "completed",
+        "exit_code": 0,
+        "expected_service": "usage-service",
+        "started_at": "2026-12-09T11:19:14.255+00:00",
+        "ended_at": "2026-12-09T11:22:44.322+00:00",
+        "inject_started": "2026-12-09T11:19:34.257+00:00",
+        "injection_applied": "2026-12-09T11:19:34.410+00:00",
+        "injection_removed": "2026-12-09T11:22:14.288+00:00",
+        "fault_incidents": 1,
+        "member_decisions": 8,
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "remediations": [
+          {
+            "remediation_id": "8e54a1c9-b5f7-4cf9-a797-39ee4e64ff21",
+            "runbook": "raise-db-pool-size",
+            "level": 3,
+            "confidence": "STRONG",
+            "novelty": "NEW",
+            "state": "VERIFIED",
+            "reason": "SIGNALS_NORMAL",
+            "signature": "usage-service POST /v1/quota-reservations",
+            "root_service": "usage-service",
+            "triage_root_cause": "usage-service POST /v1/quota-reservations timeout",
+            "approval_requested_at": null,
+            "approved_at": null,
+            "executed_at": "2026-12-09T11:20:35.754511+00:00",
+            "finished_at": "2026-12-09T11:21:11.734797+00:00",
+            "action": null
+          }
+        ],
+        "human_pages": 0,
+        "human_approvals": 0,
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "mttd_seconds": 31.725269,
+        "mttr_seconds": 97.477797,
+        "validity_flags": [],
+        "action_seconds_after_start": 61.497511,
+        "harness_removed_before_action": false,
+        "wrong_actions": 0
+      },
+      {
+        "run_id": "r-20261209-b90d",
+        "scenario_id": "S06",
+        "status": "completed",
+        "exit_code": 0,
+        "expected_service": "llm-provider",
+        "started_at": "2026-12-09T11:23:55.672+00:00",
+        "ended_at": "2026-12-09T11:27:25.965+00:00",
+        "inject_started": "2026-12-09T11:24:15.672+00:00",
+        "injection_applied": "2026-12-09T11:24:15.706+00:00",
+        "injection_removed": "2026-12-09T11:26:55.700+00:00",
+        "fault_incidents": 1,
+        "member_decisions": 9,
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "remediations": [
+          {
+            "remediation_id": "c5ff9053-f514-4d58-91b0-fd8cb79b3c51",
+            "runbook": "raise-provider-timeout-chain",
+            "level": 2,
+            "confidence": "STRONG",
+            "novelty": "NEW",
+            "state": "VERIFIED",
+            "reason": "SIGNALS_NORMAL",
+            "signature": "llm-provider POST /v1/chat/completions",
+            "root_service": "llm-provider",
+            "triage_root_cause": "llm-provider POST /v1/chat/completions timeout",
+            "approval_requested_at": "2026-12-09T11:26:37.137512+00:00",
+            "approved_at": "2026-12-09T11:26:38.659961+00:00",
+            "executed_at": "2026-12-09T11:26:42.386879+00:00",
+            "finished_at": "2026-12-09T11:27:23.309996+00:00",
+            "action": null
+          }
+        ],
+        "human_pages": 0,
+        "human_approvals": 1,
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "mttd_seconds": 50.237924,
+        "mttr_seconds": null,
+        "validity_flags": [
+          "mttr_after_harness_removal"
+        ],
+        "action_seconds_after_start": 146.714879,
+        "harness_removed_before_action": false,
+        "wrong_actions": 0
+      }
+    ],
+    "fault_count": 2,
+    "incidents_per_fault": [
+      1,
+      1
+    ],
+    "validity_flags": [
+      "mttr_after_harness_removal"
+    ],
+    "invalid_mttr_faults": 1,
+    "human_interventions_total": 1,
+    "auto_resolved": 1,
+    "auto_resolved_ratio": 0.5,
+    "wrong_automatic_actions": 0,
+    "unattributed_faults": [],
+    "unattributed_remediations": 0,
+    "manual_baseline_interventions_per_fault": 2
+  },
+  "exports": [
+    "experiments/runs/p29/p29-logs/export.json",
+    "experiments/runs/p29/p29-logs/remediation.json"
+  ]
+}

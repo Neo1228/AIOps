@@ -1,0 +1,66 @@
+# 테스트베드 runbook 목록 (P8-02, `remediation.domain.runbook`). 목록 순서 = 선택 순서 (첫 일치·적용 조건 충족)
+#
+# 조치 = 대상 시스템 운영 기능만 (설정 저장소 SSM 파라미터). 장애 주입 관리 API 호출 금지 (make lint-guardrails, R4)
+# 이름 = 메커니즘 (원인 라벨·실험 식별자 미사용)
+#
+# 필드: service·signals(일치 조건), action·rollback(단계), check(적용 조건, SSM 값 ≠ 기준값 또는 기준값 미만),
+#       requires_approval(사전 승인 = false: 되돌림 가능·서비스 범위 조치만, 충분 근거에서 L3),
+#       autonomy(최대 자율도 L0~L3), blast_radius(영향 범위), reversible(되돌림 가능), verify_seconds(확인 시간 상한)
+# 단계 kind: http(endpoint·method·path), ssm-put(parameter·value, 조치 전 값 보관), ssm-restore(보관 값 복원)
+#
+# 운영 기능 없는 원인 = runbook 없음 → 사람 호출(L1):
+#   llm-provider 응답 지연: 호출 측 timeout(SSM)은 기동 시 1회 조회(재기동 필요), 요청 제한 기능 없음 (infra/README.md SSM 표)
+
+[endpoints]
+ssm = "http://127.0.0.1:4566"
+
+# 설정 드리프트 복원: 기준값(10)보다 낮은 값이 반영된 상태(설정 변경으로 풀 축소). 값 복원이 상향보다 정확한 조치 → 목록 첫 자리
+[[runbook]]
+name = "restore-db-pool-size"
+description = "usage-service DB 커넥션 풀 최대 크기 기준값 10 복원 (설정 드리프트)"
+service = "usage-service"
+signals = ["POOL_PENDING", "POOL_TIMEOUT"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 120
+check = { parameter = "/aiops/target/usage-service/db-max-pool-size", below = "10" }
+action = { kind = "ssm-put", parameter = "/aiops/target/usage-service/db-max-pool-size", value = "10" }
+rollback = { kind = "ssm-restore", parameter = "/aiops/target/usage-service/db-max-pool-size" }
+
+# DB 커넥션 풀 최대 크기 상향: usage-service가 5초 주기로 조회해 실행 중 Hikari 풀에 반영 (허용 1~50).
+# 점유·누수 커넥션이 풀을 채운 상태에서 여유 커넥션 확보. 조치 전 값 보관 → 확인 실패 시 복원(되돌림)
+[[runbook]]
+name = "raise-db-pool-size"
+description = "usage-service DB 커넥션 풀 최대 크기 20으로 상향 (SSM, 실행 중 반영)"
+service = "usage-service"
+signals = ["POOL_PENDING", "POOL_TIMEOUT"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 120
+check = { parameter = "/aiops/target/usage-service/db-max-pool-size", differs_from = "20" }
+action = { kind = "ssm-put", parameter = "/aiops/target/usage-service/db-max-pool-size", value = "20" }
+rollback = { kind = "ssm-restore", parameter = "/aiops/target/usage-service/db-max-pool-size" }
+
+# 제공자 지연 완화: 게이트웨이 read timeout 17s + 오케스트레이터 llm-gateway 호출 상한 18s 동시 상향.
+# 15초 지연 > 게이트웨이 10s, 오케스트레이터 12s 사슬을 함께 넘겨야 한다 (EXP-0033).
+# 두 클라이언트 모두 5초 주기로 SSM을 다시 읽는다(ADR-0020). 확인은 timeout·error 신호만 본다.
+[[runbook]]
+name = "raise-provider-timeout-chain"
+description = "게이트웨이 17s + 오케스트레이터 18s 상향 (실행 중 반영, 원인 서비스 = llm-provider)"
+service = "llm-provider"
+signals = ["TIMEOUT", "ERROR_RATIO"]
+verify_signals = ["TIMEOUT", "ERROR_RATIO"]
+autonomy = "L3"
+blast_radius = "service"
+reversible = true
+verify_seconds = 180
+actions = [
+ { kind = "ssm-put", parameter = "/aiops/target/llm-gateway/llm-provider-read-timeout", value = "17s" },
+ { kind = "ssm-put", parameter = "/aiops/target/agent-orchestrator/llm-gateway-read-timeout", value = "18s" },
+]
+rollbacks = [
+ { kind = "ssm-restore", parameter = "/aiops/target/llm-gateway/llm-provider-read-timeout" },
+ { kind = "ssm-restore", parameter = "/aiops/target/agent-orchestrator/llm-gateway-read-timeout" },
+]
