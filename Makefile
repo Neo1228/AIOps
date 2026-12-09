@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup-key pg-backup pg-restore-check pg-backup-status evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup-key pg-backup pg-restore-check pg-backup-status evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db kpi kpi kpi
 
 ##@ 종합
 
@@ -303,6 +303,9 @@ eval-knowledge: ## 지식 자동 검토, 사람 검토 대체(지식 후보 JSON
 ##@ Incident Intelligence (선행: make up 또는 make intel-db. 대상 postgres와 별도 DB localhost:5433. make check 제외)
 
 INTEL := uv run --project intelligence --locked python -m incident_intelligence
+
+kpi: ## 자동화 KPI (최근 DAYS일, 기본 30)
+	uv run --project intelligence --locked python -m incident_intelligence automation-kpi --days $(or $(DAYS),30)
 
 intel: ## 분석 CLI 실행. ARGS="ingest --runs-dir experiments/runs --run-id r-…" | "classify --method a2" | "export --method a2 --out …"
 	@test -n "$(ARGS)" || { echo "ARGS 필요: make intel ARGS=\"classify --method a2\"" >&2; exit 2; }

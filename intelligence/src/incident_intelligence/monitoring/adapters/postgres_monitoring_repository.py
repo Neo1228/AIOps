@@ -18,6 +18,7 @@ from incident_intelligence.ingestion.adapters.postgres_event_repository import (
     event_of_row,
 )
 from incident_intelligence.ingestion.domain.event import ObservationRun
+from incident_intelligence.monitoring.application.automation_kpi import IncidentKpiRow
 from incident_intelligence.monitoring.application.ports import Detection, TriageSnapshot
 from incident_intelligence.monitoring.domain.detection import Signal
 from incident_intelligence.monitoring.domain.fault_correlation import (
@@ -224,6 +225,45 @@ class PostgresMonitoringRepository:
             (Stage.TRIAGE.value,),
         )
         return {"alerts": alerts, "incidents": incidents, "decisions": decisions}
+
+    def automation_kpi(self, since: datetime) -> list[IncidentKpiRow]:
+        rows = self._rows(
+            """
+            SELECT i.incident_id, i.detected_at,
+                   (SELECT min(a.occurred_at) FROM alert a WHERE a.group_key = i.group_key) AS first_alert_at,
+                   r.level, r.state, r.finished_at,
+                   COALESCE((SELECT count(*) FROM remediation_transition t
+                             WHERE t.remediation_id = r.remediation_id
+                               AND t.actor <> 'remediation'), 0) AS human_interventions,
+                   COALESCE((SELECT count(*) FROM remediation_transition t
+                             WHERE t.remediation_id = r.remediation_id
+                               AND t.to_state = 'ROLLED_BACK'), 0) AS rollbacks,
+                   COALESCE((SELECT count(*) FROM automation_decision d
+                             WHERE d.stage = 'TRIAGE' AND d.incident_id = i.incident_id
+                               AND d.action = 'PAGE'), 0) AS page_decisions
+            FROM alert_incident i
+            LEFT JOIN remediation r ON r.incident_id = i.incident_id
+            WHERE i.detected_at >= %s
+            ORDER BY i.detected_at, i.incident_id
+            """,
+            (since,),
+        )
+        return [
+            IncidentKpiRow(
+                incident_id=str(row["incident_id"]),
+                detected_at=datetime.fromisoformat(str(row["detected_at"])),
+                first_alert_at=(
+                    datetime.fromisoformat(str(row["first_alert_at"])) if row["first_alert_at"] else None
+                ),
+                level=int(row["level"]) if row["level"] is not None else None,
+                state=str(row["state"]) if row["state"] is not None else None,
+                finished_at=(datetime.fromisoformat(str(row["finished_at"])) if row["finished_at"] else None),
+                human_interventions=int(row["human_interventions"]),
+                rollbacks=int(row["rollbacks"]),
+                page_decisions=int(row["page_decisions"]),
+            )
+            for row in rows
+        ]
 
     def _rows(self, query: str, parameters: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         cursor = self._connection.execute(query, parameters)
