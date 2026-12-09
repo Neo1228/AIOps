@@ -23,7 +23,7 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
-| 2026-12-09 | ADR-0072 accepted: 실주입으로 선언 없는 runbook의 첫 DB 풀 고갈 L3 VERIFIED(개입 0, 97.3 s), provider 지연 L2 유지. 신규 Incident `capture_evidence` 성공, trace crop 1909→1400 전체 waterfall, `assistant-basic` 출력 한도 1024 | ADR-0072, EXP-0100 |
+| 2026-12-09 | ADR-0072 accepted: 실주입으로 선언 없는 runbook의 첫 DB 풀 고갈 4/4 L3 VERIFIED(개입 0, 94.0~106.4 s), provider 지연 L2 유지. 신규 Incident `capture_evidence` 성공, trace crop 1909→1400 전체 waterfall, `assistant-basic` 출력 한도 1024 | ADR-0072, EXP-0100 |
 | 2026-12-09 | cAdvisor `name` 라벨 경쟁 근본 원인(factory 등록 순서 무작위): `containerd_namespace` 변경으로 재생성 실패 4/5→0/16, Colima VM 오늘 4회 종료(guest OOM·sleep·디스크 배제, 원인 미확정), launchd(`brew services`) 기동 | ADR-0074, EXP-0099 |
 | 2026-12-09 | intelligence-api 전용 SELECT 전용 role `intelligence_reader`: 쓰기·DDL·`SET ROLE` 전부 거부, 이후 생성 스키마 자동 조회, KPI 569·17·20 동일 | ADR-0073, EXP-0098 |
 | 2026-12-09 | 첫 발생 자율 조치 구조 판정(proposed): 선언 없는 runbook 재생 승인 28→9, 호출 2→2, 오조치 0, 배포 카탈로그는 이미 첫 발생 승인 0 | ADR-0072, EXP-0097 |

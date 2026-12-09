@@ -236,9 +236,9 @@ Single-Agent + 순차 도구 호출, 직접 구현 Python 흐름(PROJECT.md §11
 
 | 단계 | 규칙 |
 | --- | --- |
-| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값 또는 기준값 미만) 선택. 목록 순서 = 선택 순서: 설정 드리프트 복원(값 < 10 → 10), 풀 상향(값 ≠ 20 → 20). 두 runbook은 사전 승인(`requires_approval = false`, 되돌림 가능·서비스 범위). 조치·되돌림 = 대상 시스템 운영 기능(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
+| runbook (`intelligence/runbooks/testbed.toml`) | 일치 = 원인 서비스 + 감지 신호 1개 이상, 적용 조건(SSM 값 ≠ 기준값 또는 기준값 미만) 선택. 목록 순서 = 선택 순서: 설정 드리프트 복원(값 < 10 → 10), 풀 상향(값 ≠ 20 → 20). `requires_approval`은 3상태: `false` = 운영자 사전 승인 선언, `true` = 항상 L2, 미선언 = 구조 판정(서비스 범위 + `check` + SSM put·복원만 + verify 대상 + 포화 증거 + 이력 정상이면 사전 승인 도출, ADR-0072). 조치·되돌림 = 대상 시스템 운영 기능(SSM 파라미터, HTTP 운영 API), 확인 상한·자율도 상한·영향 범위·되돌림 가능 필드 |
 | 원인 대표 (`Fault.lead`) | 계획 시점 장애 구성원 전체로 재선정: 포화 신호 지지 수 → 오류 근거 수 → 전체 지지 수 (USE 순서). 근거 부족이면 대표 감지 후 `--evidence-window-seconds`(60초)까지 계획 보류. 대표 서명에 포화 근거가 없어도 같은 상한까지 대기(호출 측 오류·지연 선점 방지) |
-| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서명 최고 등급 지지 알림 ≥ 2, 같은 등급 경쟁 서명보다 많음) + 반복 서명(이전 조치·분류 결정) + 같은 서명·runbook의 **가장 최근 실행 결과 VERIFIED** + **정의 지문 일치** = L3, **사전 승인 runbook(`requires_approval = false`) + 되돌림 가능(rollback 필수) + 서비스 범위 + (이력 0건 또는 최신 VERIFIED) = L3, 최신 실행 실패 = L2**, 그 밖의 충분·신규 = L2, 부족 = L1. runbook 없음 = L1 |
+| 자율도 (`policy.autonomy`) | min(runbook 등급, 근거 상한). 근거 상한: 충분(원인 서명 최고 등급 지지 알림 ≥ 2, 같은 등급 경쟁 서명보다 많음) + 반복 서명(이전 조치·분류 결정) + 같은 서명·runbook의 **가장 최근 실행 결과 VERIFIED** + **정의 지문 일치** = L3, **사전 승인(선언 `requires_approval = false` 또는 미선언 시 구조 도출) + 되돌림 가능(rollback 필수) + 서비스 범위 + (이력 0건 또는 최신 VERIFIED) = L3, 최신 실행 실패 = L2**, 그 밖의 충분·신규 = L2, 부족 = L1. runbook 없음 = L1 |
 | 상태 (`RunRemediation`) | L3 → EXECUTING, L2 → AWAITING_APPROVAL(승인 요청), L0·L1 → PAGED. 조치 없는 원인은 `--resolution-window-seconds`(120초)까지 신호 정상 재확인: 정상이면 VERIFIED(`SIGNALS_NORMAL`, 호출 없음), 계속 이상이면 PAGED. 승인 시간 초과(`--approval-timeout-seconds`) → PAGED. 실행 선점 후 조치 1회 → 확인 대상(장애 구성 알림의 신호·서비스·감지 임계) 전부 임계 미만(30초 구간) → VERIFIED, `verify_seconds` 초과 → 되돌림(있으면, ROLLED_BACK) → PAGED |
 | 승인 게이트 | `remediation approve <id>`·`remediation reject <id>` (`--actor`) (승인·거절 = 사람 개입 1건). 거절 → PAGED(추가 호출 없음) |
 
