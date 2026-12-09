@@ -524,7 +524,9 @@ services:
 
   # Promtail 대체 (ADR-0049). Docker socket·Loki push 파이프라인 유지
   alloy:
-    image: grafana/alloy:v1.8.3
+    image: grafana/alloy:v1.22.0
+    # cAdvisor가 호스트 cgroup을 읽기 위해 필요 (Alloy 공식 Docker 배포 예시). 로컬 격리 환경 한정
+    privileged: true
     command:
       - run
       - /etc/alloy/config.alloy
@@ -534,6 +536,12 @@ services:
       - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy
+      # 내장 cAdvisor exporter(컨테이너 자원 지표, ADR-0067): cgroup·컨테이너 메타데이터 읽기 전용 마운트
+      - /:/rootfs:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+      - /run/containerd:/run/containerd:ro
     ports:
       - "127.0.0.1:12345:12345"
     depends_on:

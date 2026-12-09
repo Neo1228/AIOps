@@ -1,0 +1,47 @@
+{
+ "dashboard_uid": "aiops-target-system",
+ "panels": [
+  {
+   "panel_id": 24,
+   "found": true,
+   "title": "SQS 적체 (model-usage-events)",
+   "series": 2,
+   "points": 24
+  },
+  {
+   "panel_id": 25,
+   "found": true,
+   "title": "SQS DLQ 적체 (model-usage-events-dlq)",
+   "series": 2,
+   "points": 24
+  },
+  {
+   "panel_id": 26,
+   "found": true,
+   "title": "컨테이너 메모리 working set (상위 10)",
+   "series": 18,
+   "points": 379
+  },
+  {
+   "panel_id": 27,
+   "found": true,
+   "title": "컨테이너 CPU 사용률 (상위 10, 1.0 = 1 core)",
+   "series": 17,
+   "points": 360
+  },
+  {
+   "panel_id": 28,
+   "found": true,
+   "title": "컨테이너 메모리 / 한도 (한도 설정 컨테이너)",
+   "series": 6,
+   "points": 215
+  },
+  {
+   "panel_id": 29,
+   "found": true,
+   "title": "컨테이너 네트워크 (수신·송신, 상위 10)",
+   "series": 29,
+   "points": 720
+  }
+ ]
+}

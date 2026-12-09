@@ -67,6 +67,11 @@ aiops:
     # ModelUsageRecorded 소비 대상 SQS 큐 (DLQ: model-usage-events-dlq, maxReceiveCount 5). 처리 규칙: ADR-0010
     usage-events:
       queue-name: model-usage-events
+      # 적체 지표(aiops.sqs.queue.messages) 대상 DLQ. 소비 대상 아님 (ADR-0067)
+      dead-letter-queue-name: model-usage-events-dlq
+      depth:
+        interval: 15s
+        call-timeout: 2s
       consumer:
         enabled: true
         # long polling 대기. 정지 소요 상한(대기 + 처리)에 포함 → compose 정지 유예 10s 안쪽

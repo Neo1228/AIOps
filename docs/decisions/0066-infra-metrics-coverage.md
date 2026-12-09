@@ -94,7 +94,7 @@ curl -s http://127.0.0.1:19090/api/v1/targets | jq -r '.data.activeTargets[] | [
 
 ## 남은 한계
 
-- SQS Floci 지표 0건
-- Alertmanager 알림 상태 preset 0건
-- cAdvisor 컨테이너 자원 지표 0건
-- Grafana dashboard 신규 panel 0건
+- SQS 지표: ADR-0067에서 해소 (usage-service gauge `aiops_sqs_queue_messages`)
+- cAdvisor 컨테이너 자원 지표: ADR-0067에서 해소 (Alloy 내장 cAdvisor, Prometheus job `cadvisor`)
+- Alertmanager 알림 상태 preset: ADR-0067에서 해소 (`alerts_firing`, `alertmanager_alerts_by_state`, `alertmanager_cluster_members`)
+- Grafana dashboard 신규 panel: ADR-0067에서 해소 (`aiops-target-system` panel 24~29)

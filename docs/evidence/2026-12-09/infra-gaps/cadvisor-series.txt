@@ -1,0 +1,8 @@
+cadvisor_series_total 462
+cadvisor_scrape_samples_scraped 2100
+cadvisor_scrape_samples_post_relabel 432
+cadvisor_scrape_duration_seconds 0.058791717
+container_memory_working_set_series_aiops 32
+container_cpu_usage_series_aiops 32
+compose_running_containers 30
+up_targets 18

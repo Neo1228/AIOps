@@ -17,7 +17,7 @@ import java.util.Map;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * {@code infra_metrics} 툴: Prometheus preset query로 PostgreSQL·HikariCP·OTel·Loki·서비스 p95의
+ * {@code infra_metrics} 툴: Prometheus preset query로 PostgreSQL·HikariCP·OTel·Loki·Redis·SQS 적체·컨테이너 자원·알림 상태·서비스 p95의
  * 현재 값을 읽는다. 패널 캡처 이미지와 달리 숫자 근거를 텍스트로 제공한다 (ADR-0065).
  */
 public final class InfraMetricsTool implements Tool {
@@ -75,14 +75,56 @@ public final class InfraMetricsTool implements Tool {
             Map.entry(
                     "redis_evicted_keys_1h",
                     new Preset("increase(redis_evicted_keys_total[1h])", "keys", "Redis evicted keys 1h")),
-            Map.entry("targets_up", new Preset("up", "targets", "Prometheus scrape targets")));
+            Map.entry("targets_up", new Preset("up", "targets", "Prometheus scrape targets")),
+            // ADR-0067: SQS 적체(usage-service gauge), 컨테이너 자원(cAdvisor), Alertmanager 알림 상태
+            Map.entry(
+                    "sqs_queue_messages",
+                    new Preset(
+                            "max by (messaging_destination_name, state) "
+                                    + "(aiops_sqs_queue_messages{state=~\"visible|in_flight\"})",
+                            "messages",
+                            "SQS queue depth: main queue and DLQ, visible and in_flight")),
+            Map.entry(
+                    "container_memory_mb",
+                    new Preset(
+                            "topk(10, max by (name) "
+                                    + "(container_memory_working_set_bytes{job=\"cadvisor\",name=~\"aiops-.+\"})) "
+                                    + "/ 1048576",
+                            "MiB",
+                            "Container memory working set, top 10")),
+            Map.entry(
+                    "container_cpu_percent",
+                    new Preset(
+                            "topk(10, sum by (name) "
+                                    + "(rate(container_cpu_usage_seconds_total"
+                                    + "{job=\"cadvisor\",name=~\"aiops-.+\"}[5m]))) * 100",
+                            "% of one core",
+                            "Container CPU usage over 5m, top 10")),
+            Map.entry(
+                    "alerts_firing",
+                    new Preset(
+                            "sum by (alertname) (ALERTS{alertstate=\"firing\"}) or on() vector(0)",
+                            "alerts",
+                            "Firing Prometheus alerts by alertname (empty labels = none firing)")),
+            Map.entry(
+                    "alertmanager_alerts_by_state",
+                    new Preset(
+                            "max by (state) (alertmanager_alerts)",
+                            "alerts",
+                            "Alertmanager alerts by state (active, suppressed, unprocessed)")),
+            Map.entry(
+                    "alertmanager_cluster_members",
+                    new Preset(
+                            "alertmanager_cluster_members", "members", "Alertmanager cluster size seen by each node")));
 
     private static final InputSchema INPUT_SCHEMA = InputSchema.of(InputProperty.requiredString(
             "preset",
             "Metric preset: http_p95_ms, http_5xx_per_second, db_pool_active, db_pool_pending, "
                     + "db_pool_timeouts_1h, postgres_connections, postgres_size_bytes, postgres_locks, "
                     + "otel_export_queue, loki_dropped_entries_1h, redis_memory_used_bytes, "
-                    + "redis_connected_clients, redis_evicted_keys_1h, targets_up",
+                    + "redis_connected_clients, redis_evicted_keys_1h, targets_up, sqs_queue_messages, "
+                    + "container_memory_mb, container_cpu_percent, alerts_firing, alertmanager_alerts_by_state, "
+                    + "alertmanager_cluster_members",
             3,
             40));
 
@@ -102,7 +144,8 @@ public final class InfraMetricsTool implements Tool {
     @Override
     public String description() {
         return "Reads current infrastructure metric values from Prometheus presets. "
-                + "Use for exact PostgreSQL, HikariCP, OTel, Loki, or HTTP latency values. "
+                + "Use for exact PostgreSQL, HikariCP, OTel, Loki, Redis, SQS queue depth, container CPU and memory, "
+                + "Alertmanager alert state, or HTTP latency values. "
                 + "Quote returned values; do not invent numbers.";
     }
 
@@ -142,7 +185,18 @@ public final class InfraMetricsTool implements Tool {
                 if (!(row.get("value") instanceof List<?> value) || value.size() < 2) continue;
                 Map<String, String> labelsOut = new LinkedHashMap<>();
                 for (String label : new String[] {
-                    "application", "pool", "datname", "exporter", "data_type", "http_response_status_code", "job"
+                    "application",
+                    "pool",
+                    "datname",
+                    "exporter",
+                    "data_type",
+                    "http_response_status_code",
+                    "job",
+                    "messaging_destination_name",
+                    "state",
+                    "name",
+                    "alertname",
+                    "instance"
                 }) {
                     Object labelValue = labels.get(label);
                     if (labelValue != null && !String.valueOf(labelValue).isBlank()) {

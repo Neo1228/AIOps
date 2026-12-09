@@ -23,6 +23,7 @@ import aiops.target.orchestrator.run.domain.InputMessage;
 import aiops.target.orchestrator.run.domain.ModelClient;
 import aiops.target.orchestrator.run.domain.ModelCompletion;
 import aiops.target.orchestrator.run.domain.ModelMessage;
+import aiops.target.orchestrator.run.domain.ModelMessageRole;
 import aiops.target.orchestrator.run.domain.ModelPrompt;
 import aiops.target.orchestrator.run.domain.ModelTool;
 import aiops.target.orchestrator.run.domain.PropagationContext;
@@ -63,6 +64,7 @@ import org.springframework.transaction.support.TransactionOperations;
  *   <li>종료 전이 저장 후 확정·해제 호출. 호출 실패는 로그만 기록, 예약은 usage-service 만료 처리에 위임
  *   <li>조건부 갱신 충돌 = 동시 취소: 재조회 결과 반환, 저장 전 획득한 예약은 해제
  *   <li>모델 호출 timeout·응답 유실: OUTCOME_UNKNOWN, 쿼터 예약 유지(대사 대상), 재시도 없음
+ *   <li>스텝 한도 도달 + 툴 결과 존재: 툴 없는 모델 호출 1회(한도 초과분 스텝)로 최종 응답 생성, INCOMPLETE(MAX_STEPS_EXCEEDED) + 응답 기록. 호출 실패 시 출력 없이 INCOMPLETE
  *   <li>최종 응답 finish_reason LENGTH: INCOMPLETE(OUTPUT_LIMIT_REACHED), 잘린 응답 기록 + 실제 사용량 확정
  *   <li>Run 마감: 생성 시각 + run timeout. 하위 호출 상한 = 각 read timeout과 남은 시간 중 작은 값
  * </ul>
@@ -79,6 +81,17 @@ public class AgentRunSaga {
     /** 그대로 전달하는 하위 정책 거절 코드 (Run REJECTED). 그 밖의 거절은 하위 계약 위반으로 보고 FAILED. */
     private static final Set<String> PROPAGATED_REJECTIONS =
             Set.of(ErrorDetail.QUOTA_EXCEEDED, ErrorDetail.WORKSPACE_NOT_FOUND);
+
+    /** 스텝 한도 도달 시 최종 응답 호출에 덧붙이는 지시. */
+    static final String STEP_LIMIT_INSTRUCTION =
+            "The step limit for this request is reached and no more tools are available. "
+                    + "Answer now using only the tool results already collected. "
+                    + "State which requested parts could not be fetched because of the step limit. "
+                    + "Do not request any tool.";
+
+    /** 한도로 실행하지 못한 툴 호출에 전달하는 결과. */
+    static final String STEP_LIMIT_TOOL_RESULT =
+            "tool error STEP_LIMIT_REACHED: not executed because the step limit was reached";
 
     private static final Set<AgentRunStatus> RUNNING =
             Set.of(AgentRunStatus.QUEUED, AgentRunStatus.QUOTA_RESERVED, AgentRunStatus.IN_PROGRESS);
@@ -319,12 +332,87 @@ public class AgentRunSaga {
                 return Optional.of(conclude(AgentRun::fail, error, QuotaAction.RELEASE));
             }
             if (run.stepCount() >= agent.maxSteps()) {
-                AgentRunStatus from = run.status();
-                run.markIncomplete(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED, now());
-                return Optional.of(
-                        finish(from, AgentRunIncompleteReason.MAX_STEPS_EXCEEDED.name(), QuotaAction.CAPTURE));
+                return Optional.of(concludeAtStepLimit());
             }
             return Optional.empty();
+        }
+
+        /**
+         * 스텝 한도 도달 종료. 툴 결과가 모인 Run은 툴 없는 모델 호출 1회로 최종 응답을 만들어 output에 기록 (max_steps 초과분 MODEL_CALL 스텝). 호출 실패·빈 응답은
+         * output 없이 INCOMPLETE 유지 (FAILED 전환 없음). 근거: ADR-0068.
+         */
+        private AgentRun concludeAtStepLimit() {
+            String partialOutput = null;
+            if (hasToolResult()) {
+                AgentStep step = run.startModelCall(AgentStepId.newId(), now());
+                if (!saveWithStep(step, INVOKE_MODEL)) {
+                    return reloaded();
+                }
+                partialOutput = finalizeWithoutTools(step);
+            }
+            AgentRunStatus from = run.status();
+            run.reachStepLimit(partialOutput, now());
+            return finish(from, AgentRunIncompleteReason.MAX_STEPS_EXCEEDED.name(), QuotaAction.CAPTURE);
+        }
+
+        private boolean hasToolResult() {
+            return messages.stream().anyMatch(message -> message.role() == ModelMessageRole.TOOL);
+        }
+
+        /** 툴 없는 최종 모델 호출. 성공 시 비어 있지 않은 최종 응답, 그 밖(실패·툴 호출 응답·빈 응답)은 null. 스텝은 결과대로 기록. */
+        private String finalizeWithoutTools(AgentStep step) {
+            ModelCompletion completion;
+            try {
+                completion = models.invokeModel(finalAnswerPrompt(), step.id().toString(), context, remaining());
+            } catch (DownstreamFailedException e) {
+                logFailed(e);
+                recordStepFailure(step, e.failure(), e.toErrorDetail());
+                return null;
+            } catch (DownstreamRejectedException e) {
+                logRejected(e);
+                step.fail(e.toErrorDetail(), now());
+                saveStep(step, e.code());
+                return null;
+            }
+            step.completeModelCall(completion.invocationId(), completion.model(), completion.usage(), now());
+            saveStep(step, INVOKE_MODEL);
+            String content = completion.content();
+            if (!completion.isFinalAnswer() || content == null || content.isBlank()) {
+                log.info("step limit finalization produced no answer run={}", run.id());
+                return null;
+            }
+            return content;
+        }
+
+        /**
+         * 최종 응답 요청: 툴 미제공 + 지시 메시지. 한도로 실행하지 못한 툴 호출(마지막 어시스턴트 툴 호출 메시지의 결과 없는 항목)에는 미실행 결과를 붙여 메시지 쌍을 맞춘다.
+         */
+        private ModelPrompt finalAnswerPrompt() {
+            List<ModelMessage> finalMessages = new ArrayList<>(messages);
+            Set<String> answered = new HashSet<>();
+            List<ToolCall> pending = List.of();
+            for (ModelMessage message : messages) {
+                if (message.role() == ModelMessageRole.ASSISTANT
+                        && !message.toolCalls().isEmpty()) {
+                    pending = message.toolCalls();
+                } else if (message.role() == ModelMessageRole.TOOL) {
+                    answered.add(message.toolCallId());
+                }
+            }
+            for (ToolCall toolCall : pending) {
+                if (!answered.contains(toolCall.toolCallId())) {
+                    finalMessages.add(ModelMessage.toolResult(toolCall.toolCallId(), STEP_LIMIT_TOOL_RESULT));
+                }
+            }
+            finalMessages.add(ModelMessage.system(STEP_LIMIT_INSTRUCTION));
+            return new ModelPrompt(
+                    run.workspaceId(),
+                    run.id(),
+                    reservationId(),
+                    agent.model(),
+                    finalMessages,
+                    List.of(),
+                    agent.maxOutputTokens());
         }
 
         /** MODEL_CALL 스텝 하나와 이어지는 TOOL_CALL 스텝들. 계속 진행이면 빈 값. */

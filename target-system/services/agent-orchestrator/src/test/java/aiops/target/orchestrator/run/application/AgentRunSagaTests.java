@@ -474,21 +474,124 @@ class AgentRunSagaTests {
     }
 
     @Test
-    void marksRunIncompleteAndCapturesUsageWhenMaxStepsExceeded() {
+    void finalizesWithToolLessModelCallWhenMaxStepsExceededAfterToolResults() {
         AgentDefinition limited = agents.put(agent(List.of("calculator"), 3));
-        models.respondAlways(toolCalls(new TokenUsage(100, 10), CALCULATE));
-        tools.respond("{\"result\":\"84\"}").respond("{\"result\":\"84\"}");
+        ToolCall repeated = new ToolCall("call_2", "calculator", Map.of("expression", "12*7"));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(100, 10), repeated))
+                .respond(finalAnswer("12*7 = 84. 나머지는 단계 한도로 조회하지 못했습니다.", new TokenUsage(150, 30)));
+        tools.respond("{\"result\":\"84\"}");
+
+        AgentRun run = create(limited);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(run.output()).contains("12*7 = 84. 나머지는 단계 한도로 조회하지 못했습니다.");
+        assertThat(run.error()).isEmpty();
+        AgentRun saved = stored(run);
+        assertThat(saved.steps()).hasSize(4);
+        assertThat(saved.steps().getLast().kind()).isEqualTo(AgentStepKind.MODEL_CALL);
+        assertThat(saved.steps().getLast().status()).isEqualTo(AgentStepStatus.COMPLETED);
+        assertThat(models.invocations).hasSize(3);
+        ModelPrompt finalPrompt = models.invocations.getLast().prompt();
+        assertThat(finalPrompt.tools()).isEmpty();
+        assertThat(finalPrompt.messages().getLast().role()).isEqualTo(ModelMessageRole.SYSTEM);
+        assertThat(finalPrompt.messages().getLast().content()).isEqualTo(AgentRunSaga.STEP_LIMIT_INSTRUCTION);
+        assertThat(finalPrompt.messages())
+                .filteredOn(message -> message.role() == ModelMessageRole.TOOL)
+                .extracting(ModelMessage::toolCallId)
+                .containsExactly("call_1", "call_2");
+        assertThat(models.invocations.getFirst().prompt().tools()).isNotEmpty();
+        // 실제 사용량(최종 호출 포함) 확정, 해제 없음
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(350, 50));
+        assertThat(quota.released).isEmpty();
+        assertThat(runs.runHistory(run.id()).getLast().reason()).isEqualTo("MAX_STEPS_EXCEEDED");
+    }
+
+    @Test
+    void keepsIncompleteWithoutOutputWhenStepLimitFinalizationFails() {
+        AgentDefinition limited = agents.put(agent(List.of("calculator"), 3));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .fail(failure(Downstream.LLM_GATEWAY, DownstreamFailure.TIMED_OUT));
+        tools.respond("{\"result\":\"84\"}");
 
         AgentRun run = create(limited);
 
         assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
         assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
         assertThat(run.output()).isEmpty();
-        assertThat(stored(run).steps()).hasSize(3);
-        assertThat(models.invocations).hasSize(2);
+        assertThat(run.error()).isEmpty();
+        AgentRun saved = stored(run);
+        assertThat(saved.steps()).hasSize(4);
+        assertThat(saved.steps().getLast().status()).isEqualTo(AgentStepStatus.TIMED_OUT);
         assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(200, 20));
         assertThat(quota.released).isEmpty();
-        assertThat(runs.runHistory(run.id()).getLast().reason()).isEqualTo("MAX_STEPS_EXCEEDED");
+    }
+
+    @Test
+    void keepsIncompleteWithoutOutputWhenStepLimitFinalizationReturnsBlankOrToolCalls() {
+        AgentDefinition limited = agents.put(agent(List.of("calculator"), 3));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(finalAnswer("  ", new TokenUsage(150, 1)));
+        tools.respond("{\"result\":\"84\"}");
+
+        AgentRun blank = create(limited);
+
+        assertThat(blank.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(blank.output()).isEmpty();
+        assertThat(stored(blank).steps()).hasSize(4);
+        assertThat(quota.captured).containsEntry(blank.reservationId().orElseThrow(), new TokenUsage(350, 21));
+
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(100, 10), CALCULATE))
+                .respond(toolCalls(new TokenUsage(150, 5), CALCULATE));
+        tools.respond("{\"result\":\"84\"}");
+
+        AgentRun stillCalling = create(limited);
+
+        assertThat(stillCalling.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(stillCalling.output()).isEmpty();
+        assertThat(stored(stillCalling).steps()).hasSize(4);
+    }
+
+    @Test
+    void doesNotCallModelAgainWhenStepLimitIsReachedWithoutToolResults() {
+        AgentDefinition limited = agents.put(agent(List.of("calculator"), 1));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE));
+
+        AgentRun run = create(limited);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(run.output()).isEmpty();
+        assertThat(stored(run).steps()).hasSize(1);
+        assertThat(models.invocations).hasSize(1);
+        assertThat(tools.executions).isEmpty();
+        assertThat(quota.captured).containsEntry(run.reservationId().orElseThrow(), new TokenUsage(100, 10));
+    }
+
+    @Test
+    void pairsToolCallsCutOffByStepLimitWithNotExecutedResultsInFinalPrompt() {
+        AgentDefinition limited = agents.put(agent(List.of("calculator"), 2));
+        ToolCall second = new ToolCall("call_2", "calculator", Map.of("expression", "1+1"));
+        models.respond(toolCalls(new TokenUsage(100, 10), CALCULATE, second))
+                .respond(finalAnswer("partial", new TokenUsage(10, 1)));
+        tools.respond("{\"result\":\"84\"}");
+
+        AgentRun run = create(limited);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.output()).contains("partial");
+        assertThat(tools.executions).hasSize(1);
+        assertThat(models.invocations).hasSize(2);
+        assertThat(stored(run).steps()).hasSize(3);
+        assertThat(models.invocations.getLast().prompt().messages())
+                .filteredOn(message -> message.role() == ModelMessageRole.TOOL)
+                .extracting(ModelMessage::toolCallId, ModelMessage::content)
+                .containsExactly(
+                        tuple("call_1", "{\"result\":\"84\"}"), tuple("call_2", AgentRunSaga.STEP_LIMIT_TOOL_RESULT));
     }
 
     @Test

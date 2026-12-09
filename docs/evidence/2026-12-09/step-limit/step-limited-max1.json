@@ -1,0 +1,171 @@
+{
+  "agent_id": "00000000-0000-4000-8000-000000000103",
+  "prompt": "12 곱하기 7은 얼마인가요? calculator 도구를 사용해 주세요.",
+  "results": [
+    {
+      "label": "step-limited-max1",
+      "index": 1,
+      "http_status": 201,
+      "latency_s": 1.524,
+      "message_status": "FAILED",
+      "run_id": "48291267-2392-4a48-a9f7-8ef55efb87c5",
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": {
+        "code": "AGENT_RUN_INCOMPLETE",
+        "message": "agent step limit exceeded; split the request into smaller parts and retry"
+      },
+      "answer": null,
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": false,
+      "step_count": 1,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 155,
+          "output_tokens": 17
+        }
+      ],
+      "input_tokens": 155,
+      "output_tokens": 17
+    },
+    {
+      "label": "step-limited-max1",
+      "index": 2,
+      "http_status": 201,
+      "latency_s": 1.162,
+      "message_status": "FAILED",
+      "run_id": "3648ecfd-864e-4349-a6aa-18fb1c6a24e2",
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": {
+        "code": "AGENT_RUN_INCOMPLETE",
+        "message": "agent step limit exceeded; split the request into smaller parts and retry"
+      },
+      "answer": null,
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": false,
+      "step_count": 1,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 155,
+          "output_tokens": 17
+        }
+      ],
+      "input_tokens": 155,
+      "output_tokens": 17
+    },
+    {
+      "label": "step-limited-max1",
+      "index": 3,
+      "http_status": 201,
+      "latency_s": 1.848,
+      "message_status": "FAILED",
+      "run_id": "043c6872-7fbb-4633-a24b-2422e45d76ba",
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": {
+        "code": "AGENT_RUN_INCOMPLETE",
+        "message": "agent step limit exceeded; split the request into smaller parts and retry"
+      },
+      "answer": null,
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": false,
+      "step_count": 1,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 155,
+          "output_tokens": 17
+        }
+      ],
+      "input_tokens": 155,
+      "output_tokens": 17
+    },
+    {
+      "label": "step-limited-max1",
+      "index": 4,
+      "http_status": 201,
+      "latency_s": 2.092,
+      "message_status": "FAILED",
+      "run_id": "661224b5-7a5c-488f-8383-478c558c0494",
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": {
+        "code": "AGENT_RUN_INCOMPLETE",
+        "message": "agent step limit exceeded; split the request into smaller parts and retry"
+      },
+      "answer": null,
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": false,
+      "step_count": 1,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 155,
+          "output_tokens": 17
+        }
+      ],
+      "input_tokens": 155,
+      "output_tokens": 17
+    },
+    {
+      "label": "step-limited-max1",
+      "index": 5,
+      "http_status": 201,
+      "latency_s": 2.364,
+      "message_status": "FAILED",
+      "run_id": "5ba50ce9-fb4a-4caf-8c10-eaf9c80e3429",
+      "answer_present": false,
+      "answer_chars": 0,
+      "step_limit_notice": false,
+      "message_error": {
+        "code": "AGENT_RUN_INCOMPLETE",
+        "message": "agent step limit exceeded; split the request into smaller parts and retry"
+      },
+      "answer": null,
+      "run_status": "INCOMPLETE",
+      "incomplete_reason": "MAX_STEPS_EXCEEDED",
+      "run_error_code": null,
+      "run_output_present": false,
+      "step_count": 1,
+      "steps": [
+        {
+          "sequence": 1,
+          "kind": "MODEL_CALL",
+          "tool": null,
+          "status": "COMPLETED",
+          "input_tokens": 155,
+          "output_tokens": 17
+        }
+      ],
+      "input_tokens": 155,
+      "output_tokens": 17
+    }
+  ]
+}

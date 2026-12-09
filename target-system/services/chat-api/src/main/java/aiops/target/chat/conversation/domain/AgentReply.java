@@ -10,8 +10,16 @@ public record AgentReply(AgentRunId runId, String content, MessageError error) {
         Objects.requireNonNull(content, "content must not be null");
     }
 
+    /** 단계 한도 도달 후 최종 응답 1회 생성으로 얻은 부분 답변에 덧붙이는 안내 (사용자 표시 문구). */
+    static final String STEP_LIMIT_NOTICE = "\n\n※ 단계 한도로 일부 항목은 조회하지 못했습니다. 남은 항목은 다시 요청해 주세요.";
+
     public static AgentReply completed(AgentRunId runId, String content) {
         return new AgentReply(runId, content, null);
+    }
+
+    /** 단계 한도(MAX_STEPS_EXCEEDED) 도달 후 생성한 부분 답변: 오류 없이 답변으로 저장, 미조회 안내 한 줄 덧붙임. */
+    public static AgentReply stepLimited(AgentRunId runId, String partialContent) {
+        return completed(runId, partialContent + STEP_LIMIT_NOTICE);
     }
 
     /** 출력 없이 종료된 Run(단계 한도 초과): 메시지는 FAILED로 저장, HTTP는 201 유지. */

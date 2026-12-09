@@ -8,6 +8,7 @@ import aiops.target.usage.quota.domain.TokenQuotaRepository;
 import aiops.target.usage.reservation.api.ModelUsageEventListener;
 import aiops.target.usage.reservation.api.QuotaReservationExpirySweeper;
 import aiops.target.usage.reservation.api.SqsModelUsageEventPoller;
+import aiops.target.usage.reservation.api.SqsQueueDepthSampler;
 import aiops.target.usage.reservation.application.ModelUsageService;
 import aiops.target.usage.reservation.application.QuotaReservationService;
 import aiops.target.usage.reservation.domain.ProcessedEventRepository;
@@ -17,6 +18,8 @@ import io.opentelemetry.api.trace.Tracer;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
@@ -57,8 +60,14 @@ public class UsageServiceConfiguration {
     /** 앱 스케줄 작업 스레드 이름 접두사. */
     static final String SCHEDULING_THREAD_PREFIX = "usage-scheduling-";
 
-    /** 앱 스케줄 작업 스레드 수: 만료 예약 정리(DB) 1 + SSM 조회 1 (DB 커넥션 대기 중에도 SSM 조회 진행). */
-    static final int SCHEDULING_POOL_SIZE = 2;
+    /**
+     * 앱 스케줄 작업 스레드 수: 만료 예약 정리(DB) 1 + SSM 조회 1 + SQS 적체 표본 1 (DB 커넥션 대기 중에도 SSM 조회·적체 표본 진행. 소비 지연 원인 관측을 DB 장애가
+     * 막지 않도록 작업마다 전용 스레드).
+     */
+    static final int SCHEDULING_POOL_SIZE = 3;
+
+    /** 소비자 활성 설정 키. 적체 표본 추출은 소비자와 같은 SQS 접근 경로이므로 같은 키로 켠다. */
+    static final String CONSUMER_ENABLED = "aiops.target.usage-events.consumer.enabled";
 
     /** 종료 시 진행 중 스케줄 작업 대기 상한. compose 정지 유예 10s 안쪽, SSM 호출 상한 2s 이상. */
     static final int SCHEDULING_AWAIT_TERMINATION_SECONDS = 5;
@@ -157,6 +166,32 @@ public class UsageServiceConfiguration {
                         consumer.waitTime(), consumer.maxMessages(), consumer.retryBackoff(), consumer.enabled()),
                 meterRegistry,
                 tracer);
+    }
+
+    /** SQS 큐 적체 gauge (소비 큐·DLQ). 소비자가 켜진 경우만 생성 (ADR-0067). */
+    @Bean
+    @ConditionalOnBooleanProperty(CONSUMER_ENABLED)
+    SqsQueueDepthSampler sqsQueueDepthSampler(
+            SqsClient sqsClient, UsageEventsProperties usageEvents, MeterRegistry meterRegistry) {
+        List<String> queueNames = new ArrayList<>(List.of(usageEvents.queueName()));
+        if (usageEvents.deadLetterQueueName() != null
+                && !usageEvents.deadLetterQueueName().isBlank()) {
+            queueNames.add(usageEvents.deadLetterQueueName());
+        }
+        return new SqsQueueDepthSampler(
+                sqsClient, queueNames, usageEvents.depth().callTimeout(), meterRegistry);
+    }
+
+    /** 적체 표본 추출 스케줄: 고정 지연, 첫 실행은 즉시 (기동 직후 시계열 확보. 실패는 NaN으로 흡수). */
+    @Bean
+    @ConditionalOnBooleanProperty(CONSUMER_ENABLED)
+    SchedulingConfigurer sqsQueueDepthSchedule(
+            SqsQueueDepthSampler sampler, UsageEventsProperties usageEvents, ThreadPoolTaskScheduler taskScheduler) {
+        Duration interval = usageEvents.depth().interval();
+        return registrar -> {
+            registrar.setTaskScheduler(taskScheduler);
+            registrar.addFixedDelayTask(new FixedDelayTask(sampler::sample, interval, Duration.ZERO));
+        };
     }
 
     @Bean

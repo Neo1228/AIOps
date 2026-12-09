@@ -118,6 +118,36 @@ class AgentRunTests {
     }
 
     @Test
+    void reachStepLimitRecordsFinalizationOutputAfterExtraModelCallStep() {
+        AgentRun run = inProgress();
+        run.startToolCall(AgentStepId.newId(), "calculator", "call_1", T1);
+        AgentStep finalization = run.startModelCall(AgentStepId.newId(), T1);
+        finalization.completeModelCall(UUID.randomUUID(), "gpt", new TokenUsage(7, 3), T2);
+
+        run.reachStepLimit("partial answer", T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(run.output()).contains("partial answer");
+        assertThat(run.error()).isEmpty();
+        assertThat(run.stepCount()).isEqualTo(2);
+        assertThat(run.usage()).isEqualTo(new TokenUsage(7, 3));
+        assertThat(run.completedAt()).contains(T2);
+    }
+
+    @Test
+    void reachStepLimitWithoutOutputKeepsOutputEmptyAndRequiresRunningRun() {
+        AgentRun run = inProgress();
+
+        run.reachStepLimit(null, T2);
+
+        assertThat(run.status()).isEqualTo(AgentRunStatus.INCOMPLETE);
+        assertThat(run.incompleteReason()).contains(AgentRunIncompleteReason.MAX_STEPS_EXCEEDED);
+        assertThat(run.output()).isEmpty();
+        assertThatThrownBy(() -> queued().reachStepLimit("x", T1)).isInstanceOf(IllegalStatusTransitionException.class);
+    }
+
+    @Test
     void reachOutputLimitRecordsTruncatedOutputAsIncomplete() {
         AgentRun run = inProgress();
 

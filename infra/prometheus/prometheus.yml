@@ -70,3 +70,17 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["redis-exporter:9121"]
+  # 컨테이너 CPU·메모리·디스크 I/O·네트워크: Alloy 내장 cAdvisor exporter. 근거: ADR-0067
+  # - 컨테이너: Compose 프로젝트 aiops 한정(이름 접두사 aiops-) + 호스트 합계(name 빈 값). 같은 Docker VM의 다른 스택은 제외
+  # - 지표: 자원 사용·한도·재시작 판단용 목록만 유지 (시계열 증가 상한)
+  - job_name: cadvisor
+    metrics_path: /api/v0/component/prometheus.exporter.cadvisor.docker/metrics
+    static_configs:
+      - targets: ["alloy:12345"]
+    metric_relabel_configs:
+      - source_labels: [name]
+        regex: "aiops-.+|"
+        action: keep
+      - source_labels: [__name__]
+        regex: "container_(cpu_usage_seconds_total|cpu_cfs_periods_total|cpu_cfs_throttled_periods_total|memory_working_set_bytes|memory_usage_bytes|memory_rss|spec_memory_limit_bytes|spec_cpu_quota|spec_cpu_period|network_(receive|transmit)_bytes_total|fs_(reads|writes)_bytes_total|start_time_seconds|last_seen)"
+        action: keep

@@ -24,6 +24,8 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-09 | 단계 한도 도달 시 도구 없는 최종 모델 호출 1회로 응답 확보, `assistant-basic` max_steps 6→10: 한도 강제 5/5 응답, 변경 전 0/2, 원 요청 5스텝 완료 | ADR-0068, EXP-0092 |
+| 2026-12-09 | 미수집 지표 해소: SQS 큐 깊이 gauge, Alloy cAdvisor(462 series), Alertmanager preset, 알림 규칙 2종, Grafana panel 24~29 | ADR-0067, EXP-0093 |
 | 2026-12-09 | 전 인프라 지표: Loki·Tempo·Alertmanager·Grafana scrape, Redis exporter, Prometheus target 17 up, Redis preset 3종 | ADR-0066, EXP-0091 |
 | 2026-12-09 | trace 증거: 자체 waterfall 제거, Grafana Trace panel `Show all spans` crop 1080×493 | ADR-0063 개정, EXP-0091 |
 | 2026-12-09 | 채팅 UI 로컬 라벨 제거: `로컬`·`assistant-basic` 표기 삭제, Grafana trace panel 단일 crop | ADR-0064 개정 |

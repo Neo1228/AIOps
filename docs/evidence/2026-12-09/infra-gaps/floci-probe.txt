@@ -1,0 +1,17 @@
+$ curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4566/metrics
+404
+$ GetQueueAttributes model-usage-events (Query protocol, dummy credentials)
+<Name>ApproximateNumberOfMessages</Name>	<Value>0</Value>
+<Name>ApproximateNumberOfMessagesNotVisible</Name>	<Value>0</Value>
+<Name>ApproximateNumberOfMessagesDelayed</Name>	<Value>0</Value>
+$ CloudWatch ListMetrics namespace AWS/SQS (Floci)
+MetricName>
+MetricName>ApproximateAgeOfOldestMessage
+MetricName>ApproximateNumberOfMessagesDelayed
+MetricName>ApproximateNumberOfMessagesNotVisible
+MetricName>ApproximateNumberOfMessagesVisible
+MetricName>NumberOfEmptyReceives
+MetricName>NumberOfMessagesDeleted
+MetricName>NumberOfMessagesReceived
+MetricName>NumberOfMessagesSent
+MetricName>SentMessageSize

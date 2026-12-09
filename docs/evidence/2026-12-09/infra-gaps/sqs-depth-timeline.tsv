@@ -1,0 +1,34 @@
+# baseline main=0 0 dlq=0 0 (visible in_flight)
+# sent 10 poison messages at 2026-12-09T05:06:32Z
+elapsed_s	main_visible	main_in_flight	dlq_visible	dlq_in_flight	prom_main_visible	prom_main_in_flight	prom_dlq_visible
+1	0	10	0	0	0	0	20
+11	0	10	0	0	0	10	0
+21	0	10	0	0	0	10	0
+32	0	10	0	0	0	10	0
+42	0	10	0	0	0	10	0
+53	0	10	0	0	0	10	0
+63	0	10	0	0	0	10	0
+73	0	10	0	0	0	10	0
+83	0	10	0	0	0	10	0
+94	0	10	0	0	0	10	0
+105	0	10	0	0	0	10	0
+115	0	10	0	0	0	10	0
+126	0	10	0	0	0	10	0
+136	0	10	0	0	0	10	0
+147	0	10	0	0	0	10	0
+157	0	0	10	0	0	10	0
+167	0	0	10	0	0	10	0
+178	0	0	10	0	0	0	10
+188	0	0	10	0	0	0	10
+199	0	0	10	0	0	0	10
+209	0	0	10	0	0	0	10
+220	0	0	10	0	0	0	10
+230	0	0	10	0	0	0	10
+241	0	0	10	0	0	0	10
+251	0	0	10	0	0	0	10
+262	0	0	10	0	0	0	10
+273	0	0	10	0	0	0	10
+283	0	0	10	0	0	0	10
+294	0	0	10	0	0	0	10
+# alert state at end: ['firing']
+# purged both queues: main=0 0 dlq=0 0
