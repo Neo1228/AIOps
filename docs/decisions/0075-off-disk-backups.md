@@ -127,3 +127,8 @@ docker run --rm --entrypoint promtool -v $PWD/infra/prometheus:/p -v $PWD/docs/e
 ```
 
 환경: Colima(vz, virtiofs) macOS arm64, Compose 프로젝트 `aiops`, 2026-12-10 재구축 직후 스택. 전체 절차와 원시 출력은 EXP-0101.
+
+## 독립 매체 사본 시도 (2026-12-11)
+
+- 후보: Google Drive 동기화 폴더(암호문만, 키 제외). 쓰기 권한 거부(`Permission denied`)로 사본 0건, 권한 우회 미시도
+- 외장 볼륨 0개. 독립 매체 사본·별도 키 보관은 여전히 미검증

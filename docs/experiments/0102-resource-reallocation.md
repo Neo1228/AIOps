@@ -98,3 +98,12 @@ uv run --project experiments --locked python -m aiops_experiments.loadgen --rps 
 # 원시 결과 확인
 cat docs/evidence/2026-12-10/resource-reallocation/load1-latency.txt
 ```
+
+## 30분 부하와 trial 동시 관측 (2026-12-11)
+
+- 구간 1,821초: 2 RPS 부하 3,600건(`r-20261210-c57a`)과 실주입 trial `p40` 동시 실행
+- 컨테이너 32개 최대 working set/한도: Tempo 1,050/1,280 MiB = 0.820, usage-service 587/768 = 0.764, llm-gateway 566/768 = 0.738, agent-orchestrator 534/768 = 0.695
+- CPU throttled periods 합계 0, OOMKilled·재시작 컨테이너 0
+- Tempo 0.820으로 기존 최대 0.630 초과. 한도 1,280 MiB 유지, 상향 판단은 장시간 추가 관측 후
+- 원시: `docs/evidence/2026-12-11/final-runs/resource-window.json`, `load-30min.log`
+- 한계: 백업 실행 중 피크 미측정, 단일 30분 구간

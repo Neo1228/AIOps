@@ -120,3 +120,10 @@ cd intelligence && uv run pytest -q -m integration tests/integration/test_schema
 PYTHONPATH=experiments/tools uv run --project intelligence python -c 'from pathlib import Path; from remediation_trial import dump_schema; dump_schema("p8_p25", Path("/tmp/p8_p25.dump"))'
 cat /tmp/p8_p25.dump | docker exec -i aiops-intelligence-db-1 sh -c 'cat >/tmp/p8_p25.dump && pg_restore -l /tmp/p8_p25.dump'
 ```
+
+## 실제 trial 종료 경로 검증 (2026-12-11)
+
+- `remediation_trial.py --name p40` 실주입 1회(선언 없는 runbook): `r-20261210-a4f5`, L3 VERIFIED, 사람 개입 0, 오조치 0
+- 종료 시 `p40-logs/schema.dump` 자동 생성 87,748 bytes, `pg_restore -l` 목차 205 항목
+- 원시: `docs/evidence/2026-12-11/final-runs/p40.json`, `p40-schema.dump`
+- 한계: 정상 종료 경로만 실측, 실제 DB 복원 적재·조기 실패 경로의 실주입은 미실시(시험 대역으로만 검증)
