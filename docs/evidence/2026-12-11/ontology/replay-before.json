@@ -1,0 +1,3993 @@
+{
+  "label": "before",
+  "source_tree": "/private/var/folders/2b/zjv4l71j2h35931nlwn8nfmc0000gn/T/tmp.woxbJ4L6qA/intelligence/src",
+  "git_head": "a9e23dcb63f23295d39320a4e9dc7426d1dbc901",
+  "split_rule": "개발 = 실행 날짜 ≤ 20261202(p9~p18d), 보류 = 이후(p19~p28o). 분할 전 열람 실행: ['r-20261207-37e8', 'r-20261207-462b']",
+  "trials": [
+    "p10",
+    "p10b",
+    "p11b",
+    "p11c",
+    "p12",
+    "p13a",
+    "p13b",
+    "p13e",
+    "p13f",
+    "p14",
+    "p15",
+    "p17",
+    "p18",
+    "p18b",
+    "p18c",
+    "p18d",
+    "p19",
+    "p19b",
+    "p19c",
+    "p20a",
+    "p20b",
+    "p21a",
+    "p21b",
+    "p22b",
+    "p22c",
+    "p24",
+    "p25",
+    "p26c",
+    "p26d",
+    "p28l",
+    "p28l3",
+    "p28l4",
+    "p28o",
+    "p29",
+    "p30",
+    "p31",
+    "p32",
+    "p40",
+    "p9"
+  ],
+  "arm": {
+    "runbooks": "intelligence/runbooks/testbed.toml",
+    "approval_flag": "declared",
+    "excluded_trials": [],
+    "saturation_evidence": 2,
+    "approval_wait_median_s": 30.9,
+    "approval_wait_samples": 17
+  },
+  "summary": {
+    "all": {
+      "faults": 63,
+      "faults_with_plan": 52,
+      "lead_correct": 52,
+      "lead_accuracy": 1.0,
+      "extra_plans_wrong_lead": 3,
+      "human_calls": 4,
+      "calls_on_wrong_lead": 0,
+      "unnecessary_calls_on_wrong_lead_rate": 0.0,
+      "human_approvals": 0,
+      "human_interventions": 4,
+      "interventions_per_fault": 0.0635,
+      "auto_resolved": 47,
+      "auto_resolution_rate": 0.746,
+      "false_auto_resolved": 0,
+      "first_plan_lead_correct": 51,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0,
+      "human_call_precision_proxy": 1.0,
+      "first_occurrence_plans": 39,
+      "first_occurrence_l2_approval_plans": 0,
+      "first_occurrence_l3_plans": 37,
+      "first_occurrence_l3_declared": 37,
+      "first_occurrence_l3_derived": 0,
+      "first_occurrence_wrong_actions": 0,
+      "time_to_verified_faults": 47,
+      "time_to_verified_mean_s": 123.2,
+      "time_to_verified_median_s": 119.3
+    },
+    "dev": {
+      "faults": 40,
+      "faults_with_plan": 32,
+      "lead_correct": 32,
+      "lead_accuracy": 1.0,
+      "extra_plans_wrong_lead": 3,
+      "human_calls": 1,
+      "calls_on_wrong_lead": 0,
+      "unnecessary_calls_on_wrong_lead_rate": 0.0,
+      "human_approvals": 0,
+      "human_interventions": 1,
+      "interventions_per_fault": 0.025,
+      "auto_resolved": 30,
+      "auto_resolution_rate": 0.75,
+      "false_auto_resolved": 0,
+      "first_plan_lead_correct": 31,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0,
+      "human_call_precision_proxy": 1.0,
+      "first_occurrence_plans": 19,
+      "first_occurrence_l2_approval_plans": 0,
+      "first_occurrence_l3_plans": 17,
+      "first_occurrence_l3_declared": 17,
+      "first_occurrence_l3_derived": 0,
+      "first_occurrence_wrong_actions": 0,
+      "time_to_verified_faults": 30,
+      "time_to_verified_mean_s": 114.0,
+      "time_to_verified_median_s": 119.3
+    },
+    "held-out": {
+      "faults": 23,
+      "faults_with_plan": 20,
+      "lead_correct": 20,
+      "lead_accuracy": 1.0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 3,
+      "calls_on_wrong_lead": 0,
+      "unnecessary_calls_on_wrong_lead_rate": 0.0,
+      "human_approvals": 0,
+      "human_interventions": 3,
+      "interventions_per_fault": 0.1304,
+      "auto_resolved": 17,
+      "auto_resolution_rate": 0.7391,
+      "false_auto_resolved": 0,
+      "first_plan_lead_correct": 20,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0,
+      "human_call_precision_proxy": 1.0,
+      "first_occurrence_plans": 20,
+      "first_occurrence_l2_approval_plans": 0,
+      "first_occurrence_l3_plans": 20,
+      "first_occurrence_l3_declared": 20,
+      "first_occurrence_l3_derived": 0,
+      "first_occurrence_wrong_actions": 0,
+      "time_to_verified_faults": 17,
+      "time_to_verified_mean_s": 139.5,
+      "time_to_verified_median_s": 120.8
+    },
+    "held-out-unseen": {
+      "faults": 21,
+      "faults_with_plan": 18,
+      "lead_correct": 18,
+      "lead_accuracy": 1.0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 3,
+      "calls_on_wrong_lead": 0,
+      "unnecessary_calls_on_wrong_lead_rate": 0.0,
+      "human_approvals": 0,
+      "human_interventions": 3,
+      "interventions_per_fault": 0.1429,
+      "auto_resolved": 15,
+      "auto_resolution_rate": 0.7143,
+      "false_auto_resolved": 0,
+      "first_plan_lead_correct": 18,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0,
+      "human_call_precision_proxy": 1.0,
+      "first_occurrence_plans": 18,
+      "first_occurrence_l2_approval_plans": 0,
+      "first_occurrence_l3_plans": 18,
+      "first_occurrence_l3_declared": 18,
+      "first_occurrence_l3_derived": 0,
+      "first_occurrence_wrong_actions": 0,
+      "time_to_verified_faults": 15,
+      "time_to_verified_mean_s": 143.8,
+      "time_to_verified_median_s": 121.3
+    }
+  },
+  "recorded_as_run": {
+    "all": {
+      "faults": 63,
+      "faults_with_plan": 51,
+      "lead_correct": 49,
+      "lead_accuracy": 0.9608,
+      "interventions_on_unhandled_faults": 1,
+      "human_interventions": 30,
+      "interventions_per_fault": 0.4762,
+      "auto_resolved": 23,
+      "auto_resolution_rate": 0.3651,
+      "false_auto_resolved": 1,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0
+    },
+    "dev": {
+      "faults": 40,
+      "faults_with_plan": 31,
+      "lead_correct": 29,
+      "lead_accuracy": 0.9355,
+      "interventions_on_unhandled_faults": 1,
+      "human_interventions": 17,
+      "interventions_per_fault": 0.425,
+      "auto_resolved": 14,
+      "auto_resolution_rate": 0.35,
+      "false_auto_resolved": 1,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0
+    },
+    "held-out": {
+      "faults": 23,
+      "faults_with_plan": 20,
+      "lead_correct": 20,
+      "lead_accuracy": 1.0,
+      "interventions_on_unhandled_faults": 0,
+      "human_interventions": 13,
+      "interventions_per_fault": 0.5652,
+      "auto_resolved": 9,
+      "auto_resolution_rate": 0.3913,
+      "false_auto_resolved": 0,
+      "wrong_actions": 0,
+      "wrong_action_rate": 0.0
+    }
+  },
+  "replay_fidelity": {
+    "primaries_recorded": 61,
+    "primaries_replayed": 62,
+    "primaries_same": 59,
+    "per_trial": {
+      "p10": {
+        "recorded_primaries": 4,
+        "replay_primaries": 4,
+        "same_primaries": 3
+      },
+      "p10b": {
+        "recorded_primaries": 4,
+        "replay_primaries": 4,
+        "same_primaries": 4
+      },
+      "p11b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p11c": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p12": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p13a": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p13b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p13e": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p13f": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p14": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p15": {
+        "recorded_primaries": 0,
+        "replay_primaries": 0,
+        "same_primaries": 0
+      },
+      "p17": {
+        "recorded_primaries": 6,
+        "replay_primaries": 6,
+        "same_primaries": 6
+      },
+      "p18": {
+        "recorded_primaries": 2,
+        "replay_primaries": 3,
+        "same_primaries": 2
+      },
+      "p18b": {
+        "recorded_primaries": 2,
+        "replay_primaries": 3,
+        "same_primaries": 2
+      },
+      "p18c": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p18d": {
+        "recorded_primaries": 3,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p19": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p19b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p19c": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p20a": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p20b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p21a": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p21b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p22b": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p22c": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p24": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p25": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p26c": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p26d": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p28l": {
+        "recorded_primaries": 0,
+        "replay_primaries": 0,
+        "same_primaries": 0
+      },
+      "p28l3": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p28l4": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p28o": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p29": {
+        "recorded_primaries": 2,
+        "replay_primaries": 2,
+        "same_primaries": 2
+      },
+      "p30": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p31": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p32": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p40": {
+        "recorded_primaries": 1,
+        "replay_primaries": 1,
+        "same_primaries": 1
+      },
+      "p9": {
+        "recorded_primaries": 3,
+        "replay_primaries": 3,
+        "same_primaries": 3
+      }
+    }
+  },
+  "faults": [
+    {
+      "run_id": "r-20261201-6c94",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "c66ff996-f5f7-4796-bc5c-b02b90f5cc65",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 68.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 152.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p10",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-204f",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "103fac54-8385-4da7-8daa-36d84bc38212",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 61.6
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 96.1,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p10",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-df22",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "29d62d60-6e84-46c9-b243-2e92686c0800",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 95.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 105.0,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p10",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-1d0c",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "7ab03674-b2f1-4771-b459-c36730a5f62b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "agent-orchestrator POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 63.4
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 153.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p10",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-cd48",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "5b136c7e-3666-4aab-9da9-4312e8e128ec",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 73.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 112.7,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p10b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-3b56",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "2e07a5a8-9df5-43df-83be-b0e33e3e0ab7",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 67.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 117.3,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p10b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-36fe",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "129a76d9-2295-47c0-b62b-b69f326e3ca1",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 61.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 130.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p10b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-b258",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "098b579c-376e-439b-a97f-926db0fc221b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 74.9
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 25.7,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p10b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-7593",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "9e5265b8-6881-4e39-81e1-3e787f40b72f",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "agent-orchestrator invoke_agent timeout",
+          "confidence": "INSUFFICIENT",
+          "runbook": "raise-db-pool-size",
+          "level": 1,
+          "novelty": "NEW",
+          "state": "UNOBSERVED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록에 조치 계획 없음(시험 종료): 결과 미관측",
+          "basis": null,
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 105.6
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": null,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "agent-orchestrator invoke_agent timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p11b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-abb6",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p11b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-037f",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p11b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-dce5",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "066f0cce-0865-41ad-9799-3fec2eabcf16",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 64.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 120.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p11c",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-7c4c",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "993f916c-d939-4364-9f12-2e9d9031029b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 66.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 122.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p11c",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-ec56",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "d23a0444-7bee-4821-b2c6-326b0a9c0398",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 71.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 106.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p12",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-1bf9",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "285274a3-ae52-4806-83ab-cd8ab9f4555f",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 60.2
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 99.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p12",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-0b10",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "3725f73a-80e1-4290-9683-4d0c43622c12",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "PAGED",
+          "human_calls": 1,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 161.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": null,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 1,
+      "human_approvals": 0,
+      "human_interventions": 1,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p13a",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-a989",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "1b713c3e-16c5-4d4a-a540-fca798f87689",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": -0.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": -33.2,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p13b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-a3a7",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "5577800c-5136-4e9f-95d3-02d914613337",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 129.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 135.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p13e",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-db73",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "37c044d1-9ac0-45f9-b983-9996ce186874",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 136.1
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 164.8,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p13f",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-ba6b",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "72aeda8c-8ca6-4254-bd39-5a234244d698",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 62.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 133.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p14",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-ce1d",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "f704740e-369e-4b8e-910b-f2cef03919e9",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 58.6
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 113.8,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p14",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-5b5b",
+      "scenario_id": "S01",
+      "status": "completed",
+      "expected_service": "chat-api",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p15",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261201-7688",
+      "scenario_id": "S02",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p15",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-2a1d",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "9f0af76b-cb87-47a9-a55c-cba235424c03",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 75.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 156.9,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-75d0",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "ccc4346d-e553-40cd-8c44-22c2e4ef5de9",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 66.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 121.9,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-eda6",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "116db602-6185-4c50-bc52-307c991eb2b4",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 138.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 167.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-0367",
+      "scenario_id": "S01",
+      "status": "completed",
+      "expected_service": "chat-api",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-7150",
+      "scenario_id": "S02",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-3ca5",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "b95fbcef-da9b-45fc-82b9-b6e5a1baef0d",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 70.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 124.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-7ceb",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "d240a9c7-5fb7-48dd-8111-3baf56362610",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 64.9
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 114.9,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-cdce",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "4cd43a04-b956-4dfc-be4d-43c45b04e534",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 134.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 166.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-20ae",
+      "scenario_id": "S01",
+      "status": "completed",
+      "expected_service": "chat-api",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-d7e6",
+      "scenario_id": "S02",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p17",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-ad94",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "ddeb25e6-9650-4163-8876-ec68fb8039e4",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 71.1
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 119.3,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations http_500"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p18",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-653a",
+      "scenario_id": "S10",
+      "status": "failed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "9126a942-82a9-430a-a648-02d31ddc09ba",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 62.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 152.3,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": false,
+        "false_auto_resolved": true,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p18",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-429b",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "859bd763-3ad4-4391-a994-fe65ad96a805",
+          "lead_root_cause": "floci POST / timeout",
+          "primary_root_cause": "floci POST / timeout",
+          "confidence": "STRONG",
+          "runbook": null,
+          "level": 1,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "자기 해소: 기록된 같은 서비스 SIGNALS_NORMAL 재사용",
+          "basis": null,
+          "lead_evidence": 1,
+          "runbook_signature": "floci POST /",
+          "planned_after_inject_s": -2.4
+        },
+        {
+          "incident_id": "353af4fa-5bf8-44a0-af74-15af145e4cb1",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 67.6
+        },
+        {
+          "incident_id": "37037cd3-22f6-4d04-beda-20672258e1ba",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "STRONG",
+          "runbook": null,
+          "level": 1,
+          "novelty": "NEW",
+          "state": "UNOBSERVED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록에 조치 계획 없음(시험 종료): 결과 미관측",
+          "basis": null,
+          "lead_evidence": 0,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 442.6
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": false,
+      "time_to_verified_s": 157.6,
+      "plan_count": 3,
+      "extra_plans_wrong_lead": 1,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "floci POST / timeout",
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": false,
+        "false_auto_resolved": true,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "floci",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p18b",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-2569",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "1e3a44cc-d76d-4121-99d9-33bbc25c5afd",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "chat-api POST /v1/agent-runs latency",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 61.2
+        },
+        {
+          "incident_id": "a803c2ee-1253-4483-a97e-3161e7a11df9",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "INSUFFICIENT",
+          "runbook": null,
+          "level": 1,
+          "novelty": "NEW",
+          "state": "UNOBSERVED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록에 조치 계획 없음(시험 종료): 결과 미관측",
+          "basis": null,
+          "lead_evidence": 0,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 436.2
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 50.8,
+      "plan_count": 2,
+      "extra_plans_wrong_lead": 1,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "chat-api POST /v1/agent-runs latency",
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p18c",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261202-308f",
+      "scenario_id": "S10",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "7d6444a8-44e0-4ff2-bc32-dbc53fab6554",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "agent-orchestrator invoke_agent timeout",
+          "confidence": "STRONG",
+          "runbook": "restore-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 69.3
+        },
+        {
+          "incident_id": "0c62657b-1a10-4950-9590-c614859a957f",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "INSUFFICIENT",
+          "runbook": null,
+          "level": 1,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "자기 해소: 기록된 같은 서비스 SIGNALS_NORMAL 재사용",
+          "basis": null,
+          "lead_evidence": 0,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 354.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 112.4,
+      "plan_count": 2,
+      "extra_plans_wrong_lead": 1,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "agent-orchestrator invoke_agent timeout",
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 3,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "restore-db-pool-size",
+            2,
+            "VERIFIED"
+          ],
+          [
+            "llm-provider",
+            null,
+            1,
+            "VERIFIED"
+          ],
+          [
+            "llm-provider",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p18d",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261207-c984",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "07df9b05-ca44-413f-bc78-0db0ed32a1be",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "PAGED",
+          "human_calls": 1,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 74.9
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": null,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 1,
+      "human_approvals": 0,
+      "human_interventions": 1,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 2,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p19",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-bab7",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "519c6f79-bb35-46e9-9247-96136f6301d4",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "PAGED",
+          "human_calls": 1,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 69.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": null,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 1,
+      "human_approvals": 0,
+      "human_interventions": 1,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 2,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p19b",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-65c2",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "88517225-3812-46de-be6d-e7134cfc4077",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 67.4
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 120.8,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p19c",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-7f24",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "600babbf-b57b-4d52-8cec-43f745ebf7e0",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 70.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 125.2,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p20a",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-e81c",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "1c355fb7-4a8f-42f8-91ae-43aa1edb74b2",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 67.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 121.3,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p20b",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-6315",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "55db8534-191f-48c1-8554-e536700dfeaf",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations http_500",
+          "primary_root_cause": "agent-orchestrator invoke_agent timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 72.9
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 131.9,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "agent-orchestrator invoke_agent timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p21a",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-37e8",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "768ba437-853f-468d-b75a-a844d674b13b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions latency",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 66.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 116.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions latency"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p21b",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-b072",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "1088b968-5e98-4e33-8f56-f4a81919178e",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 154.5
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 180.8,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p22b",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-3f25",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "37748a21-c3f1-4df7-b1f1-9b180bf3458f",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 136.1
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 319.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            "raise-provider-read-timeout",
+            3,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p22c",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-55db",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "273dac85-3780-4cdc-b44c-f84f59cb07a1",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "PAGED",
+          "human_calls": 1,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 148.0
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": null,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 1,
+      "human_approvals": 0,
+      "human_interventions": 1,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            "raise-provider-timeout-chain",
+            3,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p24",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-4d7f",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "12deed83-607a-4b46-bce5-0ce4aa744d51",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 130.8
+        },
+        {
+          "incident_id": "e7ac342f-528a-448a-a0c5-f856d7c15f15",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 430.8
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 219.5,
+      "plan_count": 2,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 2,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            "raise-provider-timeout-chain",
+            3,
+            "VERIFIED"
+          ],
+          [
+            "llm-provider",
+            "raise-provider-timeout-chain",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p25",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-c80b",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p26c",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-6154",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p26d",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-9fe4",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [],
+      "lead_correct": null,
+      "first_plan_lead_correct": null,
+      "time_to_verified_s": null,
+      "plan_count": 0,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": false,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [],
+        "human_interventions": 0,
+        "auto_resolved": false,
+        "plans": 0,
+        "handled": false,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": []
+      },
+      "trial": "p28l",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-462b",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "b503e2b8-451d-4d72-9759-5e0635f6900b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 9.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 97.1,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p28l3",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-fd46",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "19e8f10c-7fb5-4db7-afde-7b0922e1ca34",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 64.2
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 151.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            null,
+            1,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p28l4",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261207-8164",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "b43e301d-8bbf-4ecc-bd9f-3b54fbed984c",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 65.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 100.7,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p28o",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261209-9212",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "726a1c92-82bd-43a9-abbc-53db8226598e",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 61.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 97.5,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p29",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261209-b90d",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "098bba33-7a35-4d89-aa3e-53fcfdb6af4d",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 140.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 186.1,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            "raise-provider-timeout-chain",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p29",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261209-fbfb",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "e3e4b8fb-ab76-4693-9783-6f6d165fe7b4",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 63.1
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 94.0,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p30",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261209-f56c",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "15002f58-9e0c-412b-8d34-8fa17972be8c",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 56.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 96.9,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p31",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261209-7c8d",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "cbeda813-fcc4-421b-b6b9-ead941747753",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 71.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 106.4,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p32",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261210-a4f5",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "b4107c47-d121-4576-800c-8aecc79aab4b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 65.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 105.3,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p40",
+      "split": "held-out"
+    },
+    {
+      "run_id": "r-20261130-ea51",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "4f5c6f8e-079a-49cb-99cb-e4988ab0430f",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 59.9
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 108.8,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            2,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p9",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261130-854b",
+      "scenario_id": "S03",
+      "status": "completed",
+      "expected_service": "usage-service",
+      "plans": [
+        {
+          "incident_id": "2a978b7b-42ce-4674-adde-fe2475b5737b",
+          "lead_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "primary_root_cause": "usage-service POST /v1/quota-reservations timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-db-pool-size",
+          "level": 3,
+          "novelty": "REPEAT",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "기록된 실제 조치 결과 사용",
+          "basis": "declared",
+          "lead_evidence": 2,
+          "runbook_signature": "usage-service POST /v1/quota-reservations",
+          "planned_after_inject_s": 59.3
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 109.2,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "usage-service POST /v1/quota-reservations timeout"
+        ],
+        "human_interventions": 0,
+        "auto_resolved": true,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "usage-service",
+            "raise-db-pool-size",
+            3,
+            "VERIFIED"
+          ]
+        ]
+      },
+      "trial": "p9",
+      "split": "dev"
+    },
+    {
+      "run_id": "r-20261130-dc1b",
+      "scenario_id": "S06",
+      "status": "completed",
+      "expected_service": "llm-provider",
+      "plans": [
+        {
+          "incident_id": "37f42371-7605-4023-894e-09f5a5e047d0",
+          "lead_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "primary_root_cause": "llm-provider POST /v1/chat/completions timeout",
+          "confidence": "STRONG",
+          "runbook": "raise-provider-timeout-chain",
+          "level": 3,
+          "novelty": "NEW",
+          "state": "VERIFIED",
+          "human_calls": 0,
+          "approvals": 0,
+          "wrong_action": false,
+          "assumption": "정답 서비스 조치 = VERIFIED 가정",
+          "basis": "declared",
+          "lead_evidence": 1,
+          "runbook_signature": "llm-provider POST /v1/chat/completions",
+          "planned_after_inject_s": 133.7
+        }
+      ],
+      "lead_correct": true,
+      "first_plan_lead_correct": true,
+      "time_to_verified_s": 53.6,
+      "plan_count": 1,
+      "extra_plans_wrong_lead": 0,
+      "human_calls": 0,
+      "human_approvals": 0,
+      "human_interventions": 0,
+      "calls_on_wrong_lead": 0,
+      "auto_resolved": true,
+      "false_auto_resolved": false,
+      "wrong_actions": 0,
+      "recorded": {
+        "root_causes": [
+          "llm-provider POST /v1/chat/completions timeout"
+        ],
+        "human_interventions": 1,
+        "auto_resolved": false,
+        "plans": 1,
+        "handled": true,
+        "false_auto_resolved": false,
+        "wrong_actions": 0,
+        "remediations": [
+          [
+            "llm-provider",
+            null,
+            1,
+            "PAGED"
+          ]
+        ]
+      },
+      "trial": "p9",
+      "split": "dev"
+    }
+  ]
+}

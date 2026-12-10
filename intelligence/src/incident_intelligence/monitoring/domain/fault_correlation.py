@@ -29,8 +29,9 @@ from incident_intelligence.ontology.domain.evidence_ranking import evidence_rank
 from incident_intelligence.ontology.domain.standard import standard_ontology
 
 DEFAULT_WINDOW = timedelta(seconds=60)
-SATURATION_SIGNALS = frozenset({"POOL_PENDING", "POOL_TIMEOUT"})  # detection.SignalFamily.SATURATION
-LATENCY_ERROR_TYPE = "latency"
+EVIDENCE_RANKING = evidence_ranking(
+    standard_ontology()
+)  # 근거 등급 = 온톨로지 신호 계열·오류 유형 (ADR-0078)
 
 
 def parse_root_cause(key: str | None) -> tuple[str, str, str] | None:
