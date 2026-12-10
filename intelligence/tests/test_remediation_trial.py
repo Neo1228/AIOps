@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import subprocess
 import sys
 import threading
@@ -117,7 +118,7 @@ def test_main_preserves_trial_exception_when_dump_collides(tmp_path, monkeypatch
     monkeypatch.setattr(trial, "connect", MagicMock(return_value=connection))
     monkeypatch.setattr(trial, "migrate", MagicMock())
     monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
-    monkeypatch.setattr(trial, "Service", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "TrialService", MagicMock(return_value=MagicMock()))
     monkeypatch.setattr(trial, "Approver", MagicMock(return_value=MagicMock()))
     monkeypatch.setattr(trial, "parameter", lambda *args: "original")
     monkeypatch.setattr(trial, "reset_parameters", MagicMock())
@@ -142,7 +143,7 @@ def test_main_reports_dump_failure_without_masking_trial_error(
     monkeypatch.setattr(trial, "connect", MagicMock(return_value=MagicMock()))
     monkeypatch.setattr(trial, "migrate", MagicMock())
     monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
-    monkeypatch.setattr(trial, "Service", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "TrialService", MagicMock(return_value=MagicMock()))
     monkeypatch.setattr(trial, "Approver", MagicMock(return_value=MagicMock()))
     monkeypatch.setattr(trial, "parameter", lambda *args: "original")
     monkeypatch.setattr(trial, "reset_parameters", MagicMock())
@@ -168,3 +169,254 @@ def test_main_reports_dump_failure_without_masking_trial_error(
         assert "dump" in str(raised.value)
     assert not (tmp_path / "trial-logs" / "schema.dump").exists()
     assert not output.exists()
+
+
+@pytest.mark.parametrize("trial_fails", [False, True])
+@pytest.mark.parametrize("cleanup_failure", [None, "approver", "watch", "work", "reset"])
+def test_main_always_dumps_and_preserves_first_error_when_cleanup_fails(
+    tmp_path, monkeypatch, capsys, trial_fails, cleanup_failure
+):
+    output = tmp_path / "trial.json"
+    events = []
+    trial_error = RuntimeError("trial failure")
+    cleanup_error = RuntimeError("cleanup failure")
+    monkeypatch.setattr(trial, "connect", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "migrate", MagicMock())
+    monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
+    monkeypatch.setattr(trial, "parameter", lambda *args: "original")
+    monkeypatch.setattr(trial, "time", SimpleNamespace(sleep=lambda _: None))
+
+    def cleanup(name):
+        events.append(name)
+        if cleanup_failure == name:
+            raise cleanup_error
+        return {"exit_code": 0}
+
+    def service(name, *args):
+        return SimpleNamespace(stop=lambda: cleanup(name))
+
+    approver = SimpleNamespace(start=lambda: None, stop=lambda: cleanup("approver"), approved=[])
+    monkeypatch.setattr(trial, "TrialService", service)
+    monkeypatch.setattr(trial, "Approver", lambda *args: approver)
+    monkeypatch.setattr(trial, "reset_parameters", lambda *args: cleanup("reset"))
+    monkeypatch.setattr(trial, "load", MagicMock(side_effect=trial_error if trial_fails else None))
+
+    def run(command, **kwargs):
+        events.append("dump")
+        assert command[-3:] == ["-n", "p8_trial", "-Fc"]
+        return dump_result()
+
+    monkeypatch.setattr(trial.subprocess, "run", run)
+    result = MagicMock(return_value=0)
+    monkeypatch.setattr(trial, "write_result", result)
+    if trial_fails or cleanup_failure:
+        with pytest.raises(RuntimeError) as raised:
+            trial.main(["--name", "trial", "--out", str(output)])
+        assert raised.value is (trial_error if trial_fails else cleanup_error)
+        result.assert_not_called()
+        if trial_fails and cleanup_failure:
+            assert "cleanup failure" in capsys.readouterr().err
+    else:
+        assert trial.main(["--name", "trial", "--out", str(output)]) == 0
+        result.assert_called_once()
+        assert (tmp_path / "trial-logs" / "run-info.json").exists()
+    assert events == ["approver", "watch", "work", "reset", "dump"]
+    assert (tmp_path / "trial-logs" / "schema.dump").read_bytes() == b"complete dump"
+
+
+def test_main_writes_dump_and_normal_outputs_when_trial_succeeds(tmp_path, monkeypatch, capsys):
+    output = tmp_path / "trial.json"
+    monkeypatch.setattr(trial, "connect", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "migrate", MagicMock())
+    monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
+    monkeypatch.setattr(
+        trial, "TrialService", MagicMock(return_value=MagicMock(stop=lambda: {"exit_code": 0}))
+    )
+    monkeypatch.setattr(
+        trial, "Approver", lambda *args: SimpleNamespace(start=lambda: None, stop=lambda: None, approved=[])
+    )
+    monkeypatch.setattr(trial, "parameter", lambda *args: "original")
+    monkeypatch.setattr(trial, "reset_parameters", MagicMock())
+    monkeypatch.setattr(trial, "load", MagicMock())
+    monkeypatch.setattr(trial, "time", SimpleNamespace(sleep=lambda _: None))
+    monkeypatch.setattr(trial, "evaluate", lambda *args: {"example": 1})
+
+    def run(command, **kwargs):
+        if command[0] == "docker":
+            return dump_result()
+        Path(command[command.index("--out") + 1]).write_text("{}", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(trial.subprocess, "run", run)
+    assert trial.main(["--name", "trial", "--out", str(output)]) == 0
+    logs = tmp_path / "trial-logs"
+    result = json.loads(output.read_text())
+    assert result["schema"] == "p8_trial"
+    assert result["metrics"] == {"example": 1}
+    assert result["exports"] == [str(logs / "export.json"), str(logs / "remediation.json")]
+    assert json.loads((logs / "run-info.json").read_text())["processes"] == {
+        "watch": {"exit_code": 0},
+        "work": {"exit_code": 0},
+    }
+    assert (logs / "schema.dump").read_bytes() == b"complete dump"
+    assert json.loads(capsys.readouterr().out) == {"example": 1}
+
+
+@pytest.mark.parametrize(
+    "stage,expected",
+    [
+        ("schema", []),
+        ("migrate", ["dump"]),
+        ("conninfo", ["dump"]),
+        ("watch", ["reset", "dump"]),
+        ("work", ["watch", "reset", "dump"]),
+        ("parameter_first", ["dump"]),
+        ("parameter_second", ["dump"]),
+        ("approver_construct", ["watch", "work", "reset", "dump"]),
+        ("approver_start", ["watch", "work", "reset", "dump"]),
+        ("approver_started", ["approver", "watch", "work", "reset", "dump"]),
+    ],
+)
+def test_main_cleans_completed_initialization_on_failure(tmp_path, monkeypatch, capsys, stage, expected):
+    events = []
+    failure = RuntimeError(f"{stage} failure")
+    cleanup_failure = RuntimeError("cleanup failure")
+    admin = MagicMock()
+    if stage == "schema":
+        admin.__enter__.return_value.execute.side_effect = failure
+    monkeypatch.setattr(trial, "connect", MagicMock(return_value=admin))
+    monkeypatch.setattr(trial, "migrate", MagicMock(side_effect=failure if stage == "migrate" else None))
+    monkeypatch.setattr(
+        trial,
+        "database_url",
+        MagicMock(side_effect=failure if stage == "conninfo" else None, return_value="dbname=intelligence"),
+    )
+
+    def cleanup(name):
+        events.append(name)
+        if name == "watch" and stage == "work":
+            raise cleanup_failure
+
+    def service(name, *args):
+        if stage == name:
+            raise failure
+        return SimpleNamespace(stop=lambda: cleanup(name))
+
+    monkeypatch.setattr(trial, "TrialService", service)
+    monkeypatch.setattr(trial, "reset_parameter_names", lambda *args: ["first", "second"])
+
+    def parameter(endpoint, name):
+        if stage == f"parameter_{name}":
+            raise failure
+        return "original"
+
+    monkeypatch.setattr(trial, "parameter", parameter)
+    approver = SimpleNamespace(start=MagicMock(), stop=lambda: cleanup("approver"))
+    if stage in {"approver_start", "approver_started"}:
+        approver.start.side_effect = failure
+    if stage == "approver_started":
+        approver.ident = 123
+    monkeypatch.setattr(
+        trial,
+        "Approver",
+        MagicMock(side_effect=failure if stage == "approver_construct" else None, return_value=approver),
+    )
+    monkeypatch.setattr(trial, "reset_parameters", lambda *args: cleanup("reset"))
+    monkeypatch.setattr(trial, "dump_schema", lambda *args: cleanup("dump"))
+    monkeypatch.setattr(trial, "load", MagicMock())
+
+    with pytest.raises(RuntimeError) as raised:
+        trial.main(["--name", "trial", "--out", str(tmp_path / "trial.json")])
+    assert raised.value is failure
+    assert events == expected
+    trial.load.assert_not_called()
+    if stage.startswith("parameter_"):
+        assert not any(event in events for event in ("watch", "work", "reset", "approver"))
+        trial.Approver.assert_not_called()
+    if stage == "work":
+        assert "cleanup failure" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("first_failure", ["read", "restore"])
+def test_reset_parameters_attempts_remaining_parameters_when_first_fails(monkeypatch, first_failure):
+    reads = []
+    writes = []
+    sleeps = []
+
+    def read_parameter(endpoint, name):
+        reads.append(name)
+        if name == "first" and first_failure == "read":
+            raise OSError("read failed")
+        return "changed"
+
+    def write_parameter(endpoint, action, body):
+        writes.append(body["Name"])
+        if body["Name"] == "first":
+            raise OSError("restore failed")
+
+    monkeypatch.setattr(trial, "parameter", read_parameter)
+    monkeypatch.setattr(trial, "ssm", write_parameter)
+    monkeypatch.setattr(trial.time, "sleep", sleeps.append)
+    resets = []
+    args = SimpleNamespace(ssm_endpoint_url="local", reset_wait_seconds=3)
+    with pytest.raises(RuntimeError, match=f"first: {first_failure} failed"):
+        trial.reset_parameters(args, {"first": "one", "second": "two"}, resets)
+    assert reads == ["first", "second"]
+    assert writes == (["second"] if first_failure == "read" else ["first", "second"])
+    assert [entry["parameter"] for entry in resets] == ["second"]
+    assert sleeps == [3]
+
+
+def test_main_preserves_trial_error_and_reports_all_reset_failures(tmp_path, monkeypatch, capsys):
+    failure = RuntimeError("trial failure")
+    monkeypatch.setattr(trial, "connect", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "migrate", MagicMock())
+    monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
+    monkeypatch.setattr(trial, "reset_parameter_names", lambda *args: ["first", "second"])
+    reads = []
+
+    def parameter(endpoint, name):
+        reads.append(name)
+        if len(reads) > 2:
+            raise OSError(f"{name} unavailable")
+        return "original"
+
+    monkeypatch.setattr(trial, "parameter", parameter)
+    monkeypatch.setattr(trial, "TrialService", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "Approver", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "load", MagicMock(side_effect=failure))
+    dump = MagicMock()
+    monkeypatch.setattr(trial, "dump_schema", dump)
+    with pytest.raises(RuntimeError) as raised:
+        trial.main(["--name", "trial", "--out", str(tmp_path / "trial.json")])
+    assert raised.value is failure
+    assert reads == ["first", "second", "first", "second"]
+    error = capsys.readouterr().err
+    assert "first: first unavailable" in error
+    assert "second: second unavailable" in error
+    dump.assert_called_once()
+
+
+@pytest.mark.parametrize("process_created", [False, True])
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_trial_service_cleans_partial_startup(monkeypatch, capsys, process_created, stop_fails):
+    failure = RuntimeError("startup failure")
+    handle = MagicMock()
+    handle.closed = False
+
+    def initialize(service, *args, **kwargs):
+        service._handle = handle
+        if process_created:
+            service.process = object()
+        raise failure
+
+    stop = MagicMock(side_effect=RuntimeError("stop failure") if stop_fails else None)
+    monkeypatch.setattr(trial.Service, "__init__", initialize)
+    monkeypatch.setattr(trial.TrialService, "stop", stop)
+    with pytest.raises(RuntimeError) as raised:
+        trial.TrialService()
+    assert raised.value is failure
+    assert stop.call_count == int(process_created)
+    handle.close.assert_called_once()
+    if process_created and stop_fails:
+        assert "stop failure" in capsys.readouterr().err

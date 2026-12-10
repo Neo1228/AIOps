@@ -59,6 +59,27 @@ MANUAL_INTERVENTIONS_PER_FAULT = 2
 POOL_PARAMETER = "/aiops/target/usage-service/db-max-pool-size"
 
 
+class TrialService(Service):
+    """기동 중 실패해도 이미 생성된 프로세스와 로그 핸들 정리."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        try:
+            super().__init__(*args, **kwargs)
+        except BaseException:
+            try:
+                if hasattr(self, "process"):
+                    self.stop()
+            except Exception as error:
+                print(f"경고: 서비스 기동 정리 실패: {error}", file=sys.stderr)
+            finally:
+                if hasattr(self, "_handle") and not self._handle.closed:
+                    try:
+                        self._handle.close()
+                    except Exception as error:
+                        print(f"경고: 서비스 로그 정리 실패: {error}", file=sys.stderr)
+            raise
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--name", required=True, help="시험 이름 (스키마 p8_<이름>)")
@@ -214,20 +235,26 @@ def reset_parameters(
     args: argparse.Namespace, original: dict[str, str], resets: list[dict[str, Any]]
 ) -> None:
     changed = False
+    failures = []
     for name, value in original.items():
-        current = parameter(args.ssm_endpoint_url, name)
-        if current != value:
-            ssm(
-                args.ssm_endpoint_url,
-                "PutParameter",
-                {"Name": name, "Value": value, "Type": "String", "Overwrite": True},
-            )
-            resets.append(
-                {"parameter": name, "from": current, "to": value, "at": datetime.now(UTC).isoformat()}
-            )
-            changed = True
+        try:
+            current = parameter(args.ssm_endpoint_url, name)
+            if current != value:
+                ssm(
+                    args.ssm_endpoint_url,
+                    "PutParameter",
+                    {"Name": name, "Value": value, "Type": "String", "Overwrite": True},
+                )
+                resets.append(
+                    {"parameter": name, "from": current, "to": value, "at": datetime.now(UTC).isoformat()}
+                )
+                changed = True
+        except Exception as error:
+            failures.append(f"{name}: {error}")
     if changed:
         time.sleep(args.reset_wait_seconds)
+    if failures:
+        raise RuntimeError("parameter reset failed: " + "; ".join(failures))
 
 
 def load(args: argparse.Namespace, seconds: float, log: Path, seed: int) -> int:
@@ -455,51 +482,61 @@ def main(argv: list[str] | None = None) -> int:
         faults = [fault_of_log(path) for path in sorted(out_dir.glob("fault-*.log"))]
         return write_result(args, schema, out_dir, faults, {})
     out_dir.mkdir(parents=True, exist_ok=True)
-    with connect() as admin:
-        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-    with connect(schema=schema) as scoped:
-        migrate(scoped)
-    conninfo = make_conninfo(database_url(), options=f"-c search_path={schema}")
-    env = {**os.environ, "INTELLIGENCE_DATABASE_URL": conninfo}
-    started = datetime.now(UTC)
-    trace_file = args.traces_dir / "traces.jsonl"
-    watch = Service(
-        "watch",
-        [*INTEL, "monitor", "watch", "--prometheus-url", args.prometheus_url],
-        env,
-        out_dir / "watch.log",
-    )
-    work = Service(
-        "work",
-        [
-            *INTEL,
-            "monitor",
-            "work",
-            "--trace-file",
-            str(trace_file),
-            "--page-log",
-            str(out_dir / "pages.jsonl"),
-            "--runbooks",
-            str(args.runbooks),
-            "--prometheus-url",
-            args.prometheus_url,
-            "--approval-timeout-seconds",
-            str(args.approval_timeout_seconds),
-            "--evidence-window-seconds",
-            str(args.evidence_window_seconds),
-        ],
-        env,
-        out_dir / "work.log",
-    )
-    reset_names = reset_parameter_names(args.reset_parameter, POOL_PARAMETER)
-    original = {name: parameter(args.ssm_endpoint_url, name) for name in reset_names}
+    schema_created = False
+    watch = work = approver = None
+    approver_started = False
+    original = None
     resets: list[dict[str, Any]] = []
-    approver = Approver(conninfo, env, args.approval_delay_seconds, out_dir / "approvals.log")
-    approver.start()
     faults: list[dict[str, Any]] = []
     waits: list[float] = []
-    load_log = out_dir / "load.log"
     try:
+        with connect() as admin:
+            admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        schema_created = True
+        with connect(schema=schema) as scoped:
+            migrate(scoped)
+        conninfo = make_conninfo(database_url(), options=f"-c search_path={schema}")
+        env = {**os.environ, "INTELLIGENCE_DATABASE_URL": conninfo}
+        started = datetime.now(UTC)
+        trace_file = args.traces_dir / "traces.jsonl"
+        reset_names = reset_parameter_names(args.reset_parameter, POOL_PARAMETER)
+        original = {name: parameter(args.ssm_endpoint_url, name) for name in reset_names}
+        watch = TrialService(
+            "watch",
+            [*INTEL, "monitor", "watch", "--prometheus-url", args.prometheus_url],
+            env,
+            out_dir / "watch.log",
+        )
+        work = TrialService(
+            "work",
+            [
+                *INTEL,
+                "monitor",
+                "work",
+                "--trace-file",
+                str(trace_file),
+                "--page-log",
+                str(out_dir / "pages.jsonl"),
+                "--runbooks",
+                str(args.runbooks),
+                "--prometheus-url",
+                args.prometheus_url,
+                "--approval-timeout-seconds",
+                str(args.approval_timeout_seconds),
+                "--evidence-window-seconds",
+                str(args.evidence_window_seconds),
+            ],
+            env,
+            out_dir / "work.log",
+        )
+        approver = Approver(conninfo, env, args.approval_delay_seconds, out_dir / "approvals.log")
+        try:
+            approver.start()
+            approver_started = True
+        finally:
+            if getattr(approver, "ident", None) is not None:
+                approver_started = True
+        load_log = out_dir / "load.log"
         load(args, args.no_fault_seconds, load_log, seed=7)
         for index, source in enumerate(args.scenario):
             if index:
@@ -510,16 +547,32 @@ def main(argv: list[str] | None = None) -> int:
             waits.append(wait_terminal(conninfo, args, load_log))
         time.sleep(args.cooldown_seconds)
     finally:
-        approver.stop()
-        processes = {"watch": watch.stop(), "work": work.stop()}
-        reset_parameters(args, original, resets)
         trial_error = sys.exception()
-        try:
-            dump_schema(schema, out_dir / "schema.dump")
-        except Exception as error:
-            if trial_error is None:
-                raise
-            print(f"경고: 스키마 dump 실패 ({schema}): {error}", file=sys.stderr)
+        cleanup_error: Exception | None = None
+        processes: dict[str, Any] = {}
+        actions = []
+        if approver_started:
+            actions.append(("approver", approver.stop))
+        if watch is not None:
+            actions.append(("watch", watch.stop))
+        if work is not None:
+            actions.append(("work", work.stop))
+        if original is not None:
+            actions.append(("parameter reset", lambda: reset_parameters(args, original, resets)))
+        if schema_created:
+            actions.append(("schema dump", lambda: dump_schema(schema, out_dir / "schema.dump")))
+        for label, action in actions:
+            try:
+                result = action()
+                if label in {"watch", "work"}:
+                    processes[label] = result
+            except Exception as error:
+                if trial_error is None and cleanup_error is None:
+                    cleanup_error = error
+                else:
+                    print(f"경고: {label} 실패 ({schema}): {error}", file=sys.stderr)
+        if trial_error is None and cleanup_error is not None:
+            raise cleanup_error
     run_info = {
         "started_at": started.isoformat(),
         "ended_at": datetime.now(UTC).isoformat(),

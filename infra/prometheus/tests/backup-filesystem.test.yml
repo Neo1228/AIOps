@@ -1,0 +1,72 @@
+rule_files:
+  - ../rules/target-system.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_filesystem_available_bytes{job="postgres-backup",instance="exporter"}'
+        values: '19x12'
+      - series: 'aiops_postgres_backup_filesystem_capacity_bytes{job="postgres-backup",instance="exporter"}'
+        values: '100x12'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: PostgresBackupFilesystemSpaceLow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemSpaceLow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: postgres-backup
+              job: postgres-backup
+              instance: exporter
+            exp_annotations:
+              summary: "PostgreSQL 백업 파일 시스템 가용 용량 20% 미만"
+              description: "백업 파일 시스템의 가용 용량이 10분 이상 20% 미만입니다. 용량을 확보하고 백업 보관 정책을 확인하세요."
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_filesystem_available_bytes'
+        values: '20x12'
+      - series: 'aiops_postgres_backup_filesystem_capacity_bytes'
+        values: '100x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemSpaceLow
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemMetricsMissing
+        exp_alerts: []
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: PostgresBackupFilesystemMetricsMissing
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: postgres-backup
+            exp_annotations:
+              summary: "PostgreSQL 백업 파일 시스템 용량 지표 없음"
+              description: "백업 파일 시스템 용량 지표가 10분 이상 없습니다. exporter와 백업 디렉터리 접근을 확인하세요."
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemSpaceLow
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_filesystem_available_bytes'
+        values: '0x12'
+      - series: 'aiops_postgres_backup_filesystem_capacity_bytes'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PostgresBackupFilesystemMetricsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service: postgres-backup
+            exp_annotations:
+              summary: "PostgreSQL 백업 파일 시스템 용량 지표 없음"
+              description: "백업 파일 시스템 용량 지표가 10분 이상 없습니다. exporter와 백업 디렉터리 접근을 확인하세요."

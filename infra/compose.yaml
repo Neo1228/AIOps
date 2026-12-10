@@ -95,7 +95,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 최근 7개 보관
+  # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 기존 백업 자동 삭제 금지
   # 백업 위치는 호스트 디렉터리 bind mount (ADR-0075): Docker 볼륨·VM 디스크 삭제에서 살아남는다
   postgres-backup:
     <<: *service-defaults
@@ -109,7 +109,6 @@ services:
       PGHOST: postgres
       PGUSER: postgres
       PGPASSWORD: postgres
-      BACKUP_KEEP: "7"
       BACKUP_DATABASES: "chat orchestrator usage"
       BACKUP_DIR: /backups
       BACKUP_SET: postgres
@@ -138,7 +137,6 @@ services:
       PGHOST: intelligence-db
       PGUSER: intelligence
       PGPASSWORD: intelligence
-      BACKUP_KEEP: "7"
       BACKUP_DATABASES: intelligence
       BACKUP_DIR: /backups
       BACKUP_SET: intelligence-db

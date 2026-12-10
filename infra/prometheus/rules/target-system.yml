@@ -166,6 +166,26 @@ groups:
           summary: "PostgreSQL 백업 없음"
           description: "성공한 백업 manifest가 없습니다."
 
+      - alert: PostgresBackupFilesystemSpaceLow
+        expr: aiops_postgres_backup_filesystem_available_bytes / (aiops_postgres_backup_filesystem_capacity_bytes > 0) < 0.2
+        for: 10m
+        labels:
+          severity: warning
+          service: postgres-backup
+        annotations:
+          summary: "PostgreSQL 백업 파일 시스템 가용 용량 20% 미만"
+          description: "백업 파일 시스템의 가용 용량이 10분 이상 20% 미만입니다. 용량을 확보하고 백업 보관 정책을 확인하세요."
+
+      - alert: PostgresBackupFilesystemMetricsMissing
+        expr: absent(aiops_postgres_backup_filesystem_available_bytes) or absent(aiops_postgres_backup_filesystem_capacity_bytes) or aiops_postgres_backup_filesystem_capacity_bytes <= 0
+        for: 10m
+        labels:
+          severity: warning
+          service: postgres-backup
+        annotations:
+          summary: "PostgreSQL 백업 파일 시스템 용량 지표 없음"
+          description: "백업 파일 시스템 용량 지표가 10분 이상 없습니다. exporter와 백업 디렉터리 접근을 확인하세요."
+
       # 인프라 지표 공백 보강. 근거: ADR-0067
       - alert: SqsDeadLetterQueueNotEmpty
         expr: max by (messaging_destination_name) (aiops_sqs_queue_messages{messaging_destination_name=~".+-dlq",state="visible"}) > 0

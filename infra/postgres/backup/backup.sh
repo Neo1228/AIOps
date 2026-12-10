@@ -11,7 +11,6 @@ export PGPASSWORD="${PGPASSWORD:-postgres}"
 base="${BACKUP_DIR:-/backups}"
 set_name="${BACKUP_SET:-}"
 root="${base}${set_name:+/${set_name}}"
-keep="${BACKUP_KEEP:-7}"
 databases="${BACKUP_DATABASES:-chat orchestrator usage}"
 public_key="${AGE_PUBLIC_KEY:?AGE_PUBLIC_KEY required}"
 identity="${AGE_IDENTITY_FILE:-/keys/age.key}"
@@ -68,9 +67,6 @@ sync 9>&-
 mv "$partial" "$target"
 partial=""
 
-for dir in "${root}"/*; do
-  [[ -d "$dir" ]] && basename "$dir"
-done | sort -r | tail -n +"$((keep + 1))" \
-  | while read -r old; do rm -rf "${root:?}/${old}"; done
+# 기존 백업 삭제는 사용자 승인 후 수동 수행한다 (R10).
 
-echo "backup=${target} keep=${keep}"
+echo "backup=${target}"

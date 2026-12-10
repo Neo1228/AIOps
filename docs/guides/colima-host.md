@@ -94,11 +94,13 @@ VM 중단 흔적 확인:
 | --- | --- |
 | 백업 위치 | 호스트 디렉터리 `${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}` (virtiofs bind mount, 권한 700). Docker 볼륨·VM 디스크 밖 |
 | 구성 | `postgres/<UTC 시각>/`(chat·orchestrator·usage)와 `intelligence-db/<UTC 시각>/`(DB `intelligence` 전체, 실험 스키마 포함). 각 디렉터리에 `*.dump.age`와 `manifest.json` |
-| 주기·보관 | 6시간, 최근 7개, age 암호화 |
+| 주기·보관 | 6시간 주기, age 암호화, 자동 삭제 중단. 삭제는 사용자 승인 뒤 수동 수행 |
 | 수동 백업 | `make backup-now` |
 | 복원 검증 | `make backup-restore-check` (임시 DB로 복원 후 table·행 수 비교, 실제 DB 덮어쓰기 0건) |
 | 위치 변경 | `AIOPS_BACKUP_DIR=<절대 경로>` (Make·compose 공통). 저장소 안이면 `/.aiops-backups/` 또는 `/backups/`만 git 제외 |
-| 상태 지표 | `aiops_postgres_backup_*{set=...}`, `aiops_postgres_backup_off_vm_disk`(백업 디렉터리가 호스트 파일 시스템이면 1) |
+| 상태 지표 | `aiops_postgres_backup_*{set=...}`, `aiops_postgres_backup_off_vm_disk`, 백업 파일 시스템 가용·전체 용량 |
+
+가용 용량 20% 미만이 10분 지속되면 `PostgresBackupFilesystemSpaceLow` 경고. 임계값은 운영 목표이며 용량 소진 예방 보장이나 실측 결과 아님. 용량 지표 누락 또는 전체 용량 0은 `PostgresBackupFilesystemMetricsMissing` 경고. 자동 삭제 없이 용량 확보와 사용자 승인 뒤 수동 삭제 검토.
 
 Docker 상태 삭제 후 복구는 실제 DB 변경 작업이므로 사용자 승인 필수. 아래 실 DB 복원 절차는 미검증이며, 임시 DB 복원 검증과 별개.
 
