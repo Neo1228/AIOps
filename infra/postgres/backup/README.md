@@ -6,7 +6,7 @@
 
 | 파일·서비스 | 역할 |
 | --- | --- |
-| `backup.sh` | DB별 `pg_dump -Fc` → age 암호화, 복호화·목차 읽기 확인, `manifest.json`. 미완성 백업은 `.tmp-*`로 쓰고 완성 뒤 이름 변경 |
+| `backup.sh` | DB별 `pg_dump -Fc` → age 암호화, 개인 키 접근 가능 시에만 복호화·목차 확인, `manifest.json`. 미완성 백업은 `.tmp-*`로 쓰고 완성 뒤 이름 변경 |
 | `restore-check.sh` | 최신 dump → 무작위 이름의 임시 DB, table 수와 table별 행 수 비교, 생성한 임시 DB 삭제 |
 | `status_exporter.py` | `manifest.json`으로 set별 마지막 성공·나이·크기, 백업 파일 시스템 위치·가용·전체 용량 노출 |
 | `postgres-backup` | set `postgres`: DB `chat orchestrator usage`, 6시간 주기 |
@@ -40,7 +40,7 @@
 | 명령 | 용도 |
 | --- | --- |
 | `make backup-now` | 두 set 백업 1회, 호스트 파일 목록 출력 |
-| `make backup-restore-check [STRICT=1]` | 두 set 최신 백업을 임시 DB로 복원해 table·행 수 비교 |
+| `make backup-restore-check [STRICT=1]` | 두 set의 최신 백업 중 `chat`·`intelligence`만 임시 DB로 복원해 table·행 수 비교. `STRICT=1`이면 행 수 불일치 시 실패 |
 | `make pg-backup`·`make pg-restore-check DB=chat` | `postgres` set 단독(기존) |
 | `make pg-backup-key` | age 키 생성 |
 | `make pg-backup-status` | exporter 지표 |
@@ -67,11 +67,12 @@
 
 ## 호스트 밖 사본과 키 보관
 
-- 독립 장애 영역의 저장 매체·보관 위치 선정은 운영자 책임. 현재 독립 목적지와 사본 존재 여부 미확인
-- 완성된 시각 디렉터리의 암호문과 `manifest.json`을 함께 복사. `.tmp-*` 제외, 기존 사본 덮어쓰기 금지
-- 사본의 각 암호문 SHA-256을 원본 manifest와 비교. 전송이나 복사 성공만으로 복구 가능성 보장 불가
-- 개인 키는 암호문과 별도 안전한 위치에 제한된 권한으로 보관. 키를 저장소·로그·공유 채널에 노출 금지
-- 별도 보관 키와 사본으로 격리된 임시 DB 복원 검증 필요. 원본 DB 덮어쓰기는 별도 사용자 승인 필요
+- 독립 장애 영역의 백업 목적지와 별도 키 보관 위치 선정은 운영자 책임. 현재 목적지·사본 존재 여부 미확인
+- 각 set의 완성된 시각 디렉터리 선택. 암호문과 `manifest.json`을 함께 복사하고 `.tmp-*` 제외. 기존 사본 덮어쓰기 금지
+- 신뢰 가능한 원본 manifest의 각 DB 이름·파일명·SHA-256과 사본을 대조. manifest와 암호문이 함께 변조되면 해시 대조만으로 탐지 불가
+- 키는 백업 사본과 접근 권한·장애 영역이 분리된 안전한 위치에 보관. 저장소·로그·공유 채널 노출 금지. 기존 키 유실 시 새 키 생성으로 기존 백업 복호화 불가
+- 각 사본과 별도 보관 장소에서 회수한 키로 모든 DB를 격리된 임시 DB에 복원하고, 백업 시점의 독립 기록과 대조. 임시 평문·복원 DB의 접근 제한과 정리 필요
+- 원본 DB 덮어쓰기는 별도 사용자 승인 필요. 전송·해시 일치·복호화 성공만으로 복구 가능성 보장 불가
 - 독립 목적지 사본의 무결성·키 회수·복원은 미검증. 자동 전송과 키 복사 기능 미제공
 
 ## 한계

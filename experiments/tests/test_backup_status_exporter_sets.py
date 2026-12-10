@@ -46,12 +46,25 @@ def test_mount_fstype_picks_longest_mount_point() -> None:
 
 def test_filesystem_metrics_report_available_and_capacity_once() -> None:
     stats = SimpleNamespace(f_bavail=25, f_blocks=100, f_frsize=4096)
-    with tempfile.TemporaryDirectory() as directory, patch.object(module.os, "statvfs", return_value=stats):
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        patch.object(module.os, "statvfs", return_value=stats) as statvfs,
+    ):
         root = Path(directory)
+        _write_manifest(root, "postgres", "2026-01-02T00:00:00Z", [{"database": "chat", "size_bytes": 20}])
+        _write_manifest(
+            root, "intelligence-db", "2026-01-02T00:00:00Z", [{"database": "incident", "size_bytes": 10}]
+        )
         for metrics in (module._metrics(root), module._metrics_sets(root, ("postgres", "intelligence-db"))):
-            assert metrics.count("aiops_postgres_backup_filesystem_available_bytes 102400") == 1
-            assert metrics.count("aiops_postgres_backup_filesystem_capacity_bytes 409600") == 1
-            assert "aiops_postgres_backup_filesystem_available_bytes{" not in metrics
+            samples = [
+                line for line in metrics.splitlines() if line.startswith("aiops_postgres_backup_filesystem_")
+            ]
+            assert samples == [
+                "aiops_postgres_backup_filesystem_available_bytes 102400",
+                "aiops_postgres_backup_filesystem_capacity_bytes 409600",
+            ]
+        assert statvfs.call_count == 2
+        statvfs.assert_called_with(root)
 
 
 def test_filesystem_metrics_are_missing_when_statvfs_fails() -> None:

@@ -420,3 +420,127 @@ def test_trial_service_cleans_partial_startup(monkeypatch, capsys, process_creat
     handle.close.assert_called_once()
     if process_created and stop_fails:
         assert "stop failure" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("failure_stage", [None, "scenario", "runner", "wait", "gap"])
+def test_main_exercises_two_scenario_lifecycle_without_external_services(
+    tmp_path, monkeypatch, failure_stage
+):
+    events = []
+    output = tmp_path / "trial.json"
+    sources = [tmp_path / "first.toml", tmp_path / "second.toml"]
+    for source in sources:
+        source.write_text("[phases]\nbaseline = 1\ninject = 1\n", encoding="utf-8")
+    failure = RuntimeError(f"{failure_stage} failure")
+    monkeypatch.setattr(trial, "connect", MagicMock(return_value=MagicMock()))
+    monkeypatch.setattr(trial, "migrate", MagicMock())
+    monkeypatch.setattr(trial, "database_url", lambda: "dbname=intelligence")
+    monkeypatch.setattr(trial, "reset_parameter_names", lambda *args: ["local-parameter"])
+    state = {"value": "original"}
+    monkeypatch.setattr(trial, "parameter", lambda *args: state["value"])
+
+    def ssm(endpoint, action, body):
+        assert action == "PutParameter"
+        events.append("restore")
+        state["value"] = body["Value"]
+
+    monkeypatch.setattr(trial, "ssm", ssm)
+    monkeypatch.setattr(trial, "time", SimpleNamespace(sleep=lambda seconds: events.append("sleep")))
+    monkeypatch.setattr(
+        trial, "TrialService", lambda name, *args: SimpleNamespace(stop=lambda: events.append(f"stop-{name}"))
+    )
+    monkeypatch.setattr(
+        trial,
+        "Approver",
+        lambda *args: SimpleNamespace(
+            start=lambda: events.append("start-approver"),
+            stop=lambda: events.append("stop-approver"),
+            approved=[],
+        ),
+    )
+    make_scenario = trial.trial_scenario
+
+    def scenario(source, args, target):
+        events.append(f"scenario-{source.stem}")
+        if failure_stage == "scenario":
+            raise failure
+        return make_scenario(source, args, target)
+
+    monkeypatch.setattr(trial, "trial_scenario", scenario)
+
+    def wait(conninfo, args, log):
+        events.append("wait")
+        if failure_stage == "wait":
+            raise failure
+        return 1.5
+
+    monkeypatch.setattr(trial, "wait_terminal", wait)
+    monkeypatch.setattr(trial, "fault_of_log", lambda log: {"log": log.name})
+    monkeypatch.setattr(trial, "evaluate", lambda *args: {"synthetic": True})
+
+    def run(command, **kwargs):
+        if command[0] == "docker":
+            events.append("dump")
+            assert command[-3:] == ["-n", "p8_trial", "-Fc"]
+            return dump_result()
+        if "aiops_experiments.loadgen" in command:
+            seed = command[command.index("--seed") + 1]
+            events.append(f"load-{seed}")
+            if seed == "13" and failure_stage == "gap":
+                raise failure
+            return subprocess.CompletedProcess(command, 0, stdout="load\n", stderr="")
+        if "aiops_experiments.runner" in command:
+            events.append("runner")
+            state["value"] = "changed"
+            if failure_stage == "runner":
+                raise failure
+            return subprocess.CompletedProcess(command, 0, stdout="synthetic\n", stderr="")
+        assert "--out" in command
+        events.append("export")
+        Path(command[command.index("--out") + 1]).write_text("{}", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(trial.subprocess, "run", run)
+    argv = ["--name", "trial", "--out", str(output)]
+    for source in sources:
+        argv += ["--scenario", str(source)]
+
+    if failure_stage:
+        with pytest.raises(RuntimeError) as raised:
+            trial.main(argv)
+        assert raised.value is failure
+        assert not output.exists()
+        assert "export" not in events
+    else:
+        assert trial.main(argv) == 0
+        result = json.loads(output.read_text(encoding="utf-8"))
+        assert result["faults_input"] == [{"log": "fault-1.log"}, {"log": "fault-2.log"}]
+        assert result["terminal_wait_seconds"] == [1.5, 1.5]
+        assert [entry["to"] for entry in result["parameter_resets"]] == ["original", "original"]
+        assert events == [
+            "start-approver",
+            "load-7",
+            "scenario-first",
+            "runner",
+            "wait",
+            "restore",
+            "sleep",
+            "load-13",
+            "scenario-second",
+            "runner",
+            "wait",
+            "sleep",
+            "stop-approver",
+            "stop-watch",
+            "stop-work",
+            "restore",
+            "sleep",
+            "dump",
+            "export",
+            "export",
+        ]
+        assert "baseline = 20" in (tmp_path / "trial-logs" / "scenario-1.toml").read_text()
+    assert state["value"] == "original"
+    assert events.index("stop-approver") < events.index("stop-watch") < events.index("stop-work")
+    assert events.index("stop-work") < events.index("dump")
+    assert (tmp_path / "trial-logs" / "schema.dump").read_bytes() == b"complete dump"
