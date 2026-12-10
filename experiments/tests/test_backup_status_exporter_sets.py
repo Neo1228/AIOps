@@ -29,6 +29,7 @@ def test_sets_metrics_label_each_set_and_flag_missing_set() -> None:
         # 백업이 없는 set은 0으로 노출되어 PostgresBackupMissing(== 0)이 발화한다
         assert 'aiops_postgres_backup_last_success_timestamp_seconds{set="intelligence-db"} 0' in metrics
         assert 'aiops_postgres_backup_age_seconds{set="intelligence-db"} -1' in metrics
+        assert "aiops_postgres_backup_expected_sets 2" in metrics
 
 
 def test_mount_fstype_picks_longest_mount_point() -> None:

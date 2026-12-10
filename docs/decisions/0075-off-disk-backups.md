@@ -102,7 +102,7 @@ supersedes:
 
 - 호스트 디스크가 새 단일 장애점. 호스트 파일은 같은 맥의 Time Machine 등 호스트 백업에 의존하나 이 저장소에서 미측정
 - `age` 개인 키(`~/.aiops/age.key`)가 같은 호스트에 위치해 호스트 손실 시 백업이 남아도 복호화 불가
-- 백업 자동 삭제 중단으로 호스트 용량 사용량 증가 가능. 삭제는 사용자 승인 뒤 수동 수행
+- 백업 자동 삭제 중단으로 호스트 용량 사용량 증가 가능. 삭제는 사용자 승인 뒤 수동 수행. `make backup-usage`(`usage-report.sh`)가 사용량과 정리 후보를 읽기 전용으로 보고하며 삭제 0건
 - 서비스 1개 추가(128 MiB 한도). 호스트 용량 모델(ADR-0074)의 한도 합계에 반영 필요
 - `--no-privileges` dump는 GRANT를 담지 않아 intelligence-db 복원 뒤 `provision-reader.sh` 재실행 필요(ADR-0073)
 

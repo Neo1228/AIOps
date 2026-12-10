@@ -1,0 +1,11 @@
+BACKUP_KEEP_NEWEST=28 infra/postgres/backup/usage-report.sh /Users/mz01-juwannam/.local/state/aiops/backups
+root: /Users/mz01-juwannam/.local/state/aiops/backups
+keep_newest: 28
+filesystem: used_kib=243576384 available_kib=206346092 capacity=55%
+
+set                   count          bytes  oldest            newest           
+intelligence-db           7       14562277  20261210T065123Z  20261210T080713Z 
+postgres                  7        1853713  20261210T065125Z  20261210T080712Z 
+total                    14       16415990
+
+cleanup candidates (keep newest 28 per set): none

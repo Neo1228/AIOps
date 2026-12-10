@@ -64,7 +64,7 @@ DOCKERFILE_RE := (^|/)Dockerfile(\.[A-Za-z0-9_-]+)?$$|\.Dockerfile$$
 
 .PHONY: help check lint test fmt pre-commit hooks git-identity approve-spec up down logs \
 	lint-guardrails lint-java lint-py lint-shell lint-yaml lint-md lint-docs lint-openapi lint-docker \
-	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup-key pg-backup pg-restore-check pg-backup-status backup-now backup-restore-check evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db kpi kpi kpi
+	test-guardrails test-java test-py test-integration llm-up llm-down llm-status exp-load exp-run exp-preflight exp-mcp-catalog trace-query trace-search tempo-smoke redis-smoke log-query loki-smoke alert-smoke alloy-smoke pg-stat pg-smoke pg-backup-key pg-backup pg-restore-check pg-backup-status backup-now backup-restore-check backup-usage evidence-capture loki-alert-smoke exp-summary eval eval-changes eval-investigations eval-knowledge intel intel-db kpi kpi kpi
 
 ##@ 종합
 
@@ -258,6 +258,9 @@ backup-now: ## 암호화 논리 백업 1회(postgres + intelligence-db) → 호�
 	AIOPS_BACKUP_DIR=$(AIOPS_BACKUP_DIR) $(COMPOSE) run --rm --entrypoint /scripts/backup.sh postgres-backup
 	AIOPS_BACKUP_DIR=$(AIOPS_BACKUP_DIR) $(COMPOSE) run --rm --entrypoint /scripts/backup.sh intelligence-db-backup
 	@echo "==> 호스트 백업 파일: $(AIOPS_BACKUP_DIR)"; for set in postgres intelligence-db; do latest=$$(ls -1d $(AIOPS_BACKUP_DIR)/$$set/2* | tail -1); ls -l $$latest; done
+
+backup-usage: ## 백업 사용량 보고(읽기 전용, 삭제 0건)와 수동 승인용 정리 후보 목록 [AIOPS_BACKUP_DIR=…] [KEEP=28 set별 최신 보존 수]
+	BACKUP_KEEP_NEWEST=$(or $(KEEP),28) infra/postgres/backup/usage-report.sh $(AIOPS_BACKUP_DIR)
 
 backup-restore-check: ## 호스트 디렉터리의 최신 백업을 임시 DB로 복원해 table·행 수 비교(postgres·intelligence-db). 실제 DB 덮어쓰기 0건 [STRICT=1: 행 수 불일치도 실패]
 	@test -d $(AIOPS_BACKUP_DIR) || { echo "백업 디렉터리 없음: $(AIOPS_BACKUP_DIR)" >&2; exit 2; }

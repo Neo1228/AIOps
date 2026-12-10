@@ -56,6 +56,9 @@
 
 ### 알림 규칙
 
+- 사용량 보고는 읽기 전용 `make backup-usage KEEP=28`로 확인하며 삭제 0건
+- 시험: `uv run --project experiments pytest experiments/tests/test_backup_usage_report.py -q`
+
 | 확인 | 결과 |
 | --- | --- |
 | 규칙 파일 변경 | 0건. `promtool check rules` 19개 성공 |
@@ -68,6 +71,19 @@
 | --- | --- | --- |
 | 복호화 검증 SIGPIPE | `age -d \| pg_restore -l`이 약 1 MB dump에서 백업 실패(`pg_restore -l`이 목차만 읽고 종료, `pipefail`). 빈 DB(1 KB)에서는 재현되지 않아 첫 시험을 통과 | 나머지를 `cat >/dev/null`로 비운 뒤 종료 코드 전달. 재실행 통과 |
 | 기반 이미지 표류 | `postgres:17-alpine`이 Alpine 3.25(age 1.4.0)로 이동해 `age=1.2.1-r10` 설치 실패 | `postgres:17-alpine3.25` + `age=1.4.0-r0`. 부동 태그 의존 제거 |
+
+### 호스트 사용량 보고 (`make backup-usage`, 읽기 전용)
+
+| set | 백업 수 | 바이트 | 가장 오래된 | 최신 |
+| --- | --- | --- | --- | --- |
+| intelligence-db | 7 | 14,562,277 | 20261210T065123Z | 20261210T080713Z |
+| postgres | 7 | 1,853,713 | 20261210T065125Z | 20261210T080712Z |
+| 합계 | 14 | 16,415,990 | - | - |
+
+- 백업 루트 파일 시스템: 사용 243,572,148 KiB, 가용 206,350,328 KiB, 사용률 55%
+- 정리 후보(set별 최신 28개 보존 기준): 0건. `KEEP=5`로 조회하면 후보 4건·62,468 바이트(목록만 출력, 삭제 0건). 보존 수 28은 가정값
+- 원시 결과: `docs/evidence/2026-12-10/off-disk-backups/backup-usage.txt`. 단위 시험: `experiments/tests/test_backup_usage_report.py`(임시 디렉터리 3건)
+- 한계: 1회 시점 값. 증가율·용량 소진 시점 미측정
 
 ## 해석
 
@@ -90,6 +106,7 @@
 
 - `docs/evidence/2026-12-10/off-disk-backups/backup-now.txt`, `backup-restore-check.txt`: 실데이터 백업·복원 검증 출력과 시간
 - `docs/evidence/2026-12-10/off-disk-backups/backup-now-empty-stack.txt`, `restore-check-empty-stack.txt`: 재기동 직후 빈 상태 선행 실행
+- `docs/evidence/2026-12-10/off-disk-backups/backup-usage.txt`: 사용량 보고 출력
 - `docs/evidence/2026-12-10/off-disk-backups/host-listing.txt`: 호스트 백업 파일 목록·권한
 - `docs/evidence/2026-12-10/off-disk-backups/environment-checks.txt`: virtiofs 마운트, 컨테이너 마운트, 단위 시험·compose·shellcheck 결과
 - `docs/evidence/2026-12-10/off-disk-backups/wipe-drill-out/`: `drill.log`, `result.json`, `rows-before.txt`, `rows-after.txt`
