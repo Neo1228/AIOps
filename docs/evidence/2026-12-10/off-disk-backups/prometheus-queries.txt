@@ -1,0 +1,8 @@
+== up{job="postgres-backup"}
+[{"metric": {"__name__": "up", "instance": "postgres-backup-exporter:9188", "job": "postgres-backup"}, "value": [1796885661.613, "1"]}]
+== aiops_postgres_backup_age_seconds
+[{"metric": {"__name__": "aiops_postgres_backup_age_seconds", "instance": "postgres-backup-exporter:9188", "job": "postgres-backup", "set": "postgres"}, "value": [1796885661.64, "30.868"]}, {"metric": {"__name__": "aiops_postgres_backup_age_seconds", "instance": "postgres-backup-exporter:9188", "job": "postgres-backup", "set": "intelligence-db"}, "value": [1796885661.64, "29.868"]}]
+== ALERTS{alertname=~"PostgresBackup.*"}
+[]
+== aiops_postgres_backup_off_vm_disk
+[{"metric": {"__name__": "aiops_postgres_backup_off_vm_disk", "fstype": "virtiofs", "instance": "postgres-backup-exporter:9188", "job": "postgres-backup"}, "value": [1796885661.705, "1"]}]

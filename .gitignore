@@ -45,3 +45,7 @@ CLAUDE.md
 target-system/services/chat-api/ui/node_modules/
 target-system/services/chat-api/ui/dist/
 target-system/services/chat-api/ui/*.tsbuildinfo
+
+# 호스트 백업 디렉터리를 저장소 안으로 지정한 경우(AIOPS_BACKUP_DIR). 암호화 dump라도 커밋 금지 (ADR-0075)
+/.aiops-backups/
+/backups/

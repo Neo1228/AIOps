@@ -218,24 +218,23 @@ DB 서버·쿼리 관측 확보.
 
 | 항목 | 값 |
 | --- | --- |
-| 서비스 | `postgres-backup` |
+| 서비스 | `postgres-backup`, `intelligence-db-backup` |
 | 주기 | 6시간 |
 | 방식 | `pg_dump -Fc`, DB별 dump |
-| 대상 | chat·orchestrator·usage |
-| 보관 | 7개 |
-| 볼륨 | `postgres-backup-data` |
-| manifest | `sha256`·크기·시각 |
-| 복원 검증 | 최신 dump → 임시 DB, table 수 비교 |
-| 실행 | `make pg-backup`, `make pg-restore-check` |
+| 대상 | PostgreSQL: chat·orchestrator·usage; intelligence-db: 전체 실험·운영 스키마 |
+| 보관 | DB 집합별 최근 7개 |
+| 위치 | 호스트 디렉터리 `${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}` (Docker 볼륨·VM 디스크 외부) |
+| manifest | DB 집합별 `sha256`·크기·시각 |
+| 복원 검증 | 최신 dump → 임시 DB, table·행 수 비교 |
+| 실행 | `make backup-now`, `make backup-restore-check STRICT=1` |
 
 백업은 실행 중 DB에 논리 덤프를 만든다. PostgreSQL 재시작은 없다.
 
 ## 백업 절차
 
 ```bash
-docker compose -f infra/compose.yaml up -d postgres-backup
-make pg-backup
-make pg-restore-check
+make backup-now
+make backup-restore-check STRICT=1
 ```
 
 ## 복원 검증

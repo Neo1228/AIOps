@@ -1,0 +1,2 @@
+uv run --project experiments --locked python -m aiops_experiments.loadgen --rps 3 --duration 150 --seed 42
+run_id=r-20261210-30fe records=450 dir=experiments/runs/r-20261210-30fe

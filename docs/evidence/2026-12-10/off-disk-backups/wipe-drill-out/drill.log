@@ -1,0 +1,18 @@
+[06:53:23] 1 시험 서버 기동·적재 (aiops-backuptest-src, 볼륨 aiops-backuptest-src-data)
+[06:53:27] 적재 행 수: exp_a.events=50000 exp_b.runs=1234 public.notes=7 
+[06:53:27] 2 호스트 디렉터리(/Users/mz01-juwannam/.local/state/aiops/backups-drill)로 암호화 백업
+backup=/backups/drill/20261210T065327Z keep=7
+[06:53:27] 백업 0.493초
+ 46894863      4 drwx------   3 mz01-juwannam staff          96 Dec 10 15:53 /Users/mz01-juwannam/.local/state/aiops/backups-drill
+ 46894864      4 drwx------   3 mz01-juwannam staff          96 Dec 10 15:53 /Users/mz01-juwannam/.local/state/aiops/backups-drill/drill
+ 46894865      4 drwx------   4 mz01-juwannam staff         128 Dec 10 15:53 /Users/mz01-juwannam/.local/state/aiops/backups-drill/drill/20261210T065327Z
+ 46894867   1076 -rw-------   1 mz01-juwannam staff     1099160 Dec 10 15:53 /Users/mz01-juwannam/.local/state/aiops/backups-drill/drill/20261210T065327Z/drill.dump.age
+ 46894866      4 -rw-------   1 mz01-juwannam staff         348 Dec 10 15:53 /Users/mz01-juwannam/.local/state/aiops/backups-drill/drill/20261210T065327Z/manifest.json
+[06:53:27] 호스트 파일 sha256=5624f7802a8ca118a6f3dc2bc97c4c48d451e488dd3f9b44f66c0ed99419c2e3 manifest=5624f7802a8ca118a6f3dc2bc97c4c48d451e488dd3f9b44f66c0ed99419c2e3 일치=true
+age-encryption.org/v1
+[06:53:27] 3 Docker 상태 삭제 모사: 서버 컨테이너와 볼륨 삭제
+[06:53:28] 남은 시험 컨테이너·볼륨: 0개, 0개
+[06:53:28] 호스트 백업 파일 존재: true
+[06:53:28] 4 새 서버(aiops-backuptest-dst, 새 볼륨 aiops-backuptest-dst-data)에 호스트 파일만으로 복원
+[06:53:31] 복원 0.309초. 복원 행 수: exp_a.events=50000 exp_b.runs=1234 public.notes=7 
+[06:53:31] 5 행 수 비교: 일치 (3 table)

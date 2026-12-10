@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + React shadcn UI·에이전트 증거 캡처 |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: V23 출력 한도 적용 후 증거 답변 재측정. 2순위: Colima launchd 장시간 생존 관찰. 3순위: 승인 선언 runbook 축소 운영 정책 |
+| 다음 작업 | 1순위: `make check`·PR 통합. 2순위: `remediation_trial.py` 자동 schema dump 실험기 실행 검증 및 `detection_trial` 적용 판단. 3순위: off-VM 백업 장시간 보존·host disk/key 손실 대책 |
 
 ## 열린 질문
 
@@ -23,6 +23,13 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
+| 2026-12-10 | Docker 호스트 초기화 후 off-VM 암호화 백업 경로: Postgres 3 DB + intelligence-db 전체 스키마, 7세트, strict restore tables·rows 일치, VM wipe 전용 컨테이너 drill | ADR-0075, EXP-0101 |
+| 2026-12-10 | intelligence-db 스키마 복구: 과거 목록 32개와 신규 4개, 합계 507건 복원; 과거 합계 569건과 복원분 468건의 차이 101건은 산술값, 실제 손실 미확인; KPI CLI·API 일치 | ADR-0077, EXP-0103 |
+| 2026-12-10 | 실험 종료 시 `remediation_trial.py`가 intelligence 스키마 `pg_dump -Fc`를 trial logs에 저장하도록 변경 (다음 실행에서 검증 예정) | ADR-0077 후속 |
+| 2026-12-10 | 자원 재배분: evidence-capture 2GiB→1GiB, Grafana 1GiB→1280MiB; 콜드스타트 5분·3RPS 150초 throttling 0, 450/450 HTTP 201; 30분 post-recovery 최대 비율 0.630, ADR proposed | ADR-0076, EXP-0102 |
+| 2026-12-10 | 데이터 복구 후 off-VM backup 재검증: Postgres·intelligence-db backup-now 후 strict table/row restore 일치, intelligence 925 tables·3,380 rows | ADR-0075, EXP-0101 |
+| 2026-12-10 | 실험 스키마 복원: 과거 목록 복원분 468건 + 신규 `p29`~`p32` 39건, 총 507건; 소실 전 합계와 차이 101건, 개별 동일성·실제 손실 미확인 | ADR-0077, EXP-0103 |
+| 2026-12-10 | Docker 컨테이너 DNS: `192.168.5.1`에서 외부 CDN 응답 누락 → dockerd DNS `1.1.1.1`·`8.8.8.8`, 6/6 확인, `make up` 통과 | `docs/evidence/2026-12-10/docker-wipe/` |
 | 2026-12-09 | ADR-0072 accepted: 실주입으로 선언 없는 runbook의 첫 DB 풀 고갈 4/4 L3 VERIFIED(개입 0, 94.0~106.4 s), provider 지연 L2 유지. 신규 Incident `capture_evidence` 성공, trace crop 1909→1400 전체 waterfall, `assistant-basic` 출력 한도 1024 | ADR-0072, EXP-0100 |
 | 2026-12-09 | cAdvisor `name` 라벨 경쟁 근본 원인(factory 등록 순서 무작위): `containerd_namespace` 변경으로 재생성 실패 4/5→0/16, Colima VM 오늘 4회 종료(guest OOM·sleep·디스크 배제, 원인 미확정), launchd(`brew services`) 기동 | ADR-0074, EXP-0099 |
 | 2026-12-09 | intelligence-api 전용 SELECT 전용 role `intelligence_reader`: 쓰기·DDL·`SET ROLE` 전부 거부, 이후 생성 스키마 자동 조회, KPI 569·17·20 동일 | ADR-0073, EXP-0098 |

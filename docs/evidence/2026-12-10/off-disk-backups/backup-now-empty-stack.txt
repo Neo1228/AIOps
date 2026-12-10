@@ -1,0 +1,36 @@
+mkdir -p -m 700 /Users/mz01-juwannam/.local/state/aiops/backups
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh postgres-backup
+ Container aiops-postgres-1 Running 
+ Container aiops-postgres-1 Waiting 
+ Container aiops-postgres-1 Healthy 
+ Container aiops-postgres-backup-run-e097bbdfc264 Creating 
+ Container aiops-postgres-backup-run-e097bbdfc264 Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+backup=/backups/postgres/20261210T065232Z keep=7
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh intelligence-db-backup
+ Container aiops-intelligence-db-1 Running 
+ Container aiops-intelligence-db-1 Waiting 
+ Container aiops-intelligence-db-1 Healthy 
+ Container aiops-intelligence-db-backup-run-624523d263fa Creating 
+ Container aiops-intelligence-db-backup-run-624523d263fa Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+backup=/backups/intelligence-db/20261210T065233Z keep=7
+==> 호스트 백업 파일: /Users/mz01-juwannam/.local/state/aiops/backups
+total 128
+-rw-------  1 mz01-juwannam  staff  21406 Dec 10 15:52 chat.dump.age
+-rw-------  1 mz01-juwannam  staff    775 Dec 10 15:52 manifest.json
+-rw-------  1 mz01-juwannam  staff  19490 Dec 10 15:52 orchestrator.dump.age
+-rw-------  1 mz01-juwannam  staff  12440 Dec 10 15:52 usage.dump.age
+total 16
+-rw-------  1 mz01-juwannam  staff  1087 Dec 10 15:52 intelligence.dump.age
+-rw-------  1 mz01-juwannam  staff   364 Dec 10 15:52 manifest.json
+
+real	0m2.187s
+user	0m0.719s
+sys	0m0.511s

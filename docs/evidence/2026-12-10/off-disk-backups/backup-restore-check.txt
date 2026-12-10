@@ -1,0 +1,20 @@
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/restore-check.sh -e RESTORE_CHECK_ROWS_STRICT=1 postgres-backup
+ Container aiops-postgres-1 Running 
+ Container aiops-postgres-1 Waiting 
+ Container aiops-postgres-1 Healthy 
+ Container aiops-postgres-backup-run-febcc9cbe0ab Creating 
+ Container aiops-postgres-backup-run-febcc9cbe0ab Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+{"ok":true,"backup":"/backups/postgres/20261210T065342Z","set":"postgres","database":"chat","temp_database":"restore_check_1796885624","source_tables":7,"restored_tables":7,"restored_rows_total":8,"rows_equal":true,"row_diff_tables":0,"restore_seconds":0.078,"restored_at":"2026-12-10T06:53:44Z"}
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/restore-check.sh -e RESTORE_CHECK_ROWS_STRICT=1 intelligence-db-backup
+ Container aiops-intelligence-db-1 Running 
+ Container aiops-intelligence-db-1 Waiting 
+ Container aiops-intelligence-db-1 Healthy 
+ Container aiops-intelligence-db-backup-run-dde4ed16bebf Creating 
+ Container aiops-intelligence-db-backup-run-dde4ed16bebf Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+{"ok":true,"backup":"/backups/intelligence-db/20261210T065343Z","set":"intelligence-db","database":"intelligence","temp_database":"restore_check_1796885625","source_tables":925,"restored_tables":925,"restored_rows_total":3380,"rows_equal":true,"row_diff_tables":0,"restore_seconds":2.149,"restored_at":"2026-12-10T06:53:47Z"}
+
+real	0m4.425s
+user	0m0.457s
+sys	0m0.186s

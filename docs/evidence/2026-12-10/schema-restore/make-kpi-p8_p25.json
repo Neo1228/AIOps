@@ -1,0 +1,1 @@
+{"incidents": 9, "auto_verified": 2, "paged": 0, "human_interventions": 0, "human_calls": 0, "rollbacks": 0, "auto_resolution_rate": 0.2222, "mean_mttd_seconds": 20.977, "mean_mttr_seconds": 137.571, "schemas": ["p8_p25"]}

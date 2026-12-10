@@ -85,3 +85,93 @@ VM 중단 흔적 확인:
 
 - 호스트 중단 메커니즘은 상관만 확인, 직접 증거(종료 신호 송신 주체) 0건. 확인 방법: launchd 관리 구동 후 장시간 생존 여부(ADR-0074 §도입 결과의 생존 기록)
 - 도구 세션 종료 시 호스트 에이전트가 함께 종료된다는 가설은 입증 전. 다른 원인(호스트 메모리 압박에 따른 프로세스 종료)은 통합 로그에서 증거가 발견되지 않았으나 배제는 아님
+
+## DB 백업 보관과 Docker 상태 삭제 후 복구
+
+근거: ADR-0075, EXP-0101. 2026-12-10 Docker 상태 전체 삭제(`docs/evidence/2026-12-10/docker-wipe/`)에서 백업 볼륨도 같은 VM 디스크라 함께 사라진 사고의 후속.
+
+| 항목 | 내용 |
+| --- | --- |
+| 백업 위치 | 호스트 디렉터리 `${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}` (virtiofs bind mount, 권한 700). Docker 볼륨·VM 디스크 밖 |
+| 구성 | `postgres/<UTC 시각>/`(chat·orchestrator·usage)와 `intelligence-db/<UTC 시각>/`(DB `intelligence` 전체, 실험 스키마 포함). 각 디렉터리에 `*.dump.age`와 `manifest.json` |
+| 주기·보관 | 6시간, 최근 7개, age 암호화 |
+| 수동 백업 | `make backup-now` |
+| 복원 검증 | `make backup-restore-check` (임시 DB로 복원 후 table·행 수 비교, 실제 DB 덮어쓰기 0건) |
+| 위치 변경 | `AIOPS_BACKUP_DIR=<절대 경로>` (Make·compose 공통). 저장소 안이면 `/.aiops-backups/` 또는 `/backups/`만 git 제외 |
+| 상태 지표 | `aiops_postgres_backup_*{set=...}`, `aiops_postgres_backup_off_vm_disk`(백업 디렉터리가 호스트 파일 시스템이면 1) |
+
+Docker 상태 삭제 후 복구는 실제 DB 변경 작업이므로 사용자 승인 필수. 아래 실 DB 복원 절차는 미검증이며, 임시 DB 복원 검증과 별개.
+
+### 선행 조건과 중단 기준
+
+| 항목 | 확인·중단 기준 |
+| --- | --- |
+| 대상과 격리 | 로컬 `aiops` 스택과 복원 대상 DB 확인. 애플리케이션·실험기·정기 백업의 쓰기 중지와 사용자 승인 없이는 중단 |
+| 백업 선택 | 각 set의 완료된 시각 디렉터리와 `manifest.json`, 필요한 모든 `*.dump.age` 확인. set별 시각은 독립적이며 DB 간 단일 시점 스냅샷 아님. 파일 누락·해시 불일치 시 중단 |
+| 개인 키 | 호스트 `~/.aiops/age.key`, 백업 컨테이너 `/keys/age.key`. 선택한 모든 파일의 복호화 실패 시 중단. 개인 키 재생성으로 기존 백업 복호화 불가 |
+| 도구·서버 | 호스트 `age`, `shasum`, `jq`, Docker Compose 필요. `postgres`·`intelligence-db` healthy와 대상 DB 존재 확인. 접속 실패 시 중단 |
+| 대상 DB | 아래 명령은 신규 빈 DB 전용. 기존 데이터가 있거나 빈 DB 여부가 불확실하면 중단; `--clean` 사용 금지 |
+| 검증 범위 | `make backup-restore-check STRICT=1`은 각 set의 최신 백업 중 `chat`·`intelligence`만 임시 DB로 복원해 현재 원본과 비교. 재해 후 빈 원본과 비교한 결과는 백업 유효성 판정 기준 아님. `orchestrator`·`usage`와 선택한 과거 백업은 별도 검증 필요 |
+
+1. 사용자 승인 뒤 쓰기 주체를 중지하고, 다른 스택 영향과 백업 파일 보존 여부 확인. 빈 DB 서버만 기동:
+
+   ```bash
+   docker compose -p aiops -f infra/compose.yaml up -d postgres intelligence-db
+   docker compose -p aiops -f infra/compose.yaml ps postgres intelligence-db
+   ```
+
+2. 호스트에서 복원할 각 set의 시각을 명시. 아래 변수는 예시이며 실제 완료 디렉터리로 교체:
+
+   ```bash
+   export BACKUP_ROOT="${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}"
+   export PG_SET="$BACKUP_ROOT/postgres/<UTC-시각>"
+   export INTEL_SET="$BACKUP_ROOT/intelligence-db/<UTC-시각>"
+   test -r "$HOME/.aiops/age.key"
+   ```
+
+3. 각 manifest의 DB 이름·파일명·SHA-256을 대조하고 모든 파일 복호화 확인. 하나라도 실패하면 복원 중단:
+
+   ```bash
+   set -euo pipefail
+   for entry in "postgres:$PG_SET:chat" "postgres:$PG_SET:orchestrator" \
+                "postgres:$PG_SET:usage" "intelligence-db:$INTEL_SET:intelligence"; do
+     IFS=: read -r set_name dir db <<< "$entry"
+     test "$(jq -r '.set' "$dir/manifest.json")" = "$set_name"
+     expected="$(jq -er --arg db "$db" \
+       '.databases | map(select(.database == $db and .file == ($db + ".dump.age"))) | if length == 1 then .[0].sha256 else error("manifest entry") end' "$dir/manifest.json")"
+     test "$(shasum -a 256 "$dir/$db.dump.age" | awk '{print $1}')" = "$expected"
+     age -d -i "$HOME/.aiops/age.key" "$dir/$db.dump.age" > /dev/null
+   done
+   ```
+
+4. DB별 사용자 테이블·뷰·시퀀스와 비시스템 스키마를 점검하고, 기존 데이터 또는 초기화 객체와 dump 충돌 가능성이 있으면 중단. `public` 자체와 확장 소유 객체는 제외하므로 결과 0건만으로 완전한 빈 DB 여부 확인 불가:
+
+   ```bash
+   for db in chat orchestrator usage; do
+     docker compose -p aiops -f infra/compose.yaml exec -T postgres \
+       psql -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "$db" -c "SELECT n.nspname, c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','p','v','m','S','f') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e'); SELECT nspname FROM pg_namespace WHERE nspname NOT IN ('pg_catalog','information_schema','public') AND nspname NOT LIKE 'pg_toast%';"
+   done
+   docker compose -p aiops -f infra/compose.yaml exec -T intelligence-db \
+     psql -v ON_ERROR_STOP=1 -U intelligence -d intelligence -c "SELECT n.nspname, c.relname, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg_toast%' AND c.relkind IN ('r','p','v','m','S','f') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e'); SELECT nspname FROM pg_namespace WHERE nspname NOT IN ('pg_catalog','information_schema','public') AND nspname NOT LIKE 'pg_toast%';"
+   ```
+
+5. 승인된 빈 대상에만 실행. 호스트 `age`가 복호화하고 각 DB 서버 컨테이너의 `pg_restore`에 전달. 오류 발생 시 즉시 중단하고 DB별 성공 여부 확인:
+
+   ```bash
+   for db in chat orchestrator usage; do
+     age -d -i "$HOME/.aiops/age.key" "$PG_SET/$db.dump.age" |
+       docker compose -p aiops -f infra/compose.yaml exec -T postgres \
+         pg_restore -U "${POSTGRES_USER:-postgres}" -d "$db" --no-owner --no-privileges --single-transaction --exit-on-error
+   done
+   age -d -i "$HOME/.aiops/age.key" "$INTEL_SET/intelligence.dump.age" |
+     docker compose -p aiops -f infra/compose.yaml exec -T intelligence-db \
+       pg_restore -U intelligence -d intelligence --no-owner --no-privileges --single-transaction --exit-on-error
+   ```
+
+6. intelligence 복원 뒤 기존 스키마·표의 reader 권한과 향후 객체의 기본 권한 재부여. 스크립트는 컨테이너의 `INTELLIGENCE_READER_PASSWORD`로 역할 비밀번호도 설정하므로 API 설정과 일치 확인:
+
+   ```bash
+   docker compose -p aiops -f infra/compose.yaml exec -T intelligence-db sh /intelligence-db/provision-reader.sh
+   ```
+
+7. DB별 표·행과 애플리케이션 조회를 백업 시점의 독립 기록과 대조. 기준 부재 또는 불일치 시 서비스 재개·복원 성공 판정 보류. 역할·GRANT는 dump에 없으므로 intelligence 외 필요한 권한도 별도 확인. 호스트 디스크 손실 등 한계는 ADR-0075 §남은 한계 참조.
