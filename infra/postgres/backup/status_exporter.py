@@ -44,6 +44,22 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+def _filesystem_metrics(root: Path) -> list[str]:
+    lines = [
+        "# HELP aiops_postgres_backup_filesystem_available_bytes 백업 파일 시스템의 비특권 사용자 가용 용량",
+        "# TYPE aiops_postgres_backup_filesystem_available_bytes gauge",
+        "# HELP aiops_postgres_backup_filesystem_capacity_bytes 백업 파일 시스템 전체 용량",
+        "# TYPE aiops_postgres_backup_filesystem_capacity_bytes gauge",
+    ]
+    try:
+        stats = os.statvfs(root)
+    except OSError:
+        return lines
+    lines.insert(2, f"aiops_postgres_backup_filesystem_available_bytes {stats.f_bavail * stats.f_frsize}")
+    lines.append(f"aiops_postgres_backup_filesystem_capacity_bytes {stats.f_blocks * stats.f_frsize}")
+    return lines
+
+
 def _metrics(root: Path) -> str:
     now = time.time()
     latest = _latest_manifest(root)
@@ -55,6 +71,7 @@ def _metrics(root: Path) -> str:
         "# TYPE aiops_postgres_backup_age_seconds gauge",
         f"aiops_postgres_backup_age_seconds {round(now - latest['timestamp'], 3) if latest else -1}",
     ]
+    lines += _filesystem_metrics(root)
     if latest:
         for database in latest["databases"]:
             name = database.get("database", "unknown")
@@ -119,6 +136,7 @@ def _metrics_sets(root: Path, sets: tuple[str, ...], mountinfo: Path = Path("/pr
         "# TYPE aiops_postgres_backup_files_total gauge",
         *files,
     ]
+    lines += _filesystem_metrics(root)
     off_disk = 1 if fstype in OFF_VM_DISK_FSTYPES else 0
     lines += [
         "# HELP aiops_postgres_backup_off_vm_disk 백업 디렉터리가 호스트 파일 시스템(VM 디스크 밖)이면 1",

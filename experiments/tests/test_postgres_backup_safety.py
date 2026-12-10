@@ -78,6 +78,42 @@ except OSError:
             (self.root / "created").read_text().split()[-1], (self.root / "dropped").read_text().split()[-1]
         )
 
+    def test_failed_decryption_removes_only_owned_plaintext(self):
+        backup = self.backups / "20260101T000000Z"
+        backup.mkdir()
+        (backup / "chat.dump.age").write_text("encrypted")
+        self.command(
+            "age",
+            'while [ "$1" != "-o" ]; do shift; done; printf "%s" "$2" > "$TEST_ROOT/plain_path"; '
+            'printf plaintext > "$2"; exit 1',
+        )
+        result = self.run_script("restore-check.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(Path((self.root / "plain_path").read_text()).exists())
+        self.assertTrue((backup / "chat.dump.age").exists())
+
+    def test_legacy_archive_in_tmp_is_never_removed(self):
+        backup = self.backups / "20260101T000000Z"
+        backup.mkdir()
+        archive = backup / "chat.dump"
+        archive.write_text("archive")
+        self.command("createdb", "exit 1")
+        result = self.run_script("restore-check.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(archive.read_text(), "archive")
+
+    def test_backup_never_prunes_existing_backups(self):
+        previous = self.backups / "20250101T000000Z"
+        previous.mkdir()
+        (previous / "sentinel").write_text("preserve")
+        self.env["BACKUP_KEEP"] = "1"
+        self.command("pg_dump", "printf archive")
+        self.command("age", 'while [ "$1" != "-o" ]; do shift; done; cat > "$2"')
+        self.command("sync", ":")
+        result = self.run_script("backup.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((previous / "sentinel").read_text(), "preserve")
+
     def test_concurrent_backup_cannot_remove_active_or_abandoned_staging(self):
         stale = self.backups / ".tmp-other-owner"
         stale.mkdir()

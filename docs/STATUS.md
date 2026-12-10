@@ -9,7 +9,7 @@
 | --- | --- |
 | Phase | 16 완료 + 역량 보강 + MCP 툴·프롬프트·리소스 + 요약 영속 저장 + React shadcn UI·에이전트 증거 캡처 |
 | 진행 중 작업 | — |
-| 다음 작업 | 1순위: `make check`·PR 통합. 2순위: `remediation_trial.py` 자동 schema dump 실험기 실행 검증 및 `detection_trial` 적용 판단. 3순위: off-VM 백업 장시간 보존·host disk/key 손실 대책 |
+| 다음 작업 | 1순위: 독립 매체에 백업·암호화 키를 별도 보관하고 복구 시험. 2순위: 백업 용량 감시·승인 후 수동 보존 정책. 3순위: 실제 trial dump 전체 경로와 자원 피크 측정 |
 
 ## 열린 질문
 
@@ -23,7 +23,10 @@
 
 | 날짜 | 결정 | 근거 |
 | --- | --- | --- |
-| 2026-12-10 | Docker 호스트 초기화 후 off-VM 암호화 백업 경로: Postgres 3 DB + intelligence-db 전체 스키마, 7세트, strict restore tables·rows 일치, VM wipe 전용 컨테이너 drill | ADR-0075, EXP-0101 |
+| 2026-12-10 | 기존 백업 자동 삭제 중단(R10), 백업 복호화 실패 시 임시 평문 정리. 독립 매체 사본과 별도 보관 키 회수·복원은 미검증 | ADR-0075, EXP-0101 |
+| 2026-12-10 | 조치 trial 정리 단계별 오류가 발생해도 나머지 정리·schema dump를 시도하고 원래 시험 오류 보존. 실제 trial 전체 실행은 미검증, detection trial 적용 보류 | EXP-0103, `intelligence/tests/test_remediation_trial.py` |
+| 2026-12-10 | 부분 복원 추가 조사: 기존 산출물만으로 누락 스키마의 원본 Incident를 결정적으로 재구성할 근거 미확인. 101건은 집계 차이이며 실제 손실 건수 미확인 | ADR-0077, EXP-0103 |
+| 2026-12-10 | Docker 호스트 초기화 후 off-VM 암호화 백업 경로: Postgres 3 DB + intelligence-db 전체 스키마, strict restore tables·rows 일치, VM wipe 전용 컨테이너 drill. 당시 보관 7세트 설정은 이후 자동 삭제 중단 | ADR-0075, EXP-0101 |
 | 2026-12-10 | intelligence-db 스키마 복구: 과거 목록 32개와 신규 4개, 합계 507건 복원; 과거 합계 569건과 복원분 468건의 차이 101건은 산술값, 실제 손실 미확인; KPI CLI·API 일치 | ADR-0077, EXP-0103 |
 | 2026-12-10 | 실험 종료 시 `remediation_trial.py`가 intelligence 스키마 `pg_dump -Fc`를 trial logs에 저장하도록 변경 (다음 실행에서 검증 예정) | ADR-0077 후속 |
 | 2026-12-10 | 자원 재배분: evidence-capture 2GiB→1GiB, Grafana 1GiB→1280MiB; 콜드스타트 5분·3RPS 150초 throttling 0, 450/450 HTTP 201; 30분 post-recovery 최대 비율 0.630, ADR proposed | ADR-0076, EXP-0102 |

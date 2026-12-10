@@ -2,6 +2,8 @@ import importlib.util
 import json
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 TOOL = Path(__file__).parents[2] / "infra" / "postgres" / "backup" / "status_exporter.py"
 spec = importlib.util.spec_from_file_location("backup_status_exporter_sets", TOOL)
@@ -40,3 +42,21 @@ def test_mount_fstype_picks_longest_mount_point() -> None:
         assert module._mount_fstype(Path("/other"), mountinfo) == "overlay"
         metrics = module._metrics_sets(Path("/backups"), ("postgres",), mountinfo)
         assert 'aiops_postgres_backup_off_vm_disk{fstype="virtiofs"} 1' in metrics
+
+
+def test_filesystem_metrics_report_available_and_capacity_once() -> None:
+    stats = SimpleNamespace(f_bavail=25, f_blocks=100, f_frsize=4096)
+    with tempfile.TemporaryDirectory() as directory, patch.object(module.os, "statvfs", return_value=stats):
+        root = Path(directory)
+        for metrics in (module._metrics(root), module._metrics_sets(root, ("postgres", "intelligence-db"))):
+            assert metrics.count("aiops_postgres_backup_filesystem_available_bytes 102400") == 1
+            assert metrics.count("aiops_postgres_backup_filesystem_capacity_bytes 409600") == 1
+            assert "aiops_postgres_backup_filesystem_available_bytes{" not in metrics
+
+
+def test_filesystem_metrics_are_missing_when_statvfs_fails() -> None:
+    with tempfile.TemporaryDirectory() as directory, patch.object(module.os, "statvfs", side_effect=OSError):
+        root = Path(directory)
+        for metrics in (module._metrics(root), module._metrics_sets(root, ("postgres",))):
+            samples = [line for line in metrics.splitlines() if not line.startswith("#")]
+            assert not any(line.startswith("aiops_postgres_backup_filesystem_") for line in samples)

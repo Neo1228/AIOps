@@ -222,7 +222,7 @@ DB 서버·쿼리 관측 확보.
 | 주기 | 6시간 |
 | 방식 | `pg_dump -Fc`, DB별 dump |
 | 대상 | PostgreSQL: chat·orchestrator·usage; intelligence-db: 전체 실험·운영 스키마 |
-| 보관 | DB 집합별 최근 7개 |
+| 보관 | 자동 삭제 중단; 기존 백업 삭제는 사용자 승인 뒤 수동 수행 |
 | 위치 | 호스트 디렉터리 `${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}` (Docker 볼륨·VM 디스크 외부) |
 | manifest | DB 집합별 `sha256`·크기·시각 |
 | 복원 검증 | 최신 dump → 임시 DB, table·행 수 비교 |

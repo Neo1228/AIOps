@@ -24,8 +24,22 @@ fi
 encrypted="${latest}/${db}.dump.age"
 legacy="${latest}/${db}.dump"
 plain=""
+plain_temp=""
+created=0
+rows_source=""
+rows_restored=""
+cleanup() {
+  [[ -n "$plain_temp" ]] && rm -f -- "$plain_temp"
+  [[ -n "$rows_source" ]] && rm -f -- "$rows_source"
+  [[ -n "$rows_restored" ]] && rm -f -- "$rows_restored"
+  if [[ "$created" -eq 1 ]]; then
+    dropdb -h "$host" -p "$port" -U "$user" --if-exists --force "$temp" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
 if [[ -f "$encrypted" ]]; then
   plain="$(mktemp "/tmp/${db}.XXXXXX")"
+  plain_temp="$plain"
   age -d -i "$identity" -o "$plain" "$encrypted"
 elif [[ -f "$legacy" ]]; then
   plain="$legacy"
@@ -37,18 +51,6 @@ fi
 temp_token="$(mktemp /tmp/restore-check-db.XXXXXXXXXXXX)"
 temp="restore_check_${temp_token##*.}"
 rm -f "$temp_token"
-created=0
-rows_source=""
-rows_restored=""
-cleanup() {
-  [[ -n "$plain" && "$plain" == /tmp/* ]] && rm -f "$plain"
-  [[ -n "$rows_source" ]] && rm -f "$rows_source"
-  [[ -n "$rows_restored" ]] && rm -f "$rows_restored"
-  if [[ "$created" -eq 1 ]]; then
-    dropdb -h "$host" -p "$port" -U "$user" --if-exists --force "$temp" >/dev/null 2>&1 || true
-  fi
-}
-trap cleanup EXIT
 
 table_count_sql="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind='r' AND n.nspname NOT IN ('pg_catalog','information_schema')"
 # table별 정확한 행 수 (schema 한정 이름 순). query_to_xml로 동적 count(*)
