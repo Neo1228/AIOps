@@ -1,0 +1,14 @@
+tag=before-10h start=1796884307.0 end=1796920307.0 step=30s
+working-set	n=541	min=81.098	p50=167.125	p95=670.352	max=1049.934
+limit	n=567	min=1280.000	p50=1280.000	p95=1280.000	max=1280.000
+cpu-cores	n=371	min=0.003	p50=0.009	p95=0.021	max=0.181
+ingest-spans-rate	n=383	min=0.828	p50=2.244	p95=127.422	max=189.067
+ingest-bytes-rate	n=383	min=684.192	p50=1835.011	p95=62692.711	max=92532.911
+live-traces	n=582	min=7.000	p50=10.000	p95=62.000	max=583.000
+blocks-flushed-rate	n=448	min=0.000	p50=0.000	p95=0.004	max=0.004
+blocklist-length	n=488	min=1.000	p50=2.000	p95=4.000	max=4.000
+compaction-blocks-rate	n=239	min=0.000	p50=0.000	p95=0.000	max=0.007
+go-heap-inuse	n=583	min=30.609	p50=76.117	p95=500.055	max=859.039
+go-heap-sys	n=583	min=31.750	p50=798.438	p95=1038.469	max=1038.906
+go-next-gc	n=583	min=32.037	p50=116.202	p95=928.631	max=934.921
+go-rss	n=583	min=69.375	p50=154.855	p95=653.438	max=1034.613

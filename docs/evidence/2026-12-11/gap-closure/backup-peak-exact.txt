@@ -1,0 +1,6 @@
+RESULT service=postgres-backup run=1 exit=0 memory_peak_bytes=14884864 memory_max=134217728
+RESULT service=postgres-backup run=2 exit=0 memory_peak_bytes=15519744 memory_max=134217728
+RESULT service=postgres-backup run=3 exit=0 memory_peak_bytes=15060992 memory_max=134217728
+RESULT service=intelligence-db-backup run=1 exit=0 memory_peak_bytes=22294528 memory_max=134217728
+RESULT service=intelligence-db-backup run=2 exit=0 memory_peak_bytes=22663168 memory_max=134217728
+RESULT service=intelligence-db-backup run=3 exit=0 memory_peak_bytes=22880256 memory_max=134217728

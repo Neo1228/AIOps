@@ -1,0 +1,115 @@
+config rep=0: ssm p50=1.007 pg p50=0.336 redis p50=0.305 file p50=0.056
+config rep=1: ssm p50=1.0 pg p50=0.312 redis p50=0.252 file p50=0.053
+config rep=2: ssm p50=0.993 pg p50=0.324 redis p50=0.278 file p50=0.053
+semantics rep=0 sqs: dlq=5 redelivery={'n': 20, 'min': 2.014, 'median': 2.03, 'max': 2.047}
+semantics rep=0 redis-streams: dlq=5 redelivery={'n': 20, 'min': 2.123, 'median': 2.129, 'max': 2.136}
+semantics rep=0 pg-poll-20ms: dlq=5 redelivery={'n': 20, 'min': 2.012, 'median': 2.015, 'max': 2.018}
+semantics rep=1 sqs: dlq=5 redelivery={'n': 20, 'min': 2.014, 'median': 2.038, 'max': 2.061}
+semantics rep=1 redis-streams: dlq=5 redelivery={'n': 20, 'min': 2.052, 'median': 2.058, 'max': 2.065}
+semantics rep=1 pg-poll-20ms: dlq=5 redelivery={'n': 20, 'min': 2.011, 'median': 2.02, 'max': 2.03}
+semantics rep=2 sqs: dlq=5 redelivery={'n': 20, 'min': 2.017, 'median': 2.027, 'max': 2.037}
+semantics rep=2 redis-streams: dlq=5 redelivery={'n': 20, 'min': 2.056, 'median': 2.061, 'max': 2.066}
+semantics rep=2 pg-poll-20ms: dlq=5 redelivery={'n': 20, 'min': 2.008, 'median': 2.019, 'max': 2.03}
+latency size=512 rep=0 sqs: recv p50=3.924 p95=7.236 loss=0
+latency size=512 rep=0 redis-streams: recv p50=1.733 p95=4.05 loss=0
+latency size=512 rep=0 pg-poll-20ms: recv p50=14.643 p95=28.969 loss=0
+latency size=512 rep=0 pg-poll-100ms: recv p50=55.134 p95=104.848 loss=0
+latency size=512 rep=0 pg-notify: recv p50=4.379 p95=8.395 loss=0
+latency size=512 rep=1 sqs: recv p50=3.76 p95=6.952 loss=0
+latency size=512 rep=1 redis-streams: recv p50=1.771 p95=3.684 loss=0
+latency size=512 rep=1 pg-poll-20ms: recv p50=13.974 p95=30.296 loss=0
+latency size=512 rep=1 pg-poll-100ms: recv p50=55.73 p95=105.184 loss=0
+latency size=512 rep=1 pg-notify: recv p50=4.78 p95=8.811 loss=0
+latency size=512 rep=2 sqs: recv p50=3.821 p95=6.966 loss=0
+latency size=512 rep=2 redis-streams: recv p50=1.97 p95=3.85 loss=0
+latency size=512 rep=2 pg-poll-20ms: recv p50=14.241 p95=29.331 loss=0
+latency size=512 rep=2 pg-poll-100ms: recv p50=53.897 p95=106.146 loss=0
+latency size=512 rep=2 pg-notify: recv p50=4.763 p95=8.716 loss=0
+latency size=4096 rep=0 sqs: recv p50=3.791 p95=8.709 loss=0
+latency size=4096 rep=0 redis-streams: recv p50=1.946 p95=4.541 loss=0
+latency size=4096 rep=0 pg-poll-20ms: recv p50=14.677 p95=29.966 loss=0
+latency size=4096 rep=0 pg-poll-100ms: recv p50=53.625 p95=106.17 loss=0
+latency size=4096 rep=0 pg-notify: recv p50=5.189 p95=10.353 loss=0
+latency size=4096 rep=1 sqs: recv p50=4.004 p95=10.225 loss=0
+latency size=4096 rep=1 redis-streams: recv p50=1.615 p95=4.123 loss=0
+latency size=4096 rep=1 pg-poll-20ms: recv p50=15.569 p95=31.248 loss=0
+latency size=4096 rep=1 pg-poll-100ms: recv p50=52.575 p95=103.418 loss=0
+latency size=4096 rep=1 pg-notify: recv p50=4.455 p95=8.239 loss=0
+latency size=4096 rep=2 sqs: recv p50=3.908 p95=8.08 loss=0
+latency size=4096 rep=2 redis-streams: recv p50=1.687 p95=3.749 loss=0
+latency size=4096 rep=2 pg-poll-20ms: recv p50=15.073 p95=31.066 loss=0
+latency size=4096 rep=2 pg-poll-100ms: recv p50=55.205 p95=104.73 loss=0
+latency size=4096 rep=2 pg-notify: recv p50=5.239 p95=9.177 loss=0
+throughput size=512 P1C1b1 rep=0 sqs: 352.3 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=0 redis-streams: 1390.7 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=0 pg-poll-20ms: 847.6 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=1 sqs: 360.7 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=1 redis-streams: 1327.8 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=1 pg-poll-20ms: 892.2 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=2 sqs: 316.8 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=2 redis-streams: 1269.1 msg/s loss=0 dup=0
+throughput size=512 P1C1b1 rep=2 pg-poll-20ms: 983.3 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=0 sqs: 2239.7 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=0 redis-streams: 9431.5 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=0 pg-poll-20ms: 7679.1 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=1 sqs: 2149.2 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=1 redis-streams: 10231.6 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=1 pg-poll-20ms: 6125.6 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=2 sqs: 2760.0 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=2 redis-streams: 8801.6 msg/s loss=0 dup=0
+throughput size=512 P1C1b10 rep=2 pg-poll-20ms: 6411.9 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=0 sqs: 717.8 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=0 redis-streams: 3472.2 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=0 pg-poll-20ms: 2408.4 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=1 sqs: 683.1 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=1 redis-streams: 3355.2 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=1 pg-poll-20ms: 2485.6 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=2 sqs: 711.9 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=2 redis-streams: 3479.5 msg/s loss=0 dup=0
+throughput size=512 P4C4b1 rep=2 pg-poll-20ms: 2377.1 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=0 sqs: 5482.1 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=0 redis-streams: 12645.0 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=0 pg-poll-20ms: 17533.4 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=1 sqs: 5361.4 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=1 redis-streams: 14667.5 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=1 pg-poll-20ms: 17321.3 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=2 sqs: 4898.4 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=2 redis-streams: 15247.5 msg/s loss=0 dup=0
+throughput size=512 P4C4b10 rep=2 pg-poll-20ms: 14600.4 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=0 sqs: 336.2 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=0 redis-streams: 1184.1 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=0 pg-poll-20ms: 898.4 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=1 sqs: 341.0 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=1 redis-streams: 1327.1 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=1 pg-poll-20ms: 991.5 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=2 sqs: 368.6 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=2 redis-streams: 1296.2 msg/s loss=0 dup=0
+throughput size=4096 P1C1b1 rep=2 pg-poll-20ms: 1037.3 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=0 sqs: 2596.8 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=0 redis-streams: 6733.3 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=0 pg-poll-20ms: 6366.2 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=1 sqs: 2662.0 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=1 redis-streams: 5130.6 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=1 pg-poll-20ms: 5916.5 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=2 sqs: 2820.8 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=2 redis-streams: 5951.2 msg/s loss=0 dup=0
+throughput size=4096 P1C1b10 rep=2 pg-poll-20ms: 7964.0 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=0 sqs: 650.6 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=0 redis-streams: 2860.3 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=0 pg-poll-20ms: 2194.6 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=1 sqs: 669.0 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=1 redis-streams: 3042.8 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=1 pg-poll-20ms: 2336.3 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=2 sqs: 701.6 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=2 redis-streams: 3053.0 msg/s loss=0 dup=0
+throughput size=4096 P4C4b1 rep=2 pg-poll-20ms: 2217.8 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=0 sqs: 3836.4 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=0 redis-streams: 10102.6 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=0 pg-poll-20ms: 8611.8 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=1 sqs: 4649.4 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=1 redis-streams: 11257.4 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=1 pg-poll-20ms: 9443.7 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=2 sqs: 3982.1 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=2 redis-streams: 11134.6 msg/s loss=0 dup=0
+throughput size=4096 P4C4b10 rep=2 pg-poll-20ms: 8387.6 msg/s loss=0 dup=0
+EXIT=0

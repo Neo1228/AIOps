@@ -5,6 +5,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from incident_intelligence.ontology.domain.model import Ontology
+from incident_intelligence.ontology.domain.runbook_consistency import RunbookClaim, check_runbooks
 from incident_intelligence.remediation.domain.runbook import Catalog, Check, Level, Runbook, Step, StepKind
 
 SSM_ENDPOINT = "ssm"

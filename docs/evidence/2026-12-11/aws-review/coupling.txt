@@ -1,0 +1,67 @@
+# SSM 결합 파일 (grep -rIlEi '(^|[^a-z])ssm([^a-z]|$)|AmazonSSM|SSM_', 오탐 방지: classmethod 등 부분 문자열 제외, 2026-12-10T16:59:26Z)
+## experiments
+experiments/src/aiops_experiments/loadgen/adapters/chat_api.py
+experiments/src/aiops_experiments/runner/adapters/change_log.py
+experiments/src/aiops_experiments/runner/adapters/cli.py
+experiments/src/aiops_experiments/runner/adapters/configuration_changes.py
+experiments/src/aiops_experiments/runner/adapters/injectors.py
+experiments/src/aiops_experiments/runner/adapters/preconditions.py
+experiments/src/aiops_experiments/runner/domain/scenario.py
+experiments/src/aiops_experiments/runner/parameters.py
+experiments/tools/lead_replay.py
+experiments/tools/remediation_trial.py
+experiments/tools/run_batch.sh
+experiments/tools/ssm_restore_check.py
+experiments/tests/test_configuration_changes.py
+experiments/tests/test_preconditions.py
+experiments/tests/test_scenario_files.py
+## intelligence src
+intelligence/src/incident_intelligence/change_tracking/adapters/ssm_parameter_history.py
+intelligence/src/incident_intelligence/change_tracking/application/ports.py
+intelligence/src/incident_intelligence/change_tracking/domain/change.py
+intelligence/src/incident_intelligence/cli.py
+intelligence/src/incident_intelligence/ontology/application/check_consistency.py
+intelligence/src/incident_intelligence/ontology/data/observability.toml
+intelligence/src/incident_intelligence/ontology/data/topology.toml
+intelligence/src/incident_intelligence/ontology/domain/repository_facts.py
+intelligence/src/incident_intelligence/ontology/domain/runbook_consistency.py
+intelligence/src/incident_intelligence/persistence/migrations/V0006__change_event.sql
+intelligence/src/incident_intelligence/persistence/migrations/V0013__remediation_runbook_fingerprint.sql
+intelligence/src/incident_intelligence/remediation/adapters/runbook_catalog.py
+intelligence/src/incident_intelligence/remediation/adapters/target_actions.py
+intelligence/src/incident_intelligence/remediation/domain/policy.py
+intelligence/src/incident_intelligence/remediation/domain/runbook.py
+## intelligence tests
+intelligence/tests/integration/test_postgres_change_tracking.py
+intelligence/tests/integration/test_postgres_incident_reader.py
+intelligence/tests/test_change_tracking.py
+intelligence/tests/test_first_occurrence.py
+intelligence/tests/test_investigation_agent.py
+intelligence/tests/test_ontology_runbook_consistency.py
+intelligence/tests/test_remediation.py
+intelligence/tests/test_remediation_trial.py
+## target-system awssdk 사용 java 파일
+target-system/libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmClients.java
+target-system/libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmParameterStore.java
+target-system/libs/shared-ssm/src/test/java/aiops/target/shared/ssm/SsmParameterStoreTests.java
+target-system/services/agent-orchestrator/src/main/java/aiops/target/orchestrator/config/AgentOrchestratorConfiguration.java
+target-system/services/chat-api/src/main/java/aiops/target/chat/config/ChatApiConfiguration.java
+target-system/services/llm-gateway/src/main/java/aiops/target/llmgateway/config/LlmGatewayConfiguration.java
+target-system/services/llm-gateway/src/main/java/aiops/target/llmgateway/config/ProviderReadTimeoutSettings.java
+target-system/services/llm-gateway/src/main/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisher.java
+target-system/services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/RecordingAwsJsonServer.java
+target-system/services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisherTests.java
+target-system/services/usage-service/src/integrationTest/java/aiops/target/usage/config/DbMaxPoolSizeRefreshIntegrationTests.java
+target-system/services/usage-service/src/integrationTest/java/aiops/target/usage/reservation/api/SqsModelUsageEventConsumerIntegrationTests.java
+target-system/services/usage-service/src/main/java/aiops/target/usage/config/UsageServiceConfiguration.java
+target-system/services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsConsumerTracing.java
+target-system/services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsModelUsageEventPoller.java
+target-system/services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsQueueDepthSampler.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/config/DbMaxPoolSizeRefresherTests.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/config/ReservationTtlParameterTests.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/reservation/api/RecordingAwsJsonServer.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsConsumerTracingTests.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsModelUsageEventPollerTests.java
+target-system/services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsQueueDepthSamplerTests.java
+## target-system 외 boto3
+intelligence/src/incident_intelligence/retrieval/adapters/bedrock_knowledge_base_incident_matcher.py

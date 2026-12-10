@@ -1,0 +1,6 @@
+before-idle                  peak=466.9 min=176.1 mean=429.9 n=92
+after-idle                   peak=335.5 min=258.0 mean=281.9 n=93
+before-load                  peak=628.5 min=184.7 mean=342.0 n=645
+v1-gomemlimit512-load        peak=505.9 min=96.8 mean=250.0 n=645
+v2-gomemlimit384-load        peak=373.6 min=79.3 mean=170.1 n=646
+v3-final-384-768m-load       peak=377.7 min=91.4 mean=248.0 n=645

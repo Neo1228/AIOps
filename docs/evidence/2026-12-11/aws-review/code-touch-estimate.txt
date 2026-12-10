@@ -1,0 +1,63 @@
+# lines of code per component (wc -l), generated 2026-12-10T16:41:46Z
+## SQS consumer (usage-service) main
+  262 services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsModelUsageEventPoller.java
+   69 services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsConsumerTracing.java
+  109 services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsQueueDepthSampler.java
+  120 services/usage-service/src/main/java/aiops/target/usage/reservation/api/ModelUsageEventListener.java
+    9 services/usage-service/src/main/java/aiops/target/usage/reservation/api/MessageDisposition.java
+   14 services/usage-service/src/main/java/aiops/target/usage/config/AwsProperties.java
+   30 services/usage-service/src/main/java/aiops/target/usage/config/UsageEventsProperties.java
+  613 total
+## SQS consumer tests
+  200 services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsModelUsageEventPollerTests.java
+   90 services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsConsumerTracingTests.java
+  108 services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsQueueDepthSamplerTests.java
+  108 services/usage-service/src/test/java/aiops/target/usage/reservation/api/RecordingAwsJsonServer.java
+  206 services/usage-service/src/integrationTest/java/aiops/target/usage/reservation/api/SqsModelUsageEventConsumerIntegrationTests.java
+  712 total
+## SQS publisher (llm-gateway) main
+ 128 services/llm-gateway/src/main/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisher.java
+  61 services/llm-gateway/src/main/java/aiops/target/llmgateway/observation/TracedModelUsageEventPublisher.java
+ 189 total
+## publisher tests
+  166 services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisherTests.java
+   86 services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/RecordingAwsJsonServer.java
+  252 total
+## shared-ssm main+test
+   37 libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmClients.java
+   46 libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmParameterStore.java
+   69 libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmTimeouts.java
+    4 libs/shared-ssm/src/main/java/aiops/target/shared/ssm/package-info.java
+   80 libs/shared-ssm/src/test/java/aiops/target/shared/ssm/SsmParameterStoreTests.java
+   39 libs/shared-ssm/src/test/java/aiops/target/shared/ssm/SsmTimeoutsTests.java
+  275 total
+## SSM consumers
+  116 services/usage-service/src/main/java/aiops/target/usage/config/DbMaxPoolSizeRefresher.java
+   24 services/usage-service/src/main/java/aiops/target/usage/config/ParameterStoreProperties.java
+   79 services/agent-orchestrator/src/main/java/aiops/target/orchestrator/config/ParameterStoreTimeouts.java
+   72 services/llm-gateway/src/main/java/aiops/target/llmgateway/config/ProviderReadTimeoutSettings.java
+  156 services/chat-api/src/main/java/aiops/target/chat/config/ChatApiConfiguration.java
+  447 total
+## files referencing awssdk types
+./libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmClients.java
+./libs/shared-ssm/src/main/java/aiops/target/shared/ssm/SsmParameterStore.java
+./libs/shared-ssm/src/test/java/aiops/target/shared/ssm/SsmParameterStoreTests.java
+./services/agent-orchestrator/src/main/java/aiops/target/orchestrator/config/AgentOrchestratorConfiguration.java
+./services/chat-api/src/main/java/aiops/target/chat/config/ChatApiConfiguration.java
+./services/llm-gateway/src/main/java/aiops/target/llmgateway/config/LlmGatewayConfiguration.java
+./services/llm-gateway/src/main/java/aiops/target/llmgateway/config/ProviderReadTimeoutSettings.java
+./services/llm-gateway/src/main/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisher.java
+./services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/RecordingAwsJsonServer.java
+./services/llm-gateway/src/test/java/aiops/target/llmgateway/invocation/infrastructure/SqsModelUsageEventPublisherTests.java
+./services/usage-service/src/integrationTest/java/aiops/target/usage/config/DbMaxPoolSizeRefreshIntegrationTests.java
+./services/usage-service/src/integrationTest/java/aiops/target/usage/reservation/api/SqsModelUsageEventConsumerIntegrationTests.java
+./services/usage-service/src/main/java/aiops/target/usage/config/UsageServiceConfiguration.java
+./services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsConsumerTracing.java
+./services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsModelUsageEventPoller.java
+./services/usage-service/src/main/java/aiops/target/usage/reservation/api/SqsQueueDepthSampler.java
+./services/usage-service/src/test/java/aiops/target/usage/config/DbMaxPoolSizeRefresherTests.java
+./services/usage-service/src/test/java/aiops/target/usage/config/ReservationTtlParameterTests.java
+./services/usage-service/src/test/java/aiops/target/usage/reservation/api/RecordingAwsJsonServer.java
+./services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsConsumerTracingTests.java
+./services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsModelUsageEventPollerTests.java
+./services/usage-service/src/test/java/aiops/target/usage/reservation/api/SqsQueueDepthSamplerTests.java

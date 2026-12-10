@@ -322,7 +322,7 @@ stateDiagram-v2
 | S14 | 해결된 장애의 같은 조건 재주입 | — | 이전과 같은 증상 |
 
 - 에이전트 플랫폼 고유 장애 후보: 툴 실행 timeout, 에이전트 무한 루프(`max_steps` 초과 → `INCOMPLETE`), 스트리밍 응답 중단. 기획서 밖 항목이라 사용 전 ROADMAP 등재 필수
-- Phase 0 재현 대상: S01, S03, S06. Phase 1 추가: S02 (`request.low-quota-workspace`). Phase 3 추가: S10 (`config.parameter` + `db.connection-hold`). timeout 파라미터는 기동 시 1회 조회(§9)라 실행 중 변경의 증상 유발 불가 → 실행 중 반영되는 풀 크기를 원인 변경으로 사용, timeout 파라미터는 무관 변경 대상
+- Phase 0 재현 대상: S01, S03, S06. Phase 1 추가: S02 (`request.low-quota-workspace`). Phase 3 추가: S10 (`config.parameter` + `db.connection-hold`). chat-api timeout·`agent-run-timeout`은 기동 시 1회 조회(§9)라 실행 중 변경의 증상 유발 불가(나머지 4개 timeout은 5s 주기 반영) → 실행 중 반영되는 풀 크기를 원인 변경으로 사용, timeout 파라미터는 무관 변경 대상
 
 ## 7. 장애 주입 메커니즘
 
@@ -365,8 +365,9 @@ stateDiagram-v2
 | 파라미터 | 사용 서비스 | 반영 시점 | 검증 |
 | --- | --- | --- | --- |
 | `/aiops/target/chat-api/agent-orchestrator-read-timeout` | chat-api | 기동 시 1회 (변경 반영에 재기동 필요, ADR-0006·0008) | 단위 있는 양수 시간 |
-| `/aiops/target/agent-orchestrator/agent-run-timeout`, `usage-service-read-timeout`, `llm-gateway-read-timeout`, `tool-runtime-read-timeout` | agent-orchestrator | 기동 시 1회 | 단위 있는 양수 시간 |
-| `/aiops/target/llm-gateway/llm-provider-read-timeout` | llm-gateway | 기동 시 1회 | 단위 있는 양수 시간 |
+| `/aiops/target/agent-orchestrator/agent-run-timeout` | agent-orchestrator | 기동 시 1회 | 단위 있는 양수 시간 |
+| `/aiops/target/agent-orchestrator/usage-service-read-timeout`, `llm-gateway-read-timeout`, `tool-runtime-read-timeout` | agent-orchestrator | 5s 주기 재조회, 실행 중 반영 | 단위 있는 양수 시간 |
+| `/aiops/target/llm-gateway/llm-provider-read-timeout` | llm-gateway | 5s 주기 재조회, 실행 중 반영 | 단위 있는 양수 시간 |
 | `/aiops/target/usage-service/db-max-pool-size` | usage-service | 실행 중: 5s 주기 조회(`aiops.target.parameter-store.refresh-interval`), 값이 바뀌면 Hikari 풀(`usage-db`)에 즉시 반영 | 정수 1~50 |
 | `/aiops/target/usage-service/reservation-ttl` | usage-service | 기동 시 1회 (쿼터 예약 유효 시간, 애플리케이션 속성 기본 5m) | 단위 있는 양수 시간 |
 

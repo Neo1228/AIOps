@@ -145,7 +145,7 @@ curl -s -X DELETE localhost:8083/admin/faults/db-connection-hold
 
 - 기존 파라미터 존재 시 값 유지: 실험 중 `put-parameter --overwrite` 변경분 보존
 - 초기화 실패 시 Floci 종료 (fail-fast)
-- 반영 시점: timeout 파라미터와 `reservation-ttl`은 서비스 기동 시 1회 조회(변경 반영에 재기동 필요). `/aiops/target/usage-service/db-max-pool-size`는 usage-service가 5s 주기로 조회해 실행 중 Hikari 풀에 반영 (허용 범위 1~50, 범위 밖은 현재 값 유지). 기동 시 값은 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`). 상세: `docs/architecture/target-system.md` §9
+- 반영 시점: `chat-api/agent-orchestrator-read-timeout`과 `reservation-ttl`은 서비스 기동 시 1회 조회(변경 반영에 재기동 필요). agent-orchestrator의 `usage-service-read-timeout`·`llm-gateway-read-timeout`·`tool-runtime-read-timeout`과 llm-gateway의 `llm-provider-read-timeout`은 5s 주기로 재조회해 실행 중 반영. `/aiops/target/usage-service/db-max-pool-size`는 usage-service가 5s 주기로 조회해 실행 중 Hikari 풀에 반영 (허용 범위 1~50, 범위 밖은 현재 값 유지). 기동 시 값은 애플리케이션 속성 `aiops.target.usage-service.db-max-pool-size`(기본 10, 환경 변수 `AIOPS_TARGET_USAGESERVICE_DBMAXPOOLSIZE`). 상세: `docs/architecture/target-system.md` §9
 
 ## usage-service DB 스키마와 워크스페이스 시드
 

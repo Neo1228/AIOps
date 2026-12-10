@@ -662,11 +662,12 @@ services:
         condition: service_healthy
 
   # 조회용 trace 저장소 (ADR-0045). 실행별 산출물은 Collector file exporter 유지
+  # head block 완료 시 heap 급등(30분 주기)을 GOMEMLIMIT 384MiB로 억제, 한도 768m는 측정 최대의 2.0배 (ADR-0080)
   tempo:
     <<: *service-defaults
-    mem_limit: 1280m
+    mem_limit: 768m
     environment:
-      GOMEMLIMIT: 1000MiB
+      GOMEMLIMIT: 384MiB
     image: grafana/tempo:2.6.1
     command: ["-config.file=/etc/tempo.yaml"]
     volumes:

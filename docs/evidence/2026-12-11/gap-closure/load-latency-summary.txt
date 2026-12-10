@@ -1,0 +1,4 @@
+before r-20261210-1742 1200 [(201, 1200)] p50=1338 p95=1866 max=7729 ['ts', 'window', 'status', 'latency_ms', 'error_code', 'request_id', 'lag_ms']
+v1-512 r-20261210-3332 1200 [(201, 1198), (502, 1), (504, 1)] p50=1365 p95=1890 max=10076 ['ts', 'window', 'status', 'latency_ms', 'error_code', 'request_id', 'lag_ms']
+v2-384 r-20261210-f1f2 1200 [(201, 1200)] p50=1339 p95=1830 max=6612 ['ts', 'window', 'status', 'latency_ms', 'error_code', 'request_id', 'lag_ms']
+v3-final r-20261210-bb5a 1200 [(201, 1199), (502, 1)] p50=1307 p95=1806 max=5197 ['ts', 'window', 'status', 'latency_ms', 'error_code', 'request_id', 'lag_ms']

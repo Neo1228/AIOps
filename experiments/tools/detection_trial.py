@@ -13,6 +13,7 @@
 | 사람 명령 | 감시자·Worker 기동 후 종료까지 사람이 실행한 분석 명령 수 (자동 경로 = 0, 측정 도구의 내보내기 제외) |
 
 시험마다 새 스키마(`p7_<이름>`) → 이전 Incident·원인 서명 없는 상태에서 시작 (첫 원인 = 새 원인).
+종료 경로(`finally`)에서 스키마 전체를 `<이름>-logs/schema.dump`(`pg_dump -Fc`)로 저장 (ADR-0077, ADR-0080): 중단·실패 시험도 DB 상태 보존.
 
 사용 (저장소 루트, 선행: make up 상태의 대상 시스템, intelligence-db localhost:5433):
   uv run --project intelligence python experiments/tools/detection_trial.py --name t1 \
@@ -40,6 +41,7 @@ from incident_intelligence.persistence.database import connect, database_url
 from incident_intelligence.persistence.schema_migrator import migrate
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
+from trial_dump import dump_schema_at_trial_end
 
 ROOT = Path(__file__).resolve().parents[2]
 RUN_ID = re.compile(r"run_id=(r-\d{8}-[0-9a-f]{4})")
@@ -269,7 +271,11 @@ def main(argv: list[str] | None = None) -> int:
             faults.append(run_fault(scenario, args, out_dir / f"fault-{index + 1}.log"))
         time.sleep(args.cooldown_seconds)
     finally:
-        processes = {"watch": watch.stop(), "work": work.stop()}
+        trial_error = sys.exception()
+        try:
+            processes = {"watch": watch.stop(), "work": work.stop()}
+        finally:
+            dump_schema_at_trial_end(schema, out_dir / "schema.dump", trial_error)
     ended = datetime.now(UTC)
     export_path = out_dir / "export.json"
     subprocess.run([*INTEL, "monitor", "export", "--out", str(export_path)], env=env, check=True)
