@@ -1,0 +1,30 @@
+{
+  "ok": true,
+  "generated_at": "2026-12-10T07:01:26.728565+00:00",
+  "capture_id": "20261210T065105-035bc38a-1796885465000-aiops-traces-1",
+  "elapsed_seconds": 10.018,
+  "from_ms": 1796885465000,
+  "to_ms": 1796886065000,
+  "interval": "1m",
+  "trace_id": "035bc38a96cf9e40f477d09ec2009865",
+  "trace_observation": "",
+  "dashboard_uid": "aiops-traces",
+  "dashboard_url": "http://127.0.0.1:13000/d-solo/aiops-traces?orgId=1&panelId=1&from=1796885465000&to=1796886065000&kiosk&interval=1m",
+  "trace_explore_url": "http://127.0.0.1:13000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22035bc38a96cf9e40f477d09ec2009865%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796885465000%22%2C%22to%22%3A%221796886065000%22%7D%7D",
+  "panel_id": 1,
+  "panel_title": "Trace search",
+  "panel_description": "Tempo trace 검색 결과입니다.",
+  "panel_observation": "",
+  "metrics": {
+    "path": "/evidence/20261210T065105-035bc38a-1796885465000-aiops-traces-1/metrics.png",
+    "panel_id": 1,
+    "dashboard_uid": "aiops-traces",
+    "url": "http://grafana:3000/d-solo/aiops-traces?orgId=1&panelId=1&from=1796885465000&to=1796886065000&width=1100&height=650&kiosk&refresh=&interval=1m"
+  },
+  "trace": {
+    "path": "/evidence/20261210T065105-035bc38a-1796885465000-aiops-traces-1/trace.png",
+    "trace_id": "035bc38a96cf9e40f477d09ec2009865",
+    "panel": "Trace",
+    "url": "http://grafana:3000/explore?orgId=1&left=%7B%22datasource%22%3A%7B%22type%22%3A%22tempo%22%2C%22uid%22%3A%22tempo%22%7D%2C%22queries%22%3A%5B%7B%22refId%22%3A%22A%22%2C%22query%22%3A%22035bc38a96cf9e40f477d09ec2009865%22%2C%22queryType%22%3A%22traceId%22%7D%5D%2C%22range%22%3A%7B%22from%22%3A%221796885465000%22%2C%22to%22%3A%221796886065000%22%7D%7D"
+  }
+}

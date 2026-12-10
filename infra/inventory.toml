@@ -113,8 +113,14 @@ remove_when = "백업 모니터링 방식 교체 시"
 
 [services.postgres-backup]
 kind = "code"
-purpose = "PostgreSQL 논리 백업·age 암호화·복원 검증"
-decision = "ADR-0059"
+purpose = "PostgreSQL 논리 백업·age 암호화·복원 검증, 호스트 디렉터리 보관"
+decision = "ADR-0075"
+remove_when = "백업 방식 교체 시"
+
+[services.intelligence-db-backup]
+kind = "code"
+purpose = "intelligence-db 논리 백업·age 암호화, 호스트 디렉터리 보관"
+decision = "ADR-0075"
 remove_when = "백업 방식 교체 시"
 
 [services.postgres]

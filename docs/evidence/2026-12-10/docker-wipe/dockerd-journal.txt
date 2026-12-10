@@ -1,0 +1,52 @@
+Dec 10 15:20:41 colima dockerd[1348]: time="2026-12-10T15:20:41.741009281+09:00" level=error msg="[resolver] failed to query external DNS server" client-addr="udp:192.168.5.1:57647" dns-server="udp:19
+Dec 10 15:30:41 colima dockerd[1348]: time="2026-12-10T15:30:41.743404393+09:00" level=error msg="[resolver] failed to query external DNS server" client-addr="udp:192.168.5.1:50710" dns-server="udp:19
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.396112012+09:00" level=info msg="stopping restart-manager" container=40646337b76af3c3097acafa1c1327b045ba02875d66c1b830c96eed2712cc01
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.398458873+09:00" level=info msg="stopping restart-manager" container=8bf7828f476ead79cf10482f9036e868081f2b9f99d1969ed7678f70b89eca8c
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400392229+09:00" level=info msg="stopping restart-manager" container=5bb6e72b13788feba649fc7355be983ce233e8dea1380bd17589061fc0a36491
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400534064+09:00" level=info msg="stopping restart-manager" container=a1c0b3578dbef953bcbbdaa557af1b66cd2079596b50e592130902e4306be008
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400562397+09:00" level=info msg="stopping restart-manager" container=adef84b32786d681b77f2279d4df937ff8d830c7a8660414800d0976ddea6b33
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400615481+09:00" level=info msg="stopping restart-manager" container=531eac34e4d561981bc8510670137327b56ae1540cc491681c26feb34c9bfb58
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400633982+09:00" level=info msg="stopping restart-manager" container=13d36de9379fb1fdc993ef0453e2db7faee7bbbf36a34bb75caf4c31111cd00e
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400412021+09:00" level=info msg="stopping restart-manager" container=9ceb0de266de3995df3d7ae379447a66f5a0226e97d327d849d6e5a7cd9654d2
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.401777204+09:00" level=info msg="stopping restart-manager" container=3b3ac185886c9a920d05e0cf41f5a4566f646c24ac75b799b87961514007360c
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400554856+09:00" level=info msg="stopping restart-manager" container=6c57296ed1f221a44aad78f2e7ad6626cfa3537376879b4395a4da82481b7de3
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.400549314+09:00" level=info msg="stopping restart-manager" container=05caa950f301ee58be6b4878fb5e4ea4beb37dc4c403d3ee17d7531a6c06bd9a
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.401982664+09:00" level=info msg="stopping restart-manager" container=8533511c9ddf2818861c6623b8e4f36abccd3f88744454007849669eb77bde17
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402099166+09:00" level=info msg="stopping restart-manager" container=3a37f3e22fe714895dc8f26136a0043a7b7dd27973051fa60e458c793b0ab463
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402280709+09:00" level=info msg="stopping restart-manager" container=391a0338316bd763a1457915acc2d88c8b0507a8e9fae62888ede599a0396b12
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402325668+09:00" level=info msg="stopping restart-manager" container=386da066d29a5540acac520e7d12cc614c4542225975c83fa9387056a104abcd
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402387419+09:00" level=info msg="stopping restart-manager" container=1acf3f91ee5ae410082bd66c6bfd72e031e95fb3ff2276ff8e2fe7dc174aa3f6
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402498462+09:00" level=info msg="stopping restart-manager" container=04ee1e7785e4aa5c78a20dd8231923df75710689132b82fc5823195f7580ad26
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402609630+09:00" level=info msg="stopping restart-manager" container=8c0f2fb3a0bd8d12bdc4f787a408a4cb2ea728cd51e2720a2dfa230aabcda853
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.402899592+09:00" level=info msg="stopping restart-manager" container=b765ef354423328a870ca5c0a49ad7ac8c9c800d6076711ff7835e279bacdd30
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.403615850+09:00" level=info msg="stopping restart-manager" container=a93616297b753ffe3f26e210a6cf2010adf9962553e9fb5ecfac73deada70827
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.403695559+09:00" level=info msg="stopping restart-manager" container=b706311ebe85bae4f15ffb94bb910ef528a652e492be428a114f6a4698fc38a9
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.403710476+09:00" level=info msg="stopping restart-manager" container=593118148c07aa005ef2271cd75ddec9e0e6b45a283d8d8d731f084ba2320cc0
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404086689+09:00" level=info msg="stopping restart-manager" container=dfcbce8c380c3d139ccbd07c6f4f55233c167cff9fd0a61b2f41fd81db064c5b
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404118898+09:00" level=info msg="stopping restart-manager" container=c164e0d5b23b6f6d0e603473a96200a2e1ca766dcae504dcb1f777f16ca93597
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404171690+09:00" level=info msg="stopping restart-manager" container=bab2f0f2d21edbeef13b6778b935d0e6b72c2c7bf789578ef48567947b6f3220
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404916074+09:00" level=info msg="stopping restart-manager" container=f756b35f116514c599fe5f2a665e516793628d7f13b52aad889d0373cb56e2c3
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404965908+09:00" level=info msg="stopping restart-manager" container=1e96088c0e17ef4c3db8e2410b8e844ba799b61ffe4e2e379029e294d0792078
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404976116+09:00" level=info msg="stopping restart-manager" container=c1db1222aa3b8cf066badefe1f547278016f1df82e77a92f447e69003d0b0ba6
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.405015700+09:00" level=info msg="stopping restart-manager" container=22bbd971b5648e5130783fe177da78e9b28b6501c424cce340c54bb34b2405f9
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.405115826+09:00" level=info msg="stopping restart-manager" container=ec92b198a2f7a6eeb947d9186a44589bdb605a2c95204fdcb0a62367b098423a
+Dec 10 15:33:47 colima dockerd[1348]: time="2026-12-10T15:33:47.404916991+09:00" level=info msg="stopping restart-manager" container=f48b68a1c17f84e7dd1ba52e3393baa84004b3bca2cdb2284ff902bc5ab1b69a
+Dec 10 15:33:56 colima dockerd[1348]: time="2026-12-10T15:33:56.418307203+09:00" level=error msg="[resolver] failed to query external DNS server" client-addr="udp:192.168.5.1:51621" dns-server="udp:19
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.507258436+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=1acf3f91ee5ae410082bd66c6
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.507401729+09:00" level=info msg="stopping restart-manager" container=1acf3f91ee5ae410082bd66c6bfd72e031e95fb3ff2276ff8e2fe7dc174aa3f6
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.509561046+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=04ee1e7785e4aa5c78a20dd82
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.509612422+09:00" level=info msg="stopping restart-manager" container=04ee1e7785e4aa5c78a20dd8231923df75710689132b82fc5823195f7580ad26
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.509651464+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=b765ef354423328a870ca5c0a
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.509601047+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=5bb6e72b13788feba649fc735
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.509802132+09:00" level=info msg="stopping restart-manager" container=5bb6e72b13788feba649fc7355be983ce233e8dea1380bd17589061fc0a36491
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.510249429+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=f756b35f116514c599fe5f2a6
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.510445598+09:00" level=info msg="stopping restart-manager" container=f756b35f116514c599fe5f2a665e516793628d7f13b52aad889d0373cb56e2c3
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.510921354+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=adef84b32786d681b77f2279d
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.510970563+09:00" level=info msg="stopping restart-manager" container=adef84b32786d681b77f2279d4df937ff8d830c7a8660414800d0976ddea6b33
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.519399162+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=9ceb0de266de3995df3d7ae37
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.525442400+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=8533511c9ddf2818861c6623b
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.525490776+09:00" level=info msg="stopping restart-manager" container=8533511c9ddf2818861c6623b8e4f36abccd3f88744454007849669eb77bde17
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.528498853+09:00" level=info msg="Container failed to exit within 10s of signal 2 - using the force" container=dfcbce8c380c3d139ccbd07c6f
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.528603479+09:00" level=info msg="stopping restart-manager" container=dfcbce8c380c3d139ccbd07c6f4f55233c167cff9fd0a61b2f41fd81db064c5b
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.530608086+09:00" level=info msg="Container failed to exit within 10s of signal 15 - using the force" container=a1c0b3578dbef953bcbbdaa55
+Dec 10 15:33:57 colima dockerd[1348]: time="2026-12-10T15:33:57.530880673+09:00" level=info msg="stopping restart-manager" container=a1c0b3578dbef953bcbbdaa557af1b66cd2079596b50e592130902e4306be008

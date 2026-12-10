@@ -1,0 +1,7 @@
+# 2026-12-10 JVM memory (Prometheus instant query, MiB) after cold start + load r-20261210-30fe
+heap_used_max_over_30m {'tool-runtime': 80.2, 'usage-service': 83.9, 'llm-gateway': 82.8, 'agent-orchestrator': 84.8, 'chat-api': 78.2}
+nonheap_used_max_over_30m {'tool-runtime': 131.7, 'usage-service': 163.7, 'llm-gateway': 146.6, 'agent-orchestrator': 166.3, 'chat-api': 155.8}
+heap_committed_now {'tool-runtime': 114.6, 'usage-service': 112.1, 'llm-gateway': 108.9, 'agent-orchestrator': 107.4, 'chat-api': 106.7}
+nonheap_committed_now {'tool-runtime': 134.2, 'usage-service': 166.4, 'llm-gateway': 149.1, 'agent-orchestrator': 169.2, 'chat-api': 158.5}
+heap_max_now {'tool-runtime': 446.6, 'usage-service': 446.6, 'llm-gateway': 446.6, 'agent-orchestrator': 446.6, 'chat-api': 446.6}
+live_data_after_gc {'tool-runtime': 47.4, 'usage-service': 0.0, 'llm-gateway': 45.0, 'agent-orchestrator': 0.0, 'chat-api': 0.0}

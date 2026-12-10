@@ -1,0 +1,17 @@
+$ colima ssh -- mount | grep /Users
+lima-17b776b7a9aba73a on ~ type virtiofs (rw,relatime)
+$ docker volume ls | grep backup
+0
+$ docker inspect aiops-postgres-backup-1 mounts
+bind ~/.local/state/aiops/backups -> /backups rw=true
+bind ~/.aiops/age.key -> /keys/age.key rw=false
+bind ~/Documents/AIOps/infra/postgres/backup -> /scripts rw=false
+volume /var/lib/docker/volumes/3317f1aaf981eb4249625b1f4fff46b52abe592919132751fb9f9ab6aa7e9d13/_data -> /var/lib/postgresql/data rw=true
+
+$ stat host dir
+mz01-juwannam drwx------ ~/.local/state/aiops/backups
+mz01-juwannam drwx------ ~/.local/state/aiops/backups/postgres
+....                                                                     [100%]
+4 passed in 0.02s
+CONFIG-OK
+SHELLCHECK-OK

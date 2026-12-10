@@ -1,0 +1,1 @@
+{"expression": "container_cpu_cfs_throttled_periods_total{job=\"cadvisor\",name=~\"aiops-.+\"}", "start": 1796885477.0, "end": 1796885777.0, "step": 15, "status": "success", "data": {"resultType": "matrix", "result": []}}

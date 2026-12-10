@@ -1,0 +1,12 @@
+{
+  "query": "sum by (name) (increase(container_cpu_cfs_periods_total{job=\"cadvisor\",name=~\"aiops-.+\"}[30m]))",
+  "start": 1796886294,
+  "end": 1796888094,
+  "result": {
+    "status": "success",
+    "data": {
+      "resultType": "matrix",
+      "result": []
+    }
+  }
+}

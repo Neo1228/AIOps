@@ -1,0 +1,51 @@
+# 2026-12-10T07:00:11Z host+VM view (read-only)
+## colima ssh free -m
+               total        used        free      shared  buff/cache   available
+Mem:           12940        4294         315         178        8734        8645
+Swap:              0           0           0
+## colima ssh PSI
+some avg10=0.00 avg60=0.00 avg300=0.00 total=12966364
+full avg10=0.00 avg60=0.00 avg300=0.00 total=12336062
+some avg10=0.30 avg60=0.42 avg300=0.86 total=2388868899
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+some avg10=0.00 avg60=0.00 avg300=0.13 total=768607673
+full avg10=0.00 avg60=0.00 avg300=0.10 total=648333954
+Filename				Type		Size		Used		Priority
+ 16:00:12 up 17:37,  1 user,  load average: 0.93, 1.50, 1.34
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       148G   16G  125G  11% /var/lib/docker
+## docker info
+MemTotal=13568761856 NCPU=10 ContainersRunning=33
+## sysctl
+hw.memsize: 19327352832
+hw.ncpu: 11
+vm.swapusage: total = 11264.00M  used = 9798.75M  free = 1465.25M  (encrypted)
+## vm_stat
+Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                     6784.
+Pages active:                                 224276.
+Pages inactive:                               222393.
+Pages speculative:                               907.
+Pages throttled:                                   0.
+Pages wired down:                             207182.
+Pages purgeable:                                   2.
+"Translation faults":                    74692367686.
+Pages copy-on-write:                       875143929.
+Pages zero filled:                       17799426435.
+Pages reactivated:                       30128085704.
+## memory_pressure
+Pages decompressed: 36802416152 
+Pages compressed: 37665870181 
+
+File I/O:
+Pageins: 677931900 
+Pageouts: 2357028 
+
+System-wide memory free percentage: 39%
+## colima list
+PROFILE    STATUS     ARCH       CPUS    MEMORY    DISK     RUNTIME    ADDRESS
+default    Running    aarch64    10      13GiB     60GiB    docker     
+## ps VM process
+46383   20080  490322592 /opt/homebrew/bin/limactl usernet -p /Users/mz01-juwannam/.colima/_lima/_networks/user-v2/usernet_user-v2.pid -e /Users/mz01-juwannam/.colima/_lima/_networks/user-v2/user-v2_ep.sock --listen-qemu /Users/mz01-juwannam/.colima/_lima/_networks/user-v2/user-v2_qemu.sock --listen /Users/mz01-juwannam/.colima/_lima/_networks/user-v2/user-v2_fd.sock --subnet 192.168.5.0/24
+46389   25568  490416000 /opt/homebrew/bin/limactl hostagent --pidfile /Users/mz01-juwannam/.colima/_lima/colima/ha.pid --socket /Users/mz01-juwannam/.colima/_lima/colima/ha.sock --guestagent /opt/homebrew/share/lima/lima-guestagent.Linux-aarch64.gz colima
+46396 2841200  502563744 /System/Library/Frameworks/Virtualization.framework/Versions/A/XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine

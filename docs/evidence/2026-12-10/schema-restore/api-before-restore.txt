@@ -1,0 +1,4 @@
+## /v1/scopes
+{"scopes":[]}
+## /v1/kpi?days=3650
+{"detail":"unknown schema: public"}

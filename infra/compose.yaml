@@ -96,6 +96,7 @@ services:
       retries: 10
 
   # 논리 백업·복원 검증 (ADR-0055). 6시간 주기 pg_dump, 최근 7개 보관
+  # 백업 위치는 호스트 디렉터리 bind mount (ADR-0075): Docker 볼륨·VM 디스크 삭제에서 살아남는다
   postgres-backup:
     <<: *service-defaults
     mem_limit: 128m
@@ -111,14 +112,45 @@ services:
       BACKUP_KEEP: "7"
       BACKUP_DATABASES: "chat orchestrator usage"
       BACKUP_DIR: /backups
+      BACKUP_SET: postgres
+      RESTORE_CHECK_DB: chat
       AGE_PUBLIC_KEY: ${AGE_PUBLIC_KEY:-}
       AGE_IDENTITY_FILE: /keys/age.key
     volumes:
       - ./postgres/backup:/scripts:ro
-      - postgres-backup-data:/backups
+      - ${AIOPS_BACKUP_DIR:-${HOME}/.local/state/aiops/backups}:/backups
       - ${HOME}/.aiops/age.key:/keys/age.key:ro
     depends_on:
       postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # intelligence-db 논리 백업 (ADR-0075). DB `intelligence` 전체(실험 스키마 p7_*·p8_*·p9_* 포함)를 같은 방식으로 암호화해 호스트 디렉터리에 보관
+  intelligence-db-backup:
+    <<: *service-defaults
+    mem_limit: 128m
+    build:
+      context: ./postgres/backup
+      dockerfile: backup.Dockerfile
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do /scripts/backup.sh; sleep 21600; done"]
+    environment:
+      PGHOST: intelligence-db
+      PGUSER: intelligence
+      PGPASSWORD: intelligence
+      BACKUP_KEEP: "7"
+      BACKUP_DATABASES: intelligence
+      BACKUP_DIR: /backups
+      BACKUP_SET: intelligence-db
+      RESTORE_CHECK_DB: intelligence
+      AGE_PUBLIC_KEY: ${AGE_PUBLIC_KEY:-}
+      AGE_IDENTITY_FILE: /keys/age.key
+    volumes:
+      - ./postgres/backup:/scripts:ro
+      - ${AIOPS_BACKUP_DIR:-${HOME}/.local/state/aiops/backups}:/backups
+      - ${HOME}/.aiops/age.key:/keys/age.key:ro
+    depends_on:
+      intelligence-db:
         condition: service_healthy
     restart: unless-stopped
 
@@ -130,12 +162,15 @@ services:
       context: ./postgres/backup
     environment:
       BACKUP_DIR: /backups
+      BACKUP_SETS: "postgres intelligence-db"
     volumes:
-      - postgres-backup-data:/backups:ro
+      - ${AIOPS_BACKUP_DIR:-${HOME}/.local/state/aiops/backups}:/backups:ro
     ports:
       - "127.0.0.1:19188:9188"
     depends_on:
       postgres-backup:
+        condition: service_started
+      intelligence-db-backup:
         condition: service_started
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9188/healthz', timeout=2)"]
@@ -502,7 +537,7 @@ services:
       EVIDENCE_CAPTURE_TOKEN: local-capture-token
     volumes:
       - ../docs/evidence:/evidence
-    mem_limit: 2g
+    mem_limit: 1g
     depends_on:
       - grafana
     healthcheck:
@@ -776,7 +811,7 @@ services:
 
   grafana:
     <<: *service-defaults
-    mem_limit: 1g
+    mem_limit: 1280m
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 10s
@@ -804,7 +839,6 @@ services:
 
 volumes:
   postgres-data:
-  postgres-backup-data:
   intelligence-db-data:
   prometheus-data:
   alertmanager-data-1:

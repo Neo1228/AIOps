@@ -1,0 +1,19 @@
+## role
+intelligence_reader|t|f|f|f|f|f|{default_transaction_read_only=on}
+## initdb log
+35:/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/10-provision-reader.sh
+36:CREATE ROLE
+37:ALTER ROLE
+38:ALTER ROLE
+39:REVOKE
+40:GRANT
+41:REVOKE
+43:ALTER DEFAULT PRIVILEGES
+44:ALTER DEFAULT PRIVILEGES
+58:initdb: warning: enabling "trust" authentication for local connections
+59:initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+## default acl
+intelligence|n|{intelligence=UC/intelligence,intelligence_reader=U/intelligence}
+intelligence|r|{intelligence=arwdDxtm/intelligence,intelligence_reader=r/intelligence}
+## schemas
+public|pg_database_owner

@@ -85,3 +85,19 @@ make kpi DAYS=3650 ALL=1
 - 응답의 `scope`: `operational`(`public`), `experiment_sample`(단일 실험 스키마), `experiment_sample_all`(`ALL=1`과 같은 합산). 실험 값을 운영 KPI로 인용 금지
 - `not_computed`: 사람 호출 정밀도, 오조치율은 정답 데이터가 필요해 API 계산 대상 아님
 - 재현: `docs/evidence/2026-12-09/incident-bridge/call-tool.sh automation_kpi '{"schema":"p8_p25","days":3650}'`
+
+## 2026-12-10 복구
+
+- 2026-12-10 15:33:47 KST Docker 상태 일괄 삭제로 위 실측(569건) 스키마가 소실. 호스트 시험 내보내기에서 36개 스키마를 재적재(ADR-0077, EXP-0103)
+- 복원 뒤 `ALL=1`: incidents 507, auto_verified 19, paged 15, human_interventions 15, rollbacks 5, MTTD 27.984 s, MTTR 107.987 s. 소실 전 목록 32개만: 468 / 15 / 15 / 14 / 5 / 28.514 s / 110.698 s
+- 소실 전 569건과 복원된 소실 전 목록 32개 스키마의 468건 차이: Incident 101건(569 중 17.8%). 실제 영구 손실 건수 미확인. 복원 목록에 없는 스키마 14개(`p8_p11`, `p8_p13c`, `p8_p13d`, `p8_p22`, `p8_p26`, `p8_p26b`, `p8_p26e`, `p8_p26g`, `p8_p27`, `p8_p28l2`, `p8_p28l5`, `p8_trial1`~`p8_trial3`)와 이름 미상 2개. 원시: `docs/evidence/2026-12-10/schema-restore/`. 위 실측표의 569건 행은 소실 전 값이고 현재 DB에서 재현 불가
+- `p8_p25`는 9개 지표 전부 소실 전과 일치
+- 복원 스키마의 판정(`root_cause`)·이벤트 본문·근거 0건
+
+재현:
+
+```bash
+make kpi DAYS=3650 ALL=1
+```
+
+원시: `docs/evidence/2026-12-10/schema-restore/`

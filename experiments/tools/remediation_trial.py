@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -512,6 +513,13 @@ def main(argv: list[str] | None = None) -> int:
         approver.stop()
         processes = {"watch": watch.stop(), "work": work.stop()}
         reset_parameters(args, original, resets)
+        trial_error = sys.exception()
+        try:
+            dump_schema(schema, out_dir / "schema.dump")
+        except Exception as error:
+            if trial_error is None:
+                raise
+            print(f"경고: 스키마 dump 실패 ({schema}): {error}", file=sys.stderr)
     run_info = {
         "started_at": started.isoformat(),
         "ended_at": datetime.now(UTC).isoformat(),
@@ -525,6 +533,47 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(run_info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return write_result(args, schema, out_dir, faults, run_info)
+
+
+def dump_schema(schema: str, path: Path) -> None:
+    """시험 스키마 전체를 pg_dump(-Fc)로 저장: 중단·실패 시험도 DB 상태 보존 (ADR-0077, 복구 시 export 한계 보완)."""
+    if os.path.lexists(path):
+        raise FileExistsError(f"스키마 dump 경로가 이미 존재: {path}")
+    result = subprocess.run(
+        [
+            "docker",
+            "exec",
+            "aiops-intelligence-db-1",
+            "pg_dump",
+            "-U",
+            "intelligence",
+            "-d",
+            "intelligence",
+            "-n",
+            schema,
+            "-Fc",
+        ],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode == 0 and result.stdout:
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                dir=path.parent, prefix=f".{path.name}.", delete=False
+            ) as output:
+                temporary_path = Path(output.name)
+                output.write(result.stdout)
+            os.link(temporary_path, path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink()
+    else:
+        detail = result.stderr.decode(errors="replace")[:200]
+        raise RuntimeError(
+            f"스키마 dump 실패 ({schema}): pg_dump 종료 코드 {result.returncode}, "
+            f"{'빈 dump' if not result.stdout else '불완전한 dump'}: {detail}"
+        )
 
 
 def write_result(

@@ -1,0 +1,10 @@
+# docker host state 2026-12-10 15:36 KST (read-only)
+DRIVER    VOLUME NAME
+local     buildx_buildkit_pax-deploy0_state
+IMAGE                           ID             DISK USAGE   CONTENT SIZE   EXTRA
+moby/buildkit:buildx-stable-1   c5f8862f5249        346MB          104MB   U    
+CONTAINER ID   IMAGE                           COMMAND                  CREATED       STATUS        PORTS     NAMES
+ec6dfa41d882   moby/buildkit:buildx-stable-1   "/usr/bin/buildkitd-…"   3 weeks ago   Up 20 hours             buildx_buildkit_pax-deploy0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vdb1       148G  666M  140G   1% /var/lib/docker
+39
