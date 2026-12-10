@@ -166,6 +166,23 @@ groups:
           summary: "PostgreSQL 백업 없음"
           description: "성공한 백업 manifest가 없습니다."
 
+      # set 단위 누락 탐지: 설정된 set 수(exporter 노출)와 성공 기록이 있는 set 수 비교. set 라벨 카디널리티는 설정 수로 한정
+      - alert: PostgresBackupSetMissing
+        expr: |
+          aiops_postgres_backup_expected_sets
+            > on (job, instance)
+          (
+            count by (job, instance) (aiops_postgres_backup_last_success_timestamp_seconds{set!=""} > 0)
+            or on (job, instance) (aiops_postgres_backup_expected_sets * 0)
+          )
+        for: 10m
+        labels:
+          severity: critical
+          service: postgres-backup
+        annotations:
+          summary: "PostgreSQL 백업 set 누락"
+          description: "설정된 백업 set 중 성공 기록이 없거나 지표가 사라진 set이 있습니다. set 라벨별 last_success 지표를 확인하세요."
+
       - alert: PostgresBackupFilesystemSpaceLow
         expr: aiops_postgres_backup_filesystem_available_bytes / (aiops_postgres_backup_filesystem_capacity_bytes > 0) < 0.2
         for: 10m

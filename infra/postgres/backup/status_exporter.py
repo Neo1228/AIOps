@@ -135,6 +135,9 @@ def _metrics_sets(root: Path, sets: tuple[str, ...], mountinfo: Path = Path("/pr
         "# HELP aiops_postgres_backup_files_total 최신 백업의 dump 파일 수",
         "# TYPE aiops_postgres_backup_files_total gauge",
         *files,
+        "# HELP aiops_postgres_backup_expected_sets 설정된 백업 set 수. 성공한 set 수와 비교해 누락 set을 탐지한다",
+        "# TYPE aiops_postgres_backup_expected_sets gauge",
+        f"aiops_postgres_backup_expected_sets {len(sets)}",
     ]
     lines += _filesystem_metrics(root)
     off_disk = 1 if fstype in OFF_VM_DISK_FSTYPES else 0

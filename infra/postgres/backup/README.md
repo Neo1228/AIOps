@@ -8,6 +8,7 @@
 | --- | --- |
 | `backup.sh` | DB별 `pg_dump -Fc` → age 암호화, 개인 키 접근 가능 시에만 복호화·목차 확인, `manifest.json`. 미완성 백업은 `.tmp-*`로 쓰고 완성 뒤 이름 변경 |
 | `restore-check.sh` | 최신 dump → 무작위 이름의 임시 DB, table 수와 table별 행 수 비교, 생성한 임시 DB 삭제 |
+| `usage-report.sh` | 백업 루트 읽기 전용 집계. set별 개수·바이트·가장 오래된·최신 시각, 파일 시스템 사용량, set별 최신 `KEEP`개를 제외한 정리 후보 목록(바이트 포함). 삭제 기능 미제공. `.tmp-*`는 집계 제외 후 별도 표시 |
 | `status_exporter.py` | `manifest.json`으로 set별 마지막 성공·나이·크기, 백업 파일 시스템 위치·가용·전체 용량 노출 |
 | `postgres-backup` | set `postgres`: DB `chat orchestrator usage`, 6시간 주기 |
 | `intelligence-db-backup` | set `intelligence-db`: DB `intelligence` 전체(실험 스키마 포함), 6시간 주기 |
@@ -16,7 +17,7 @@
 ## 보관 위치
 
 - 호스트 디렉터리 `${AIOPS_BACKUP_DIR:-$HOME/.local/state/aiops/backups}`를 `/backups`에 bind mount (virtiofs). Docker 볼륨·VM 디스크 밖이라 Docker 상태 삭제 뒤에도 유지
-- 배치: `<set>/<UTC 시각>/{<db>.dump.age, manifest.json}`. 기존 백업 자동 삭제 중단, 삭제는 사용자 승인 뒤 수동 수행
+- 배치: `<set>/<UTC 시각>/{<db>.dump.age, manifest.json}`. 기존 백업 자동 삭제 중단, 삭제는 사용자 승인 뒤 수동 수행. 정리 후보는 `make backup-usage`가 목록만 출력(`BACKUP_KEEP_NEWEST` 기본 28은 가정값, 실측 근거 아님)
 - 권한: 디렉터리 700, 파일 600, 소유자는 호스트 사용자
 - 개인 키 `~/.aiops/age.key`(호스트)는 백업 디렉터리와 같은 호스트 디스크에 위치. 분실 시 복원 불가
 
@@ -42,6 +43,7 @@
 | `make backup-now` | 두 set 백업 1회, 호스트 파일 목록 출력 |
 | `make backup-restore-check [STRICT=1]` | 두 set의 최신 백업 중 `chat`·`intelligence`만 임시 DB로 복원해 table·행 수 비교. `STRICT=1`이면 행 수 불일치 시 실패 |
 | `make pg-backup`·`make pg-restore-check DB=chat` | `postgres` set 단독(기존) |
+| `make backup-usage [KEEP=28]` | 읽기 전용 사용량 보고(set별 개수·바이트·최초·최신)와 수동 승인용 정리 후보 목록. 삭제·수정 0건 |
 | `make pg-backup-key` | age 키 생성 |
 | `make pg-backup-status` | exporter 지표 |
 

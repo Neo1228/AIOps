@@ -148,3 +148,56 @@ tests:
             exp_annotations:
               summary: "PostgreSQL 백업 파일 시스템 용량 지표 없음"
               description: "백업 파일 시스템 용량 지표가 10분 이상 없습니다. exporter와 백업 디렉터리 접근을 확인하세요."
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_expected_sets{job="postgres-backup",instance="exporter"}'
+        values: '2x12'
+      - series: 'aiops_postgres_backup_last_success_timestamp_seconds{job="postgres-backup",instance="exporter",set="postgres"}'
+        values: '1000x12'
+      - series: 'aiops_postgres_backup_last_success_timestamp_seconds{job="postgres-backup",instance="exporter",set="intelligence-db"}'
+        values: '0x12'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: PostgresBackupSetMissing
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: PostgresBackupSetMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: postgres-backup
+              job: postgres-backup
+              instance: exporter
+            exp_annotations:
+              summary: "PostgreSQL 백업 set 누락"
+              description: "설정된 백업 set 중 성공 기록이 없거나 지표가 사라진 set이 있습니다. set 라벨별 last_success 지표를 확인하세요."
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_expected_sets{job="postgres-backup",instance="exporter"}'
+        values: '2x12'
+      - series: 'aiops_postgres_backup_last_success_timestamp_seconds{job="postgres-backup",instance="exporter",set="postgres"}'
+        values: '1000x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PostgresBackupSetMissing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              service: postgres-backup
+              job: postgres-backup
+              instance: exporter
+            exp_annotations:
+              summary: "PostgreSQL 백업 set 누락"
+              description: "설정된 백업 set 중 성공 기록이 없거나 지표가 사라진 set이 있습니다. set 라벨별 last_success 지표를 확인하세요."
+  - interval: 1m
+    input_series:
+      - series: 'aiops_postgres_backup_expected_sets{job="postgres-backup",instance="exporter"}'
+        values: '2x12'
+      - series: 'aiops_postgres_backup_last_success_timestamp_seconds{job="postgres-backup",instance="exporter",set="postgres"}'
+        values: '1000x12'
+      - series: 'aiops_postgres_backup_last_success_timestamp_seconds{job="postgres-backup",instance="exporter",set="intelligence-db"}'
+        values: '1000x12'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: PostgresBackupSetMissing
+        exp_alerts: []
