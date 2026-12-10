@@ -305,6 +305,16 @@ X-Request-Id: 7f0c3a52-2f0b-4a8e-9d43-0d6f3b0c1a11
 | CLI `classify`, `ClassifyEvents`, `ClassificationReport` | 유지 | 결과가 닫힌 범주(NEW·REPEAT·ATTACHED·IGNORED, a7은 판단 보류 DEFERRED 추가) 중 하나 배정 = 분류. 대안 `correlate`·`group`·`dedupe`는 ATTACHED(묶기)나 ATTACHED·REPEAT(중복)만 설명하고 NEW·IGNORED 미포함. `judge`는 산출 객체 `Judgment`와 맞지만 CLI 동사 변경 시 실험 보고서 0007 재현 명령(`make intel ARGS="classify --method $m --reset"`)·ADR-0013·Makefile 안내와 불일치(R3 재현성) |
 | 문서 용어 "반복 판정" | 유지, 코드 대응 고정 | "반복 판정" = `classify` 명령(`ClassifyEvents` 실행), "판정" = `Judgment` 1건, "판정 결과" = `Decision` |
 
+## 12. 온톨로지 어휘 (ADR-0078)
+
+| 개념 | 채택 용어 | 출처 |
+| --- | --- | --- |
+| 개념 집합 | `Class` | W3C OWL 2, RDFS |
+| 관계 | `ObjectProperty` (역관계 `inverse_of`) | W3C OWL 2 |
+| 값 속성 | `DatatypeProperty` | W3C OWL 2 |
+| 개체 | `Individual` | W3C OWL 2 |
+| 상하위 관계 | `subClassOf` | W3C RDFS |
+
 ## 결정 적용 기록 (2026-11-27)
 
 이름 정리 명세(A–E)의 적용 결과. 결정 근거는 §1 원칙과 §3–§9 대조표, 이력은 §10 권고 목록.

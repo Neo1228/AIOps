@@ -1,0 +1,14 @@
+tag=v3-final-384-768m-load start=1796924850.0 end=1796925550.0 step=15s
+working-set	n=61	min=90.910	p50=331.793	p95=368.570	max=375.512
+limit	n=47	min=768.000	p50=768.000	p95=768.000	max=768.000
+cpu-cores	n=47	min=0.009	p50=0.025	p95=0.079	max=0.127
+ingest-spans-rate	n=47	min=2.200	p50=126.511	p95=126.978	max=129.522
+ingest-bytes-rate	n=47	min=1819.289	p50=62297.133	p95=62579.222	max=63890.832
+live-traces	n=47	min=9.000	p50=60.000	p95=64.000	max=66.000
+blocks-flushed-rate	n=47	min=0.000	p50=0.004	p95=0.004	max=0.007
+blocklist-length	n=47	min=5.000	p50=7.000	p95=8.000	max=8.000
+compaction-blocks-rate	n=42	min=0.000	p50=0.000	p95=0.000	max=0.000
+go-heap-inuse	n=47	min=63.695	p50=185.445	p95=326.898	max=337.977
+go-heap-sys	n=47	min=218.812	p50=494.531	p95=495.250	max=495.344
+go-next-gc	n=47	min=97.277	p50=289.144	p95=348.560	max=348.800
+go-rss	n=47	min=134.816	p50=306.230	p95=416.559	max=417.781

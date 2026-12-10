@@ -1,0 +1,7 @@
+total 20
+drwxrwxr-x 2 floci root 4096 Dec 10 06:51 .
+drwxrwxr-x 1 floci root 4096 Dec 10 06:51 ..
+-rw-r--r-- 1 floci root  140 Dec 10 06:51 resourceexplorer2-default-views.json
+-rw-r--r-- 1 floci root  491 Dec 10 06:51 resourceexplorer2-indexes.json
+-rw-r--r-- 1 floci root  527 Dec 10 06:51 resourceexplorer2-views.json
+FLOCI_STORAGE_PERSISTENT_PATH=/app/data

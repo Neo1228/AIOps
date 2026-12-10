@@ -1,0 +1,1 @@
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{},"value":[1796920805.376,"4136"]},{"metric":{"error_type":"INTERNAL_ERROR"},"value":[1796920805.376,"2"]},{"metric":{"error_type":"INVALID_REQUEST"},"value":[1796920805.376,"0"]},{"metric":{"error_type":"RESERVATION_NOT_FOUND"},"value":[1796920805.376,"0"]}]}}

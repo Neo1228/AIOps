@@ -1,0 +1,32 @@
+mkdir -p -m 700 /Users/mz01-juwannam/.local/state/aiops/backups
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh postgres-backup
+backup=/backups/postgres/20261210T174849Z
+AIOPS_BACKUP_DIR=/Users/mz01-juwannam/.local/state/aiops/backups docker compose -f infra/compose.yaml run --rm --entrypoint /scripts/backup.sh intelligence-db-backup
+backup=/backups/intelligence-db/20261210T174851Z
+==> 호스트 백업 파일: /Users/mz01-juwannam/.local/state/aiops/backups
+total 13112
+-rw-------  1 mz01-juwannam  staff  1958099 Dec 11 02:48 chat.dump.age
+-rw-------  1 mz01-juwannam  staff      781 Dec 11 02:48 manifest.json
+-rw-------  1 mz01-juwannam  staff  3168021 Dec 11 02:48 orchestrator.dump.age
+-rw-------  1 mz01-juwannam  staff  1576041 Dec 11 02:48 usage.dump.age
+total 5856
+-rw-------  1 mz01-juwannam  staff  2992700 Dec 11 02:48 intelligence.dump.age
+-rw-------  1 mz01-juwannam  staff      367 Dec 11 02:48 manifest.json
+ Container aiops-postgres-1 Running 
+ Container aiops-postgres-1 Waiting 
+ Container aiops-postgres-1 Healthy 
+ Container aiops-postgres-backup-run-7093a13ce7ea Creating 
+ Container aiops-postgres-backup-run-7093a13ce7ea Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+ Container aiops-intelligence-db-1 Running 
+ Container aiops-intelligence-db-1 Waiting 
+ Container aiops-intelligence-db-1 Healthy 
+ Container aiops-intelligence-db-backup-run-6d0de6afef19 Creating 
+ Container aiops-intelligence-db-backup-run-6d0de6afef19 Created 
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning
+age: warning: the encrypted file could be decrypted by a future quantum computer, see https://age-encryption.org/pq-warning

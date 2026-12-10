@@ -1,0 +1,9 @@
+# aiops-tempo-1(재생성 전 컨테이너, GOMEMLIMIT 1000MiB) `docker logs --since 3h` 발췌. 컨테이너 재생성으로 원본 로그는 소실. 아래는 재생성 직전 출력의 옮겨 적은 줄(시각은 2026-12-10 UTC, 분:초 부분만 발췌 출력에 남음)
+16:20:32.523Z flush.go:180 msg="head block cut. enqueueing flush op" block=b7a8ab94-9f52-453a-9858-897b129a26d1
+16:20:41.230Z flush.go:256 msg="completing block"
+16:20:42.926Z flush.go:263 msg="block completed" duration=1.696134389s
+16:50:42.519Z flush.go:180 msg="head block cut. enqueueing flush op" block=c4b9e713-e8b4-4f51-ad2b-bd0ae4f39d8b
+16:50:50.107Z flush.go:256 msg="completing block"
+16:50:50.793Z flush.go:263 msg="block completed" duration=686.249315ms
+16:55:02.508Z compactor.go:155 msg="Compacting hash" (2개 블록 → 1개, elapsed=838.889685ms)
+디스크: /var/tempo/blocks 49.2M(블록 7개), /var/tempo/wal 3.7M

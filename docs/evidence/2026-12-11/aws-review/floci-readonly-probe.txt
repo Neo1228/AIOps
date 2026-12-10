@@ -1,0 +1,12 @@
+Installed 7 packages in 31ms
+model-usage-events {"ReceiveMessageWaitTimeSeconds": "0", "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:us-east-1:000000000000:model-usage-events-dlq\",\"maxReceiveCount\":\"5\"}", "MessageRetentionPeriod": "345600", "MaximumMessageSize": "1048576", "VisibilityTimeout": "30", "ApproximateNumberOfMessages": "0", "SqsManagedSseEnabled": "true"}
+model-usage-events-dlq {"ReceiveMessageWaitTimeSeconds": "0", "MessageRetentionPeriod": "345600", "MaximumMessageSize": "1048576", "VisibilityTimeout": "30", "ApproximateNumberOfMessages": "0", "SqsManagedSseEnabled": "true"}
+--- SSM history of real parameters (read-only GetParameterHistory)
+/aiops/target/agent-orchestrator/agent-run-timeout current_version 1 history_entries 1 type String
+/aiops/target/agent-orchestrator/llm-gateway-read-timeout current_version 1 history_entries 1 type String
+/aiops/target/agent-orchestrator/tool-runtime-read-timeout current_version 1 history_entries 1 type String
+/aiops/target/agent-orchestrator/usage-service-read-timeout current_version 1 history_entries 1 type String
+/aiops/target/chat-api/agent-orchestrator-read-timeout current_version 1 history_entries 1 type String
+/aiops/target/llm-gateway/llm-provider-read-timeout current_version 1 history_entries 1 type String
+/aiops/target/usage-service/db-max-pool-size current_version 3 history_entries 3 type String
+/aiops/target/usage-service/reservation-ttl current_version 1 history_entries 1 type String

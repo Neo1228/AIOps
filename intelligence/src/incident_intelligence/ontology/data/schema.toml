@@ -1,0 +1,235 @@
+# 온톨로지 스키마: 클래스·관계·속성 선언 (ADR-0078). 개체(individual)는 observability.toml·topology.toml.
+#
+# 용어: W3C RDFS·OWL 2 어휘 대응 (class, subClassOf, domain, range, inverseOf, functional, individual)
+# 범위: 메커니즘 수준 개념만 (R4). 시나리오 ID·정답 라벨·장애 주입 스위치 이름 금지
+# 개체는 관계를 정방향 이름으로만 선언, 역방향 이름은 스키마가 자동 제공
+
+[[class]]
+name = "Component"
+abstract = true
+description = "요청·데이터·메시지를 처리하는 구성 요소"
+
+[[class]]
+name = "Service"
+parent = "Component"
+required = ["port"]
+description = "호스트 포트를 가진 HTTP 서비스"
+
+[[class]]
+name = "EntryService"
+parent = "Service"
+description = "외부 요청이 들어오는 서비스 (모든 요청 경로의 시작)"
+
+[[class]]
+name = "Datastore"
+parent = "Component"
+description = "서비스가 읽고 쓰는 영속 저장소"
+
+[[class]]
+name = "Queue"
+parent = "Component"
+required = ["queue_name"]
+description = "비동기 메시지 큐"
+
+[[class]]
+name = "ConfigStore"
+parent = "Component"
+description = "실행 설정 저장소"
+
+[[class]]
+name = "ExternalSystem"
+parent = "Component"
+description = "대상 시스템 밖에서 운영되는 의존 대상"
+
+[[class]]
+name = "Resource"
+abstract = true
+description = "한도가 있는 자원 (고갈·포화 가능)"
+
+[[class]]
+name = "ConnectionPool"
+parent = "Resource"
+required = ["metric_label"]
+description = "커넥션 풀"
+
+[[class]]
+name = "TimeBudget"
+parent = "Resource"
+abstract = true
+description = "시간 한도"
+
+[[class]]
+name = "CallBudget"
+parent = "TimeBudget"
+required = ["mediates"]
+description = "하위 호출 1종의 응답 대기 한도"
+
+[[class]]
+name = "RunDeadline"
+parent = "TimeBudget"
+description = "작업 전체 제한 시간"
+
+[[class]]
+name = "Lease"
+parent = "Resource"
+description = "예약·점유의 유효 시간"
+
+[[class]]
+name = "Parameter"
+required = ["takes_effect", "configures", "changed_by"]
+description = "실행 설정 파라미터 (경로가 식별자)"
+
+[[class]]
+name = "ChangeChannel"
+description = "구성 요소·설정을 바꾸는 경로"
+
+[[class]]
+name = "Signal"
+abstract = true
+description = "관측 신호"
+
+[[class]]
+name = "DetectionSignal"
+parent = "Signal"
+required = ["in_family"]
+description = "상시 감시가 시계열에서 감지하는 신호"
+
+[[class]]
+name = "EvidenceSignal"
+parent = "Signal"
+required = ["in_family"]
+description = "지표 스냅샷 구간 분석이 내는 증거 신호"
+
+[[class]]
+name = "SignalFamily"
+required = ["evidence_class"]
+description = "신호 계열 (USE·RED 방법의 관측 관점)"
+
+[[class]]
+name = "ErrorKind"
+required = ["evidence_class"]
+description = "원인 후보 오류 유형"
+
+[[class]]
+name = "FailureMode"
+description = "원인과 무관한 일반 고장 양상 (신호로 드러나는 방식)"
+
+[[class]]
+name = "Remedy"
+required = ["applied_through"]
+description = "조치 종류"
+
+[[relation]]
+name = "depends_on"
+domain = ["Component"]
+range = ["Component"]
+inverse = "dependency_of"
+description = "동기 호출·소비·읽기 의존 (순환 허용: 호출 순환 존재)"
+
+[[relation]]
+name = "uses_resource"
+domain = ["Component"]
+range = ["Resource"]
+inverse = "used_by"
+description = "구성 요소가 사용하는 한도 자원"
+
+[[relation]]
+name = "mediates"
+domain = ["CallBudget"]
+range = ["Service"]
+inverse = "mediated_by"
+functional = true
+description = "시간 한도가 제한하는 호출의 대상 서비스"
+
+[[relation]]
+name = "exhibits"
+domain = ["Resource"]
+range = ["FailureMode"]
+inverse = "exhibited_by"
+description = "자원이 한도를 넘을 때 나타내는 고장 양상"
+
+[[relation]]
+name = "manifests_as"
+domain = ["FailureMode"]
+range = ["Signal"]
+inverse = "manifested_by"
+description = "고장 양상이 드러나는 신호"
+
+[[relation]]
+name = "mitigated_by"
+domain = ["FailureMode"]
+range = ["Remedy"]
+inverse = "mitigates"
+description = "고장 양상을 완화하는 조치 종류"
+
+[[relation]]
+name = "configures"
+domain = ["Parameter"]
+range = ["Resource"]
+inverse = "configured_by"
+description = "파라미터가 한도를 정하는 자원"
+
+[[relation]]
+name = "changed_by"
+domain = ["Parameter", "Service"]
+range = ["ChangeChannel"]
+inverse = "changes"
+description = "대상이 바뀌는 경로"
+
+[[relation]]
+name = "applied_through"
+domain = ["Remedy"]
+range = ["ChangeChannel"]
+inverse = "applies"
+description = "조치가 실행되는 변경 경로"
+
+[[relation]]
+name = "in_family"
+domain = ["Signal"]
+range = ["SignalFamily"]
+inverse = "family_members"
+functional = true
+description = "신호가 속한 계열"
+
+[[attribute]]
+name = "port"
+domain = ["Service"]
+type = "int"
+description = "호스트 노출 포트 (infra/compose.yaml)"
+
+[[attribute]]
+name = "queue_name"
+domain = ["Queue"]
+type = "str"
+description = "큐 이름 (infra/aws/init/ready.d)"
+
+[[attribute]]
+name = "database"
+domain = ["Datastore"]
+type = "str"
+description = "논리 데이터베이스 이름 (서비스 DB)"
+
+[[attribute]]
+name = "metric_label"
+domain = ["ConnectionPool"]
+type = "str"
+description = "지표의 pool 라벨 값"
+
+[[attribute]]
+name = "takes_effect"
+domain = ["Parameter"]
+type = "str"
+values = ["runtime", "restart"]
+description = "값 변경이 반영되는 시점: runtime = 실행 중 주기 반영, restart = 서비스 재기동 필요"
+
+[[attribute]]
+name = "evidence_class"
+domain = ["SignalFamily", "ErrorKind"]
+type = "int"
+description = "원인 근거 강도 (포화 2, 오류·timeout 1, 지연 0)"
+
+[[attribute]]
+name = "fallback"
+domain = ["ErrorKind"]
+type = "bool"
+description = "나열되지 않은 오류 유형에 적용 (정확히 1개)"

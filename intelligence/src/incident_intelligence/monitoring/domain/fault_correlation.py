@@ -25,10 +25,13 @@ from enum import StrEnum
 from uuid import UUID
 
 from incident_intelligence.monitoring.domain.triage import deferred_subject, incident_subject
+from incident_intelligence.ontology.domain.evidence_ranking import evidence_ranking
+from incident_intelligence.ontology.domain.standard import standard_ontology
 
 DEFAULT_WINDOW = timedelta(seconds=60)
-SATURATION_SIGNALS = frozenset({"POOL_PENDING", "POOL_TIMEOUT"})  # detection.SignalFamily.SATURATION
-LATENCY_ERROR_TYPE = "latency"
+EVIDENCE_RANKING = evidence_ranking(
+    standard_ontology()
+)  # 근거 등급 = 온톨로지 신호 계열·오류 유형 (ADR-0078)
 
 
 def parse_root_cause(key: str | None) -> tuple[str, str, str] | None:
@@ -212,9 +215,7 @@ def evidence_class(alert: AlertRef) -> int:
     parsed = parse_root_cause(alert.root_cause)
     if parsed is None:
         return -1
-    if alert.signal in SATURATION_SIGNALS:
-        return 2
-    return 0 if parsed[2] == LATENCY_ERROR_TYPE else 1
+    return EVIDENCE_RANKING.classify(alert.signal, parsed[2])
 
 
 def signature_rank(signature: str, alerts: Sequence[AlertRef]) -> tuple[int, int, int]:

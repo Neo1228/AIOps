@@ -37,12 +37,13 @@ from incident_intelligence.monitoring.application.watch import Watch
 from incident_intelligence.monitoring.domain.detection import DetectionSettings, Detector, Signal
 from incident_intelligence.monitoring.domain.fault_correlation import CorrelationSettings
 from incident_intelligence.monitoring.domain.triage import AutomationDecision
+from incident_intelligence.ontology.domain.standard import standard_ontology
 from incident_intelligence.persistence.database import connect
 from incident_intelligence.remediation.adapters.postgres_remediation_repository import (
     PostgresRemediationRepository,
 )
 from incident_intelligence.remediation.adapters.prometheus_probe import PrometheusSignalProbe
-from incident_intelligence.remediation.adapters.runbook_catalog import load_catalog
+from incident_intelligence.remediation.adapters.runbook_catalog import load_catalog, ontology_findings
 from incident_intelligence.remediation.adapters.target_actions import TargetActions
 from incident_intelligence.remediation.application.run_remediation import (
     DEFAULT_EVIDENCE_WINDOW,
@@ -337,6 +338,10 @@ def _remediation_loop(
     args: argparse.Namespace, connection: psycopg.Connection, out: TextIO
 ) -> RunRemediation:
     catalog = load_catalog(args.runbooks)
+    for finding in ontology_findings(
+        catalog, standard_ontology()
+    ):  # 경고만: runbook 선택·실행 규칙 불변 (ADR-0078)
+        print(f"runbook-ontology-warning: {finding}", file=sys.stderr, flush=True)
 
     def notify(remediation: Remediation, transition: Transition) -> None:
         record = {

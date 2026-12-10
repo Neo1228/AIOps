@@ -1,0 +1,220 @@
+# 대상 시스템 토폴로지 개체: 구성 요소·자원·설정 파라미터 (ADR-0078)
+#
+# 원본 (시험이 일치 확인): infra/compose.yaml (포트·호출 환경 변수·DB), infra/aws/init/ready.d/01-aiops-target-resources.sh
+# (큐·SSM 파라미터), docs/architecture/target-system.md §1 (구성)·§9 (파라미터), target-system 코드 (반영 시점 takes_effect)
+# 범위: 요청 경로 서비스 7개 + 의존 저장소·큐·설정 저장소·외부 시스템. 관측 스택·mcp-catalog·intelligence-api 제외
+# depends_on = 동기 호출·큐 소비/발행·저장소 사용. 호출 순환(chat-api → … → tool-runtime → chat-api) 존재
+
+[[individual]]
+id = "service:chat-api"
+class = "EntryService"
+port = 8080
+depends_on = ["service:agent-orchestrator", "datastore:chat-db", "config-store:ssm-parameter-store"]
+uses_resource = ["resource:chat-api/agent-orchestrator-call"]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:agent-orchestrator"
+class = "Service"
+port = 8081
+depends_on = [
+  "service:usage-service",
+  "service:llm-gateway",
+  "service:tool-runtime",
+  "datastore:orchestrator-db",
+  "config-store:ssm-parameter-store",
+]
+uses_resource = [
+  "resource:agent-orchestrator/usage-service-call",
+  "resource:agent-orchestrator/llm-gateway-call",
+  "resource:agent-orchestrator/tool-runtime-call",
+  "resource:agent-orchestrator/run-deadline",
+]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:llm-gateway"
+class = "Service"
+port = 8082
+depends_on = ["service:llm-provider", "queue:model-usage-events", "config-store:ssm-parameter-store"]
+uses_resource = ["resource:llm-gateway/llm-provider-call"]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:usage-service"
+class = "Service"
+port = 8083
+depends_on = ["datastore:usage-db", "queue:model-usage-events", "config-store:ssm-parameter-store"]
+uses_resource = ["resource:usage-service/db-pool", "resource:usage-service/reservation-lease"]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:tool-runtime"
+class = "Service"
+port = 8084
+depends_on = ["service:chat-api", "service:evidence-capture", "datastore:redis", "datastore:prometheus"]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:evidence-capture"
+class = "Service"
+port = 8092
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "service:llm-provider"
+class = "Service"
+port = 8090
+depends_on = ["external:ollama", "external:openai-api"]
+changed_by = ["change-channel:image-tag"]
+
+[[individual]]
+id = "datastore:chat-db"
+class = "Datastore"
+database = "chat"
+
+[[individual]]
+id = "datastore:orchestrator-db"
+class = "Datastore"
+database = "orchestrator"
+
+[[individual]]
+id = "datastore:usage-db"
+class = "Datastore"
+database = "usage"
+
+[[individual]]
+id = "datastore:redis"
+class = "Datastore"
+description = "툴 실행 멱등 기록 공유 (Sentinel 구성)"
+
+[[individual]]
+id = "datastore:prometheus"
+class = "Datastore"
+description = "지표 조회 도구의 조회 대상"
+
+[[individual]]
+id = "queue:model-usage-events"
+class = "Queue"
+queue_name = "model-usage-events"
+depends_on = ["queue:model-usage-events-dlq"]
+
+[[individual]]
+id = "queue:model-usage-events-dlq"
+class = "Queue"
+queue_name = "model-usage-events-dlq"
+
+[[individual]]
+id = "config-store:ssm-parameter-store"
+class = "ConfigStore"
+
+[[individual]]
+id = "external:ollama"
+class = "ExternalSystem"
+
+[[individual]]
+id = "external:openai-api"
+class = "ExternalSystem"
+
+[[individual]]
+id = "resource:usage-service/db-pool"
+class = "ConnectionPool"
+metric_label = "usage-db"
+exhibits = ["failure-mode:resource-saturation"]
+
+[[individual]]
+id = "resource:usage-service/reservation-lease"
+class = "Lease"
+
+[[individual]]
+id = "resource:chat-api/agent-orchestrator-call"
+class = "CallBudget"
+mediates = ["service:agent-orchestrator"]
+exhibits = ["failure-mode:call-budget-exhaustion"]
+
+[[individual]]
+id = "resource:agent-orchestrator/usage-service-call"
+class = "CallBudget"
+mediates = ["service:usage-service"]
+exhibits = ["failure-mode:call-budget-exhaustion"]
+
+[[individual]]
+id = "resource:agent-orchestrator/llm-gateway-call"
+class = "CallBudget"
+mediates = ["service:llm-gateway"]
+exhibits = ["failure-mode:call-budget-exhaustion"]
+
+[[individual]]
+id = "resource:agent-orchestrator/tool-runtime-call"
+class = "CallBudget"
+mediates = ["service:tool-runtime"]
+exhibits = ["failure-mode:call-budget-exhaustion"]
+
+[[individual]]
+id = "resource:agent-orchestrator/run-deadline"
+class = "RunDeadline"
+
+[[individual]]
+id = "resource:llm-gateway/llm-provider-call"
+class = "CallBudget"
+mediates = ["service:llm-provider"]
+exhibits = ["failure-mode:call-budget-exhaustion"]
+
+# 파라미터: 반영 시점 takes_effect는 코드 기준 (ParameterStoreTimeouts.supplier·ProviderReadTimeoutSettings.refresh·DbMaxPoolSizeRefresher = 5 s 주기 runtime,
+# 그 밖은 기동 시 1회 restart). 문서 `infra/README.md`·target-system.md §9는 timeout 파라미터 전부 기동 시 1회로 기재 (코드와 차이, EXP-0104)
+
+[[individual]]
+id = "parameter:/aiops/target/chat-api/agent-orchestrator-read-timeout"
+class = "Parameter"
+takes_effect = "restart"
+configures = ["resource:chat-api/agent-orchestrator-call"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/agent-orchestrator/agent-run-timeout"
+class = "Parameter"
+takes_effect = "restart"
+configures = ["resource:agent-orchestrator/run-deadline"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/agent-orchestrator/usage-service-read-timeout"
+class = "Parameter"
+takes_effect = "runtime"
+configures = ["resource:agent-orchestrator/usage-service-call"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/agent-orchestrator/llm-gateway-read-timeout"
+class = "Parameter"
+takes_effect = "runtime"
+configures = ["resource:agent-orchestrator/llm-gateway-call"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/agent-orchestrator/tool-runtime-read-timeout"
+class = "Parameter"
+takes_effect = "runtime"
+configures = ["resource:agent-orchestrator/tool-runtime-call"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/llm-gateway/llm-provider-read-timeout"
+class = "Parameter"
+takes_effect = "runtime"
+configures = ["resource:llm-gateway/llm-provider-call"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/usage-service/db-max-pool-size"
+class = "Parameter"
+takes_effect = "runtime"
+configures = ["resource:usage-service/db-pool"]
+changed_by = ["change-channel:ssm-parameter"]
+
+[[individual]]
+id = "parameter:/aiops/target/usage-service/reservation-ttl"
+class = "Parameter"
+takes_effect = "restart"
+configures = ["resource:usage-service/reservation-lease"]
+changed_by = ["change-channel:ssm-parameter"]

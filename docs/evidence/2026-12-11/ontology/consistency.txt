@@ -1,0 +1,1 @@
+classes=22 relations=10 individuals=57 runbooks=5 findings=0

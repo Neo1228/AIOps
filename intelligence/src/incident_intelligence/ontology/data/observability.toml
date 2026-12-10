@@ -1,0 +1,143 @@
+# 관측 개념 개체: 신호·계열·오류 유형·고장 양상·조치 종류 (ADR-0078)
+#
+# 원본 (이 파일이 단일 출처, 코드 상수는 시험으로 일치 확인):
+#   감지 신호·계열 = monitoring.domain.detection (Signal, FAMILIES)
+#   증거 신호 = evidence.domain.metric (SignalKind)
+#   근거 강도 = USE 방법(포화 → 오류 → 지연, https://www.brendangregg.com/usemethod.html), monitoring.domain.fault_correlation.evidence_class
+# 고장 양상 = 일반 양상. 특정 서비스·실험 식별자 없음 (R4)
+
+[[individual]]
+id = "signal-family:SATURATION"
+class = "SignalFamily"
+evidence_class = 2
+
+[[individual]]
+id = "signal-family:ERRORS"
+class = "SignalFamily"
+evidence_class = 1
+
+[[individual]]
+id = "signal-family:TIMEOUT"
+class = "SignalFamily"
+evidence_class = 1
+
+[[individual]]
+id = "signal-family:LATENCY"
+class = "SignalFamily"
+evidence_class = 0
+
+[[individual]]
+id = "error-kind:latency"
+class = "ErrorKind"
+evidence_class = 0
+
+[[individual]]
+id = "error-kind:timeout"
+class = "ErrorKind"
+evidence_class = 1
+
+[[individual]]
+id = "error-kind:saturation"
+class = "ErrorKind"
+evidence_class = 1
+
+[[individual]]
+id = "error-kind:other"
+class = "ErrorKind"
+evidence_class = 1
+fallback = true
+description = "HTTP 상태 오류 등 위에 없는 유형"
+
+[[individual]]
+id = "signal:ERROR_RATIO"
+class = "DetectionSignal"
+in_family = ["signal-family:ERRORS"]
+
+[[individual]]
+id = "signal:LATENCY_P95"
+class = "DetectionSignal"
+in_family = ["signal-family:LATENCY"]
+
+[[individual]]
+id = "signal:POOL_PENDING"
+class = "DetectionSignal"
+in_family = ["signal-family:SATURATION"]
+
+[[individual]]
+id = "signal:POOL_TIMEOUT"
+class = "DetectionSignal"
+in_family = ["signal-family:SATURATION"]
+
+[[individual]]
+id = "signal:TIMEOUT"
+class = "DetectionSignal"
+in_family = ["signal-family:TIMEOUT"]
+
+[[individual]]
+id = "signal:POOL_SATURATION"
+class = "EvidenceSignal"
+in_family = ["signal-family:SATURATION"]
+
+[[individual]]
+id = "signal:CLIENT_TIMEOUT"
+class = "EvidenceSignal"
+in_family = ["signal-family:TIMEOUT"]
+
+[[individual]]
+id = "signal:SERVER_ERROR"
+class = "EvidenceSignal"
+in_family = ["signal-family:ERRORS"]
+
+[[individual]]
+id = "signal:LATENCY_SHIFT"
+class = "EvidenceSignal"
+in_family = ["signal-family:LATENCY"]
+
+[[individual]]
+id = "change-channel:ssm-parameter"
+class = "ChangeChannel"
+description = "SSM Parameter Store 값 지정 (조치 전 값 보관 → 복원 가능)"
+
+[[individual]]
+id = "change-channel:image-tag"
+class = "ChangeChannel"
+description = "컨테이너 이미지 태그 교체"
+
+[[individual]]
+id = "remedy:configuration-adjustment"
+class = "Remedy"
+applied_through = ["change-channel:ssm-parameter"]
+description = "설정 파라미터 값 조정 (한도 상향·기준값 복원)"
+
+[[individual]]
+id = "failure-mode:resource-saturation"
+class = "FailureMode"
+manifests_as = ["signal:POOL_PENDING", "signal:POOL_TIMEOUT", "signal:POOL_SATURATION"]
+mitigated_by = ["remedy:configuration-adjustment"]
+description = "자원 한도 도달: 대기·획득 timeout"
+
+[[individual]]
+id = "failure-mode:call-budget-exhaustion"
+class = "FailureMode"
+manifests_as = [
+  "signal:TIMEOUT",
+  "signal:ERROR_RATIO",
+  "signal:LATENCY_P95",
+  "signal:CLIENT_TIMEOUT",
+  "signal:SERVER_ERROR",
+  "signal:LATENCY_SHIFT",
+]
+mitigated_by = ["remedy:configuration-adjustment"]
+description = "호출 시간 한도가 하위 호출 지연보다 짧아 호출 측이 먼저 실패"
+
+[[individual]]
+id = "failure-mode:dependency-latency"
+class = "FailureMode"
+manifests_as = ["signal:LATENCY_P95", "signal:LATENCY_SHIFT", "signal:TIMEOUT", "signal:CLIENT_TIMEOUT"]
+description = "하위 호출 응답 지연. 운영 기능으로 직접 완화 불가 (조치 종류 없음 = 사람 호출)"
+
+[[individual]]
+id = "failure-mode:dependency-error"
+class = "FailureMode"
+manifests_as = ["signal:ERROR_RATIO", "signal:SERVER_ERROR"]
+description = "하위 호출 오류 응답. 운영 기능으로 직접 완화 불가"
