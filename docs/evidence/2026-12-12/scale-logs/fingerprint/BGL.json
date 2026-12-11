@@ -1,0 +1,584 @@
+{
+ "dataset": "BGL",
+ "source": "BGL_full.log_structured.csv.gz",
+ "run_at": "2026-12-11T02:01:40+00:00",
+ "consistency_sample": 232,
+ "consistency_mismatches": 0,
+ "a1": {
+  "lines": 4631261,
+  "truth_templates": 320,
+  "fingerprint_groups": 338733,
+  "grouping_accuracy": 0.12688876744368327,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.509375,
+  "template_accuracy_pure_one_to_one": 0.509375,
+  "fingerprints_per_template_mean": 1058.540625,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 117935,
+  "groups_per_template_ratio": 1058.540625,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 10,
+    "fingerprints": 117935,
+    "lines": 295764,
+    "first_line_indexes": [
+     1247919,
+     1091857,
+     858291
+    ],
+    "examples": [
+     {
+      "content": "3091200 double-hummer alignment exceptions",
+      "a2": "<num> double-hummer alignment exceptions",
+      "a2x": "<*> double-hummer alignment exceptions"
+     },
+     {
+      "content": "344040 double-hummer alignment exceptions",
+      "a2": "<num> double-hummer alignment exceptions",
+      "a2x": "<*> double-hummer alignment exceptions"
+     },
+     {
+      "content": "1146800 double-hummer alignment exceptions",
+      "a2": "<num> double-hummer alignment exceptions",
+      "a2x": "<*> double-hummer alignment exceptions"
+     }
+    ],
+    "template_text": "<*> double-hummer alignment exceptions"
+   },
+   {
+    "template": 2,
+    "fingerprints": 65536,
+    "lines": 1706751,
+    "first_line_indexes": [
+     12946,
+     11344,
+     10555
+    ],
+    "examples": [
+     {
+      "content": "generating core.7",
+      "a2": "generating core.<num>",
+      "a2x": "generating <*>"
+     },
+     {
+      "content": "generating core.3",
+      "a2": "generating core.<num>",
+      "a2x": "generating <*>"
+     },
+     {
+      "content": "generating core.0",
+      "a2": "generating core.<num>",
+      "a2x": "generating <*>"
+     }
+    ],
+    "template_text": "generating core.<*>"
+   },
+   {
+    "template": 314,
+    "fingerprints": 22175,
+    "lines": 22175,
+    "first_line_indexes": [
+     4530473,
+     4492306,
+     4518681
+    ],
+    "examples": [
+     {
+      "content": "Kernel detected 40918114 integer alignment exceptions (40918107) iar 0x00265598, dear 0x1feaa280 (40918108) iar 0x00265564, dear 0x1feaa1c0 (40918109) iar 0x002",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>, dear <num>x1feaa2<num> (<num>) iar <num>x0<num>, dear <num>x1feaa1c0 (<num>) iar <n",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     },
+     {
+      "content": "Kernel detected 4168204 integer alignment exceptions (4168197) iar 0x00544ea8, dear 0x01ef8d00 (4168198) iar 0x00544eb8, dear 0x01ef8d20 (4168199) iar 0x00544ea",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>ea8, dear <num>x0<num>ef8d0<num> (<num>) iar <num>x0<num>eb8, dear <num>x0<num>ef8d2<",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     },
+     {
+      "content": "Kernel detected 3944672 integer alignment exceptions (3944665) iar 0x00544ea8, dear 0x01fc45a0 (3944666) iar 0x00544eb8, dear 0x01fc45c0 (3944667) iar 0x00544ea",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>ea8, dear <num>x0<num>fc4<num>a0 (<num>) iar <num>x0<num>eb8, dear <num>x0<num>fc4<nu",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     }
+    ],
+    "template_text": "Kernel detected <*> integer alignment exceptions (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, "
+   },
+   {
+    "template": 228,
+    "fingerprints": 20931,
+    "lines": 442966,
+    "first_line_indexes": [
+     3630178,
+     3634275,
+     3638371
+    ],
+    "examples": [
+     {
+      "content": "iar 00106210 dear 0244c20c",
+      "a2": "iar <num> dear <hex>",
+      "a2x": "iar <*> dear <*>"
+     },
+     {
+      "content": "iar 00106228 dear 0244c21c",
+      "a2": "iar <num> dear <hex>",
+      "a2x": "iar <*> dear <*>"
+     },
+     {
+      "content": "iar 001061dc dear 0244c25c",
+      "a2": "iar <hex> dear <hex>",
+      "a2x": "iar <*> dear <*>"
+     }
+    ],
+    "template_text": "iar <*> dear <*>"
+   }
+  ]
+ },
+ "a2": {
+  "lines": 4631261,
+  "truth_templates": 320,
+  "fingerprint_groups": 26101,
+  "grouping_accuracy": 0.7297206959400474,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.740625,
+  "template_accuracy_pure_one_to_one": 0.740625,
+  "fingerprints_per_template_mean": 81.565625,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 9916,
+  "groups_per_template_ratio": 81.565625,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 145,
+    "fingerprints": 9916,
+    "lines": 11904,
+    "first_line_indexes": [
+     2930690,
+     3321315,
+     2904033
+    ],
+    "examples": [
+     {
+      "content": "Ido chip status changed: FF:F2:9F:15:7C:88:00:0D:60:EA:83:77 ip=10.4.0.209 v=13 t=1 status=M Thu Aug 04 08:33:48 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:<num>C:<num>:<num>:<num>D:<num>:EA:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Thu Aug <num> <nu",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Thu Aug <*> <*> PDT <*>"
+     },
+     {
+      "content": "Ido chip status changed: FF:F2:9F:15:7C:87:00:0D:60:EA:83:78 ip=10.5.1.113 v=13 t=1 status=M Tue Aug 09 10:05:00 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:<num>C:<num>:<num>:<num>D:<num>:EA:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Tue Aug <num> <nu",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Tue Aug <*> <*> PDT <*>"
+     },
+     {
+      "content": "Ido chip status changed: FF:F2:9F:15:7D:79:00:0D:60:EA:82:86 ip=10.2.1.92 v=13 t=1 status=M Tue Sep 20 09:28:37 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:<num>D:<num>:<num>:<num>D:<num>:EA:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Tue Sep <num> <nu",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Tue Sep <*> <*> PDT <*>"
+     }
+    ],
+    "template_text": "Ido chip status changed: <*> ip=<*> v=<*> t=<*> status=<*> <*>"
+   },
+   {
+    "template": 5,
+    "fingerprints": 5691,
+    "lines": 201206,
+    "first_line_indexes": [
+     9855,
+     9853,
+     199968
+    ],
+    "examples": [
+     {
+      "content": "CE sym 5, at 0x11042a80, mask 0x04",
+      "a2": "CE sym <num>, at <num>x1<num>a8<num>, mask <num>x0<num>",
+      "a2x": "CE sym <*> at <*> mask <*>"
+     },
+     {
+      "content": "CE sym 26, at 0x13487240, mask 0x04",
+      "a2": "CE sym <num>, at <num>x1<num>, mask <num>x0<num>",
+      "a2x": "CE sym <*> at <*> mask <*>"
+     },
+     {
+      "content": "CE sym 10, at 0x18f71180, mask 0x02",
+      "a2": "CE sym <num>, at <num>x1<num>f7<num>, mask <num>x0<num>",
+      "a2x": "CE sym <*> at <*> mask <*>"
+     }
+    ],
+    "template_text": "CE sym <*>, at <*>, mask <*>"
+   },
+   {
+    "template": 314,
+    "fingerprints": 5231,
+    "lines": 22175,
+    "first_line_indexes": [
+     4491124,
+     4491115,
+     4515039
+    ],
+    "examples": [
+     {
+      "content": "Kernel detected 50855390 integer alignment exceptions (50855383) iar 0x0023f108, dear 0x1feaa260 (50855384) iar 0x00265564, dear 0x1feaa1c0 (50855385) iar 0x002",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>f1<num>, dear <num>x1feaa2<num> (<num>) iar <num>x0<num>, dear <num>x1feaa1c0 (<num>)",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     },
+     {
+      "content": "Kernel detected 45525388 integer alignment exceptions (45525381) iar 0x00265598, dear 0x1feaa280 (45525382) iar 0x00265564, dear 0x1feaa1c0 (45525383) iar 0x002",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>, dear <num>x1feaa2<num> (<num>) iar <num>x0<num>, dear <num>x1feaa1c0 (<num>) iar <n",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     },
+     {
+      "content": "Kernel detected 3722324 integer alignment exceptions (3722317) iar 0x00544ea8, dear 0x01ef57c0 (3722318) iar 0x00544eb8, dear 0x01ef57e0 (3722319) iar 0x00544ea",
+      "a2": "Kernel detected <num> integer alignment exceptions (<num>) iar <num>x0<num>ea8, dear <num>x0<num>ef5<num>c0 (<num>) iar <num>x0<num>eb8, dear <num>x0<num>ef5<nu",
+      "a2x": "Kernel detected <*> integer alignment exceptions <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> iar <*> dear <*> <*> ia"
+     }
+    ],
+    "template_text": "Kernel detected <*> integer alignment exceptions (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, dear <*> (<*>) iar <*>, "
+   },
+   {
+    "template": 186,
+    "fingerprints": 2545,
+    "lines": 3455,
+    "first_line_indexes": [
+     2861307,
+     2861737,
+     2860489
+    ],
+    "examples": [
+     {
+      "content": "New ido chip inserted into the database: FF:F2:9F:16:D9:87:00:0D:60:E9:26:78 ip=10.6.0.58 v=13 t=4",
+      "a2": "New ido chip inserted into the database: FF:F2:<num>F:<num>:D9:<num>:<num>:<num>D:<num>:E9:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num>",
+      "a2x": "New ido chip inserted into the database: <*> <*> <*> <*>"
+     },
+     {
+      "content": "New ido chip inserted into the database: FF:F2:9F:15:7C:99:00:0D:60:EA:83:66 ip=10.5.0.19 v=13 t=1",
+      "a2": "New ido chip inserted into the database: FF:F2:<num>F:<num>:<num>C:<num>:<num>:<num>D:<num>:EA:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num>",
+      "a2x": "New ido chip inserted into the database: <*> <*> <*> <*>"
+     },
+     {
+      "content": "New ido chip inserted into the database: FF:F2:9F:15:7D:68:00:0D:60:EA:82:97 ip=10.4.0.13 v=13 t=1",
+      "a2": "New ido chip inserted into the database: FF:F2:<num>F:<num>:<num>D:<num>:<num>:<num>D:<num>:EA:<num>:<num> ip=<num>.<num>.<num>.<num> v=<num> t=<num>",
+      "a2x": "New ido chip inserted into the database: <*> <*> <*> <*>"
+     }
+    ],
+    "template_text": "New ido chip inserted into the database: <*> ip=<*> v=<*> t=<*>"
+   }
+  ]
+ },
+ "a2x_experimental": {
+  "lines": 4631261,
+  "truth_templates": 320,
+  "fingerprint_groups": 590,
+  "grouping_accuracy": 0.9105198346627409,
+  "false_merge_group_rate": 0.015254237288135594,
+  "false_merge_groups": 9,
+  "false_merge_line_rate": 0.005066438708593621,
+  "minority_line_rate": 0.002313408810257077,
+  "templates_one_fingerprint_rate": 0.884375,
+  "template_accuracy_pure_one_to_one": 0.8,
+  "fingerprints_per_template_mean": 1.9,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 59,
+  "groups_per_template_ratio": 1.84375,
+  "top_merged": [
+   {
+    "group_lines": 19646,
+    "group_templates": 2,
+    "minority_lines": 9823,
+    "first_line_index": 544329,
+    "templates": [
+     [
+      "data store interrupt caused by dcbf.........<*>",
+      9823
+     ],
+     [
+      "data store interrupt caused by icbi.........<*>",
+      9823
+     ]
+    ],
+    "first_line_content": "data store interrupt caused by dcbf.........0"
+   },
+   {
+    "group_lines": 468,
+    "group_templates": 7,
+    "minority_lines": 224,
+    "first_line_index": 31853,
+    "templates": [
+     [
+      "summary...........................<*>",
+      244
+     ],
+     [
+      "reserved.................................<*>",
+      68
+     ],
+     [
+      "symbol................<*>",
+      47
+     ],
+     [
+      "mask..................<*>",
+      47
+     ]
+    ],
+    "first_line_content": "summary...........................1"
+   },
+   {
+    "group_lines": 192,
+    "group_templates": 4,
+    "minority_lines": 144,
+    "first_line_index": 187367,
+    "templates": [
+     [
+      "start initialization.....................<*>",
+      48
+     ],
+     [
+      "start retagging..........................<*>",
+      48
+     ],
+     [
+      "start flushing...........................<*>",
+      48
+     ],
+     [
+      "start prefetching........................<*>",
+      48
+     ]
+    ],
+    "first_line_content": "start initialization.....................0"
+   },
+   {
+    "group_lines": 204,
+    "group_templates": 3,
+    "minority_lines": 136,
+    "first_line_index": 4105407,
+    "templates": [
+     [
+      "round toward zero...................<*>",
+      68
+     ],
+     [
+      "round toward +infinity...................<*>",
+      68
+     ],
+     [
+      "round toward -infinity...................<*>",
+      68
+     ]
+    ],
+    "first_line_content": "round toward zero........................0"
+   },
+   {
+    "group_lines": 204,
+    "group_templates": 3,
+    "minority_lines": 136,
+    "first_line_index": 4105378,
+    "templates": [
+     [
+      "invalid operation exception summary......<*>",
+      68
+     ],
+     [
+      "invalid operation exception (software)...<*>",
+      68
+     ],
+     [
+      "invalid operation exception (sqrt).......<*>",
+      68
+     ]
+    ],
+    "first_line_content": "invalid operation exception summary......0"
+   },
+   {
+    "group_lines": 136,
+    "group_templates": 2,
+    "minority_lines": 68,
+    "first_line_index": 4105392,
+    "templates": [
+     [
+      "plus zero................................<*>",
+      68
+     ],
+     [
+      "plus infinity............................<*>",
+      68
+     ]
+    ],
+    "first_line_content": "plus zero................................0"
+   },
+   {
+    "group_lines": 2384,
+    "group_templates": 2,
+    "minority_lines": 68,
+    "first_line_index": 31885,
+    "templates": [
+     [
+      "lr:<*> cr:<*> xer:<*> ctr:<*>",
+      2316
+     ],
+     [
+      "msr=<*> dear=<*> esr=<*> fpscr=<*>",
+      68
+     ]
+    ],
+    "first_line_content": "lr:003625f0 cr:20000000 xer:00000002 ctr:0037f084"
+   },
+   {
+    "group_lines": 136,
+    "group_templates": 2,
+    "minority_lines": 68,
+    "first_line_index": 4105386,
+    "templates": [
+     [
+      "fraction rounded.........................<*>",
+      68
+     ],
+     [
+      "fraction inexact.........................<*>",
+      68
+     ]
+    ],
+    "first_line_content": "fraction rounded.........................0"
+   }
+  ],
+  "top_fragmented": [
+   {
+    "template": 217,
+    "fingerprints": 59,
+    "lines": 605,
+    "first_line_indexes": [
+     2938707,
+     2938763,
+     2938832
+    ],
+    "examples": [
+     {
+      "content": "rts tree/torus link training failed: wanted: A C X+ X- Y+ Y- Z+ Z- got: A C X+ Y+ Y- Z+ Z-",
+      "a2": "rts tree/torus link training failed: wanted: A C X+ X- Y+ Y- Z+ Z- got: A C X+ Y+ Y- Z+ Z-",
+      "a2x": "rts tree/torus link training failed: wanted: A C X+ X- Y+ Y- Z+ Z- got: A C X+ Y+ Y- Z+ Z-"
+     },
+     {
+      "content": "rts tree/torus link training failed: wanted: A B C X+ X- Y+ Y- Z+ Z- got: A B C X+ X- Y+ Z+ Z-",
+      "a2": "rts tree/torus link training failed: wanted: A B C X+ X- Y+ Y- Z+ Z- got: A B C X+ X- Y+ Z+ Z-",
+      "a2x": "rts tree/torus link training failed: wanted: A B C X+ X- Y+ Y- Z+ Z- got: A B C X+ X- Y+ Z+ Z-"
+     },
+     {
+      "content": "rts tree/torus link training failed: wanted: B C X+ X- Y+ Y- Z+ Z- got: B C X+ X- Y+ Y- Z-",
+      "a2": "rts tree/torus link training failed: wanted: B C X+ X- Y+ Y- Z+ Z- got: B C X+ X- Y+ Y- Z-",
+      "a2x": "rts tree/torus link training failed: wanted: B C X+ X- Y+ Y- Z+ Z- got: B C X+ X- Y+ Y- Z-"
+     }
+    ],
+    "template_text": "rts tree/torus link training failed: wanted: <*> got: <*>"
+   },
+   {
+    "template": 14,
+    "fingerprints": 54,
+    "lines": 43647,
+    "first_line_indexes": [
+     14734,
+     2978273,
+     3004581
+    ],
+    "examples": [
+     {
+      "content": "ciod: LOGIN chdir(/p/gb2/draeger/benchmark/dat32k_060205) failed: No such file or directory",
+      "a2": "ciod: LOGIN chdir(/p/gb2/draeger/benchmark/dat3<num>k_0<num>) failed: No such file or directory",
+      "a2x": "ciod: LOGIN <*> failed: No such file or directory"
+     },
+     {
+      "content": "ciod: LOGIN chdir(pwd) failed: No such file or directory",
+      "a2": "ciod: LOGIN chdir(pwd) failed: No such file or directory",
+      "a2x": "ciod: LOGIN chdir(pwd) failed: No such file or directory"
+     },
+     {
+      "content": "ciod: LOGIN chdir(/home/auselton/testing) failed: No such file or directory",
+      "a2": "ciod: LOGIN chdir(/home/auselton/testing) failed: No such file or directory",
+      "a2x": "ciod: LOGIN chdir(/home/auselton/testing) failed: No such file or directory"
+     }
+    ],
+    "template_text": "ciod: LOGIN chdir(<*>) failed: No such file or directory"
+   },
+   {
+    "template": 9,
+    "fingerprints": 45,
+    "lines": 47504,
+    "first_line_indexes": [
+     4987,
+     3396829,
+     3400804
+    ],
+    "examples": [
+     {
+      "content": "ciod: Error loading /p/gb2/stella/RAPTOR/65641/raptor: invalid or missing program image, No such file or directory",
+      "a2": "ciod: Error loading /p/gb2/stella/RAPTOR/<num>/raptor: invalid or missing program image, No such file or directory",
+      "a2x": "ciod: Error loading <*> invalid or missing program image, No such file or directory"
+     },
+     {
+      "content": "ciod: Error loading /home/yates//torus-latency.rts: invalid or missing program image, No such file or directory",
+      "a2": "ciod: Error loading /home/yates//torus-latency.rts: invalid or missing program image, No such file or directory",
+      "a2x": "ciod: Error loading /home/yates//torus-latency.rts: invalid or missing program image, No such file or directory"
+     },
+     {
+      "content": "ciod: Error loading /home/yates//broadcast.rts: invalid or missing program image, No such file or directory",
+      "a2": "ciod: Error loading /home/yates//broadcast.rts: invalid or missing program image, No such file or directory",
+      "a2x": "ciod: Error loading /home/yates//broadcast.rts: invalid or missing program image, No such file or directory"
+     }
+    ],
+    "template_text": "ciod: Error loading <*>: invalid or missing program image, No such file or directory"
+   },
+   {
+    "template": 145,
+    "fingerprints": 36,
+    "lines": 11904,
+    "first_line_indexes": [
+     3320696,
+     2903815,
+     2861476
+    ],
+    "examples": [
+     {
+      "content": "Ido chip status changed: FF:F2:9F:15:1F:45:00:0D:60:EA:E0:BA ip=10.0.0.81 v=9 t=2 status=M Tue Aug 02 16:22:48 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:<num>F:<num>:<num>:<num>D:<num>:EA:E0:BA ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Tue Aug <num> <num>:<nu",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Tue Aug <*> <*> PDT <*>"
+     },
+     {
+      "content": "Ido chip status changed: FF:F2:9F:15:7E:F0:00:0D:60:EA:81:0F ip=10.7.1.8 v=13 t=1 status=M Thu Aug 04 08:32:30 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:<num>E:F0:<num>:<num>D:<num>:EA:<num>:<num>F ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Thu Aug <num> <num>",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Thu Aug <*> <*> PDT <*>"
+     },
+     {
+      "content": "Ido chip status changed: FF:F2:9F:16:F0:36:00:0D:60:E9:0F:C9 ip=10.0.1.56 v=13 t=4 status=M Tue Sep 20 09:28:22 PDT 2005",
+      "a2": "Ido chip status changed: FF:F2:<num>F:<num>:F0:<num>:<num>:<num>D:<num>:E9:<num>F:C9 ip=<num>.<num>.<num>.<num> v=<num> t=<num> status=M Tue Sep <num> <num>:<nu",
+      "a2x": "Ido chip status changed: <*> <*> <*> <*> status=M Tue Sep <*> <*> PDT <*>"
+     }
+    ],
+    "template_text": "Ido chip status changed: <*> ip=<*> v=<*> t=<*> status=<*> <*>"
+   }
+  ]
+ },
+ "template_occurrences_top": [
+  [
+   "generating core.<*>",
+   1706751
+  ],
+  [
+   "iar <*> dear <*>",
+   442966
+  ],
+  [
+   "<*> double-hummer alignment exceptions",
+   295764
+  ],
+  [
+   "<*> floating point alignment exceptions",
+   267725
+  ],
+  [
+   "CE sym <*>, at <*>, mask <*>",
+   201206
+  ]
+ ],
+ "elapsed_seconds": 32.8
+}

@@ -1,0 +1,63 @@
+{
+ "mode": "kafka",
+ "scenario": "ladder",
+ "intake": {
+  "accepted": 33052,
+  "offer_window_s": 32.21,
+  "accepted_rate_per_s": 1026.3,
+  "accepted_over_offered_ratio": 1.0,
+  "e2e_ms": {
+   "p50": 1154.48,
+   "p95": 8508.14,
+   "p99": 15678.09,
+   "max": 18199.59
+  },
+  "service_ms": {
+   "p50": 540.53,
+   "p95": 1457.25
+  },
+  "lateness_ms": {
+   "p95": 7838.31,
+   "max": 17858.99
+  },
+  "outcomes": {
+   "PRODUCED": 33052
+  },
+  "p99_drift": {
+   "third_1": {
+    "p95_ms": 13681.58,
+    "p99_ms": 16726.94
+   },
+   "third_2": {
+    "p95_ms": 1193.18,
+    "p99_ms": 1234.1
+   },
+   "third_3": {
+    "p95_ms": 1455.57,
+    "p99_ms": 1486.07
+   }
+  }
+ },
+ "drain": {
+  "drained": true,
+  "drain_s_after_offer_end": 5.32,
+  "drain_limit_s": 180.0,
+  "consumed": 33052
+ },
+ "correctness": {
+  "unique_alerts_submitted": 30000,
+  "alerts_stored": 30000,
+  "judged": 30000,
+  "lost_vs_stored": 0,
+  "lost_vs_submitted": 0,
+  "duplicate_judgments": 0,
+  "groups": 243,
+  "expected_groups": 243,
+  "groups_match": true,
+  "ground_truth_incidents(app,window)": 39,
+  "alert_incidents": 243,
+  "alerts_per_group": 123.5,
+  "duplicate_full_analyses": 0,
+  "analyses_total": 391
+ }
+}

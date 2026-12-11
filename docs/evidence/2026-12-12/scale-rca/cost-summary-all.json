@@ -1,0 +1,146 @@
+{
+ "current+metric_anomaly@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.0,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 197.1,
+   "p95": 2606.64,
+   "p99": 5363.36,
+   "max": 7707.94
+  },
+  "cpu_ms_mean": 408.79,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 13.231
+ },
+ "current@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.898,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 100.65,
+   "p95": 2348.07,
+   "p99": 4965.54,
+   "max": 7100.49
+  },
+  "cpu_ms_mean": 306.83,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 12.506
+ },
+ "current_metric_fallback@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.3741,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 93.64,
+   "p95": 2365.27,
+   "p99": 4645.22,
+   "max": 7064.72
+  },
+  "cpu_ms_mean": 300.98,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 12.25
+ },
+ "current_resource+metric_anomaly@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.0,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 309.74,
+   "p95": 4075.51,
+   "p99": 8914.45,
+   "max": 13193.88
+  },
+  "cpu_ms_mean": 463.9,
+  "peak_rss_mib_max": 317.4,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 23.817
+ },
+ "current_resource@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.0966,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 198.52,
+   "p95": 3910.75,
+   "p99": 8382.52,
+   "max": 12758.41
+  },
+  "cpu_ms_mean": 361.94,
+  "peak_rss_mib_max": 317.4,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 23.092
+ },
+ "metric_anomaly@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.0,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 81.59,
+   "p95": 435.47,
+   "p99": 672.3,
+   "max": 997.78
+  },
+  "cpu_ms_mean": 101.96,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 0,
+  "spans_median": null,
+  "ms_per_1k_spans_slope": null
+ },
+ "random@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.0,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 58.58,
+   "p95": 325.28,
+   "p99": 484.46,
+   "max": 853.1
+  },
+  "cpu_ms_mean": 75.51,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 0,
+  "spans_median": null,
+  "ms_per_1k_spans_slope": null
+ },
+ "span_error@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.951,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 71.56,
+   "p95": 2388.26,
+   "p99": 4696.69,
+   "max": 7054.37
+  },
+  "cpu_ms_mean": 281.85,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 12.138
+ },
+ "span_slowdown@windowed": {
+  "cases": 735,
+  "abstain_rate": 0.8381,
+  "error_rate": 0.0,
+  "latency_ms": {
+   "p50": 71.56,
+   "p95": 2361.54,
+   "p99": 4627.04,
+   "max": 6987.41
+  },
+  "cpu_ms_mean": 280.05,
+  "peak_rss_mib_max": 348.1,
+  "traced_cases": 120,
+  "spans_median": 57631,
+  "ms_per_1k_spans_slope": 11.987
+ }
+}

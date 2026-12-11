@@ -1,0 +1,68 @@
+{
+ "backend": "kafka",
+ "events": 150000,
+ "A_produce": {
+  "events": 150000,
+  "seconds": 1.95,
+  "rate_per_s": 77047,
+  "mem_mib": 204.1,
+  "disk_bytes": "184624134"
+ },
+ "B_single": [
+  {
+   "name": "s1",
+   "kind": "analysis",
+   "group": "g-single",
+   "n": 150000,
+   "seconds": 2.02,
+   "table": 8,
+   "max_gap_s": 0.88,
+   "wall_total_s": 2.61
+  }
+ ],
+ "B_three_independent": [
+  {
+   "name": "i1",
+   "kind": "indexing",
+   "group": "g-indexing",
+   "n": 150000,
+   "seconds": 12.12,
+   "table": 97,
+   "max_gap_s": 3.05,
+   "wall_total_s": 13.92
+  },
+  {
+   "name": "e1",
+   "kind": "evaluation",
+   "group": "g-evaluation",
+   "n": 150000,
+   "seconds": 12.24,
+   "table": 0,
+   "max_gap_s": 4.53,
+   "wall_total_s": 13.92
+  },
+  {
+   "name": "a1",
+   "kind": "analysis",
+   "group": "g-analysis",
+   "n": 150000,
+   "seconds": 12.64,
+   "table": 8,
+   "max_gap_s": 5.18,
+   "wall_total_s": 13.92
+  }
+ ],
+ "B_mem_mib_after": 278.3,
+ "C_replay_new_algorithm": [
+  {
+   "name": "n1",
+   "kind": "new-algorithm",
+   "group": "g-new",
+   "n": 150000,
+   "seconds": 4.18,
+   "table": 194,
+   "max_gap_s": 0.61,
+   "wall_total_s": 4.93
+  }
+ ]
+}

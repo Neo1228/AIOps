@@ -1,0 +1,68 @@
+{
+ "backend": "redis",
+ "events": 150000,
+ "A_produce": {
+  "events": 150000,
+  "seconds": 17.9,
+  "rate_per_s": 8382,
+  "mem_mib": 20.0,
+  "disk_bytes": null
+ },
+ "B_single": [
+  {
+   "name": "s1",
+   "kind": "analysis",
+   "group": "g-single",
+   "n": 150000,
+   "seconds": 13.1,
+   "table": 8,
+   "max_gap_s": 1.15,
+   "wall_total_s": 18.29
+  }
+ ],
+ "B_three_independent": [
+  {
+   "name": "e1",
+   "kind": "evaluation",
+   "group": "g-evaluation",
+   "n": 150000,
+   "seconds": 23.99,
+   "table": 0,
+   "max_gap_s": 2.07,
+   "wall_total_s": 28.95
+  },
+  {
+   "name": "a1",
+   "kind": "analysis",
+   "group": "g-analysis",
+   "n": 150000,
+   "seconds": 25.09,
+   "table": 8,
+   "max_gap_s": 2.04,
+   "wall_total_s": 28.95
+  },
+  {
+   "name": "i1",
+   "kind": "indexing",
+   "group": "g-indexing",
+   "n": 150000,
+   "seconds": 25.05,
+   "table": 97,
+   "max_gap_s": 2.17,
+   "wall_total_s": 28.95
+  }
+ ],
+ "B_mem_mib_after": 25.7,
+ "C_replay_new_algorithm": [
+  {
+   "name": "n1",
+   "kind": "new-algorithm",
+   "group": "g-new",
+   "n": 150000,
+   "seconds": 18.19,
+   "table": 194,
+   "max_gap_s": 1.32,
+   "wall_total_s": 21.69
+  }
+ ]
+}

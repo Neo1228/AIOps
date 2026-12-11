@@ -1,0 +1,214 @@
+{
+ "methods": {
+  "llm_rerank@windowed": {
+   "overall": {
+    "cases": 99,
+    "answered": 99,
+    "coverage": 1.0,
+    "top1": {
+     "hits": 29,
+     "rate": 0.2929,
+     "ci95": [
+      0.2124,
+      0.389
+     ]
+    },
+    "top3": {
+     "hits": 76,
+     "rate": 0.7677,
+     "ci95": [
+      0.6754,
+      0.8399
+     ]
+    },
+    "top5": {
+     "hits": 91,
+     "rate": 0.9192,
+     "ci95": [
+      0.8486,
+      0.9585
+     ]
+    },
+    "avg5": 0.699,
+    "mrr": 0.5443,
+    "selective_top1": 0.2929
+   },
+   "latency_ms": {
+    "p50": 1639.699,
+    "p95": 3089.252,
+    "p99": 3192.099,
+    "mean": 1807.316
+   }
+  },
+  "llm_rerank_rep2@windowed": {
+   "overall": {
+    "cases": 20,
+    "answered": 20,
+    "coverage": 1.0,
+    "top1": {
+     "hits": 5,
+     "rate": 0.25,
+     "ci95": [
+      0.1119,
+      0.4687
+     ]
+    },
+    "top3": {
+     "hits": 17,
+     "rate": 0.85,
+     "ci95": [
+      0.6396,
+      0.9476
+     ]
+    },
+    "top5": {
+     "hits": 18,
+     "rate": 0.9,
+     "ci95": [
+      0.699,
+      0.9721
+     ]
+    },
+    "avg5": 0.72,
+    "mrr": 0.5375,
+    "selective_top1": 0.25
+   },
+   "latency_ms": {
+    "p50": 1522.496,
+    "p95": 2367.633,
+    "p99": 2428.217,
+    "mean": 1658.19
+   }
+  },
+  "metric_top8@windowed": {
+   "overall": {
+    "cases": 99,
+    "answered": 99,
+    "coverage": 1.0,
+    "top1": {
+     "hits": 21,
+     "rate": 0.2121,
+     "ci95": [
+      0.1431,
+      0.3026
+     ]
+    },
+    "top3": {
+     "hits": 72,
+     "rate": 0.7273,
+     "ci95": [
+      0.6323,
+      0.8053
+     ]
+    },
+    "top5": {
+     "hits": 86,
+     "rate": 0.8687,
+     "ci95": [
+      0.7882,
+      0.9216
+     ]
+    },
+    "avg5": 0.6303,
+    "mrr": 0.4768,
+    "selective_top1": 0.2121
+   },
+   "latency_ms": {
+    "p50": 301.963,
+    "p95": 1365.952,
+    "p99": 1859.324,
+    "mean": 463.757
+   }
+  },
+  "onset_order@windowed": {
+   "overall": {
+    "cases": 99,
+    "answered": 99,
+    "coverage": 1.0,
+    "top1": {
+     "hits": 24,
+     "rate": 0.2424,
+     "ci95": [
+      0.1687,
+      0.3354
+     ]
+    },
+    "top3": {
+     "hits": 66,
+     "rate": 0.6667,
+     "ci95": [
+      0.5691,
+      0.7518
+     ]
+    },
+    "top5": {
+     "hits": 89,
+     "rate": 0.899,
+     "ci95": [
+      0.824,
+      0.9442
+     ]
+    },
+    "avg5": 0.6061,
+    "mrr": 0.4705,
+    "selective_top1": 0.2424
+   },
+   "latency_ms": {
+    "p50": 301.963,
+    "p95": 1365.952,
+    "p99": 1859.324,
+    "mean": 463.757
+   }
+  }
+ },
+ "paired": {
+  "reference": "metric_top8@windowed",
+  "methods": {
+   "llm_rerank@windowed": {
+    "cases": 99,
+    "difference_vs_reference_mean_low_high": {
+     "top1": [
+      0.0808,
+      -0.0101,
+      0.1717
+     ],
+     "top3": [
+      0.0404,
+      -0.0303,
+      0.1111
+     ]
+    }
+   },
+   "llm_rerank_rep2@windowed": {
+    "cases": 20,
+    "difference_vs_reference_mean_low_high": {
+     "top1": [
+      0.0,
+      -0.2,
+      0.2
+     ],
+     "top3": [
+      0.15,
+      0.0,
+      0.3
+     ]
+    }
+   },
+   "onset_order@windowed": {
+    "cases": 99,
+    "difference_vs_reference_mean_low_high": {
+     "top1": [
+      0.0303,
+      -0.0606,
+      0.1313
+     ],
+     "top3": [
+      -0.0606,
+      -0.1616,
+      0.0404
+     ]
+    }
+   }
+  }
+ }
+}

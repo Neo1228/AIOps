@@ -1,0 +1,516 @@
+{
+ "dataset": "Thunderbird",
+ "source": "Thunderbird_full.log_structured.csv.gz",
+ "run_at": "2026-12-11T02:02:26+00:00",
+ "consistency_sample": 830,
+ "consistency_mismatches": 0,
+ "a1": {
+  "lines": 16601745,
+  "truth_templates": 1241,
+  "fingerprint_groups": 1220434,
+  "grouping_accuracy": 0.3262074559029789,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.628525382755842,
+  "template_accuracy_pure_one_to_one": 0.628525382755842,
+  "fingerprints_per_template_mean": 983.4278807413376,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 537339,
+  "groups_per_template_ratio": 983.4278807413376,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 8,
+    "fingerprints": 537339,
+    "lines": 765520,
+    "first_line_indexes": [
+     161,
+     3555116,
+     3631108
+    ],
+    "examples": [
+     {
+      "content": "Accepted publickey for root from ::ffff:10.100.4.251 port 35558 ssh2",
+      "a2": "Accepted publickey for root from ::ffff:<num>.<num>.<num>.<num> port <num> ssh2",
+      "a2x": "Accepted publickey for root from <*> port <*> <*>"
+     },
+     {
+      "content": "Accepted publickey for root from ::ffff:10.100.248.1 port 38359 ssh2",
+      "a2": "Accepted publickey for root from ::ffff:<num>.<num>.<num>.<num> port <num> ssh2",
+      "a2x": "Accepted publickey for root from <*> port <*> <*>"
+     },
+     {
+      "content": "Accepted publickey for root from ::ffff:10.100.248.1 port 54286 ssh2",
+      "a2": "Accepted publickey for root from ::ffff:<num>.<num>.<num>.<num> port <num> ssh2",
+      "a2x": "Accepted publickey for root from <*> port <*> <*>"
+     }
+    ],
+    "template_text": "Accepted publickey for <*> from <*> port <*> ssh2"
+   },
+   {
+    "template": 9,
+    "fingerprints": 389497,
+    "lines": 390461,
+    "first_line_indexes": [
+     132051,
+     2173345,
+     4248787
+    ],
+    "examples": [
+     {
+      "content": "START: rsync pid=20770 from=10.100.4.251",
+      "a2": "START: rsync pid=<num> from=<num>.<num>.<num>.<num>",
+      "a2x": "START: rsync <*> <*>"
+     },
+     {
+      "content": "START: rsync pid=9123 from=10.100.4.251",
+      "a2": "START: rsync pid=<num> from=<num>.<num>.<num>.<num>",
+      "a2x": "START: rsync <*> <*>"
+     },
+     {
+      "content": "START: rsync pid=27457 from=10.100.4.251",
+      "a2": "START: rsync pid=<num> from=<num>.<num>.<num>.<num>",
+      "a2x": "START: rsync <*> <*>"
+     }
+    ],
+    "template_text": "START: rsync pid=<*> from=<*>"
+   },
+   {
+    "template": 57,
+    "fingerprints": 50319,
+    "lines": 50319,
+    "first_line_indexes": [
+     8055564,
+     2367430,
+     15481577
+    ],
+    "examples": [
+     {
+      "content": "jADB4dWs002549: from=root, size=356, class=0, nrcpts=1, msgid=<200511131104.jADB4dWs002549@dadmin4>, relay=#7#@localhost",
+      "a2": "jADB4dWs0<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jADB4dWs0<num>@dadmin4>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     },
+     {
+      "content": "jB1B3VIF005539: from=root, size=1542, class=0, nrcpts=1, msgid=<200512011103.jB1B3VIF005539@dn152>, relay=#7#@localhost",
+      "a2": "jB1B3VIF0<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jB1B3VIF0<num>@dn1<num>>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     },
+     {
+      "content": "jBOB3QrD001451: from=root, size=1290, class=0, nrcpts=1, msgid=<200512241103.jBOB3QrD001451@cn502>, relay=#7#@localhost",
+      "a2": "jBOB3QrD0<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jBOB3QrD0<num>@cn5<num>>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     }
+    ],
+    "template_text": "<*>: from=<*>, size=<*>, class=<*>, nrcpts=<*>, msgid=<*>, relay=<*>"
+   },
+   {
+    "template": 490,
+    "fingerprints": 12364,
+    "lines": 24462,
+    "first_line_indexes": [
+     17483,
+     631155,
+     679241
+    ],
+    "examples": [
+     {
+      "content": "[ib_sm_bringup.c:513]: Program port state, node=5ad0000025af7, port= 19, current state 2, neighbor node=5ad000003947c, port= 1, current state 2",
+      "a2": "[ib_sm_bringup.c:<num>]: Program port state, node=<hex>, port= <num>, current state <num>, neighbor node=<hex>, port= <num>, current state <num>",
+      "a2x": "<*> Program port state, <*> port= <*> current state <*> neighbor <*> port= <*> current state <*>"
+     },
+     {
+      "content": "[ib_sm_bringup.c:513]: Program port state, node=5ad00000278ee, port= 23, current state 2, neighbor node=5ad000004068c, port= 1, current state 2",
+      "a2": "[ib_sm_bringup.c:<num>]: Program port state, node=<hex>, port= <num>, current state <num>, neighbor node=<hex>, port= <num>, current state <num>",
+      "a2x": "<*> Program port state, <*> port= <*> current state <*> neighbor <*> port= <*> current state <*>"
+     },
+     {
+      "content": "[ib_sm_bringup.c:513]: Program port state, node=5ad0000025af7, port= 19, current state 1, neighbor node=5ad000003947c, port= 1, current state 2",
+      "a2": "[ib_sm_bringup.c:<num>]: Program port state, node=<hex>, port= <num>, current state <num>, neighbor node=<hex>, port= <num>, current state <num>",
+      "a2x": "<*> Program port state, <*> port= <*> current state <*> neighbor <*> port= <*> current state <*>"
+     }
+    ],
+    "template_text": "[<*>]: Program port state, node=<*>, port=<*>, current state <*>, neighbor node=<*>, port=<*>, current state <*>"
+   }
+  ]
+ },
+ "a2": {
+  "lines": 16601745,
+  "truth_templates": 1241,
+  "fingerprint_groups": 76876,
+  "grouping_accuracy": 0.47310466460001643,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.7703464947622884,
+  "template_accuracy_pure_one_to_one": 0.7703464947622884,
+  "fingerprints_per_template_mean": 61.94681708299758,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 50167,
+  "groups_per_template_ratio": 61.94681708299758,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 57,
+    "fingerprints": 50167,
+    "lines": 50319,
+    "first_line_indexes": [
+     15470224,
+     13828321,
+     16256543
+    ],
+    "examples": [
+     {
+      "content": "jBLB3274004863: from=root, size=1544, class=0, nrcpts=1, msgid=<200512211103.jBLB3274004863@an143>, relay=#7#@localhost",
+      "a2": "jBLB3<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jBLB3<num>@an1<num>>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     },
+     {
+      "content": "jBOB3128006666: from=root, size=1290, class=0, nrcpts=1, msgid=<200512241103.jBOB3128006666@an143>, relay=#7#@localhost",
+      "a2": "jBOB3<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jBOB3<num>@an1<num>>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     },
+     {
+      "content": "jBQB3356029466: from=root, size=914, class=0, nrcpts=1, msgid=<200512261103.jBQB3356029466@an120>, relay=#7#@localhost",
+      "a2": "jBQB3<num>: from=root, size=<num>, class=<num>, nrcpts=<num>, msgid=<<num>.jBQB3<num>@an1<num>>, relay=#<num>#@localhost",
+      "a2x": "<*> from=root, <*> <*> <*> <*> <*>"
+     }
+    ],
+    "template_text": "<*>: from=<*>, size=<*>, class=<*>, nrcpts=<*>, msgid=<*>, relay=<*>"
+   },
+   {
+    "template": 68,
+    "fingerprints": 2340,
+    "lines": 33021,
+    "first_line_indexes": [
+     1110,
+     308389,
+     307912
+    ],
+    "examples": [
+     {
+      "content": "DHCPREQUEST for 10.100.4.251 (10.100.0.250) from 00:11:43:e3:ba:c3 via eth1",
+      "a2": "DHCPREQUEST for <num>.<num>.<num>.<num> (<num>.<num>.<num>.<num>) from <num>:<num>:<num>:e3:ba:c3 via eth1",
+      "a2x": "DHCPREQUEST for <*> <*> from <*> via <*>"
+     },
+     {
+      "content": "DHCPREQUEST for 10.100.33.5 (10.100.34.250) from 00:14:22:15:fb:57 via eth1",
+      "a2": "DHCPREQUEST for <num>.<num>.<num>.<num> (<num>.<num>.<num>.<num>) from <num>:<num>:<num>:<num>:fb:<num> via eth1",
+      "a2x": "DHCPREQUEST for <*> <*> from <*> via <*>"
+     },
+     {
+      "content": "DHCPREQUEST for 10.100.32.17 (10.100.32.250) from 00:14:22:11:94:20 via eth1",
+      "a2": "DHCPREQUEST for <num>.<num>.<num>.<num> (<num>.<num>.<num>.<num>) from <num>:<num>:<num>:<num>:<num>:<num> via eth1",
+      "a2x": "DHCPREQUEST for <*> <*> from <*> via <*>"
+     }
+    ],
+    "template_text": "DHCPREQUEST for <*> from <*> via <*>"
+   },
+   {
+    "template": 63,
+    "fingerprints": 2153,
+    "lines": 57387,
+    "first_line_indexes": [
+     1101,
+     37448,
+     515936
+    ],
+    "examples": [
+     {
+      "content": "DHCPDISCOVER from 00:11:43:e3:ba:c3 via eth1: network A_net: no free leases",
+      "a2": "DHCPDISCOVER from <num>:<num>:<num>:e3:ba:c3 via eth1: network A_net: no free leases",
+      "a2x": "DHCPDISCOVER from <*> via <*> network A_net: no free leases"
+     },
+     {
+      "content": "DHCPDISCOVER from 00:11:43:e1:55:31 via eth1: network A_net: no free leases",
+      "a2": "DHCPDISCOVER from <num>:<num>:<num>:e1:<num>:<num> via eth1: network A_net: no free leases",
+      "a2x": "DHCPDISCOVER from <*> via <*> network A_net: no free leases"
+     },
+     {
+      "content": "DHCPDISCOVER from 00:11:43:e1:63:2b via eth1: network B_net: no free leases",
+      "a2": "DHCPDISCOVER from <num>:<num>:<num>:e1:<num>:<num>b via eth1: network B_net: no free leases",
+      "a2x": "DHCPDISCOVER from <*> via <*> network B_net: no free leases"
+     }
+    ],
+    "template_text": "DHCPDISCOVER from <*> via <*>: network <*>: no free leases"
+   },
+   {
+    "template": 67,
+    "fingerprints": 1978,
+    "lines": 32902,
+    "first_line_indexes": [
+     1109,
+     308113,
+     307767
+    ],
+    "examples": [
+     {
+      "content": "DHCPACK on 10.100.4.251 to 00:11:43:e3:ba:c3 via eth1",
+      "a2": "DHCPACK on <num>.<num>.<num>.<num> to <num>:<num>:<num>:e3:ba:c3 via eth1",
+      "a2x": "DHCPACK on <*> to <*> via <*>"
+     },
+     {
+      "content": "DHCPACK on 10.100.33.5 to 00:14:22:15:fb:57 via eth1",
+      "a2": "DHCPACK on <num>.<num>.<num>.<num> to <num>:<num>:<num>:<num>:fb:<num> via eth1",
+      "a2x": "DHCPACK on <*> to <*> via <*>"
+     },
+     {
+      "content": "DHCPACK on 10.100.32.17 to 00:14:22:11:94:20 via eth1",
+      "a2": "DHCPACK on <num>.<num>.<num>.<num> to <num>:<num>:<num>:<num>:<num>:<num> via eth1",
+      "a2x": "DHCPACK on <*> to <*> via <*>"
+     }
+    ],
+    "template_text": "DHCPACK on <*> to <*> via <*>"
+   }
+  ]
+ },
+ "a2x_experimental": {
+  "lines": 16601745,
+  "truth_templates": 1241,
+  "fingerprint_groups": 1756,
+  "grouping_accuracy": 0.5662157200944841,
+  "false_merge_group_rate": 0.002277904328018223,
+  "false_merge_groups": 4,
+  "false_merge_line_rate": 0.005292455702698723,
+  "minority_line_rate": 0.002059482301408677,
+  "templates_one_fingerprint_rate": 0.8984689766317486,
+  "template_accuracy_pure_one_to_one": 0.871071716357776,
+  "fingerprints_per_template_mean": 1.4423851732473811,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 90,
+  "groups_per_template_ratio": 1.4149879129734086,
+  "top_merged": [
+   {
+    "group_lines": 41435,
+    "group_templates": 3,
+    "minority_lines": 27584,
+    "first_line_index": 1081,
+    "templates": [
+     [
+      "net.ipv4.neigh.default.gc_thresh1 = <*>",
+      13851
+     ],
+     [
+      "net.ipv4.conf.default.accept_source_route = <*>",
+      13800
+     ],
+     [
+      "net.ipv4.conf.default.rp_filter = <*>",
+      13784
+     ]
+    ],
+    "first_line_content": "net.ipv4.conf.default.accept_source_route = 0"
+   },
+   {
+    "group_lines": 46133,
+    "group_templates": 9,
+    "minority_lines": 6415,
+    "first_line_index": 6159,
+    "templates": [
+     [
+      "MOSAL(<*>): pid=<*>",
+      39718
+     ],
+     [
+      "<*>: message-id=<*>",
+      6381
+     ],
+     [
+      "v2.<*> (<*>)",
+      13
+     ],
+     [
+      "MAcct[<*>] <*>",
+      4
+     ]
+    ],
+    "first_line_content": "v2.0 (20020519)"
+   },
+   {
+    "group_lines": 293,
+    "group_templates": 23,
+    "minority_lines": 190,
+    "first_line_index": 9427985,
+    "templates": [
+     [
+      "MFSLoadDataFile(<*>,<*>)",
+      103
+     ],
+     [
+      "MUGetIndex(<*>,<*>,<*>,<*>)",
+      86
+     ],
+     [
+      "MCredProcessConfig(<*>,<*>,<*>,<*>,<*>,<*>)",
+      24
+     ],
+     [
+      "MUGetIndexCI(<*>,<*>,<*>)",
+      21
+     ]
+    ],
+    "first_line_content": "MUGetIndex(SINGLEJOB,ValList,FALSE,1)"
+   },
+   {
+    "group_lines": 3,
+    "group_templates": 3,
+    "minority_lines": 2,
+    "first_line_index": 10589062,
+    "templates": [
+     [
+      "CR2: <*> CR3: <*> CR4: <*>",
+      1
+     ],
+     [
+      "R10: <*> R11: <*> R12: <*>",
+      1
+     ],
+     [
+      "R13: <*> R14: <*> R15: <*>",
+      1
+     ]
+    ],
+    "first_line_content": "CR2: 00000000000000f0 CR3: 00000000bff08000 CR4: 00000000000006e0"
+   }
+  ],
+  "top_fragmented": [
+   {
+    "template": 499,
+    "fingerprints": 90,
+    "lines": 2629,
+    "first_line_indexes": [
+     1459017,
+     211867,
+     24250
+    ],
+    "examples": [
+     {
+      "content": "#26# : TTY=tty1 ; PWD=/home/#26# ; USER=root ; COMMAND=/bin/su -",
+      "a2": "#<num># : TTY=tty1 ; PWD=/home/#<num># ; USER=root ; COMMAND=/bin/su -",
+      "a2x": "<*> : <*> ; <*> ; USER=root ; COMMAND=/bin/su -"
+     },
+     {
+      "content": "#57# : TTY=pts/3 ; PWD=/home/#57# ; USER=root ; COMMAND=/apps/contrib/sm",
+      "a2": "#<num># : TTY=pts/<num> ; PWD=/home/#<num># ; USER=root ; COMMAND=/apps/contrib/sm",
+      "a2x": "<*> : <*> ; <*> ; USER=root ; COMMAND=/apps/contrib/sm"
+     },
+     {
+      "content": "#26# : TTY=unknown ; PWD=/mnt_projects/sysapps/#125#-test/nodehwtest/breakfix ; USER=root ; COMMAND=/tmp/tmp.qEGUyV6422",
+      "a2": "#<num># : TTY=unknown ; PWD=/mnt_projects/sysapps/#<num>#-test/nodehwtest/breakfix ; USER=root ; COMMAND=/tmp/tmp.qEGUyV6<num>",
+      "a2x": "<*> : TTY=unknown ; <*> ; USER=root ; <*>"
+     }
+    ],
+    "template_text": "<*> : TTY=<*> ; PWD=<*> ; USER=<*> ; COMMAND=<*>"
+   },
+   {
+    "template": 62,
+    "fingerprints": 35,
+    "lines": 8050,
+    "first_line_indexes": [
+     2409,
+     694836,
+     541
+    ],
+    "examples": [
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/D Nodes/dn731/pkts_out.rrd): illegal attempt to update using time 1131559996 when last update time is 1131559996 (minimum one ",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/D Nodes/dn7<num>/pkts_out.rrd): illegal attempt to update using time <num> when last update time is <num> (minimum one second ",
+      "a2x": "RRD_update (/var/lib/ganglia/rrds/D <*> illegal attempt to update using time <*> when last update time is <*> (minimum one second step)"
+     },
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/unspecified/badmin3/disk_total.rrd): illegal attempt to update using time 1131561571 when last update time is 1131561571 (mini",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/unspecified/badmin3/disk_total.rrd): illegal attempt to update using time <num> when last update time is <num> (minimum one se",
+      "a2x": "RRD_update <*> illegal attempt to update using time <*> when last update time is <*> (minimum one second step)"
+     },
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/B Nodes/bn647/pkts_out.rrd): illegal attempt to update using time 1131668462 when last update time is 1131668486 (minimum one ",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/B Nodes/bn6<num>/pkts_out.rrd): illegal attempt to update using time <num> when last update time is <num> (minimum one second ",
+      "a2x": "RRD_update (/var/lib/ganglia/rrds/B <*> illegal attempt to update using time <*> when last update time is <*> (minimum one second step)"
+     }
+    ],
+    "template_text": "RRD_update (<*>): illegal attempt to update using time <*> when last update time is <*> (minimum one second step)"
+   },
+   {
+    "template": 668,
+    "fingerprints": 30,
+    "lines": 15022,
+    "first_line_indexes": [
+     869354,
+     869352,
+     869364
+    ],
+    "examples": [
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd': Too many open files in system",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd': Too many open files in system",
+      "a2x": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_num.rrd': Too many open files in system"
+     },
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd': Too many open files in system",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd': Too many open files in system",
+      "a2x": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/cpu_system.rrd': Too many open files in system"
+     },
+     {
+      "content": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd': Too many open files in system",
+      "a2": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd': Too many open files in system",
+      "a2x": "RRD_update (/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd): opening '/var/lib/ganglia/rrds/__SummaryInfo__/mem_free.rrd': Too many open files in system"
+     }
+    ],
+    "template_text": "RRD_update (<*>): opening '<*>': Too many open files in system"
+   },
+   {
+    "template": 669,
+    "fingerprints": 28,
+    "lines": 15020,
+    "first_line_indexes": [
+     869390,
+     869380,
+     869375
+    ],
+    "examples": [
+     {
+      "content": "Unable to write meta data for metric bytes_in to RRD",
+      "a2": "Unable to write meta data for metric bytes_in to RRD",
+      "a2x": "Unable to write meta data for metric bytes_in to RRD"
+     },
+     {
+      "content": "Unable to write meta data for metric cpu_num to RRD",
+      "a2": "Unable to write meta data for metric cpu_num to RRD",
+      "a2x": "Unable to write meta data for metric cpu_num to RRD"
+     },
+     {
+      "content": "Unable to write meta data for metric mem_buffers to RRD",
+      "a2": "Unable to write meta data for metric mem_buffers to RRD",
+      "a2x": "Unable to write meta data for metric mem_buffers to RRD"
+     }
+    ],
+    "template_text": "Unable to write meta data for metric <*> to RRD"
+   }
+  ]
+ },
+ "template_occurrences_top": [
+  [
+   "session opened for user <*> by <*>(uid=<*>)",
+   1689623
+  ],
+  [
+   "Got trap from peer on fd <*>",
+   1239967
+  ],
+  [
+   "data_thread() got not answer from any [<*>] datasource",
+   981472
+  ],
+  [
+   "session closed for user <*>",
+   911845
+  ],
+  [
+   "Accepted publickey for <*> from <*> port <*> ssh2",
+   765520
+  ]
+ ],
+ "elapsed_seconds": 132.9
+}

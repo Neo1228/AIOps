@@ -1,0 +1,39 @@
+{
+ "scale": "1m",
+ "table": "docs_1m",
+ "image": "pgvector/pgvector:pg17",
+ "container": {
+  "mem": "1g",
+  "cpus": 4
+ },
+ "pg_flags": [
+  "shared_buffers=192MB",
+  "effective_cache_size=768MB",
+  "work_mem=8MB",
+  "maintenance_work_mem=512MB",
+  "max_parallel_maintenance_workers=3",
+  "max_wal_size=8GB",
+  "checkpoint_timeout=15min",
+  "jit=off",
+  "max_connections=100",
+  "shared_preload_libraries=pg_stat_statements"
+ ],
+ "rows": 1000000,
+ "table_bytes": 825753600,
+ "toast_bytes": 393216,
+ "pk_bytes": 22487040,
+ "builds": [
+  {
+   "index": "docs_1m_hnsw",
+   "build_seconds": 1514.9,
+   "size_bytes": 537903104,
+   "status": "ok",
+   "notices": [
+    "hnsw graph no longer fits into maintenance_work_mem after 437610 tuples"
+   ],
+   "mem_peak_mib": 1023.6,
+   "mem_anon_peak_mib": 524.3,
+   "load_avg": "49.28 41.86 43.21"
+  }
+ ]
+}

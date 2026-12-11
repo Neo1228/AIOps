@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/Users/mz01-juwannam/Documents/AIOps/experiments/tools/scale_alertstorm_run.py", line 1049, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/Users/mz01-juwannam/Documents/AIOps/experiments/tools/scale_alertstorm_run.py", line 1032, in main
+    summary = run(args)
+  File "/Users/mz01-juwannam/Documents/AIOps/experiments/tools/scale_alertstorm_run.py", line 706, in run
+    with psycopg.connect(base + "/postgres", autocommit=True) as admin:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/mz01-juwannam/Documents/AIOps/intelligence/.venv/lib/python3.13/site-packages/psycopg/connection.py", line 126, in connect
+    raise last_ex.with_traceback(None)
+psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 55433 failed: FATAL:  the database system is starting up

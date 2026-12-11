@@ -1,0 +1,76 @@
+Exception in thread Thread-5 (_docker):
+Traceback (most recent call last):
+  File "/Users/mz01-juwannam/.local/share/uv/python/cpython-3.13.16-macos-aarch64-none/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/Users/mz01-juwannam/.local/share/uv/python/cpython-3.13.16-macos-aarch64-none/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/mz01-juwannam/Documents/AIOps/experiments/tools/scale_alertstorm_run.py", line 582, in _docker
+    cpu = float(bits[1].rstrip("%") or 0)
+ValueError: could not convert string to float: '--'
+{
+ "mode": "pg1",
+ "scenario": "ladder",
+ "intake": {
+  "accepted": 1695,
+  "offer_window_s": 90.5,
+  "accepted_rate_per_s": 18.7,
+  "accepted_over_offered_ratio": 0.0343,
+  "e2e_ms": {
+   "p50": 44336.97,
+   "p95": 83162.99,
+   "p99": 86682.24,
+   "max": 87461.57
+  },
+  "service_ms": {
+   "p50": 157.54,
+   "p95": 1650.48
+  },
+  "lateness_ms": {
+   "p95": 83021.61,
+   "max": 86860.07
+  },
+  "outcomes": {
+   "ACCEPTED": 1695,
+   "DUPLICATE": 135,
+   "NOT_SUBMITTED": 47591
+  },
+  "p99_drift": {
+   "third_1": {
+    "p95_ms": 27711.73,
+    "p99_ms": 30198.17
+   },
+   "third_2": {
+    "p95_ms": 53739.19,
+    "p99_ms": 54149.35
+   },
+   "third_3": {
+    "p95_ms": 86453.1,
+    "p99_ms": 86859.03
+   }
+  }
+ },
+ "drain": {
+  "drained": true,
+  "drain_s_after_offer_end": 3.24,
+  "drain_limit_s": 180.0,
+  "consumed": 0
+ },
+ "correctness": {
+  "unique_alerts_submitted": 1695,
+  "alerts_stored": 1695,
+  "judged": 1695,
+  "lost_vs_stored": 0,
+  "lost_vs_submitted": 0,
+  "duplicate_judgments": 0,
+  "groups": 113,
+  "expected_groups": 113,
+  "groups_match": true,
+  "ground_truth_incidents(app,window)": 26,
+  "alert_incidents": 113,
+  "alerts_per_group": 15.0,
+  "duplicate_full_analyses": 0,
+  "analyses_total": 576
+ }
+}

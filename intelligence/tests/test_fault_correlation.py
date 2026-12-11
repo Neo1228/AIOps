@@ -17,6 +17,7 @@ from incident_intelligence.monitoring.domain.fault_correlation import (
     assemble,
     choose_primary,
     correlate,
+    ranked_signatures,
     signature_of,
 )
 from incident_intelligence.monitoring.domain.window_evidence import window_finding
@@ -104,6 +105,25 @@ def test_primary_prefers_error_evidence_over_latency_only():
     )
     error = incident(USAGE_TIMEOUT, "TIMEOUT", "chat-api", 5, alerts=1)
     assert choose_primary([latency, error]) is error
+
+
+def test_ranked_signatures_orders_by_evidence_and_first_item_is_primary_signature():
+    latency = incident(PROVIDER_LATENCY, "LATENCY_P95", "llm-gateway", 0, alerts=3)
+    error = incident(USAGE_TIMEOUT, "TIMEOUT", "chat-api", 5)
+    pool = incident(USAGE_TIMEOUT.replace("usage-service", "db-client"), "POOL_PENDING", "db-client", 9)
+    ranking = ranked_signatures([latency, error, pool])
+    assert ranking == [
+        "db-client POST /v1/quota-reservations",
+        "usage-service POST /v1/quota-reservations",
+        "llm-provider POST /v1/chat/completions",
+    ]
+    assert choose_primary([latency, error, pool]).signature == ranking[0]
+
+
+def test_ranked_signatures_is_empty_without_candidates():
+    assert ranked_signatures([deferred("TIMEOUT", "chat-api", 0)]) == []
+    with pytest.raises(ValueError):
+        choose_primary([deferred("TIMEOUT", "chat-api", 0)])
 
 
 def test_disjoint_time_or_path_stays_separate():

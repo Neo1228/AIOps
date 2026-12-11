@@ -1,0 +1,4 @@
+vacuum_s=4.047
+{"dead_after" : 0, "job_bytes_after" : 32768}
+vacuum_s=0.262
+{"dead_after" : 0, "job_bytes_after" : 311296}

@@ -1,0 +1,65 @@
+{
+ "mode": "pg1",
+ "scenario": "ladder",
+ "intake": {
+  "accepted": 1679,
+  "offer_window_s": 90.3,
+  "accepted_rate_per_s": 18.6,
+  "accepted_over_offered_ratio": 0.1699,
+  "e2e_ms": {
+   "p50": 59242.32,
+   "p95": 84216.29,
+   "p99": 84494.65,
+   "max": 85362.56
+  },
+  "service_ms": {
+   "p50": 125.22,
+   "p95": 1780.79
+  },
+  "lateness_ms": {
+   "p95": 84080.23,
+   "max": 84620.4
+  },
+  "outcomes": {
+   "ACCEPTED": 1679,
+   "DUPLICATE": 144,
+   "NOT_SUBMITTED": 8058
+  },
+  "p99_drift": {
+   "third_1": {
+    "p95_ms": 42607.85,
+    "p99_ms": 46333.26
+   },
+   "third_2": {
+    "p95_ms": 76646.33,
+    "p99_ms": 77167.99
+   },
+   "third_3": {
+    "p95_ms": 84438.16,
+    "p99_ms": 84910.64
+   }
+  }
+ },
+ "drain": {
+  "drained": true,
+  "drain_s_after_offer_end": 1.2,
+  "drain_limit_s": 180.0,
+  "consumed": 0
+ },
+ "correctness": {
+  "unique_alerts_submitted": 1679,
+  "alerts_stored": 1679,
+  "judged": 1679,
+  "lost_vs_stored": 0,
+  "lost_vs_submitted": 0,
+  "duplicate_judgments": 0,
+  "groups": 67,
+  "expected_groups": 67,
+  "groups_match": true,
+  "ground_truth_incidents(app,window)": 16,
+  "alert_incidents": 67,
+  "alerts_per_group": 25.1,
+  "duplicate_full_analyses": 0,
+  "analyses_total": 473
+ }
+}
