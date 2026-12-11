@@ -1,0 +1,8 @@
+PROFILE    STATUS     ARCH       CPUS    MEMORY    DISK     RUNTIME    ADDRESS
+default    Running    aarch64    10      13GiB     60GiB    docker     
+               total        used        free      shared  buff/cache   available
+Mem:           12940        5935         568         250        6911        7004
+Swap:              0           0           0
+MemTotal:       13250744 kB
+MemFree:          592068 kB
+MemAvailable:    7178036 kB
