@@ -135,7 +135,7 @@
 
 ## 원시 데이터
 
-- 재생 결과(팔별 전·후 JSON, 장애 실행별 계획·근거·승인): `docs/evidence/2026-12-09/first-occurrence/replay-{A1-declared,A2-approval-required,A3-undeclared,S1-undeclared-incl-invalid}-{before,after}.json`, `replay-A3-structure-only-after.json`, 표준 출력 `*.stdout.txt`
+- 재생 결과(팔별 전·후 JSON, 장애 실행별 계획·근거·승인): `docs/evidence/2026-12-09/first-occurrence/replay-{A1-declared,A2-approval-required,A3-undeclared,S1-undeclared-incl-invalid}-{before,after}.json`, `replay-A3-structure-only-after.json`, 표준 출력 `*.stdout.txt` — 로컬 보관(ADR-0082, sha256 manifest)
 - 전후 비교표·채점 대상 run_id 목록(분할별): `compare-{A1-declared,A2-approval-required,A3-undeclared,S1-undeclared-incl-invalid}.txt`
 - 계획 분포(발생 × runbook × 등급 × 근거 × 결과): `breakdown.txt`
 - 기록된 실제 조치 실행 집계: `recorded-outcomes.txt`

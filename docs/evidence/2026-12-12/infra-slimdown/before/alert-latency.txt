@@ -1,0 +1,4 @@
+{"alertname": "LatencyProbe155632ce", "post_status": 200, "delivery_seconds": 40.2}
+{"alertname": "LatencyProbe7e7d16bf", "post_status": 200, "delivery_seconds": 40.3}
+{"alertname": "LatencyProbef5430088", "post_status": 200, "delivery_seconds": 40.3}
+{"runs": 3, "delivered": 3, "min": 40.2, "max": 40.3}

@@ -57,8 +57,9 @@
   }
 
   .chat-prose {
-    @apply prose prose-invert max-w-none text-sm leading-relaxed;
+    @apply prose prose-invert max-w-none break-words text-sm leading-relaxed [overflow-wrap:anywhere] [word-break:keep-all];
   }
+
 
   .chat-prose p {
     @apply my-2 first:mt-0 last:mb-0;
@@ -96,7 +97,7 @@
   }
 
   .chat-prose table {
-    @apply my-3 w-full border-collapse text-xs;
+    @apply my-0 w-full min-w-max border-collapse text-xs;
   }
 
   .chat-prose th,

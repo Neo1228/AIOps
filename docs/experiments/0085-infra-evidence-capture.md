@@ -8,7 +8,7 @@
 ## 원시 데이터
 
 - `docs/evidence/2026-12-08/metrics.png`
-- `docs/evidence/2026-12-08/trace.png`
+- `trace.png` (파일 부재: 이전 정리에서 제거, 경로 비참조)
 - `docs/evidence/2026-12-08/evidence.json`
 - `docs/evidence/2026-12-08/evidence.md`
 - `experiments/tools/infra_evidence.py`
@@ -55,7 +55,7 @@ make evidence-capture \
 
 ## Trace 화면
 
-![Tempo trace](../evidence/2026-12-08/trace.png)
+Tempo trace 화면: 파일 부재(이전 정리에서 제거)
 
 - `agent-orchestrator` `ParameterStoreTimeouts.refresh`
 - 4 spans, 5.85ms

@@ -103,7 +103,7 @@
 
 ## 원시 데이터
 
-- 재생 결과: `docs/evidence/2026-12-09/lead-stability/replay-before.json`, `replay-after.json` (장애 실행별 계획·기록 대조, `replay_fidelity`, `split_rule`)
+- 재생 결과: `docs/evidence/2026-12-09/lead-stability/replay-before.json`, `replay-after.json` (장애 실행별 계획·기록 대조, `replay_fidelity`, `split_rule`) — 로컬 보관(ADR-0082, sha256 manifest)
 - 비교표·채점 대상 run_id 목록(분할별 57건): `docs/evidence/2026-12-09/lead-stability/compare.txt`
 - 기준선 커밋: `docs/evidence/2026-12-09/lead-stability/before-source-commit.txt`
 - 표준 출력: `replay-before.stdout.txt`, `replay-after.stdout.txt`

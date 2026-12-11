@@ -71,7 +71,7 @@ Compose 구조와 서비스 구성을 유지. 150초 부하에서 throttling 0, 
 | Compose 한도 단순 합 | 현재 작업 트리 13,760 MiB. `intelligence-db-backup` 128 MiB 포함 |
 | 콜드스타트 관측 | 전체 측정 구간에서 throttled ratio 0.000; Grafana working set 최대 757.2 MiB |
 | 부하 관측 | 450/450 요청 HTTP 201; p50 1,226 ms, p95 1,724 ms, 최대 6,463 ms; Grafana working set 최대 721.3 MiB |
-| post-recovery 관측 | 30분, 현재 컨테이너 ID별 최대 working set/limit; 최대 0.630 (agent-orchestrator 484/768 MiB), Grafana 361.2/1,280 MiB, evidence-capture 36.1/1,024 MiB. 원시: `docs/evidence/2026-12-10/resource-reallocation/post-recovery/working-set-current.json`, `memory-limit-current.json` |
+| post-recovery 관측 | 30분, 현재 컨테이너 ID별 최대 working set/limit; 최대 0.630 (agent-orchestrator 484/768 MiB), Grafana 361.2/1,280 MiB, evidence-capture 36.1/1,024 MiB. 원시(로컬 보관, ADR-0082 manifest): `docs/evidence/2026-12-10/resource-reallocation/post-recovery/working-set-current.json`, `memory-limit-current.json` |
 | 자원 변경 효과 | 동일 조건 전후 비교 미실시. 성능·자원 개선량 미측정 |
 
 ## 트레이드오프

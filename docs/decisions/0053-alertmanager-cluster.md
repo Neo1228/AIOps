@@ -1,11 +1,12 @@
 ---
 id: ADR-0053
 title: Alertmanager 3-node 클러스터 - 알림 라우팅 고가용성
-status: accepted
+status: superseded
 tech: []
 date: 2026-12-08
 phase: Phase 16
 supersedes: ADR-0048
+superseded_by: ADR-0081
 ---
 
 ## 문제
@@ -262,7 +263,7 @@ curl -s http://127.0.0.1:19093/api/v2/status
 ## 상태
 
 - 2026-12-08 도입
-- accepted
+- superseded: ADR-0081 (단일 Alertmanager로 환원, 2026-12-12)
 
 ## 흐름
 

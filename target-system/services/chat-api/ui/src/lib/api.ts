@@ -80,11 +80,11 @@ export const api = {
     if (params.pageToken) query.set("page_token", params.pageToken);
     return request<{ items: Conversation[]; next_page_token: string | null }>(`/v1/conversations?${query}`);
   },
-  createConversation() {
+  createConversation(title?: string) {
     return request<Conversation>("/v1/conversations", {
       method: "POST",
       headers: jsonHeaders(true),
-      body: JSON.stringify({ workspace_id: WORKSPACE_ID, agent_id: AGENT_ID }),
+      body: JSON.stringify({ workspace_id: WORKSPACE_ID, agent_id: AGENT_ID, ...(title ? { title } : {}) }),
     });
   },
   deleteConversation(id: string) {
@@ -96,11 +96,12 @@ export const api = {
   messages(id: string) {
     return request<{ items: Message[] }>(`/v1/conversations/${id}/messages?page_size=100`);
   },
-  sendMessage(id: string, content: string) {
+  sendMessage(id: string, content: string, signal?: AbortSignal) {
     return request<{ assistant_message: Message }>(`/v1/conversations/${id}/messages`, {
       method: "POST",
       headers: jsonHeaders(true),
       body: JSON.stringify({ content }),
+      signal,
     });
   },
   lineage(id: string) {
@@ -166,6 +167,21 @@ export function evidenceSrc(url?: string): string | null {
   } catch {
     return null;
   }
+}
+
+export const MESSAGE_MAX_CHARS = 8000;
+const TITLE_MAX_CHARS = 40;
+
+/** 첫 메시지의 첫 줄을 대화 제목으로 사용. 서버는 생성 시점에만 제목을 받는다. */
+export function titleFrom(content: string): string {
+  const line = content.trim().split(/\r?\n/, 1)[0].replace(/\s+/g, " ");
+  return line.length > TITLE_MAX_CHARS ? `${line.slice(0, TITLE_MAX_CHARS - 1)}…` : line;
+}
+
+export function formatDateTime(value: string | number): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "medium" });
 }
 
 export function formatLocal(epochMs: number): string {

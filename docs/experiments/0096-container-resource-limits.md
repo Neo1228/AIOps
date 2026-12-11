@@ -85,8 +85,8 @@
 
 - `docs/evidence/2026-12-09/resource-limits/` 전체
   - 수집 스크립트: `collect.py`, `history-rss.sh`, `measure-disk.sh`, `retention-check.sh`, `alert-e2e.sh`
-  - 변경 전: `compose-before-change.txt`, `summary-before-full.tsv`, `summary-before-load.tsv`, `raw-before-*.json`, `history-rss-before-change.txt`, `disk-before-change.txt`, `disk-details-before-change.txt`, `docker-host.txt`
-  - 변경 후: `inspect-after-change.txt`, `limit-ratio-after-change.txt`, `summary-after-full.tsv`, `summary-after-load.tsv`, `raw-after-*.json`, `history-rss-after-change.txt`, `disk-after-change.txt`, `retention-check-after-change.txt`, `prometheus-loki-state-after.txt`, `prometheus-retention-delete.txt`
+  - 변경 전: `compose-before-change.txt`, `summary-before-full.tsv`, `summary-before-load.tsv`, `raw-before-*.json`(10KB 초과분 로컬 보관, ADR-0082), `history-rss-before-change.txt`, `disk-before-change.txt`, `disk-details-before-change.txt`, `docker-host.txt`
+  - 변경 후: `inspect-after-change.txt`, `limit-ratio-after-change.txt`, `summary-after-full.tsv`, `summary-after-load.tsv`, `raw-after-*.json`(10KB 초과분 로컬 보관, ADR-0082), `history-rss-after-change.txt`, `disk-after-change.txt`, `retention-check-after-change.txt`, `prometheus-loki-state-after.txt`, `prometheus-retention-delete.txt`
   - 시험: `oom-probe-alloy-v1.22.0.txt`, `oom-probe-2-alloy-v1.22.0.txt`, `cadvisor-name-race.txt`, `alert-e2e.txt`, `promtool-test.txt`, `log-rotation-probe.txt`, `pg-backup-resource.txt`, `vm-restart-recovery.txt`
   - 스모크·부하: `smoke-after-limits.json`, `smoke-after-limits.log`, `smoke-attempt1-503.json`, `smoke-attempt1-503.log`, `smoke-after-vm-restart.json`, `smoke-after-vm-restart.log`, `load-latency.txt`
 - `experiments/runs/r-20261209-e51e/`, `experiments/runs/r-20261209-f4c9/` (`load.jsonl`, 저장소 제외)

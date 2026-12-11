@@ -13,6 +13,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Square,
   Trash2,
   Upload,
   X,
@@ -51,12 +52,13 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { api, type Attachment, type Conversation, type Evidence, type Lineage, type Message, formatLocal } from "@/lib/api";
+import { MESSAGE_MAX_CHARS, api, type Attachment, type Conversation, type Evidence, type Lineage, type Message, formatDateTime, formatLocal, titleFrom } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 type PendingMessage = Message & { pending?: boolean };
@@ -94,6 +96,7 @@ function SidebarBody(props: {
   onDelete: (id: string) => void;
 }) {
   const isMobile = useIsMobile();
+  const { setOpenMobile } = useSidebar();
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -120,22 +123,22 @@ function SidebarBody(props: {
         <SidebarGroup className="py-0 group-data-[collapsible=icon]:hidden">
           <SidebarInput ref={searchInput} value={props.query} onChange={(event) => props.onQuery(event.target.value)} placeholder="대화 검색  ⌘K" />
         </SidebarGroup>
-        <SidebarGroup className="min-h-0 flex-1">
-          <SidebarGroupLabel>최근 대화</SidebarGroupLabel>
+        <SidebarGroup className="shrink-0">
+          {props.trashMode && <SidebarGroupLabel>휴지통</SidebarGroupLabel>}
           <div className="flex flex-col gap-2">
             {groupConversations(props.conversations).map((group) => (
               <SidebarGroup key={group.label} className="p-0">
-                <SidebarGroupLabel className="h-6 px-2 text-[9px] uppercase tracking-wider text-sidebar-foreground/40 group-data-[collapsible=icon]:hidden">{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel className="h-6 px-2 text-[11px] text-sidebar-foreground/60 group-data-[collapsible=icon]:hidden">{group.label}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
                     {group.items.map((conversation) => (
                       <SidebarMenuItem key={conversation.conversation_id}>
-                        <SidebarMenuButton isActive={conversation.conversation_id === props.conversationId} onClick={() => props.onSelect(conversation.conversation_id)} tooltip={isMobile ? undefined : conversation.title || conversation.conversation_id.slice(0, 8)}>
+                        <SidebarMenuButton isActive={conversation.conversation_id === props.conversationId} onClick={() => { props.onSelect(conversation.conversation_id); setOpenMobile(false); }} tooltip={isMobile ? undefined : conversation.title || conversation.conversation_id.slice(0, 8)}>
                           <MessageSquare />
                           <span>{conversation.title || `대화 ${conversation.conversation_id.slice(0, 8)}`}</span>
                         </SidebarMenuButton>
-                        <SidebarMenuAction showOnHover onClick={(event) => { event.stopPropagation(); props.onDelete(conversation.conversation_id); }}>
-                          <Trash2 />
+                        <SidebarMenuAction showOnHover aria-label={props.trashMode ? "복원" : "삭제"} onClick={(event) => { event.stopPropagation(); props.onDelete(conversation.conversation_id); }}>
+                          {props.trashMode ? <RotateCcw /> : <Trash2 />}
                         </SidebarMenuAction>
                       </SidebarMenuItem>
                     ))}
@@ -143,7 +146,7 @@ function SidebarBody(props: {
                 </SidebarGroupContent>
               </SidebarGroup>
             ))}
-            {props.conversations.length === 0 && <div className="px-2 py-6 text-center text-xs text-sidebar-foreground/50">대화가 없습니다</div>}
+            {props.conversations.length === 0 && <div className="px-2 py-6 text-center text-xs text-sidebar-foreground/60">{props.trashMode ? "휴지통이 비었습니다" : "대화가 없습니다"}</div>}
           </div>
         </SidebarGroup>
         {props.nextToken && (
@@ -214,18 +217,30 @@ function groupConversations(items: Conversation[]) {
   return groups.filter((group) => group.items.length > 0);
 }
 
-function MessageBubble({ message, onFork }: { message: PendingMessage; onFork: (id: string) => void }) {
+function MessageBubble({
+  message,
+  onFork,
+  onRetry,
+}: {
+  message: PendingMessage;
+  onFork: (id: string) => void;
+  onRetry?: () => void;
+}) {
   const isUser = message.role === "USER";
+  const failed = message.status === "FAILED" || message.status === "OUTCOME_UNKNOWN";
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard.writeText(message.content || "");
-    setCopied(true);
-    toast("메시지를 복사했습니다");
-    setTimeout(() => setCopied(false), 1200);
+    try {
+      await navigator.clipboard.writeText(message.content || message.error?.message || "");
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    } catch {
+      toast("복사하지 못했습니다");
+    }
   };
   if (message.pending) {
     return (
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3" role="status" aria-label="응답 생성 중">
         <Avatar className="mt-0.5 border bg-secondary">
           <AvatarFallback>AI</AvatarFallback>
         </Avatar>
@@ -239,28 +254,35 @@ function MessageBubble({ message, onFork }: { message: PendingMessage; onFork: (
   const time = new Date(message.created_at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
   return (
     <div className={cn("group flex items-start gap-3", isUser && "flex-row-reverse")}>
-      <Avatar className={cn("mt-1 border", isUser ? "border-primary/40" : "border-border")}>
+      <Avatar className={cn("mt-1 shrink-0 border", isUser ? "border-primary/40" : "border-border")}>
         <AvatarFallback className={cn(isUser ? "bg-primary text-primary-foreground" : "bg-secondary")}>{isUser ? "ME" : "AI"}</AvatarFallback>
       </Avatar>
-      <div className={cn("min-w-0 max-w-[calc(100%-3rem)]", isUser && "items-end")}>
-        <div className={cn("mb-1 flex items-center gap-2 text-[10px] text-muted-foreground", isUser && "justify-end")}>
+      <div className={cn("min-w-0", isUser ? "max-w-[calc(100%-3rem)]" : "flex-1")}>
+        <div className={cn("mb-1 flex items-center gap-2 text-[11px] text-muted-foreground", isUser && "justify-end")}>
           <span className="font-medium text-foreground/70">{isUser ? "사용자" : "AIOps"}</span>
           <span>{time}</span>
-          <Badge variant={statusVariant(message.status)} className="px-1.5 py-0 text-[9px] font-normal">{statusLabel(message.status)}</Badge>
+          {failed && <Badge variant={statusVariant(message.status)} className="px-1.5 py-0 text-[10px] font-normal">{statusLabel(message.status)}</Badge>}
         </div>
-        <div className={cn("rounded-xl px-4 py-3 text-sm shadow-sm", isUser ? "whitespace-pre-wrap bg-primary text-primary-foreground" : "border bg-card/80")}>
+        <div className={cn("rounded-xl px-4 py-3 text-sm shadow-sm [overflow-wrap:anywhere] [word-break:keep-all]", isUser ? "ml-auto w-fit max-w-full whitespace-pre-wrap bg-primary text-primary-foreground" : "border bg-card/80")}>
           {isUser ? message.content : message.content ? <Markdown content={message.content} /> : message.error?.message || "(응답 없음)"}
         </div>
-        <div className={cn("mt-1.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100", isUser && "justify-end")}>
+        <div className={cn("mt-1.5 flex items-center gap-1 transition-opacity md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100", failed && "md:opacity-100", isUser && "justify-end")}>
           <IconTip label={copied ? "복사됨" : "복사"}>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => void copy()}>
-              {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="복사" onClick={() => void copy()}>
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             </Button>
           </IconTip>
+          {failed && onRetry && (
+            <IconTip label="재시도">
+              <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="재시도" onClick={onRetry}>
+                <RotateCcw className="h-3.5 w-3.5" />
+              </Button>
+            </IconTip>
+          )}
           {!isUser && message.status === "COMPLETED" && (
             <IconTip label="이 메시지에서 분기">
-              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onFork(message.message_id)}>
-                <GitFork className="h-3 w-3" />
+              <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="이 메시지에서 분기" onClick={() => onFork(message.message_id)}>
+                <GitFork className="h-3.5 w-3.5" />
               </Button>
             </IconTip>
           )}
@@ -279,8 +301,8 @@ export default function App() {
   const [nextToken, setNextToken] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [trashMode, setTrashMode] = useState(false);
-  const [status, setStatus] = useState("연결 준비");
   const [sending, setSending] = useState(false);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   const [evidenceError, setEvidenceError] = useState("");
@@ -297,6 +319,8 @@ export default function App() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const evidenceSeq = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollBehavior = useRef<ScrollBehavior>("auto");
   const booted = useRef(false);
 
   const active = useMemo(() => conversations.find((item) => item.conversation_id === conversationId), [conversations, conversationId]);
@@ -314,25 +338,41 @@ export default function App() {
   }
 
   async function selectConversation(id: string) {
+    scrollBehavior.current = "auto";
     setConversationId(id);
-    setStatus("불러오는 중");
+    setMessages([]);
+    setLoadingMessages(true);
     try {
       const [page, nextLineage, nextAttachments] = await Promise.all([api.messages(id), api.lineage(id), api.attachments(id)]);
       setMessages(page.items);
       setLineage(nextLineage);
       setAttachments(nextAttachments.items);
-      setStatus("연결됨");
     } catch (error) {
-      setStatus("오류");
       toast(`대화 조회 실패: ${(error as Error).message}`);
+    } finally {
+      setLoadingMessages(false);
     }
   }
 
-  async function createConversation() {
+  function newDraft() {
+    scrollBehavior.current = "auto";
+    abortRef.current?.abort();
+    setConversationId(null);
+    setMessages([]);
+    setLineage(null);
+    setAttachments([]);
+    setTrashMode(false);
+    textareaRef.current?.focus();
+  }
+
+  /** 서버 대화는 첫 전송 또는 첨부 시점에 생성한다. 제목은 생성 시점에만 지정 가능. */
+  async function createConversation(title?: string) {
     try {
-      const created = await api.createConversation();
+      const created = await api.createConversation(title);
       setConversations((current) => [created, ...current.filter((item) => item.conversation_id !== created.conversation_id)]);
-      await selectConversation(created.conversation_id);
+      setConversationId(created.conversation_id);
+      setLineage({ parent: null, children: [] });
+      setAttachments([]);
       return created.conversation_id;
     } catch (error) {
       toast(`대화 생성 실패: ${(error as Error).message}`);
@@ -343,40 +383,36 @@ export default function App() {
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
-    void (async () => {
-      const items = await loadConversations(true);
-      if (items.length > 0) await selectConversation(items[0].conversation_id);
-      else await createConversation();
-    })();
+    void loadConversations(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!booted.current) return;
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        const items = await loadConversations(true);
-        if (items.length > 0) await selectConversation(items[0].conversation_id);
-      })();
-    }, 220);
+    const timer = window.setTimeout(() => void loadConversations(true), 220);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, trashMode]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, sending]);
+    bottomRef.current?.scrollIntoView({ behavior: scrollBehavior.current, block: "end" });
+  }, [messages, sending, loadingMessages]);
 
-  async function sendMessage() {
-    const content = text.trim();
-    if (!content || sending) return;
+  async function sendMessage(override?: string) {
+    const content = (override ?? text).trim();
+    if (!content || sending || trashMode) return;
     let id = conversationId;
-    if (!id) id = await createConversation();
+    if (!id) id = await createConversation(titleFrom(content));
     if (!id) return;
-    setText("");
+    if (override === undefined) {
+      setText("");
+      requestAnimationFrame(resizeTextarea);
+    }
+    scrollBehavior.current = "smooth";
     setSending(true);
-    setStatus("분석 중");
     const pendingId = `pending-${crypto.randomUUID()}`;
+    const controller = new AbortController();
+    abortRef.current = controller;
     const pending: PendingMessage = {
       message_id: pendingId,
       conversation_id: id,
@@ -392,23 +428,44 @@ export default function App() {
       pending,
     ]);
     try {
-      const response = await api.sendMessage(id, content);
+      const response = await api.sendMessage(id, content, controller.signal);
       setMessages((current) => current.map((message) => (message.message_id === pendingId ? response.assistant_message : message)));
-      setStatus(response.assistant_message.status === "COMPLETED" ? "완료" : response.assistant_message.status);
       void loadConversations(true);
     } catch (error) {
-      setMessages((current) =>
-        current.map((message) =>
-          message.message_id === pendingId
-            ? { ...message, pending: false, status: "FAILED", content: `요청 실패: ${(error as Error).message}` }
-            : message,
-        ),
-      );
-      setStatus("오류");
-      toast((error as Error).message);
+      if ((error as Error).name === "AbortError") {
+        // 서버의 Agent Run은 계속될 수 있으므로 저장된 결과로 다시 동기화한다.
+        setMessages((current) => current.filter((message) => message.message_id !== pendingId));
+        toast("응답 대기를 중단했습니다");
+        window.setTimeout(() => {
+          void api.messages(id!).then((page) => setMessages((current) => (current.some((m) => m.pending) ? current : page.items))).catch(() => undefined);
+        }, 3000);
+      } else {
+        setMessages((current) =>
+          current.map((message) =>
+            message.message_id === pendingId
+              ? { ...message, pending: false, status: "FAILED", content: null, error: { message: (error as Error).message } }
+              : message,
+          ),
+        );
+      }
     } finally {
+      abortRef.current = null;
       setSending(false);
       textareaRef.current?.focus();
+    }
+  }
+
+  function stopSending() {
+    abortRef.current?.abort();
+  }
+
+  function retryFrom(messageId: string) {
+    const index = messages.findIndex((message) => message.message_id === messageId);
+    for (let i = index - 1; i >= 0; i--) {
+      if (messages[i].role === "USER" && messages[i].content) {
+        void sendMessage(messages[i].content!);
+        return;
+      }
     }
   }
 
@@ -418,12 +475,7 @@ export default function App() {
       else await api.deleteConversation(id);
       const remaining = conversations.filter((item) => item.conversation_id !== id);
       setConversations(remaining);
-      if (!trashMode && conversationId === id) {
-        setMessages([]);
-        setConversationId(null);
-        if (remaining.length > 0) await selectConversation(remaining[0].conversation_id);
-        else await createConversation();
-      }
+      if (!trashMode && conversationId === id) newDraft();
     } catch (error) {
       toast(`대화 ${trashMode ? "복원" : "삭제"} 실패: ${(error as Error).message}`);
     }
@@ -442,7 +494,7 @@ export default function App() {
   }
 
   async function uploadAttachment(file: File) {
-    const id = conversationId || (await createConversation());
+    const id = conversationId || (await createConversation(titleFrom(file.name)));
     if (!id) return;
     try {
       await api.uploadAttachment(id, file);
@@ -576,6 +628,8 @@ export default function App() {
       setTrashMode((value) => !value);
       setConversationId(null);
       setMessages([]);
+      setLineage(null);
+      setAttachments([]);
     },
     onExport: () => void exportConversation(),
     onImport: () => importRef.current?.click(),
@@ -595,12 +649,12 @@ export default function App() {
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 md:px-6">
           <SidebarTrigger className="-ml-1" />
           <IconTip label="새 대화">
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => void createConversation()} aria-label="새 대화">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={newDraft} aria-label="새 대화">
               <Plus className="h-4 w-4" />
             </Button>
           </IconTip>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold">{active?.title || (conversationId ? `대화 ${conversationId.slice(0, 8)}` : "새 대화")}</h1>
+            <h1 className="truncate text-sm font-semibold">{active?.title || (conversationId ? `대화 ${conversationId.slice(0, 8)}` : trashMode ? "휴지통" : "새 대화")}</h1>
           </div>
           <IconTip label="첨부">
             <Button variant="outline" size="icon" onClick={() => setAttachmentsOpen(true)} aria-label="첨부" className="relative">
@@ -637,13 +691,18 @@ export default function App() {
 
           <ScrollArea className="min-h-0 flex-1 chat-scroll">
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-6">
-              {messages.length === 0 ? (
+              {loadingMessages ? (
+                <div className="grid gap-4" role="status" aria-label="대화 불러오는 중">
+                  <Skeleton className="ml-auto h-10 w-2/5" />
+                  <Skeleton className="h-24 w-4/5" />
+                </div>
+              ) : messages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
                   <div className="grid h-10 w-10 place-items-center rounded-xl border bg-card text-foreground"><MessageSquare className="h-4 w-4" /></div>
-                  <p className="text-xs text-muted-foreground">메시지를 입력하세요.</p>
+                  <p className="text-xs text-muted-foreground">{trashMode ? "대화를 선택하면 기록을 볼 수 있습니다." : "메시지를 입력하세요."}</p>
                 </div>
               ) : (
-                messages.map((message) => <MessageBubble key={message.message_id} message={message} onFork={(id) => void forkMessage(id)} />)
+                messages.map((message) => <MessageBubble key={message.message_id} message={message} onFork={(id) => void forkMessage(id)} onRetry={() => retryFrom(message.message_id)} />)
               )}
               <div ref={bottomRef} />
             </div>
@@ -669,9 +728,11 @@ export default function App() {
                 if (file) void uploadAttachment(file);
               }}
             />
-            <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => fileRef.current?.click()} title="텍스트 첨부">
-              <Paperclip className="h-4 w-4" />
-            </Button>
+            <IconTip label="텍스트 첨부">
+              <Button type="button" variant="ghost" size="icon" className="shrink-0" onClick={() => fileRef.current?.click()} aria-label="텍스트 첨부" disabled={trashMode}>
+                <Paperclip className="h-4 w-4" />
+              </Button>
+            </IconTip>
             <Textarea
               ref={textareaRef}
               value={text}
@@ -680,28 +741,41 @@ export default function App() {
                 resizeTextarea();
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void sendMessage();
                 }
               }}
-              placeholder="메시지를 입력하세요"
+              placeholder={trashMode ? "휴지통에서는 입력할 수 없습니다" : "메시지를 입력하세요"}
+              aria-label="메시지"
+              maxLength={MESSAGE_MAX_CHARS}
+              disabled={trashMode}
               className="max-h-[168px] min-h-9 flex-1 resize-none border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
               rows={1}
             />
-            <Button type="submit" size="icon" className="shrink-0" disabled={sending || !text.trim()}>
-              <ArrowUp className="h-4 w-4" />
-            </Button>
+            {sending ? (
+              <IconTip label="응답 대기 중단">
+                <Button type="button" size="icon" className="shrink-0" onClick={stopSending} aria-label="응답 대기 중단">
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </Button>
+              </IconTip>
+            ) : (
+              <IconTip label="전송">
+                <Button type="submit" size="icon" className="shrink-0" disabled={!text.trim() || trashMode} aria-label="전송">
+                  <ArrowUp className="h-4 w-4" />
+                </Button>
+              </IconTip>
+            )}
           </form>
-          <div className="mx-auto mt-1.5 flex max-w-3xl justify-between text-[10px] text-muted-foreground">
-            <span>{status}</span>
-            <span>Enter 전송 · Shift+Enter 줄바꿈</span>
+          <div className="mx-auto mt-1.5 flex min-h-4 max-w-3xl justify-between text-[11px] text-muted-foreground">
+            <span className="hidden md:inline">Enter 전송 · Shift+Enter 줄바꿈</span>
+            {text.length >= MESSAGE_MAX_CHARS * 0.9 && <span className="ml-auto tabular-nums">{text.length.toLocaleString("ko-KR")} / {MESSAGE_MAX_CHARS.toLocaleString("ko-KR")}</span>}
           </div>
         </div>
       </SidebarInset>
 
       <Dialog open={evidenceOpen} onOpenChange={setEvidenceOpen}>
-        <DialogContent className="flex max-h-[88dvh] flex-col">
+        <DialogContent className="flex max-h-[88dvh] flex-col" onOpenAutoFocus={(event) => event.preventDefault()}>
           <DialogHeader>
             <DialogTitle>인프라 증거</DialogTitle>
             <DialogDescription>Grafana 지표와 Tempo 추적을 시간 범위로 조회 · 브라우저 현지 시각</DialogDescription>
@@ -720,7 +794,7 @@ export default function App() {
             ) : evidence ? (
               <div className="mt-4 overflow-hidden rounded-lg border bg-card">
                 <div className="flex items-center justify-between gap-2 border-b px-3 py-2 text-[11px] text-muted-foreground">
-                  <span>{evidence.generated_at}</span>
+                  <span className="min-w-0 truncate">{formatDateTime(evidence.generated_at)}</span>
                   <div className="flex items-center gap-1">
                     {evidence.dashboard_url && (
                       <IconTip label="Grafana panel">
@@ -736,7 +810,7 @@ export default function App() {
                         </Button>
                       </IconTip>
                     )}
-                    <Badge variant="outline">추적 {evidence.trace_id.slice(0, 8)}</Badge>
+                    <Badge variant="outline" title="추적 ID" className="whitespace-nowrap font-mono text-[10px]">{evidence.trace_id.slice(0, 8)}</Badge>
                   </div>
                 </div>
                 <div className="space-y-3 p-3">
@@ -809,7 +883,7 @@ export default function App() {
           if (file) void importConversation(file);
         }}
       />
-      <Toaster theme="dark" position="bottom-right" />
+      <Toaster theme="dark" position="top-center" />
     </div>
     </SidebarProvider>
   );

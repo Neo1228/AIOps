@@ -1,0 +1,28 @@
+cadvisor_series=26
+cadvisor_working_set_sum_mib=4993.3
+aiops-agent-orchestrator-1	549.5
+aiops-alert-sink-1	13.1
+aiops-alertmanager-1	23.7
+aiops-alloy-1	272.3
+aiops-chat-api-1	490.5
+aiops-evidence-capture-1	38.1
+aiops-floci-1	199.1
+aiops-grafana-1	317.7
+aiops-intelligence-api-1	49.2
+aiops-intelligence-db-1	203.5
+aiops-intelligence-db-backup-1	1.7
+aiops-llm-gateway-1	577.5
+aiops-llm-provider-1	60.9
+aiops-loki-1	160.9
+aiops-mcp-catalog-1	55.8
+aiops-otel-collector-1	216.7
+aiops-postgres-1	166.9
+aiops-postgres-backup-1	0.7
+aiops-postgres-backup-exporter-1	15.2
+aiops-postgres-exporter-1	11.9
+aiops-prometheus-1	175.6
+aiops-redis-1	14.5
+aiops-redis-exporter-1	12.1
+aiops-tempo-1	357.5
+aiops-tool-runtime-1	426.9
+aiops-usage-service-1	582.0

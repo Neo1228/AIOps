@@ -1,0 +1,6 @@
+# tie-break 민감도 (experiments/tools/negative_review_tie_probe.py, pgvector 정확 검색, 문서 질의 666건, Recall@10)
+# 코퍼스: 일회용 pgvector 컨테이너(nrv-pg)의 d 테이블(OpenAI text-embedding-3-small 1,536차원)
+# 최상위 두 결과의 거리가 정확히 같은 질의: 477 / 666
+ORDER BY dist, id            -> Recall@10 0.760 (질의 666)
+ORDER BY dist, id DESC       -> Recall@10 0.827 (질의 666)
+ORDER BY dist, resolved_at DESC, id -> Recall@10 0.827 (질의 666)  # 운영 matcher와 같은 동점 처리

@@ -36,7 +36,7 @@
 - 범위: Prometheus query_range 1796886294–1796888094, 15초 step, 현재 컨테이너 ID로 필터링해 같은 이름의 구 컨테이너 stale series 제외
 - 표본: 32 컨테이너, 최대 working set/limit 0.630 (`agent-orchestrator` 484/768 MiB)
 - Grafana 361.2/1,280 MiB, evidence-capture 36.1/1,024 MiB
-- 원시: `docs/evidence/2026-12-10/resource-reallocation/post-recovery/{working-set-current,memory-limit-current,cpu-seconds-current}.json`
+- 원시: `docs/evidence/2026-12-10/resource-reallocation/post-recovery/{working-set-current,memory-limit-current,cpu-seconds-current}.json` — 로컬 보관(ADR-0082)
 - 한계: 30분 단일 구간, backup peak·overnight·장애 부하 미측정
 
 ## 해석
@@ -64,12 +64,12 @@
 ## 원시 데이터
 
 - `docs/evidence/2026-12-10/resource-reallocation/summary-coldstart-5min.tsv`
-- `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-{working-set,limit,cpu-seconds,cpu-cores,periods,throttled-periods}.json`
+- `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-{working-set,limit,cpu-seconds,cpu-cores,periods,throttled-periods}.json` — 로컬 보관(ADR-0082)
 - `docs/evidence/2026-12-10/resource-reallocation/summary-load1-3rps-150s.tsv`
-- `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-{working-set,limit,cpu-seconds,cpu-cores,periods,throttled-periods}.json`
+- `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-{working-set,limit,cpu-seconds,cpu-cores,periods,throttled-periods}.json` — 로컬 보관(ADR-0082)
 - `docs/evidence/2026-12-10/resource-reallocation/prom-window.py`
 - `docs/evidence/2026-12-10/resource-reallocation/coldstart-analyze.py`
-- `docs/evidence/2026-12-10/resource-reallocation/docker-events-coldstart.jsonl`, `docker-stats-coldstart.tsv`
+- `docs/evidence/2026-12-10/resource-reallocation/docker-events-coldstart.jsonl`, `docker-stats-coldstart.tsv` — 로컬 보관(ADR-0082, 45MB 이벤트 로그), 아래 분석 명령은 보관본을 같은 경로에 복원한 뒤 실행
 - `docs/evidence/2026-12-10/resource-reallocation/load1.log`, `load1-latency.txt`, `smoke-coldstart.json`
 - `docs/evidence/2026-12-10/resource-reallocation/cgroup-snapshot.sh`, `cgroup-snapshot-coldstart-t5min.tsv`, `cgroup-snapshot-after-coldstart.tsv`, `cgroup-snapshot-after-load1.tsv`, `cgroup-snapshot-after-captures.tsv`
 - `docs/evidence/2026-12-10/resource-reallocation/host-vm-view-after-load1.txt`, `jvm-memory-after-load1.txt`

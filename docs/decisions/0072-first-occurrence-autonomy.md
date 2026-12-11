@@ -31,8 +31,8 @@ supersedes:
 | 항목 | 값 | 원시 경로 |
 | --- | --- | --- |
 | 기록된 승인 전이 | 16건, 승인자 전부 시험 하네스. 첫 발생 14건 전부 DB 풀 runbook: 사전 승인 도입 전 코드 5건, 승인 요구 변형 목록 9건 | `experiments/runs/p*/p*-logs/remediation.json` |
-| 배포 목록 재생(A1) | 승인 0, 호출 2, 장애당 개입 0.0364, 자동 처리 41/55(0.7455), 오조치 0, 첫 발생 L3 29/31(전부 선언) | `docs/evidence/2026-12-09/first-occurrence/replay-A1-declared-before.json` |
-| 선언 없는 목록 재생(A3 기준선) | 승인 28, 호출 2, 장애당 개입 0.5455, 자동 처리 13/55(0.2364), 오조치 0 | `replay-A3-undeclared-before.json` |
+| 배포 목록 재생(A1) | 승인 0, 호출 2, 장애당 개입 0.0364, 자동 처리 41/55(0.7455), 오조치 0, 첫 발생 L3 29/31(전부 선언) | `docs/evidence/2026-12-09/first-occurrence/replay-A1-declared-before.json` (로컬 보관, ADR-0082) |
+| 선언 없는 목록 재생(A3 기준선) | 승인 28, 호출 2, 장애당 개입 0.5455, 자동 처리 13/55(0.2364), 오조치 0 | `replay-A3-undeclared-before.json`(로컬 보관, ADR-0082) |
 | 첫 발생 승인의 구성(A3 기준선) | DB 풀 runbook 19건(근거 = 포화 신호), 제공자 지연 runbook 9건(근거 = 오류·timeout만, 적용 조건 없음) | `breakdown.txt` |
 | 구조 조건 충족 runbook의 실제 실행 | DB 풀 26건(첫 발생 16·반복 10) 전부 VERIFIED | `recorded-outcomes.txt` |
 | 포화 근거 없는 제공자 지연 runbook의 실제 실행 | 7건 중 VERIFIED 2건. 실패 5건 전부 되돌림 실행 후 호출 | 같은 파일 |

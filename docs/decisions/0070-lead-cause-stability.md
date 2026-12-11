@@ -113,7 +113,7 @@ supersedes:
 - 변경 후 추가된 계획 1건(p18b usage-service 조치)의 결과는 가정(정답 서비스 조치 = VERIFIED)이며 실제 실행 결과는 미관측. 효과 크기가 장애 1건이라 통계적 개선 단정 보류. 결함 구조는 사례 2건으로 일치하고, 새 규칙은 해당 입력에서만 동작
 - 재생 자동 처리율 0.70은 기록된 실행 그대로의 0.3158과 직접 비교 불가: 재생은 현재 runbook 목록(사전 승인 L3, llm-provider runbook)과 정책을 적용. 전후 비교는 같은 입력·같은 정책의 두 소스 사이에서만 유효
 - 단위 시험: 기록 알림으로 만든 회귀 시험 3종(`tests/fixtures/recorded_alerts/`)과 규칙 경계 시험 포함 `tests/test_lead_stability.py` 11건 통과, intelligence 전체 518건 통과(통합 54건 제외, 작성 시점)
-- 원시 결과: `docs/evidence/2026-12-09/lead-stability/{replay-before,replay-after}.json`, 비교표 `compare.txt`
+- 원시 결과: `docs/evidence/2026-12-09/lead-stability/{replay-before,replay-after}.json`, 비교표 `compare.txt` — 원시 데이터: 로컬 보관(ADR-0082, `docs/evidence/ARCHIVE-MANIFEST.md` sha256)
 
 ### 열린 질문 2 해소 기록
 

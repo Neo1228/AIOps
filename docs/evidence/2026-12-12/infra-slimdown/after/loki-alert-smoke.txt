@@ -1,0 +1,1 @@
+{"ok": true, "push_status": 204, "alertname": "ChatApiOutcomeUnknown", "delivery_seconds": 30.823, "labels": {"alertname": "ChatApiOutcomeUnknown", "detected_level": "unknown", "job": "loki-alert-smoke-8455ccbf", "service": "chat-api", "service_name": "chat-api", "severity": "warning", "source": "loki"}}

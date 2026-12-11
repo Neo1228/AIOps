@@ -27,7 +27,8 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
         type="button"
         variant="ghost"
         size="icon"
-        className="absolute right-1.5 top-1.5 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100"
+        aria-label={copied ? "복사됨" : "코드 복사"}
+        className="absolute right-1.5 top-1.5 h-7 w-7 bg-background/60 transition-opacity focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
         onClick={async () => {
           await navigator.clipboard.writeText(ref.current?.textContent || "");
           setCopied(true);
@@ -36,7 +37,7 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
       >
         {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
       </Button>
-      <pre ref={ref} className="overflow-auto p-3 pr-9 text-xs leading-6">
+      <pre ref={ref} className="!m-0 overflow-x-auto !rounded-none !bg-transparent !p-3 !pr-10 text-xs leading-6">
         {children}
       </pre>
     </div>
@@ -50,6 +51,11 @@ export function Markdown({ content }: { content: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+          table: ({ children }) => (
+            <div className="my-3 overflow-x-auto rounded-md border">
+              <table>{children}</table>
+            </div>
+          ),
           a: ({ href, children }) => {
             const safe = safeHref(href);
             return safe ? (

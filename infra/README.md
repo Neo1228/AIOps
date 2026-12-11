@@ -283,7 +283,7 @@ docker compose -f infra/compose.yaml ps
 
 ## Redis
 
-- tool-runtime 멱등 기록 공유: `redis:7.4-alpine`, 127.0.0.1:6379, AOF, ADR-0046
+- tool-runtime 멱등 기록 공유: `redis:7.4-alpine`, 127.0.0.1:6379, AOF, 단일 인스턴스(ADR-0046, Sentinel·replica 폐지 ADR-0081)
 - tool-runtime `REDIS_URI=redis://redis:6379`
 - 키 prefix `aiops:tool-runtime:idempotency:`
 

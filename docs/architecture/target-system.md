@@ -62,7 +62,7 @@ flowchart LR
 | PostgreSQL | 5432 |
 | Ollama (호스트, 프로젝트 전용 포트) | 11435 |
 
-Redis는 master·replica와 Sentinel 3(quorum 2)으로 구성한다.
+Redis는 단일 인스턴스다 (ADR-0081: Sentinel·replica 폐지).
 
 컨테이너 포트는 전부 `127.0.0.1` 한정 바인딩.
 
@@ -385,6 +385,5 @@ usage-service DB 풀 크기 반영 규칙:
 | Loki | 3100 | 로그 집계·ruler 알림, Alloy 12345 내부 |
 
 | postgres-exporter | 19187 | PostgreSQL 지표 |
-| Redis Sentinel | 26379 내부 | master 감시·승격 |
-| Alertmanager | 19093·19094·19095 | 알림 라우팅·억제, 3-node cluster |
+| Alertmanager | 19093 | 알림 라우팅·억제, 단일 인스턴스 (ADR-0081) |
 | alert-sink | 18085 | Alertmanager webhook 수신 |

@@ -1,0 +1,2 @@
+{"vectors": 10000, "dim": 768, "ef_search": 40, "insert_s": 2.6, "index_build_s": 33.2, "index_mb": 39.1, "table_mb": 0.5, "query_ms_p50": 6.39, "query_ms_p95": 28.75, "recall@10_vs_exact": 0.98}
+{"vectors": 10000, "dim": 768, "ef_search": 100, "insert_s": 2.6, "index_build_s": 33.2, "index_mb": 39.1, "table_mb": 0.5, "query_ms_p50": 13.48, "query_ms_p95": 50.63, "recall@10_vs_exact": 1.0}

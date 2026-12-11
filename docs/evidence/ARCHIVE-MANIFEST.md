@@ -1,0 +1,91 @@
+# 증거 원시 데이터 보관 manifest
+
+저장소에서 제외한 원시 데이터의 로컬 보관 목록. 정책·근거: ADR-0082, 실측: EXP-0108.
+
+- 보관 위치: `~/.local/state/aiops/evidence-archive/<아래 경로 그대로>`
+- 전체 sha256 목록: 보관 위치의 `SHA256SUMS`
+- 검증: `cd ~/.local/state/aiops/evidence-archive && shasum -a 256 -c SHA256SUMS`
+- 원시 데이터가 없는 클론은 각 실험 문서의 재현 명령으로 재생성
+
+| 경로 | 크기(바이트) | sha256 |
+| --- | ---: | --- |
+| `docs/evidence/2026-12-08/chat-final-no-local.png` | 146,300 | `b9ac68ee893fa0636f0abaf2a17c7630e5f9eeadc4811a82d5009bfe88bcc4ba` |
+| `docs/evidence/2026-12-08/chat-infra-metrics.png` | 133,915 | `63aa29bed737ce85ca84c02fc97717d7696bae861329456b232bb6d7b98c90d0` |
+| `docs/evidence/2026-12-08/chat-mono-evidence.png` | 104,251 | `121e6a4f1665f5ce80d2dbe74665f6fccf40653227c7025ccf015ecb887eb01a` |
+| `docs/evidence/2026-12-08/chat-mono-mobile-sidebar.png` | 51,929 | `4931fc7a04cc40038301b112741a83829a0e9f893db3a2a6e685dbd067c95655` |
+| `docs/evidence/2026-12-08/chat-mono-mobile.png` | 64,870 | `4f9b21d39e853ffdfe1dbb3705691179ec6d3081af1eb6368749586d6144dc85` |
+| `docs/evidence/2026-12-08/chat-mono-zoom.png` | 92,238 | `d94ceddd2ba1f4e5c32c438728f4fc55d7e71665401dac79c895a050a7aec3a6` |
+| `docs/evidence/2026-12-08/chat-postgres-links.png` | 154,625 | `e8a76ba7f95ef04cfad2287db13408e25323b9a9e760c4cb1ddfa5a3f37718e6` |
+| `docs/evidence/2026-12-08/chat-trace-grafana-final.png` | 165,947 | `e0fb35e06ecfa408f90d380ac3719e13d32e5eeda971f7d1cf1f2d26044c0681` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A1-declared-after.json` | 103,597 | `72545c706bf10a0467fc1f223f97de64b4d7c0da86396f2d0ab35477f9c53e07` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A1-declared-before.json` | 103,636 | `5767c695940b29ca5c711e48d908228f725ead8075c288c8b21de8b0d67e4b91` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A2-approval-required-after.json` | 102,021 | `282e5be9b05f443f26ff7e602cb91005b6e2bda110b109019dc74f5e49002d50` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A2-approval-required-before.json` | 102,060 | `47b1cb0acca16af526d12864a8212e2c2c823e90cd76c5eaa22642d1c5e4fd09` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A3-structure-only-after.json` | 103,501 | `7789f8af988b93ebdc11e1a7611e58ced1b3fad2be2ac465c460769d39221718` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A3-undeclared-after.json` | 103,496 | `b575be5cfeeb81219adb3d4ad467a16634acecf760722503fde6d4d4d3575426` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-A3-undeclared-before.json` | 102,705 | `7e4ff003d143d3806b538170d65a7564603b7084003d7562d083de34da7d6c17` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-S1-undeclared-incl-invalid-after.json` | 107,315 | `6273859f23e3d9613c19b09cf2edd15539bceaff184da43e333198eb25cf8442` |
+| `docs/evidence/2026-12-09/first-occurrence/replay-S1-undeclared-incl-invalid-before.json` | 106,503 | `fc2156351fbfc420ab6f912ac6ba01ad9ae0e1184ed2603b5755ba26a1c22726` |
+| `docs/evidence/2026-12-09/lead-stability/replay-after.json` | 96,663 | `c8d412e825882c20c96ec9caed91c0556c9ffd88deaba168117fee3057b1230b` |
+| `docs/evidence/2026-12-09/lead-stability/replay-before.json` | 96,099 | `46b90678a19c6717aa16e34a04ecaa5dafba89655e8726b3e661e6d6d508ec9a` |
+| `docs/evidence/2026-12-09/resource-limits/raw-after-full-cpu-cores.json` | 155,878 | `e1f257801086c0fad4194fd33ccc2c6428cded5042b742be5bbdde65210e6463` |
+| `docs/evidence/2026-12-09/resource-limits/raw-after-full-working-set.json` | 146,586 | `0b0a157ebfee5e85e0ed59239b38f13402149ed66976509f8d1c8a5255af38a0` |
+| `docs/evidence/2026-12-09/resource-limits/raw-after-load-cpu-cores.json` | 17,889 | `b1207a7da9088428ddf5fe3e4fb39bb49864af50069e68717a6585e11a330152` |
+| `docs/evidence/2026-12-09/resource-limits/raw-after-load-working-set.json` | 24,268 | `b694e1f3eb6f9cc87441506f7e81e8be644c3eaf57a94e30620606108dbe9304` |
+| `docs/evidence/2026-12-09/resource-limits/raw-before-full-cpu-cores.json` | 329,651 | `db59e057888740beda266c03f300c247189c52cebeb8ae7beee7ac33bf5b5306` |
+| `docs/evidence/2026-12-09/resource-limits/raw-before-full-working-set.json` | 266,713 | `9e0991ea4f7409df1d9aea374db1d6021529b7509d3a9adf62a1602b69f5cdac` |
+| `docs/evidence/2026-12-09/resource-limits/raw-before-load-cpu-cores.json` | 19,556 | `a423ae51e9ef40d42e3eab3edebc169fcd5ddd6594c0cd28c47bb27e520befd4` |
+| `docs/evidence/2026-12-09/resource-limits/raw-before-load-working-set.json` | 16,995 | `95bc4f085f21ad66954c4778f71b3c7bab553c648d6f29ccda3146f8dea61fba` |
+| `docs/evidence/2026-12-10/resource-reallocation/docker-events-coldstart.jsonl` | 45,190,943 | `60400eb10a55f9fccbac757fcff40547758d906a496f57d5229335de41399944` |
+| `docs/evidence/2026-12-10/resource-reallocation/docker-events-coldstart.jsonl.gz` | 3,506,472 | `0e9c4008d1145e5332bb77aaae2848d46b8cded199f543d6d86d0ed08ace6b53` |
+| `docs/evidence/2026-12-10/resource-reallocation/docker-stats-coldstart.tsv` | 630,688 | `91a0fe3bf0017209615ba0598e4f3ade5ba356153d47252c59a9b7d997eb83fa` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-target-system-4/evidence.json` | 2,077 | `3ebed4d9f7b127cdbf21c9640b519d329232c0e09214a870840b90a58d285d63` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-target-system-4/metrics.png` | 39,541 | `7ff231a9fe57070352eed23d20d87b16c7307e8870a4ba68c61c45e646690a5b` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-target-system-4/trace.png` | 38,963 | `25e3845cd1015b1d966db7c821fded0f8bfa9a1b563258ae67726bdfd71c87dd` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-traces-1/evidence.json` | 1,885 | `4b2ed02340d830ad4b2b567d06d09439c6a7ad04a9e8fb903ad1a6e8269be8ca` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-traces-1/metrics.png` | 14,002 | `7205afd2941b7f05c1e89edafa2082f7acf53cf8756617791c658c6459c893f9` |
+| `docs/evidence/2026-12-10/resource-reallocation/evidence-capture-samples/20261210T065105-035bc38a-1796885465000-aiops-traces-1/trace.png` | 38,963 | `25e3845cd1015b1d966db7c821fded0f8bfa9a1b563258ae67726bdfd71c87dd` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/cpu-seconds-current.json` | 352,220 | `267fe45c06e5aab838ad504675c70d9bcefdac84ff34370b9b6eb7f672705bae` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/cpu-seconds.json` | 346,365 | `d1357cd4da89b0bd1d12055323e80b79d42041a69cefd5b81f9d5c3b8bcd6251` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/memory-limit-current.json` | 323,674 | `a75fa297189bacd8e449f247f692f3a4a56b8d6cf792264001cc8da93609fb73` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/memory-limit.json` | 323,209 | `0ecf8a4197c654a0f8a78f8e4b7b68ca56420ede26254d14c4a2b3907fa7bd2e` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/working-set-current.json` | 321,013 | `6ac9dd1b7b46620d74fd4147ac7db714b9ca9ad934637bc06a947aa2785bd0d1` |
+| `docs/evidence/2026-12-10/resource-reallocation/post-recovery/working-set.json` | 321,102 | `9c177c0e9ac2e700aab4667f2ee687c7cd5ef1d7729778e3b560adbdc8ebe4aa` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-cpu-cores.json` | 27,781 | `2c0084931685a5d85812cb589d1bbf279e9960167577e0b1d1b99ed7cabe3fd5` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-cpu-seconds.json` | 27,016 | `3f28515ca14759e3d540a4d77cb00ce325ca8b370bf39813f1cb071d5a772a06` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-limit.json` | 25,173 | `2194b7f679072577232914d6a1fd13e4fd4971f4dd6795b0a9a18e1f4a758eb9` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-coldstart-5min-working-set.json` | 26,496 | `fe8990e221e9fa6052b6503d8cfa12dcb3fe75e8eb111be78584a5e3729c44a4` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-cpu-cores.json` | 20,690 | `e314f8e9a4a4417559bc183e2a903a87f3f921a80979242a9b4194fd508e2f75` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-cpu-seconds.json` | 19,841 | `be269f834dd4d3d9a640caac25cf6f9728d8eeb8fe5e45c6e574ed7f588b2604` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-limit.json` | 18,325 | `7c93baecefa352cf60a058d5127dcb6bc82332b9dbbd64c2e20ebb168f7a6ac1` |
+| `docs/evidence/2026-12-10/resource-reallocation/raw-load1-3rps-150s-working-set.json` | 19,292 | `1decb46f93a34dad3b3a00f93f979241b62ce2f3ec5fb9d069f960655c3b07f3` |
+| `docs/evidence/2026-12-11/ontology/replay-after.json` | 118,787 | `04528a61a34d6ac44256ab3a934640fd34de9fe439e337ccd8581567cd382ac4` |
+| `docs/evidence/2026-12-11/ontology/replay-before.json` | 118,823 | `5ffefe4310f52357a2b6e9e52dc75d41deb7f1772639d4c4895e5ec48aa663e9` |
+| `docs/evidence/2026-12-11/ontology/replay-path-exclude-entry.json` | 119,470 | `b95745639728fe4aa87b8d19861bcd9edcd6d8ab128deac145cdc4cec9dd0652` |
+| `docs/evidence/2026-12-11/ontology/replay-path.json` | 118,795 | `5da22ad376ec54c9b5e089a90574d3951de7bc10a3bc0a9fc285660786e946ea` |
+| `docs/evidence/20261130T002145-37bd8124-1795998105000-aiops-target-system-4/metrics.png` | 12,858 | `32ddfcbe334cc9a393894b2c3f6964fff895ac9ed4aae4bfb08ca9dd723462d9` |
+| `docs/evidence/20261207T080945-d1733196-1796630985000-aiops-target-system-4/metrics.png` | 5,029 | `8eca56d65fb4391375843d0b7ac4c2ee9b03054b289d77551051c08aacc27b47` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-logs-1/evidence.json` | 2,373 | `b4a53285d4c6f61bb00f36136f05f7c17d4683c0a18225854867cf4b9c3c362f` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-logs-1/metrics.png` | 174,375 | `8f65628fef85e3a89f447b442cfd7246b874e8da1c147f605063c91c990d79c3` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-logs-1/trace.png` | 80,433 | `fa7475b1d0f9c6d5f1d9513cda7e769a59cd46bea2a6ef9dc6263781876706ac` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-postgres-1/evidence.json` | 1,935 | `e7efb86dc068673ee88632bfba28be4ca54863c9fa2008b2637ec3993fe242d1` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-postgres-1/metrics.png` | 17,993 | `3c6189451b92712794062f43281b8a437559c9483c15112dd5af138029714ad3` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-postgres-1/trace.png` | 50,833 | `2a8da22a9037c9c653f08defe32957e8aadc105dd3a103ae0d41d7107b98ef30` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2/evidence.json` | 1,897 | `29dd89653dc0c1f1e530decfc9d95f8ca6cc2ef94d51a268d98ea9cd6c5210a9` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2/metrics.png` | 43,703 | `aed3cd09d0ac4d8caea12053f32242e39947a8ff92ec11cce198a246dcaecb35` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-spanmetrics-2/trace.png` | 80,428 | `85e3c7d5f28919fcf345f99cbff48fea8c8a5a191bbd6f1ef734aeb2954e87b3` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/evidence.json` | 2,163 | `08d56b806a853f95f945bdcd1674633206ddd13187d0dee1158e5d6441afea57` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/metrics.png` | 31,454 | `1e79a04a3a58a2dc44e5d00a2e70a8ceb9e2d2d613ec3c6391647d7a52b935a6` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png` | 50,833 | `2a8da22a9037c9c653f08defe32957e8aadc105dd3a103ae0d41d7107b98ef30` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-traces-1/evidence.json` | 1,784 | `7c315fdc25354c29adf7c8be429d100a0825d47bb31ad384e5a105735d68ca2e` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-traces-1/metrics.png` | 14,002 | `7205afd2941b7f05c1e89edafa2082f7acf53cf8756617791c658c6459c893f9` |
+| `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-traces-1/trace.png` | 80,431 | `fa06e7304d3c24e914a7345b34b28c512dcae069dda18923f1c411da31432e20` |
+| `docs/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/evidence.json` | 2,536 | `3bbb8e6636e3634b74dc73d6d211bf32f5b2f949c7e4d3fcfd028cfa3ebc6e80` |
+| `docs/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/metrics.png` | 64,444 | `07dedcf33481a57a36cbb2f67906b12141e7595c57e63aaddb07eddbe901e35f` |
+| `docs/evidence/20261209T045441-cd782b1e-1796792081000-aiops-target-system-26/trace.png` | 50,839 | `26b405ac9947b134dfdda1c9a1bb3f04bb8e4b2071df1904065db7005cb7e732` |
+| `docs/evidence/20261209T111945-f8ac1a62-1796815185000-aiops-target-system-4/evidence.json` | 2,232 | `7720c6ffc89755926b0a1852a40fde2880ce57af91b9fc8832132d2172d6f805` |
+| `docs/evidence/20261209T111945-f8ac1a62-1796815185000-aiops-target-system-4/metrics.png` | 51,653 | `fe4a33f1e207e640cfe9a696684c9042f8b651d1bbe53bced9b442a9942433fd` |
+| `docs/evidence/20261209T111945-f8ac1a62-1796815185000-aiops-target-system-4/trace.png` | 163,778 | `fe7c04c60f0faa5fa24c01d032c1b650b799e7c9d0532048dd90f84ec4122a44` |
+| `docs/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/evidence.json` | 2,235 | `f4147c4ad49c64e78dd4f0d2acad006e83576ecc1002f123e1d4cb53cc6f4e1e` |
+| `docs/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/metrics.png` | 51,473 | `e96b4f4e8ea564eb87c9a79b351f19fe5f2b32f2a84c79d8b5c723f9a41d0758` |
+| `docs/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/trace.png` | 163,753 | `f7bf39001b34cd5cc7393dabf0f7219d96b0958ec3cd34622147538442d6b9d9` |

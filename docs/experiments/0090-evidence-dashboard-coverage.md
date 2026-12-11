@@ -20,7 +20,7 @@
 
 ## 결과
 
-| dashboard | panel | 결과 | elapsed | 원시 경로 |
+| dashboard | panel | 결과 | elapsed | 원시 경로(로컬 보관, ADR-0082) |
 | --- | --- | --- | --- | --- |
 | aiops-target-system | 4 p95 지연 | 201 | 18.613초 | `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/` |
 | aiops-postgres | 1 Connections | 201 | 15.453초 | `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-postgres-1/` |
@@ -47,8 +47,8 @@
 
 ## 원시 데이터
 
-- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-*/evidence.json`
-- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-*/metrics.png`
+- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-*/evidence.json` — 로컬 보관(ADR-0082)
+- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-*/metrics.png` — 로컬 보관(ADR-0082)
 
 ## 재현 명령
 
