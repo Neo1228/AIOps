@@ -1,0 +1,69 @@
+{
+ "scale": "1m",
+ "table": "docs_1m",
+ "image": "pgvector/pgvector:pg17",
+ "container": {
+  "mem": "1g",
+  "cpus": 4
+ },
+ "pg_flags": [
+  "shared_buffers=192MB",
+  "effective_cache_size=768MB",
+  "work_mem=8MB",
+  "maintenance_work_mem=512MB",
+  "max_parallel_maintenance_workers=3",
+  "max_wal_size=8GB",
+  "checkpoint_timeout=15min",
+  "jit=off",
+  "max_connections=100",
+  "shared_preload_libraries=pg_stat_statements"
+ ],
+ "ctas_seconds": 57.7,
+ "pk_seconds": 17.7,
+ "rows": 1000000,
+ "table_bytes": 825753600,
+ "toast_bytes": 393216,
+ "pk_bytes": 22487040,
+ "builds": [
+  {
+   "index": "docs_1m_tsv",
+   "build_seconds": 43.7,
+   "size_bytes": 60006400,
+   "status": "ok",
+   "notices": [],
+   "mem_peak_mib": 1023.4,
+   "mem_anon_peak_mib": 129.9,
+   "load_avg": "63.03 101.50 114.66"
+  },
+  {
+   "index": "docs_1m_trgm",
+   "build_seconds": 66.8,
+   "size_bytes": 118808576,
+   "status": "ok",
+   "notices": [],
+   "mem_peak_mib": 1023.5,
+   "mem_anon_peak_mib": 423.5,
+   "load_avg": "65.05 95.52 111.50"
+  },
+  {
+   "index": "docs_1m_hnsw",
+   "build_seconds": 0.1,
+   "size_bytes": null,
+   "status": "error: could not resize shared memory segment \"/PostgreSQL.1540740368\" to 533778656 bytes: No space left on device",
+   "notices": [],
+   "mem_peak_mib": null,
+   "mem_anon_peak_mib": null,
+   "load_avg": "65.05 95.52 111.50"
+  },
+  {
+   "index": "docs_1m_ivf",
+   "build_seconds": 102.6,
+   "size_bytes": 550633472,
+   "status": "ok",
+   "notices": [],
+   "mem_peak_mib": 1023.9,
+   "mem_anon_peak_mib": 586.7,
+   "load_avg": "40.12 77.96 102.78"
+  }
+ ]
+}

@@ -251,15 +251,14 @@ def outranks_lead(member: FaultMember, members: Sequence[FaultMember]) -> bool:
     return max(own) > lead_class
 
 
-def choose_primary(members: Sequence[FaultMember]) -> FaultMember:
-    """대표 = 근거 순위 최고 서명(포화 신호 지지 → 오류 근거 → 전체 지지 수, 동률 이른 onset)의 가장 이른 Incident.
+def ranked_signatures(members: Sequence[FaultMember]) -> list[str]:
+    """원인 서명 후보 순위 (근거 순위 높은 순): 포화 신호 지지 → 오류 근거 → 전체 지지 수, 동률 이른 onset → 서명 이름.
 
-    포화 우선 근거: 자원 포화 지점이 오류·지연 전파보다 원인 쪽 (USE method, `metric.py` 신호 우선순위와 같은 순서).
-    호출 측 오류만 있는 trace(피호출 span 미완료·누락)의 호출 측 오귀속 방지 (EXP-0014 1차 시험).
+    `choose_primary`의 선택 기준 그대로의 전체 순서 (1위 = 대표 서명). 후보 서명 없음 = 빈 목록.
     """
     incidents = [member for member in members if member.signature is not None]
     if not incidents:
-        raise ValueError("원인 후보 있는 Incident 필요")
+        return []
     alerts = [alert for member in members for alert in member.alerts]
 
     def score(signature: str) -> tuple[int, int, int, float, str]:
@@ -267,10 +266,20 @@ def choose_primary(members: Sequence[FaultMember]) -> FaultMember:
         first = min(member.onset for member in incidents if member.signature == signature).timestamp()
         return (-saturation, -errors, -support, first, signature)
 
-    best = min({member.signature for member in incidents if member.signature}, key=score)
-    return min(
-        (member for member in incidents if member.signature == best), key=lambda m: (m.onset, m.subject)
-    )
+    return sorted({member.signature for member in incidents if member.signature}, key=score)
+
+
+def choose_primary(members: Sequence[FaultMember]) -> FaultMember:
+    """대표 = 근거 순위 최고 서명(포화 신호 지지 → 오류 근거 → 전체 지지 수, 동률 이른 onset)의 가장 이른 Incident.
+
+    포화 우선 근거: 자원 포화 지점이 오류·지연 전파보다 원인 쪽 (USE method, `metric.py` 신호 우선순위와 같은 순서).
+    호출 측 오류만 있는 trace(피호출 span 미완료·누락)의 호출 측 오귀속 방지 (EXP-0014 1차 시험).
+    """
+    ranked = ranked_signatures(members)
+    if not ranked:
+        raise ValueError("원인 후보 있는 Incident 필요")
+    best = ranked[0]
+    return min((member for member in members if member.signature == best), key=lambda m: (m.onset, m.subject))
 
 
 def correlate(

@@ -1,0 +1,1 @@
+{'index': 'docs_1m_hnsw', 'build_seconds': 1514.9, 'size_bytes': 537903104, 'status': 'ok', 'notices': ['hnsw graph no longer fits into maintenance_work_mem after 437610 tuples'], 'mem_peak_mib': 1023.6, 'mem_anon_peak_mib': 524.3, 'load_avg': '49.28 41.86 43.21'}

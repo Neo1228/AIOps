@@ -1,0 +1,423 @@
+{
+ "dataset": "Spark",
+ "source": "Spark_full.log_structured.csv.gz",
+ "run_at": "2026-12-11T02:05:16+00:00",
+ "consistency_sample": 804,
+ "consistency_mismatches": 0,
+ "a1": {
+  "lines": 16075117,
+  "truth_templates": 236,
+  "fingerprint_groups": 7489238,
+  "grouping_accuracy": 0.02808782044945614,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.3050847457627119,
+  "template_accuracy_pure_one_to_one": 0.3050847457627119,
+  "fingerprints_per_template_mean": 31734.0593220339,
+  "fingerprints_per_template_median": 15.0,
+  "fingerprints_per_template_max": 1911527,
+  "groups_per_template_ratio": 31734.0593220339,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 25,
+    "fingerprints": 1911527,
+    "lines": 2146621,
+    "first_line_indexes": [
+     40,
+     42,
+     518399
+    ],
+    "examples": [
+     {
+      "content": "Finished task 1.0 in stage 0.0 (TID 1). 14372091 bytes result sent to driver",
+      "a2": "Finished task <num>.<num> in stage <num>.<num> (TID <num>). <num> bytes result sent to driver",
+      "a2x": "Finished task <*> in stage <*> (TID <*> <*> bytes result sent to driver"
+     },
+     {
+      "content": "Finished task 0.0 in stage 0.0 (TID 0). 14332673 bytes result sent to driver",
+      "a2": "Finished task <num>.<num> in stage <num>.<num> (TID <num>). <num> bytes result sent to driver",
+      "a2x": "Finished task <*> in stage <*> (TID <*> <*> bytes result sent to driver"
+     },
+     {
+      "content": "Finished task 36.0 in stage 2.0 (TID 116). 2087 bytes result sent to driver",
+      "a2": "Finished task <num>.<num> in stage <num>.<num> (TID <num>). <num> bytes result sent to driver",
+      "a2x": "Finished task <*> in stage <*> (TID <*> <*> bytes result sent to driver"
+     }
+    ],
+    "template_text": "Finished task <*> in stage <*> (TID <*>). <*> bytes result sent to driver"
+   },
+   {
+    "template": 17,
+    "fingerprints": 1738959,
+    "lines": 2149959,
+    "first_line_indexes": [
+     22,
+     23,
+     19479
+    ],
+    "examples": [
+     {
+      "content": "Running task 0.0 in stage 0.0 (TID 0)",
+      "a2": "Running task <num>.<num> in stage <num>.<num> (TID <num>)",
+      "a2x": "Running task <*> in stage <*> (TID <*>"
+     },
+     {
+      "content": "Running task 1.0 in stage 0.0 (TID 1)",
+      "a2": "Running task <num>.<num> in stage <num>.<num> (TID <num>)",
+      "a2x": "Running task <*> in stage <*> (TID <*>"
+     },
+     {
+      "content": "Running task 1.0 in stage 1.0 (TID 3)",
+      "a2": "Running task <num>.<num> in stage <num>.<num> (TID <num>)",
+      "a2x": "Running task <*> in stage <*> (TID <*>"
+     }
+    ],
+    "template_text": "Running task <*> in stage <*> (TID <*>)"
+   },
+   {
+    "template": 19,
+    "fingerprints": 750760,
+    "lines": 1105614,
+    "first_line_indexes": [
+     1222,
+     25,
+     31
+    ],
+    "examples": [
+     {
+      "content": "Block broadcast_1_piece0 stored as bytes in memory (estimated size 3.7 KB, free 3.7 KB)",
+      "a2": "Block broadcast_1_piece0 stored as bytes in memory (estimated size <num>.<num> KB, free <num>.<num> KB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> KB, free <*> KB)"
+     },
+     {
+      "content": "Block broadcast_0_piece0 stored as bytes in memory (estimated size 21.4 KB, free 31.1 KB)",
+      "a2": "Block broadcast_0_piece0 stored as bytes in memory (estimated size <num>.<num> KB, free <num>.<num> KB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> KB, free <*> KB)"
+     },
+     {
+      "content": "Block broadcast_2_piece0 stored as bytes in memory (estimated size 92.0 B, free 1402.7 MB)",
+      "a2": "Block broadcast_2_piece0 stored as bytes in memory (estimated size <num>.<num> B, free <num>.<num> MB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> B, free <*> MB)"
+     }
+    ],
+    "template_text": "Block <*> stored as bytes in memory (estimated size <*>, free <*>)"
+   },
+   {
+    "template": 16,
+    "fingerprints": 641356,
+    "lines": 2149959,
+    "first_line_indexes": [
+     21,
+     20,
+     19478
+    ],
+    "examples": [
+     {
+      "content": "Got assigned task 0",
+      "a2": "Got assigned task <num>",
+      "a2x": "Got assigned task <*>"
+     },
+     {
+      "content": "Got assigned task 1",
+      "a2": "Got assigned task <num>",
+      "a2x": "Got assigned task <*>"
+     },
+     {
+      "content": "Got assigned task 3",
+      "a2": "Got assigned task <num>",
+      "a2x": "Got assigned task <*>"
+     }
+    ],
+    "template_text": "Got assigned task <*>"
+   }
+  ]
+ },
+ "a2": {
+  "lines": 16075117,
+  "truth_templates": 236,
+  "fingerprint_groups": 3870,
+  "grouping_accuracy": 0.4951286513186809,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.6398305084745762,
+  "template_accuracy_pure_one_to_one": 0.6398305084745762,
+  "fingerprints_per_template_mean": 16.39830508474576,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 1043,
+  "groups_per_template_ratio": 16.39830508474576,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 62,
+    "fingerprints": 1043,
+    "lines": 437630,
+    "first_line_indexes": [
+     13548,
+     13545,
+     15656
+    ],
+    "examples": [
+     {
+      "content": "Added broadcast_6_piece207 in memory on mesos-slave-27:54380 (size: 4.0 MB, free: 14.1 GB)",
+      "a2": "Added broadcast_6_piece2<num> in memory on mesos-slave-<num>:<num> (size: <num>.<num> MB, free: <num>.<num> GB)",
+      "a2x": "Added <*> in memory on <*> (size: <*> MB, free: <*> GB)"
+     },
+     {
+      "content": "Added broadcast_6_piece117 in memory on mesos-slave-27:54380 (size: 4.0 MB, free: 14.1 GB)",
+      "a2": "Added broadcast_6_piece1<num> in memory on mesos-slave-<num>:<num> (size: <num>.<num> MB, free: <num>.<num> GB)",
+      "a2x": "Added <*> in memory on <*> (size: <*> MB, free: <*> GB)"
+     },
+     {
+      "content": "Added broadcast_5_piece193 in memory on mesos-slave-27:54380 (size: 4.0 MB, free: 12.8 GB)",
+      "a2": "Added broadcast_5_piece1<num> in memory on mesos-slave-<num>:<num> (size: <num>.<num> MB, free: <num>.<num> GB)",
+      "a2x": "Added <*> in memory on <*> (size: <*> MB, free: <*> GB)"
+     }
+    ],
+    "template_text": "Added <*> in memory on <*> (size: <*>, free: <*>)"
+   },
+   {
+    "template": 19,
+    "fingerprints": 1005,
+    "lines": 1105614,
+    "first_line_indexes": [
+     160151,
+     159306,
+     1391
+    ],
+    "examples": [
+     {
+      "content": "Block broadcast_5_piece242 stored as bytes in memory (estimated size 4.0 MB, free 2.0 GB)",
+      "a2": "Block broadcast_5_piece2<num> stored as bytes in memory (estimated size <num>.<num> MB, free <num>.<num> GB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> MB, free <*> GB)"
+     },
+     {
+      "content": "Block broadcast_266_piece0 stored as bytes in memory (estimated size 28.6 KB, free 2.1 MB)",
+      "a2": "Block broadcast_2<num>_piece0 stored as bytes in memory (estimated size <num>.<num> KB, free <num>.<num> MB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> KB, free <*> MB)"
+     },
+     {
+      "content": "Block broadcast_119_piece0 stored as bytes in memory (estimated size 28.6 KB, free 2.2 MB)",
+      "a2": "Block broadcast_1<num>_piece0 stored as bytes in memory (estimated size <num>.<num> KB, free <num>.<num> MB)",
+      "a2x": "Block <*> stored as bytes in memory (estimated size <*> KB, free <*> MB)"
+     }
+    ],
+    "template_text": "Block <*> stored as bytes in memory (estimated size <*>, free <*>)"
+   },
+   {
+    "template": 109,
+    "fingerprints": 684,
+    "lines": 38206,
+    "first_line_indexes": [
+     189772,
+     1757233,
+     1757619
+    ],
+    "examples": [
+     {
+      "content": "Removed broadcast_10_piece0 on mesos-slave-19:49988 in memory (size: 4.5 KB, free: 27.8 GB)",
+      "a2": "Removed broadcast_1<num>_piece0 on mesos-slave-<num>:<num> in memory (size: <num>.<num> KB, free: <num>.<num> GB)",
+      "a2x": "Removed <*> on <*> in memory (size: <*> KB, free: <*> GB)"
+     },
+     {
+      "content": "Removed broadcast_11_piece2 on mesos-slave-05:50116 in memory (size: 4.0 MB, free: 12.2 GB)",
+      "a2": "Removed broadcast_1<num>_piece2 on mesos-slave-<num>:<num> in memory (size: <num>.<num> MB, free: <num>.<num> GB)",
+      "a2x": "Removed <*> on <*> in memory (size: <*> MB, free: <*> GB)"
+     },
+     {
+      "content": "Removed broadcast_11_piece5 on mesos-slave-05:50116 in memory (size: 4.0 MB, free: 12.4 GB)",
+      "a2": "Removed broadcast_1<num>_piece5 on mesos-slave-<num>:<num> in memory (size: <num>.<num> MB, free: <num>.<num> GB)",
+      "a2x": "Removed <*> on <*> in memory (size: <*> MB, free: <*> GB)"
+     }
+    ],
+    "template_text": "Removed <*> on <*> in memory (size: <*>, free: <*>)"
+   },
+   {
+    "template": 140,
+    "fingerprints": 211,
+    "lines": 1895245,
+    "first_line_indexes": [
+     134748,
+     216456,
+     216474
+    ],
+    "examples": [
+     {
+      "content": "Found block rdd_155_12 locally",
+      "a2": "Found block rdd_1<num>_1<num> locally",
+      "a2x": "Found block <*> locally"
+     },
+     {
+      "content": "Found block rdd_13_26 locally",
+      "a2": "Found block rdd_1<num>_2<num> locally",
+      "a2x": "Found block <*> locally"
+     },
+     {
+      "content": "Found block rdd_13_35 locally",
+      "a2": "Found block rdd_1<num>_3<num> locally",
+      "a2x": "Found block <*> locally"
+     }
+    ],
+    "template_text": "Found block <*> locally"
+   }
+  ]
+ },
+ "a2x_experimental": {
+  "lines": 16075117,
+  "truth_templates": 236,
+  "fingerprint_groups": 342,
+  "grouping_accuracy": 0.8578862598636141,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.8898305084745762,
+  "template_accuracy_pure_one_to_one": 0.8898305084745762,
+  "fingerprints_per_template_mean": 1.4491525423728813,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 25,
+  "groups_per_template_ratio": 1.4491525423728813,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 78,
+    "fingerprints": 25,
+    "lines": 1600,
+    "first_line_indexes": [
+     235,
+     240,
+     252
+    ],
+    "examples": [
+     {
+      "content": "stopped o.s.j.s.ServletContextHandler{/stages/stage/kill,null}",
+      "a2": "stopped o.s.j.s.ServletContextHandler{/stages/stage/kill,null}",
+      "a2x": "stopped o.s.j.s.ServletContextHandler{/stages/stage/kill,null}"
+     },
+     {
+      "content": "stopped o.s.j.s.ServletContextHandler{/executors/threadDump,null}",
+      "a2": "stopped o.s.j.s.ServletContextHandler{/executors/threadDump,null}",
+      "a2x": "stopped o.s.j.s.ServletContextHandler{/executors/threadDump,null}"
+     },
+     {
+      "content": "stopped o.s.j.s.ServletContextHandler{/stages/stage,null}",
+      "a2": "stopped o.s.j.s.ServletContextHandler{/stages/stage,null}",
+      "a2x": "stopped o.s.j.s.ServletContextHandler{/stages/stage,null}"
+     }
+    ],
+    "template_text": "stopped o.s.j.s.ServletContextHandler{<*>}"
+   },
+   {
+    "template": 195,
+    "fingerprints": 10,
+    "lines": 22,
+    "first_line_indexes": [
+     2111470,
+     6586334,
+     14227765
+    ],
+    "examples": [
+     {
+      "content": "Resubmitting ShuffleMapStage 4 (reduceByKey at pnmf4.py:371) because some of its tasks had failed: 0",
+      "a2": "Resubmitting ShuffleMapStage <num> (reduceByKey at pnmf4.py:<num>) because some of its tasks had failed: <num>",
+      "a2x": "Resubmitting ShuffleMapStage <*> (reduceByKey at <*> because some of its tasks had failed: <*>"
+     },
+     {
+      "content": "Resubmitting ShuffleMapStage 2 (reduceByKey at pnmf4.py:371) because some of its tasks had failed: 0, 1",
+      "a2": "Resubmitting ShuffleMapStage <num> (reduceByKey at pnmf4.py:<num>) because some of its tasks had failed: <num>, <num>",
+      "a2x": "Resubmitting ShuffleMapStage <*> (reduceByKey at <*> because some of its tasks had failed: <*> <*>"
+     },
+     {
+      "content": "Resubmitting ShuffleMapStage 9 (reduceByKey at pnmf_dblp.py:418) because some of its tasks had failed: 1, 6, 9, 17, 20, 21, 22, 24, 25, 27, 32, 33, 34, 42, 53, ",
+      "a2": "Resubmitting ShuffleMapStage <num> (reduceByKey at pnmf_dblp.py:<num>) because some of its tasks had failed: <num>, <num>, <num>, <num>, <num>, <num>, <num>, <n",
+      "a2x": "Resubmitting ShuffleMapStage <*> (reduceByKey at <*> because some of its tasks had failed: <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <*> <"
+     }
+    ],
+    "template_text": "Resubmitting ShuffleMapStage <*> (reduceByKey at <*>) because some of its tasks had failed: <*>"
+   },
+   {
+    "template": 70,
+    "fingerprints": 9,
+    "lines": 471,
+    "first_line_indexes": [
+     222,
+     81431,
+     189811
+    ],
+    "examples": [
+     {
+      "content": "Submitting 2 missing tasks from ResultStage 0 (PythonRDD[2] at collect at pnmf4.py:225)",
+      "a2": "Submitting <num> missing tasks from ResultStage <num> (PythonRDD[<num>] at collect at pnmf4.py:<num>)",
+      "a2x": "Submitting <*> missing tasks from ResultStage <*> <*> at collect at <*>"
+     },
+     {
+      "content": "Submitting 48 missing tasks from ResultStage 1 (PythonRDD[4] at count at pnmf4.py:353)",
+      "a2": "Submitting <num> missing tasks from ResultStage <num> (PythonRDD[<num>] at count at pnmf4.py:<num>)",
+      "a2x": "Submitting <*> missing tasks from ResultStage <*> <*> at count at <*>"
+     },
+     {
+      "content": "Submitting 13 missing tasks from ResultStage 7 (PythonRDD[16] at reduce at IPLoM.py:168)",
+      "a2": "Submitting <num> missing tasks from ResultStage <num> (PythonRDD[<num>] at reduce at IPLoM.py:<num>)",
+      "a2x": "Submitting <*> missing tasks from ResultStage <*> <*> at reduce at <*>"
+     }
+    ],
+    "template_text": "Submitting <*> missing tasks from ResultStage <*> (<*> at <*>)"
+   },
+   {
+    "template": 69,
+    "fingerprints": 9,
+    "lines": 471,
+    "first_line_indexes": [
+     218,
+     81427,
+     189807
+    ],
+    "examples": [
+     {
+      "content": "Submitting ResultStage 0 (PythonRDD[2] at collect at pnmf4.py:225), which has no missing parents",
+      "a2": "Submitting ResultStage <num> (PythonRDD[<num>] at collect at pnmf4.py:<num>), which has no missing parents",
+      "a2x": "Submitting ResultStage <*> <*> at collect at <*> which has no missing parents"
+     },
+     {
+      "content": "Submitting ResultStage 1 (PythonRDD[4] at count at pnmf4.py:353), which has no missing parents",
+      "a2": "Submitting ResultStage <num> (PythonRDD[<num>] at count at pnmf4.py:<num>), which has no missing parents",
+      "a2x": "Submitting ResultStage <*> <*> at count at <*> which has no missing parents"
+     },
+     {
+      "content": "Submitting ResultStage 7 (PythonRDD[16] at reduce at IPLoM.py:168), which has no missing parents",
+      "a2": "Submitting ResultStage <num> (PythonRDD[<num>] at reduce at IPLoM.py:<num>), which has no missing parents",
+      "a2x": "Submitting ResultStage <*> <*> at reduce at <*> which has no missing parents"
+     }
+    ],
+    "template_text": "Submitting ResultStage <*> (<*> at <*>), which has no missing parents"
+   }
+  ]
+ },
+ "template_occurrences_top": [
+  [
+   "Times: total = <*>, boot = <*>, init = <*>, finish = <*>",
+   2625700
+  ],
+  [
+   "Got assigned task <*>",
+   2149959
+  ],
+  [
+   "Running task <*> in stage <*> (TID <*>)",
+   2149959
+  ],
+  [
+   "Finished task <*> in stage <*> (TID <*>). <*> bytes result sent to driver",
+   2146621
+  ],
+  [
+   "Found block <*> locally",
+   1895245
+  ]
+ ],
+ "elapsed_seconds": 278.3
+}

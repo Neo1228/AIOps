@@ -1,0 +1,550 @@
+{
+ "mode": "kafka",
+ "scenario": "ladder",
+ "offered_rate_mean": 200.0,
+ "duration_s": 45.0,
+ "unique_planned": 9000,
+ "sends_planned": 9881,
+ "load_average_before": [
+  32.2,
+  33.7,
+  35.1
+ ],
+ "calibration": {
+  "select1_rtt_ms_p50": 1.64,
+  "single_conn_insert_tx_per_s": 38.6
+ },
+ "pg_settings": {
+  "autovacuum": "on",
+  "fsync": "on",
+  "max_connections": "200",
+  "max_wal_size": "1024",
+  "shared_buffers": "32768",
+  "synchronous_commit": "on",
+  "wal_level": "replica"
+ },
+ "intake": {
+  "accepted": 9881,
+  "offer_window_s": 47.52,
+  "accepted_rate_per_s": 208.0,
+  "accepted_over_offered_ratio": 1.0,
+  "e2e_ms": {
+   "p50": 128.92,
+   "p95": 2749.77,
+   "p99": 5147.19,
+   "max": 5728.06
+  },
+  "service_ms": {
+   "p50": 116.4,
+   "p95": 452.26
+  },
+  "lateness_ms": {
+   "p95": 2445.75,
+   "max": 5634.04
+  },
+  "outcomes": {
+   "PRODUCED": 9881
+  },
+  "p99_drift": {
+   "third_1": {
+    "p95_ms": 4546.62,
+    "p99_ms": 5499.88
+   },
+   "third_2": {
+    "p95_ms": 547.55,
+    "p99_ms": 636.81
+   },
+   "third_3": {
+    "p95_ms": 309.64,
+    "p99_ms": 594.49
+   }
+  }
+ },
+ "drain": {
+  "drained": true,
+  "drain_s_after_offer_end": 5.29,
+  "drain_limit_s": 180.0,
+  "consumed": 9881
+ },
+ "correctness": {
+  "unique_alerts_submitted": 9000,
+  "alerts_stored": 9000,
+  "judged": 9000,
+  "lost_vs_stored": 0,
+  "lost_vs_submitted": 0,
+  "duplicate_judgments": 0,
+  "groups": 148,
+  "expected_groups": 148,
+  "groups_match": true,
+  "ground_truth_incidents(app,window)": 30,
+  "alert_incidents": 148,
+  "alerts_per_group": 60.8,
+  "duplicate_full_analyses": 0,
+  "analyses_total": 636
+ },
+ "e2e_judged_ms_p50_p95_p99": [
+  3498.9,
+  9534.0,
+  10399.6
+ ],
+ "analysis_ms_p50_p95_p99": [
+  45.72,
+  607.74,
+  1730.56
+ ],
+ "worker": {
+  "outcomes": {
+   "IDLE": 689,
+   "DONE": 636
+  },
+  "claim_ms_p95": 158.04,
+  "claims": 1325
+ },
+ "queue": {
+  "backlog_max": 1980,
+  "lock_waits_max": 0,
+  "tps_max": 141.7
+ },
+ "resources": {
+  "nrv-alertstorm-pg": {
+   "cpu_mean_pct": 18.3,
+   "cpu_max_pct": 50.98,
+   "mem_max_mib": 94.8
+  },
+  "nrv-alertstorm-rp": {
+   "cpu_mean_pct": 7.8,
+   "cpu_max_pct": 47.81,
+   "mem_max_mib": 264.5
+  }
+ },
+ "db": {
+  "tables": [
+   {
+    "rel": "event",
+    "live": 9000,
+    "dead": 0,
+    "upd": 0,
+    "hot_upd": 0,
+    "autovac": 1,
+    "vac": 0
+   },
+   {
+    "rel": "alert",
+    "live": 9000,
+    "dead": 0,
+    "upd": 0,
+    "hot_upd": 0,
+    "autovac": 1,
+    "vac": 0
+   },
+   {
+    "rel": "alert_group_job",
+    "live": 148,
+    "dead": 1533,
+    "upd": 2575,
+    "hot_upd": 860,
+    "autovac": 1,
+    "vac": 0
+   },
+   {
+    "rel": "alert_judgment",
+    "live": 9000,
+    "dead": 0,
+    "upd": 0,
+    "hot_upd": 0,
+    "autovac": 1,
+    "vac": 0
+   }
+  ],
+  "sizes_bytes": {
+   "event": 3620864,
+   "event_evidence": 2580480,
+   "alert": 2244608,
+   "alert_analysis": 286720,
+   "alert_judgment": 2482176,
+   "alert_group_job": 204800
+  },
+  "wal_bytes": 31024188,
+  "wal_records": 215113,
+  "xact_commit": 2515,
+  "xact_rollback": 0,
+  "deadlocks": 0,
+  "vacuum_alert_group_job_s": 0.055,
+  "job_dead_after_vacuum": 0,
+  "job_size_after_vacuum": 204800,
+  "dead_letter_errors": []
+ },
+ "events": [
+  {
+   "t": 15.0,
+   "event": "SIGKILL consumer c0"
+  },
+  {
+   "t": 24.39,
+   "event": "restart consumer c0r"
+  }
+ ],
+ "worker_tail": {
+  "w1": [
+   "ready w1"
+  ],
+  "w2": [
+   "ready w2"
+  ],
+  "w3": [
+   "ready w3"
+  ],
+  "w4": [
+   "ready w4"
+  ]
+ },
+ "series_compact": [
+  {
+   "t": 1.1,
+   "backlog": 0,
+   "judged": 0,
+   "queued": 0,
+   "lock_waits": 0,
+   "tps": null
+  },
+  {
+   "t": 2.4,
+   "backlog": 0,
+   "judged": 0,
+   "queued": 0,
+   "lock_waits": 0,
+   "tps": 70.1
+  },
+  {
+   "t": 3.8,
+   "backlog": 0,
+   "judged": 0,
+   "queued": 0,
+   "lock_waits": 0,
+   "tps": 28.9
+  },
+  {
+   "t": 5.0,
+   "backlog": 10,
+   "judged": 0,
+   "queued": 10,
+   "lock_waits": 0,
+   "tps": 40.9
+  },
+  {
+   "t": 6.4,
+   "backlog": 304,
+   "judged": 21,
+   "queued": 325,
+   "lock_waits": 0,
+   "tps": 30.3
+  },
+  {
+   "t": 7.8,
+   "backlog": 404,
+   "judged": 166,
+   "queued": 570,
+   "lock_waits": 0,
+   "tps": 14.6
+  },
+  {
+   "t": 8.8,
+   "backlog": 513,
+   "judged": 584,
+   "queued": 1097,
+   "lock_waits": 0,
+   "tps": 38.6
+  },
+  {
+   "t": 10.1,
+   "backlog": 373,
+   "judged": 1107,
+   "queued": 1480,
+   "lock_waits": 0,
+   "tps": 48.4
+  },
+  {
+   "t": 12.8,
+   "backlog": 650,
+   "judged": 1182,
+   "queued": 1832,
+   "lock_waits": 0,
+   "tps": 11.7
+  },
+  {
+   "t": 14.0,
+   "backlog": 935,
+   "judged": 1226,
+   "queued": 2161,
+   "lock_waits": 0,
+   "tps": 39.5
+  },
+  {
+   "t": 15.8,
+   "backlog": 952,
+   "judged": 1304,
+   "queued": 2256,
+   "lock_waits": 0,
+   "tps": 9.6
+  },
+  {
+   "t": 16.8,
+   "backlog": 667,
+   "judged": 1850,
+   "queued": 2517,
+   "lock_waits": 0,
+   "tps": 32.4
+  },
+  {
+   "t": 17.9,
+   "backlog": 398,
+   "judged": 2145,
+   "queued": 2543,
+   "lock_waits": 0,
+   "tps": 63.8
+  },
+  {
+   "t": 20.4,
+   "backlog": 329,
+   "judged": 2389,
+   "queued": 2718,
+   "lock_waits": 0,
+   "tps": 23.3
+  },
+  {
+   "t": 21.5,
+   "backlog": 330,
+   "judged": 2545,
+   "queued": 2875,
+   "lock_waits": 0,
+   "tps": 31.7
+  },
+  {
+   "t": 22.8,
+   "backlog": 299,
+   "judged": 2757,
+   "queued": 3056,
+   "lock_waits": 0,
+   "tps": 30.1
+  },
+  {
+   "t": 24.1,
+   "backlog": 234,
+   "judged": 3074,
+   "queued": 3308,
+   "lock_waits": 0,
+   "tps": 51.3
+  },
+  {
+   "t": 25.1,
+   "backlog": 62,
+   "judged": 3705,
+   "queued": 3767,
+   "lock_waits": 0,
+   "tps": 50.8
+  },
+  {
+   "t": 26.6,
+   "backlog": 113,
+   "judged": 3705,
+   "queued": 3818,
+   "lock_waits": 0,
+   "tps": 58.1
+  },
+  {
+   "t": 28.6,
+   "backlog": 516,
+   "judged": 3733,
+   "queued": 4249,
+   "lock_waits": 0,
+   "tps": 4.9
+  },
+  {
+   "t": 29.7,
+   "backlog": 1980,
+   "judged": 3885,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 23.1
+  },
+  {
+   "t": 30.8,
+   "backlog": 620,
+   "judged": 5245,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 34.6
+  },
+  {
+   "t": 31.8,
+   "backlog": 0,
+   "judged": 5865,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 105.1
+  },
+  {
+   "t": 32.8,
+   "backlog": 0,
+   "judged": 5865,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 82.3
+  },
+  {
+   "t": 33.9,
+   "backlog": 0,
+   "judged": 5865,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 45.8
+  },
+  {
+   "t": 35.2,
+   "backlog": 0,
+   "judged": 5865,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 50.7
+  },
+  {
+   "t": 36.3,
+   "backlog": 0,
+   "judged": 5865,
+   "queued": 5865,
+   "lock_waits": 0,
+   "tps": 60.2
+  },
+  {
+   "t": 38.0,
+   "backlog": 1075,
+   "judged": 5989,
+   "queued": 7064,
+   "lock_waits": 0,
+   "tps": 27.5
+  },
+  {
+   "t": 39.4,
+   "backlog": 920,
+   "judged": 6732,
+   "queued": 7652,
+   "lock_waits": 0,
+   "tps": 17.3
+  },
+  {
+   "t": 40.5,
+   "backlog": 944,
+   "judged": 6851,
+   "queued": 7795,
+   "lock_waits": 0,
+   "tps": 48.3
+  },
+  {
+   "t": 41.5,
+   "backlog": 66,
+   "judged": 7918,
+   "queued": 7984,
+   "lock_waits": 0,
+   "tps": 45.3
+  },
+  {
+   "t": 42.9,
+   "backlog": 67,
+   "judged": 7958,
+   "queued": 8025,
+   "lock_waits": 0,
+   "tps": 121.7
+  },
+  {
+   "t": 44.1,
+   "backlog": 194,
+   "judged": 7989,
+   "queued": 8183,
+   "lock_waits": 0,
+   "tps": 15.7
+  },
+  {
+   "t": 45.4,
+   "backlog": 289,
+   "judged": 8031,
+   "queued": 8320,
+   "lock_waits": 0,
+   "tps": 14.7
+  },
+  {
+   "t": 46.5,
+   "backlog": 266,
+   "judged": 8144,
+   "queued": 8410,
+   "lock_waits": 0,
+   "tps": 21.9
+  },
+  {
+   "t": 47.6,
+   "backlog": 74,
+   "judged": 8583,
+   "queued": 8657,
+   "lock_waits": 0,
+   "tps": 72.3
+  },
+  {
+   "t": 48.7,
+   "backlog": 72,
+   "judged": 8670,
+   "queued": 8742,
+   "lock_waits": 0,
+   "tps": 141.7
+  },
+  {
+   "t": 50.3,
+   "backlog": 219,
+   "judged": 8690,
+   "queued": 8909,
+   "lock_waits": 0,
+   "tps": 10.2
+  },
+  {
+   "t": 52.9,
+   "backlog": 275,
+   "judged": 8725,
+   "queued": 9000,
+   "lock_waits": 0,
+   "tps": 8.3
+  },
+  {
+   "t": 54.1,
+   "backlog": 267,
+   "judged": 8733,
+   "queued": 9000,
+   "lock_waits": 0,
+   "tps": 10.9
+  },
+  {
+   "t": 55.1,
+   "backlog": 163,
+   "judged": 8837,
+   "queued": 9000,
+   "lock_waits": 0,
+   "tps": 30.3
+  },
+  {
+   "t": 56.1,
+   "backlog": 0,
+   "judged": 9000,
+   "queued": 9000,
+   "lock_waits": 0,
+   "tps": 83.6
+  },
+  {
+   "t": 57.5,
+   "backlog": 0,
+   "judged": 9000,
+   "queued": 9000,
+   "lock_waits": 0,
+   "tps": 43.8
+  }
+ ],
+ "broker": {
+  "disk_bytes": "251752893\t/var/lib/redpanda/data"
+ }
+}

@@ -1,0 +1,73 @@
+{
+ "container_stats_after": "534.9MiB / 1GiB 2.19%",
+ "results": [
+  {
+   "graph": "real-ob",
+   "nodes": 7,
+   "edges": 9,
+   "start_nodes": 3,
+   "neo4j_load_ms": 1080.5,
+   "result_mismatches": 0,
+   "python_bfs_ms": {
+    "p50": 0.001,
+    "p95": 0.0019
+   },
+   "neo4j_var_length_ms": {
+    "p50": 12.991,
+    "p95": 47.025,
+    "max": 1143.066
+   }
+  },
+  {
+   "graph": "real-tt",
+   "nodes": 26,
+   "edges": 55,
+   "start_nodes": 15,
+   "neo4j_load_ms": 317.0,
+   "result_mismatches": 0,
+   "python_bfs_ms": {
+    "p50": 0.0017,
+    "p95": 0.0037
+   },
+   "neo4j_var_length_ms": {
+    "p50": 5.889,
+    "p95": 30.693,
+    "max": 108.674
+   }
+  },
+  {
+   "graph": "synthetic-1000",
+   "nodes": 990,
+   "edges": 2100,
+   "start_nodes": 20,
+   "neo4j_load_ms": 3719.7,
+   "result_mismatches": 0,
+   "python_bfs_ms": {
+    "p50": 0.2618,
+    "p95": 0.6441
+   },
+   "neo4j_var_length_ms": {
+    "p50": 39.507,
+    "p95": 151.292,
+    "max": 632.893
+   }
+  },
+  {
+   "graph": "synthetic-5000",
+   "nodes": 4928,
+   "edges": 10500,
+   "start_nodes": 20,
+   "neo4j_load_ms": 1988.2,
+   "result_mismatches": 0,
+   "python_bfs_ms": {
+    "p50": 2.226,
+    "p95": 7.6269
+   },
+   "neo4j_var_length_ms": {
+    "p50": 339.37,
+    "p95": 1653.622,
+    "max": 2781.841
+   }
+  }
+ ]
+}

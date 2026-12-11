@@ -1,0 +1,381 @@
+{
+ "dataset": "OpenStack",
+ "source": "OpenStack_full.log_structured.csv.gz",
+ "run_at": "2026-12-11T02:01:21+00:00",
+ "consistency_sample": 11,
+ "consistency_mismatches": 0,
+ "a1": {
+  "lines": 207632,
+  "truth_templates": 48,
+  "fingerprint_groups": 139734,
+  "grouping_accuracy": 0.249311281498035,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.3541666666666667,
+  "template_accuracy_pure_one_to_one": 0.3541666666666667,
+  "fingerprints_per_template_mean": 2911.125,
+  "fingerprints_per_template_median": 2064.0,
+  "fingerprints_per_template_max": 81989,
+  "groups_per_template_ratio": 2911.125,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 0,
+    "fingerprints": 81989,
+    "lines": 90475,
+    "first_line_indexes": [
+     41945,
+     14978,
+     24307
+    ],
+    "examples": [
+     {
+      "content": "10.11.10.1 \"GET /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers/detail HTTP/1.1\" status: 200 len: 1893 time: 0.2677560",
+      "a2": "<num>.<num>.<num>.<num> \"GET /v2/<hex>/servers/detail HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.10.1 \"GET /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers/detail HTTP/1.1\" status: 200 len: 1893 time: 0.2669060",
+      "a2": "<num>.<num>.<num>.<num> \"GET /v2/<hex>/servers/detail HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.10.1 \"GET /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers/detail HTTP/1.1\" status: 200 len: 1893 time: 0.2599280",
+      "a2": "<num>.<num>.<num>.<num> \"GET /v2/<hex>/servers/detail HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     }
+    ],
+    "template_text": "<*> \"GET <*> <*>\" status: <*> len: <*> time: <*>"
+   },
+   {
+    "template": 11,
+    "fingerprints": 6053,
+    "lines": 6194,
+    "first_line_indexes": [
+     48269,
+     34578,
+     26205
+    ],
+    "examples": [
+     {
+      "content": "10.11.10.1 \"POST /v2/e9746973ac574c6b8a9e8857f56a7608/os-server-external-events HTTP/1.1\" status: 404 len: 296 time: 0.0946121",
+      "a2": "<num>.<num>.<num>.<num> \"POST /v2/<hex>/os-server-external-events HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"POST <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.10.1 \"POST /v2/e9746973ac574c6b8a9e8857f56a7608/os-server-external-events HTTP/1.1\" status: 200 len: 380 time: 0.0966470",
+      "a2": "<num>.<num>.<num>.<num> \"POST /v2/<hex>/os-server-external-events HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"POST <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.10.1 \"POST /v2/e9746973ac574c6b8a9e8857f56a7608/os-server-external-events HTTP/1.1\" status: 200 len: 380 time: 0.0963480",
+      "a2": "<num>.<num>.<num>.<num> \"POST /v2/<hex>/os-server-external-events HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"POST <*> <*> status: <*> len: <*> time: <*>"
+     }
+    ],
+    "template_text": "<*> \"POST <*> <*>\" status: <*> len: <*> time: <*>"
+   },
+   {
+    "template": 2,
+    "fingerprints": 2067,
+    "lines": 2067,
+    "first_line_indexes": [
+     95624,
+     169790,
+     45908
+    ],
+    "examples": [
+     {
+      "content": "[instance: 9c7f8485-8acd-4525-9953-cfdf56ffc87e] VM Stopped (Lifecycle Event)",
+      "a2": "[instance: <uuid>] VM Stopped (Lifecycle Event)",
+      "a2x": "[instance: <*> VM Stopped (Lifecycle Event)"
+     },
+     {
+      "content": "[instance: 308efe9d-0616-473d-b7c3-606936bfabf6] VM Stopped (Lifecycle Event)",
+      "a2": "[instance: <uuid>] VM Stopped (Lifecycle Event)",
+      "a2x": "[instance: <*> VM Stopped (Lifecycle Event)"
+     },
+     {
+      "content": "[instance: 6645ab2c-6f2f-4c79-bbeb-ab7b39c65de8] VM Stopped (Lifecycle Event)",
+      "a2": "[instance: <uuid>] VM Stopped (Lifecycle Event)",
+      "a2x": "[instance: <*> VM Stopped (Lifecycle Event)"
+     }
+    ],
+    "template_text": "[instance: <*>] VM Stopped (Lifecycle Event)"
+   },
+   {
+    "template": 1,
+    "fingerprints": 2066,
+    "lines": 2066,
+    "first_line_indexes": [
+     57870,
+     89789,
+     87096
+    ],
+    "examples": [
+     {
+      "content": "[instance: a462e705-8035-4e4f-912f-b7ea53a1174e] Creating image",
+      "a2": "[instance: <uuid>] Creating image",
+      "a2x": "[instance: <*> Creating image"
+     },
+     {
+      "content": "[instance: 0a62b1b7-4d7c-4b79-baee-39af916b2a50] Creating image",
+      "a2": "[instance: <uuid>] Creating image",
+      "a2x": "[instance: <*> Creating image"
+     },
+     {
+      "content": "[instance: f630e497-13ca-42f5-9243-b9003eef7c04] Creating image",
+      "a2": "[instance: <uuid>] Creating image",
+      "a2x": "[instance: <*> Creating image"
+     }
+    ],
+    "template_text": "[instance: <*>] Creating image"
+   }
+  ]
+ },
+ "a2": {
+  "lines": 207632,
+  "truth_templates": 48,
+  "fingerprint_groups": 4239,
+  "grouping_accuracy": 0.5145401479540725,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.9166666666666666,
+  "template_accuracy_pure_one_to_one": 0.9166666666666666,
+  "fingerprints_per_template_mean": 88.3125,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 2064,
+  "groups_per_template_ratio": 88.3125,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 20,
+    "fingerprints": 2064,
+    "lines": 2064,
+    "first_line_indexes": [
+     190082,
+     129926,
+     169758
+    ],
+    "examples": [
+     {
+      "content": "[instance: 2e680d8f-b23a-499c-9e70-268028de6ebd] Deletion of /var/lib/nova/instances/2e680d8f-b23a-499c-9e70-268028de6ebd_del complete",
+      "a2": "[instance: <uuid>] Deletion of /var/lib/nova/instances/<hex>-b2<num>a-<num>c-<num>e7<num>-<num>de6ebd_del complete",
+      "a2x": "[instance: <*> Deletion of <*> complete"
+     },
+     {
+      "content": "[instance: 6645ab2c-6f2f-4c79-bbeb-ab7b39c65de8] Deletion of /var/lib/nova/instances/6645ab2c-6f2f-4c79-bbeb-ab7b39c65de8_del complete",
+      "a2": "[instance: <uuid>] Deletion of /var/lib/nova/instances/<hex>-<num>f2f-<num>c7<num>-bbeb-ab7b3<num>c6<num>de8_del complete",
+      "a2x": "[instance: <*> Deletion of <*> complete"
+     },
+     {
+      "content": "[instance: dc20bb11-c610-4be8-a203-289929fbd44d] Deletion of /var/lib/nova/instances/dc20bb11-c610-4be8-a203-289929fbd44d_del complete",
+      "a2": "[instance: <uuid>] Deletion of /var/lib/nova/instances/<hex>-c6<num>-<num>be8-a2<num>-<num>fbd4<num>d_del complete",
+      "a2x": "[instance: <*> Deletion of <*> complete"
+     }
+    ],
+    "template_text": "[instance: <*>] Deletion of <*> complete"
+   },
+   {
+    "template": 19,
+    "fingerprints": 2064,
+    "lines": 2064,
+    "first_line_indexes": [
+     95769,
+     130209,
+     115572
+    ],
+    "examples": [
+     {
+      "content": "[instance: ca2792c1-0f2a-4b77-bc3c-60de070c21d1] Deleting instance files /var/lib/nova/instances/ca2792c1-0f2a-4b77-bc3c-60de070c21d1_del",
+      "a2": "[instance: <uuid>] Deleting instance files /var/lib/nova/instances/<hex>-<num>f2a-<num>b7<num>-bc3c-<num>de0<num>c2<num>d1_del",
+      "a2x": "[instance: <*> Deleting instance files <*>"
+     },
+     {
+      "content": "[instance: 6156328c-29fc-45ab-89ed-694cea83e831] Deleting instance files /var/lib/nova/instances/6156328c-29fc-45ab-89ed-694cea83e831_del",
+      "a2": "[instance: <uuid>] Deleting instance files /var/lib/nova/instances/<hex>-<num>fc-<num>ab-<num>ed-<num>cea8<num>e8<num>_del",
+      "a2x": "[instance: <*> Deleting instance files <*>"
+     },
+     {
+      "content": "[instance: 37d319f8-bce3-4abb-ad6a-5e6f3672dd43] Deleting instance files /var/lib/nova/instances/37d319f8-bce3-4abb-ad6a-5e6f3672dd43_del",
+      "a2": "[instance: <uuid>] Deleting instance files /var/lib/nova/instances/<hex>-bce3-<num>abb-ad6a-<num>e6f3<num>dd4<num>_del",
+      "a2x": "[instance: <*> Deleting instance files <*>"
+     }
+    ],
+    "template_text": "[instance: <*>] Deleting instance files <*>"
+   },
+   {
+    "template": 0,
+    "fingerprints": 65,
+    "lines": 90475,
+    "first_line_indexes": [
+     0,
+     54,
+     57
+    ],
+    "examples": [
+     {
+      "content": "10.11.10.1 \"GET /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers/detail HTTP/1.1\" status: 200 len: 1583 time: 0.1919448",
+      "a2": "<num>.<num>.<num>.<num> \"GET /v2/<hex>/servers/detail HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.11.225,10.11.10.1 \"GET /openstack/2012-08-10/meta_data.json HTTP/1.1\" status: 200 len: 264 time: 0.2246630",
+      "a2": "<num>.<num>.<num>.<num>,<num>.<num>.<num>.<num> \"GET /openstack/<num>-<num>-<num>/meta_data.json HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.11.225,10.11.10.1 \"GET /openstack/2013-10-17/vendor_data.json HTTP/1.1\" status: 200 len: 124 time: 0.2405910",
+      "a2": "<num>.<num>.<num>.<num>,<num>.<num>.<num>.<num> \"GET /openstack/<num>-<num>-<num>/vendor_data.json HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     }
+    ],
+    "template_text": "<*> \"GET <*> <*>\" status: <*> len: <*> time: <*>"
+   },
+   {
+    "template": 11,
+    "fingerprints": 2,
+    "lines": 6194,
+    "first_line_indexes": [
+     41,
+     77
+    ],
+    "examples": [
+     {
+      "content": "10.11.10.1 \"POST /v2/e9746973ac574c6b8a9e8857f56a7608/os-server-external-events HTTP/1.1\" status: 200 len: 380 time: 0.0929029",
+      "a2": "<num>.<num>.<num>.<num> \"POST /v2/<hex>/os-server-external-events HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"POST <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.10.1 \"POST /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers HTTP/1.1\" status: 202 len: 733 time: 0.4893100",
+      "a2": "<num>.<num>.<num>.<num> \"POST /v2/<hex>/servers HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"POST <*> <*> status: <*> len: <*> time: <*>"
+     }
+    ],
+    "template_text": "<*> \"POST <*> <*>\" status: <*> len: <*> time: <*>"
+   }
+  ]
+ },
+ "a2x_experimental": {
+  "lines": 207632,
+  "truth_templates": 48,
+  "fingerprint_groups": 65,
+  "grouping_accuracy": 0.5642531016413654,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.9791666666666666,
+  "template_accuracy_pure_one_to_one": 0.9791666666666666,
+  "fingerprints_per_template_mean": 1.3541666666666667,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 18,
+  "groups_per_template_ratio": 1.3541666666666667,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 0,
+    "fingerprints": 18,
+    "lines": 90475,
+    "first_line_indexes": [
+     0,
+     243,
+     244
+    ],
+    "examples": [
+     {
+      "content": "10.11.10.1 \"GET /v2/54fadb412c4e40cdbaed9335e4c35a9e/servers/detail HTTP/1.1\" status: 200 len: 1583 time: 0.1919448",
+      "a2": "<num>.<num>.<num>.<num> \"GET /v2/<hex>/servers/detail HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET <*> <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.11.227,10.11.10.1 \"GET /latest/meta-data/ HTTP/1.1\" status: 200 len: 328 time: 0.0009410",
+      "a2": "<num>.<num>.<num>.<num>,<num>.<num>.<num>.<num> \"GET /latest/meta-data/ HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET /latest/meta-data/ <*> status: <*> len: <*> time: <*>"
+     },
+     {
+      "content": "10.11.11.227,10.11.10.1 \"GET /latest/meta-data/block-device-mapping/ HTTP/1.1\" status: 200 len: 124 time: 0.0010040",
+      "a2": "<num>.<num>.<num>.<num>,<num>.<num>.<num>.<num> \"GET /latest/meta-data/block-device-mapping/ HTTP/<num>.<num>\" status: <num> len: <num> time: <num>.<num>",
+      "a2x": "<*> \"GET /latest/meta-data/block-device-mapping/ <*> status: <*> len: <*> time: <*>"
+     }
+    ],
+    "template_text": "<*> \"GET <*> <*>\" status: <*> len: <*> time: <*>"
+   },
+   {
+    "template": 26,
+    "fingerprints": 1,
+    "lines": 2064,
+    "first_line_indexes": [
+     76
+    ],
+    "examples": [
+     {
+      "content": "Removing base or swap file: /var/lib/nova/instances/_base/a489c868f0c37da93b76227c91bb03908ac0e742",
+      "a2": "Removing base or swap file: /var/lib/nova/instances/_base/<hex>",
+      "a2x": "Removing base or swap file: <*>"
+     }
+    ],
+    "template_text": "Removing base or swap file: <*>"
+   },
+   {
+    "template": 27,
+    "fingerprints": 1,
+    "lines": 2065,
+    "first_line_indexes": [
+     79
+    ],
+    "examples": [
+     {
+      "content": "[instance: 3416d0fa-6f0f-41ce-9c0a-59ae9a735da8] Attempting claim: memory 2048 MB, disk 20 GB, vcpus 1 CPU",
+      "a2": "[instance: <uuid>] Attempting claim: memory <num> MB, disk <num> GB, vcpus <num> CPU",
+      "a2x": "[instance: <*> Attempting claim: memory <*> MB, disk <*> GB, vcpus <*> CPU"
+     }
+    ],
+    "template_text": "[instance: <*>] Attempting claim: memory <*> MB, disk <*> GB, vcpus <*> CPU"
+   },
+   {
+    "template": 28,
+    "fingerprints": 1,
+    "lines": 2065,
+    "first_line_indexes": [
+     80
+    ],
+    "examples": [
+     {
+      "content": "[instance: 3416d0fa-6f0f-41ce-9c0a-59ae9a735da8] Total memory: 64172 MB, used: 512.00 MB",
+      "a2": "[instance: <uuid>] Total memory: <num> MB, used: <num>.<num> MB",
+      "a2x": "[instance: <*> Total memory: <*> MB, used: <*> MB"
+     }
+    ],
+    "template_text": "[instance: <*>] Total memory: <*> MB, used: <*> MB"
+   }
+  ]
+ },
+ "template_occurrences_top": [
+  [
+   "<*> \"GET <*> <*>\" status: <*> len: <*> time: <*>",
+   90475
+  ],
+  [
+   "image <*> at (<*>): checking",
+   12043
+  ],
+  [
+   "image <*> at (<*>): in use: on this node <*> local, <*> on other nodes sharing this instance storage",
+   12043
+  ],
+  [
+   "Active base files: <*>",
+   12035
+  ],
+  [
+   "<*> \"POST <*> <*>\" status: <*> len: <*> time: <*>",
+   6194
+  ]
+ ],
+ "elapsed_seconds": 6.6
+}

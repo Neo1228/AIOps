@@ -1,0 +1,75 @@
+Process SpawnProcess-2:
+Traceback (most recent call last):
+  File "/Users/mz01-juwannam/.local/share/uv/python/cpython-3.13.16-macos-aarch64-none/lib/python3.13/multiprocessing/process.py", line 313, in _bootstrap
+    self.run()
+    ~~~~~~~~^^
+  File "/Users/mz01-juwannam/.local/share/uv/python/cpython-3.13.16-macos-aarch64-none/lib/python3.13/multiprocessing/process.py", line 108, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/mz01-juwannam/Documents/AIOps/experiments/tools/scale_alertstorm_run.py", line 503, in consumer_main
+    consumer.commit(asynchronous=False)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+cimpl.KafkaException: KafkaError{code=ILLEGAL_GENERATION,val=22,str="Commit failed: Broker: Specified group generation id is not valid"}
+{
+ "mode": "kafka",
+ "scenario": "ladder",
+ "intake": {
+  "accepted": 9881,
+  "offer_window_s": 47.52,
+  "accepted_rate_per_s": 208.0,
+  "accepted_over_offered_ratio": 1.0,
+  "e2e_ms": {
+   "p50": 128.92,
+   "p95": 2749.77,
+   "p99": 5147.19,
+   "max": 5728.06
+  },
+  "service_ms": {
+   "p50": 116.4,
+   "p95": 452.26
+  },
+  "lateness_ms": {
+   "p95": 2445.75,
+   "max": 5634.04
+  },
+  "outcomes": {
+   "PRODUCED": 9881
+  },
+  "p99_drift": {
+   "third_1": {
+    "p95_ms": 4546.62,
+    "p99_ms": 5499.88
+   },
+   "third_2": {
+    "p95_ms": 547.55,
+    "p99_ms": 636.81
+   },
+   "third_3": {
+    "p95_ms": 309.64,
+    "p99_ms": 594.49
+   }
+  }
+ },
+ "drain": {
+  "drained": true,
+  "drain_s_after_offer_end": 5.29,
+  "drain_limit_s": 180.0,
+  "consumed": 9881
+ },
+ "correctness": {
+  "unique_alerts_submitted": 9000,
+  "alerts_stored": 9000,
+  "judged": 9000,
+  "lost_vs_stored": 0,
+  "lost_vs_submitted": 0,
+  "duplicate_judgments": 0,
+  "groups": 148,
+  "expected_groups": 148,
+  "groups_match": true,
+  "ground_truth_incidents(app,window)": 30,
+  "alert_incidents": 148,
+  "alerts_per_group": 60.8,
+  "duplicate_full_analyses": 0,
+  "analyses_total": 636
+ }
+}

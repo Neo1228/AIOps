@@ -1,0 +1,387 @@
+{
+ "dataset": "HDFS",
+ "source": "HDFS_full.log_structured.csv.gz",
+ "run_at": "2026-12-11T02:06:09+00:00",
+ "consistency_sample": 559,
+ "consistency_mismatches": 0,
+ "a1": {
+  "lines": 11167740,
+  "truth_templates": 46,
+  "fingerprint_groups": 10327129,
+  "grouping_accuracy": 8.954363192552835e-08,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.021739130434782608,
+  "template_accuracy_pure_one_to_one": 0.021739130434782608,
+  "fingerprints_per_template_mean": 224502.80434782608,
+  "fingerprints_per_template_median": 36.5,
+  "fingerprints_per_template_max": 1723209,
+  "groups_per_template_ratio": 224502.80434782608,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 0,
+    "fingerprints": 1723209,
+    "lines": 1723232,
+    "first_line_indexes": [
+     3716207,
+     10471011,
+     8140270
+    ],
+    "examples": [
+     {
+      "content": "Receiving block blk_3810700690255448884 src: /10.251.215.50:50919 dest: /10.251.215.50:50010",
+      "a2": "Receiving block blk_3<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     },
+     {
+      "content": "Receiving block blk_7113990538442264873 src: /10.251.215.50:35183 dest: /10.251.215.50:50010",
+      "a2": "Receiving block blk_7<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     },
+     {
+      "content": "Receiving block blk_415485901310258190 src: /10.251.74.79:53888 dest: /10.251.74.79:50010",
+      "a2": "Receiving block blk_4<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     }
+    ],
+    "template_text": "Receiving block <*> src: <*> dest: <*>"
+   },
+   {
+    "template": 4,
+    "fingerprints": 1713604,
+    "lines": 1719741,
+    "first_line_indexes": [
+     4206701,
+     4203586,
+     4208340
+    ],
+    "examples": [
+     {
+      "content": "BLOCK* NameSystem.addStoredBlock: blockMap updated: 10.251.39.160:50010 is added to blk_3795526132190501980 size 67108864",
+      "a2": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <num>.<num>.<num>.<num>:<num> is added to blk_3<num> size <num>",
+      "a2x": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <*> is added to <*> size <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.addStoredBlock: blockMap updated: 10.251.39.160:50010 is added to blk_-8802304907514362750 size 67108864",
+      "a2": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <num>.<num>.<num>.<num>:<num> is added to blk_-<num> size <num>",
+      "a2x": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <*> is added to <*> size <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.addStoredBlock: blockMap updated: 10.251.39.160:50010 is added to blk_7155512739642292397 size 67108864",
+      "a2": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <num>.<num>.<num>.<num>:<num> is added to blk_7<num> size <num>",
+      "a2x": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <*> is added to <*> size <*>"
+     }
+    ],
+    "template_text": "BLOCK* NameSystem.addStoredBlock: blockMap updated: <*> is added to <*> size <*>"
+   },
+   {
+    "template": 2,
+    "fingerprints": 1706602,
+    "lines": 1706679,
+    "first_line_indexes": [
+     8731760,
+     8748854,
+     1381030
+    ],
+    "examples": [
+     {
+      "content": "PacketResponder 0 for block blk_7008279672769077211 terminating",
+      "a2": "PacketResponder <num> for block blk_7<num> terminating",
+      "a2x": "PacketResponder <*> for block <*> terminating"
+     },
+     {
+      "content": "PacketResponder 0 for block blk_-6363674043695218814 terminating",
+      "a2": "PacketResponder <num> for block blk_-<num> terminating",
+      "a2x": "PacketResponder <*> for block <*> terminating"
+     },
+     {
+      "content": "PacketResponder 0 for block blk_8006271611835981128 terminating",
+      "a2": "PacketResponder <num> for block blk_8<num> terminating",
+      "a2x": "PacketResponder <*> for block <*> terminating"
+     }
+    ],
+    "template_text": "PacketResponder <*> for block <*> terminating"
+   },
+   {
+    "template": 28,
+    "fingerprints": 1396174,
+    "lines": 1396174,
+    "first_line_indexes": [
+     7093255,
+     4311750,
+     7184096
+    ],
+    "examples": [
+     {
+      "content": "BLOCK* NameSystem.delete: blk_-4449942618832534348 is added to invalidSet of 10.251.89.155:50010",
+      "a2": "BLOCK* NameSystem.delete: blk_-<num> is added to invalidSet of <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.delete: blk_-1322002535200888857 is added to invalidSet of 10.251.42.84:50010",
+      "a2": "BLOCK* NameSystem.delete: blk_-<num> is added to invalidSet of <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.delete: blk_5884055151678389734 is added to invalidSet of 10.251.107.196:50010",
+      "a2": "BLOCK* NameSystem.delete: blk_5<num> is added to invalidSet of <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>"
+     }
+    ],
+    "template_text": "BLOCK* NameSystem.delete: <*> is added to invalidSet of <*>"
+   }
+  ]
+ },
+ "a2": {
+  "lines": 11167740,
+  "truth_templates": 46,
+  "fingerprint_groups": 916,
+  "grouping_accuracy": 8.954363192552835e-08,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.021739130434782608,
+  "template_accuracy_pure_one_to_one": 0.021739130434782608,
+  "fingerprints_per_template_mean": 19.91304347826087,
+  "fingerprints_per_template_median": 9.5,
+  "fingerprints_per_template_max": 410,
+  "groups_per_template_ratio": 19.91304347826087,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 1,
+    "fingerprints": 410,
+    "lines": 575061,
+    "first_line_indexes": [
+     273,
+     1060481,
+     6559337
+    ],
+    "examples": [
+     {
+      "content": "BLOCK* NameSystem.allocateBlock: /user/root/rand/_temporary/_task_200811092030_0001_m_000121_0/part-00121. blk_-2519617320378473615",
+      "a2": "BLOCK* NameSystem.allocateBlock: /user/root/rand/_temporary/_task_2<num>_0<num>_m_0<num>_0/part-<num>. blk_-<num>",
+      "a2x": "BLOCK* NameSystem.allocateBlock: <*> <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.allocateBlock: /user/root/randtxt/_temporary/_task_200811092030_0003_m_000001_0/part-00001. blk_-1355989227213695354",
+      "a2": "BLOCK* NameSystem.allocateBlock: /user/root/randtxt/_temporary/_task_2<num>_0<num>_m_0<num>_0/part-<num>. blk_-<num>",
+      "a2x": "BLOCK* NameSystem.allocateBlock: <*> <*>"
+     },
+     {
+      "content": "BLOCK* NameSystem.allocateBlock: /user/root/randtxt4/_temporary/_task_200811101024_0010_m_000000_0/part-00000. blk_-6957019521480374572",
+      "a2": "BLOCK* NameSystem.allocateBlock: /user/root/randtxt4/_temporary/_task_2<num>_0<num>_m_0<num>_0/part-<num>. blk_-<num>",
+      "a2x": "BLOCK* NameSystem.allocateBlock: <*> <*>"
+     }
+    ],
+    "template_text": "BLOCK* NameSystem.allocateBlock: <*> <*>"
+   },
+   {
+    "template": 13,
+    "fingerprints": 170,
+    "lines": 1402047,
+    "first_line_indexes": [
+     72690,
+     82268,
+     78174
+    ],
+    "examples": [
+     {
+      "content": "Deleting block blk_-8213344449220111733 file /mnt/hadoop/dfs/data/current/subdir39/blk_-8213344449220111733",
+      "a2": "Deleting block blk_-<num> file /mnt/hadoop/dfs/data/current/subdir3<num>/blk_-<num>",
+      "a2x": "Deleting block <*> file <*>"
+     },
+     {
+      "content": "Deleting block blk_-8191677345482862686 file /mnt/hadoop/dfs/data/current/subdir43/blk_-8191677345482862686",
+      "a2": "Deleting block blk_-<num> file /mnt/hadoop/dfs/data/current/subdir4<num>/blk_-<num>",
+      "a2x": "Deleting block <*> file <*>"
+     },
+     {
+      "content": "Deleting block blk_-6739860488313725269 file /mnt/hadoop/dfs/data/current/subdir22/blk_-6739860488313725269",
+      "a2": "Deleting block blk_-<num> file /mnt/hadoop/dfs/data/current/subdir2<num>/blk_-<num>",
+      "a2x": "Deleting block <*> file <*>"
+     }
+    ],
+    "template_text": "Deleting block <*> file <*>"
+   },
+   {
+    "template": 8,
+    "fingerprints": 20,
+    "lines": 7002,
+    "first_line_indexes": [
+     270,
+     84770,
+     91321
+    ],
+    "examples": [
+     {
+      "content": "BLOCK* ask 10.251.31.5:50010 to replicate blk_-1608999687919862906 to datanode(s) 10.251.90.64:50010",
+      "a2": "BLOCK* ask <num>.<num>.<num>.<num>:<num> to replicate blk_-<num> to datanode(s) <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+     },
+     {
+      "content": "BLOCK* ask 10.251.122.65:50010 to replicate blk_216026994465296073 to datanode(s) 10.251.43.192:50010",
+      "a2": "BLOCK* ask <num>.<num>.<num>.<num>:<num> to replicate blk_2<num> to datanode(s) <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+     },
+     {
+      "content": "BLOCK* ask 10.250.10.213:50010 to replicate blk_7536693147882198965 to datanode(s) 10.251.194.102:50010",
+      "a2": "BLOCK* ask <num>.<num>.<num>.<num>:<num> to replicate blk_7<num> to datanode(s) <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+     }
+    ],
+    "template_text": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+   },
+   {
+    "template": 0,
+    "fingerprints": 10,
+    "lines": 1723232,
+    "first_line_indexes": [
+     0,
+     206,
+     211
+    ],
+    "examples": [
+     {
+      "content": "Receiving block blk_-1608999687919862906 src: /10.250.19.102:54106 dest: /10.250.19.102:50010",
+      "a2": "Receiving block blk_-<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     },
+     {
+      "content": "Receiving block blk_8586544123689943463 src: /10.251.125.193:54958 dest: /10.251.125.193:50010",
+      "a2": "Receiving block blk_8<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     },
+     {
+      "content": "Receiving block blk_4394112519745907149 src: /10.250.18.114:43996 dest: /10.250.18.114:50010",
+      "a2": "Receiving block blk_4<num> src: /<num>.<num>.<num>.<num>:<num> dest: /<num>.<num>.<num>.<num>:<num>",
+      "a2x": "Receiving block <*> src: <*> dest: <*>"
+     }
+    ],
+    "template_text": "Receiving block <*> src: <*> dest: <*>"
+   }
+  ]
+ },
+ "a2x_experimental": {
+  "lines": 11167740,
+  "truth_templates": 46,
+  "fingerprint_groups": 48,
+  "grouping_accuracy": 0.9993716723347785,
+  "false_merge_group_rate": 0.0,
+  "false_merge_groups": 0,
+  "false_merge_line_rate": 0.0,
+  "minority_line_rate": 0.0,
+  "templates_one_fingerprint_rate": 0.9565217391304348,
+  "template_accuracy_pure_one_to_one": 0.9565217391304348,
+  "fingerprints_per_template_mean": 1.0434782608695652,
+  "fingerprints_per_template_median": 1.0,
+  "fingerprints_per_template_max": 2,
+  "groups_per_template_ratio": 1.0434782608695652,
+  "top_merged": [],
+  "top_fragmented": [
+   {
+    "template": 34,
+    "fingerprints": 2,
+    "lines": 15,
+    "first_line_indexes": [
+     4662101,
+     1372761
+    ],
+    "examples": [
+     {
+      "content": "writeBlock blk_7008279672769077211 received exception java.net.SocketTimeoutException: 490000 millis timeout while waiting for channel to be ready for write. ch",
+      "a2": "writeBlock blk_7<num> received exception java.net.SocketTimeoutException: <num> millis timeout while waiting for channel to be ready for write. ch : java.nio.ch",
+      "a2x": "writeBlock <*> received exception java.net.SocketTimeoutException: <*> millis timeout while waiting for channel to be ready for write. ch : java.nio.channels.So"
+     },
+     {
+      "content": "writeBlock blk_-516029862489211143 received exception java.net.SocketTimeoutException: 60000 millis timeout while waiting for channel to be ready for read. ch :",
+      "a2": "writeBlock blk_-<num> received exception java.net.SocketTimeoutException: <num> millis timeout while waiting for channel to be ready for read. ch : java.nio.cha",
+      "a2x": "writeBlock <*> received exception java.net.SocketTimeoutException: <*> millis timeout while waiting for channel to be ready for read. ch : java.nio.channels.Soc"
+     }
+    ],
+    "template_text": "writeBlock <*> received exception java.net.SocketTimeoutException: <*> millis timeout while waiting for channel to be ready for <*> ch : java.nio.channels.Socke"
+   },
+   {
+    "template": 8,
+    "fingerprints": 2,
+    "lines": 7002,
+    "first_line_indexes": [
+     270,
+     30
+    ],
+    "examples": [
+     {
+      "content": "BLOCK* ask 10.250.14.224:50010 to replicate blk_-1608999687919862906 to datanode(s) 10.251.215.16:50010 10.251.71.193:50010",
+      "a2": "BLOCK* ask <num>.<num>.<num>.<num>:<num> to replicate blk_-<num> to datanode(s) <num>.<num>.<num>.<num>:<num> <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* ask <*> to replicate <*> to datanode(s) <*> <*>"
+     },
+     {
+      "content": "BLOCK* ask 10.251.31.5:50010 to replicate blk_-1608999687919862906 to datanode(s) 10.251.90.64:50010",
+      "a2": "BLOCK* ask <num>.<num>.<num>.<num>:<num> to replicate blk_-<num> to datanode(s) <num>.<num>.<num>.<num>:<num>",
+      "a2x": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+     }
+    ],
+    "template_text": "BLOCK* ask <*> to replicate <*> to datanode(s) <*>"
+   },
+   {
+    "template": 25,
+    "fingerprints": 1,
+    "lines": 6,
+    "first_line_indexes": [
+     248253
+    ],
+    "examples": [
+     {
+      "content": "PacketResponder blk_3858821904894294369 0 Exception java.io.IOException: Broken pipe",
+      "a2": "PacketResponder blk_3<num> <num> Exception java.io.IOException: Broken pipe",
+      "a2x": "PacketResponder <*> <*> Exception java.io.IOException: Broken pipe"
+     }
+    ],
+    "template_text": "PacketResponder <*> <*> Exception java.io.IOException: Broken pipe"
+   },
+   {
+    "template": 26,
+    "fingerprints": 1,
+    "lines": 9,
+    "first_line_indexes": [
+     282795
+    ],
+    "examples": [
+     {
+      "content": "writeBlock blk_992101295951175683 received exception java.io.IOException: Block blk_992101295951175683 is valid, and cannot be written to.",
+      "a2": "writeBlock blk_9<num> received exception java.io.IOException: Block blk_9<num> is valid, and cannot be written to.",
+      "a2x": "writeBlock <*> received exception java.io.IOException: Block <*> is valid, and cannot be written to."
+     }
+    ],
+    "template_text": "writeBlock <*> received exception java.io.IOException: Block <*> is valid, and cannot be written to."
+   }
+  ]
+ },
+ "template_occurrences_top": [
+  [
+   "Receiving block <*> src: <*> dest: <*>",
+   1723232
+  ],
+  [
+   "BLOCK* NameSystem.addStoredBlock: blockMap updated: <*> is added to <*> size <*>",
+   1719741
+  ],
+  [
+   "PacketResponder <*> for block <*> terminating",
+   1706679
+  ],
+  [
+   "Received block <*> of size <*> from <*>",
+   1706514
+  ],
+  [
+   "Deleting block <*> file <*>",
+   1402047
+  ]
+ ],
+ "elapsed_seconds": 332.7
+}

@@ -2,6 +2,8 @@
 
 변경 추적 평가: `--judgments` 대신 `--change-rankings <jsonl>` (Top-1·Top-3 Accuracy, `--score-runs` 미사용).
 Investigation 평가: `--investigations <jsonl>` (원인 서비스 정확도, 잘못된 확정·공개·판단 보류 비율, 복구, 토큰).
+외부 데이터셋 근본 원인 순위 평가: `--rca-rankings <jsonl> --rca-labels <tsv> [--rca-reference <방식@모드>]` (EXP-0114: Top-k·MRR·Coverage·Avg@5,
+방식·분리·시스템·결함별, Wilson 95% 구간, 사례 쌍 부트스트랩 차이).
 지식 검토 대역: `--knowledge-candidates <jsonl> --decisions-out <jsonl>` (학습 분리 출처만 대조, 승인·기각 결정 파일).
 
 출력: 평가 보고 JSON (표준 출력, `--out` 지정 시 파일). 종료 코드: 0 완료, 2 입력 오류.
@@ -26,15 +28,18 @@ from aiops_evaluation.adapters.ground_truth_json import (
 from aiops_evaluation.adapters.investigations_jsonl import read_investigations
 from aiops_evaluation.adapters.judgments_jsonl import read_judgments
 from aiops_evaluation.adapters.knowledge_jsonl import read_candidates, write_decisions
+from aiops_evaluation.adapters.rca_files import read_rca_labels, read_rca_predictions
 from aiops_evaluation.application.evaluate import EvaluationReport, evaluate
 from aiops_evaluation.application.evaluate_changes import ChangeRankingReport, evaluate_change_rankings
 from aiops_evaluation.application.evaluate_investigations import InvestigationReport, evaluate_investigations
+from aiops_evaluation.application.evaluate_rca import evaluate_rca
 from aiops_evaluation.application.review_knowledge import KnowledgeReviewReport, review_knowledge
 from aiops_evaluation.domain.change_ranking import ChangeRankingError
 from aiops_evaluation.domain.ground_truth import GroundTruthError
 from aiops_evaluation.domain.investigation import InvestigationError
 from aiops_evaluation.domain.judgment import JudgmentError
 from aiops_evaluation.domain.knowledge import KnowledgeError
+from aiops_evaluation.domain.rca_ranking import RcaRankingError
 from aiops_evaluation.domain.split import SplitSelection
 
 EXIT_INPUT_ERROR = 2
@@ -44,6 +49,11 @@ DEPRECATED_JUDGMENTS_FLAG = "--judgements"
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="aiops_evaluation", description="분석 결과와 정답 비교 지표")
     source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--rca-rankings",
+        type=Path,
+        help="외부 데이터셋 근본 원인 서비스 순위 JSONL (EXP-0114): --rca-labels 필수. Top-k·MRR·Coverage·Avg@5",
+    )
     source.add_argument(
         "--judgments",
         DEPRECATED_JUDGMENTS_FLAG,
@@ -73,6 +83,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=Path,
         help="검토 결정 JSONL 경로 (contracts/events/knowledge-review.v1.schema.json)",
     )
+    parser.add_argument(
+        "--rca-labels", type=Path, help="근본 원인 정답 TSV (evaluation/external/rcaeval/labels.tsv)"
+    )
+    parser.add_argument("--rca-reference", help="쌍 비교 기준 방식 (예: random@windowed)")
     parser.add_argument("--ground-truth-dir", type=Path, default=Path("evaluation/ground-truth"))
     parser.add_argument(
         "--split", choices=[s.value for s in SplitSelection], default=SplitSelection.ALL.value
@@ -110,6 +124,28 @@ def report_to_dict(
     return json.loads(json.dumps(dataclasses.asdict(report), default=str))
 
 
+def _run_rca(args: argparse.Namespace) -> int:
+    if args.rca_labels is None:
+        print("--rca-rankings requires --rca-labels", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    try:
+        report = evaluate_rca(
+            read_rca_predictions(args.rca_rankings),
+            read_rca_labels(args.rca_labels),
+            SplitSelection(args.split),
+            args.rca_reference,
+        )
+    except (OSError, RcaRankingError) as exc:
+        print(f"input error: {exc}", file=sys.stderr)
+        return EXIT_INPUT_ERROR
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text + "\n", encoding="utf-8")
+    print(text)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     raw_args = sys.argv[1:] if argv is None else argv
@@ -124,6 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     if (args.knowledge_candidates is None) != (args.decisions_out is None):
         print("--knowledge-candidates and --decisions-out must be given together", file=sys.stderr)
         return EXIT_INPUT_ERROR
+    if args.rca_rankings is not None:
+        return _run_rca(args)
     try:
         invalidated_path = args.invalidated_runs or args.ground_truth_dir.parent / INVALIDATED_RUNS_FILE
         truths, unusable = read_ground_truth_dir(

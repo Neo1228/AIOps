@@ -1,0 +1,21 @@
+pgbench (17.12 (Debian 17.12-1.pgdg13+1))
+progress: 1796982328.049 s, 15.6 tps, lat 1796.987 ms stddev 779.304, 0 failed, lag 869.526 ms
+progress: 1796982333.051 s, 12.2 tps, lat 3533.867 ms stddev 1734.846, 0 failed, lag 2080.307 ms
+progress: 1796982338.050 s, 29.6 tps, lat 7638.558 ms stddev 1790.333, 0 failed, lag 6343.993 ms
+progress: 1796982343.050 s, 22.0 tps, lat 10076.640 ms stddev 2005.601, 0 failed, lag 8934.198 ms
+progress: 1796982348.053 s, 23.8 tps, lat 11690.145 ms stddev 1725.091, 0 failed, lag 10632.416 ms
+progress: 1796982353.049 s, 19.8 tps, lat 15860.357 ms stddev 2181.644, 0 failed, lag 13841.143 ms
+transaction type: /tmp/pgb-batch.sql
+scaling factor: 1
+query mode: simple
+number of clients: 32
+number of threads: 4
+maximum number of tries: 1
+duration: 30 s
+number of transactions actually processed: 647
+number of failed transactions: 0 (0.000%)
+latency average = 9521.739 ms
+latency stddev = 5107.641 ms
+rate limit schedule lag: avg 8035.486 (max 17325.253) ms
+initial connection time = 809.795 ms
+tps = 20.333493 (without initial connection time)
