@@ -1,0 +1,2 @@
+{"ok": false, "push_status": 204, "alertname": "ChatApiOutcomeUnknown", "delivery_seconds": 90.081, "labels": null}
+make: *** [loki-alert-smoke] Error 1

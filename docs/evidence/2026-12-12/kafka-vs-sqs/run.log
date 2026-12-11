@@ -1,0 +1,185 @@
+started bench-kafka: 6e3bb81b908d
+started bench-redis: 836699e1821a
+started bench-redpanda: 420bf28c3e2a
+ready bench-kafka (brokers=1)
+ready bench-redpanda (brokers=1)
+latency size=512 rate=50.0 rep=0 sqs: recv p50=21.537 p95=167.539 p99=352.153 loss=0 
+latency size=512 rate=50.0 rep=0 redis-streams: recv p50=7.971 p95=90.217 p99=228.964 loss=0 
+latency size=512 rate=50.0 rep=0 pg-poll-20ms: recv p50=17.819 p95=126.748 p99=372.551 loss=0 
+latency size=512 rate=50.0 rep=0 kafka-acks-all: recv p50=12.68 p95=85.284 p99=234.096 loss=0 
+latency size=512 rate=50.0 rep=0 kafka-acks-1: recv p50=7.872 p95=44.985 p99=133.73 loss=0 
+latency size=512 rate=50.0 rep=0 redpanda-acks-all: recv p50=5.337 p95=63.744 p99=143.081 loss=0 
+latency size=512 rate=50.0 rep=0 pg-notify: recv p50=17.19 p95=114.406 p99=479.425 loss=0 
+latency size=512 rate=50.0 rep=1 sqs: recv p50=20.461 p95=89.545 p99=172.586 loss=0 
+latency size=512 rate=50.0 rep=1 redis-streams: recv p50=6.056 p95=107.386 p99=422.893 loss=0 
+latency size=512 rate=50.0 rep=1 pg-poll-20ms: recv p50=17.638 p95=84.126 p99=297.412 loss=0 
+latency size=512 rate=50.0 rep=1 kafka-acks-all: recv p50=4.769 p95=22.737 p99=53.561 loss=0 
+latency size=512 rate=50.0 rep=1 kafka-acks-1: recv p50=4.027 p95=23.45 p99=82.578 loss=0 
+latency size=512 rate=50.0 rep=1 redpanda-acks-all: recv p50=5.713 p95=52.841 p99=124.716 loss=0 
+latency size=512 rate=50.0 rep=1 pg-notify: recv p50=12.069 p95=61.548 p99=121.961 loss=0 
+latency size=512 rate=50.0 rep=2 sqs: recv p50=20.345 p95=151.255 p99=328.346 loss=0 
+latency size=512 rate=50.0 rep=2 redis-streams: recv p50=1.89 p95=5.208 p99=16.503 loss=0 
+latency size=512 rate=50.0 rep=2 pg-poll-20ms: recv p50=16.884 p95=36.565 p99=99.061 loss=0 
+latency size=512 rate=50.0 rep=2 kafka-acks-all: recv p50=6.135 p95=24.303 p99=44.722 loss=0 
+latency size=512 rate=50.0 rep=2 kafka-acks-1: recv p50=9.388 p95=86.221 p99=329.978 loss=0 
+latency size=512 rate=50.0 rep=2 redpanda-acks-all: recv p50=2.894 p95=9.541 p99=27.873 loss=0 
+latency size=512 rate=50.0 rep=2 pg-notify: recv p50=10.478 p95=41.664 p99=71.796 loss=0 
+throughput[compat] n=2000 size=512 P1C1b10  sqs rep=0: e2e=938.5 produce=2820.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redis-streams rep=0: e2e=4853.8 produce=9102.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  pg-poll-20ms rep=0: e2e=3456.8 produce=7095.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-all rep=0: e2e=910.4 produce=1519.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-1 rep=0: e2e=1321.9 produce=3844.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redpanda-acks-all rep=0: e2e=2450.4 produce=2501.3 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  sqs rep=1: e2e=600.4 produce=1045.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redis-streams rep=1: e2e=1180.1 produce=2838.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  pg-poll-20ms rep=1: e2e=862.5 produce=2015.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-all rep=1: e2e=519.6 produce=592.5 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-1 rep=1: e2e=1105.9 produce=2314.9 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redpanda-acks-all rep=1: e2e=2156.7 produce=2354.9 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  sqs rep=2: e2e=842.6 produce=1400.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redis-streams rep=2: e2e=1774.4 produce=3108.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  pg-poll-20ms rep=2: e2e=1359.9 produce=2213.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-all rep=2: e2e=918.3 produce=1647.0 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  kafka-acks-1 rep=2: e2e=678.1 produce=953.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P1C1b10  redpanda-acks-all rep=2: e2e=2893.9 produce=2940.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  sqs rep=0: e2e=1942.4 produce=7726.0 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redis-streams rep=0: e2e=2936.8 produce=15224.5 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  pg-poll-20ms rep=0: e2e=1769.6 produce=9473.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-all rep=0: e2e=877.4 produce=2328.9 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-1 rep=0: e2e=1268.7 produce=8529.7 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redpanda-acks-all rep=0: e2e=1270.0 produce=2239.9 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  sqs rep=1: e2e=1111.1 produce=5754.3 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redis-streams rep=1: e2e=3758.0 produce=27232.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  pg-poll-20ms rep=1: e2e=2585.2 produce=13079.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-all rep=1: e2e=897.3 produce=2640.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-1 rep=1: e2e=985.0 produce=7140.3 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redpanda-acks-all rep=1: e2e=2216.7 produce=3156.1 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  sqs rep=2: e2e=796.0 produce=3214.5 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redis-streams rep=2: e2e=2323.3 produce=8864.0 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  pg-poll-20ms rep=2: e2e=1311.4 produce=4440.6 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-all rep=2: e2e=936.6 produce=2786.5 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  kafka-acks-1 rep=2: e2e=994.4 produce=4613.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C1b10  redpanda-acks-all rep=2: e2e=2128.7 produce=2973.2 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  sqs rep=0: e2e=3100.9 produce=4588.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redis-streams rep=0: e2e=6356.8 produce=7570.5 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  pg-poll-20ms rep=0: e2e=6319.4 produce=9778.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-all rep=0: e2e=1751.2 produce=2142.7 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-1 rep=0: e2e=4483.0 produce=9788.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redpanda-acks-all rep=0: e2e=3040.3 produce=3072.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  sqs rep=1: e2e=2383.0 produce=3232.9 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redis-streams rep=1: e2e=6407.3 produce=7614.1 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  pg-poll-20ms rep=1: e2e=7670.3 produce=13876.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-all rep=1: e2e=2013.9 produce=2787.8 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-1 rep=1: e2e=2759.6 produce=6368.3 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redpanda-acks-all rep=1: e2e=3062.2 produce=3113.0 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  sqs rep=2: e2e=2022.4 produce=2849.1 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redis-streams rep=2: e2e=4102.8 produce=5041.1 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  pg-poll-20ms rep=2: e2e=2647.3 produce=4270.0 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-all rep=2: e2e=2028.2 produce=2612.1 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  kafka-acks-1 rep=2: e2e=2810.6 produce=3903.4 loss=0 dup=0 err=0 
+throughput[compat] n=2000 size=512 P4C4b10  redpanda-acks-all rep=2: e2e=3232.4 produce=3264.1 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  sqs rep=0: e2e=1457.0 produce=2536.1 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redis-streams rep=0: e2e=3122.8 produce=7808.1 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  pg-poll-20ms rep=0: e2e=1363.5 produce=3071.6 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-all rep=0: e2e=1220.9 produce=4220.6 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-1 rep=0: e2e=1301.7 produce=8009.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redpanda-acks-all rep=0: e2e=7059.2 produce=7336.7 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  sqs rep=1: e2e=1209.8 produce=2126.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redis-streams rep=1: e2e=6153.8 produce=9567.1 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  pg-poll-20ms rep=1: e2e=1246.6 produce=2978.8 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-all rep=1: e2e=1242.7 produce=4603.7 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-1 rep=1: e2e=1146.6 produce=2889.5 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redpanda-acks-all rep=1: e2e=2972.0 produce=3241.4 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  sqs rep=2: e2e=1089.6 produce=1729.6 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redis-streams rep=2: e2e=6327.0 produce=12033.0 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  pg-poll-20ms rep=2: e2e=1468.8 produce=5224.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-all rep=2: e2e=880.5 produce=2536.4 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  kafka-acks-1 rep=2: e2e=1000.2 produce=2491.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P1C1b10  redpanda-acks-all rep=2: e2e=3169.6 produce=3360.6 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  sqs rep=0: e2e=1280.4 produce=1899.2 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redis-streams rep=0: e2e=12161.2 produce=16408.7 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  pg-poll-20ms rep=0: e2e=4832.4 produce=12128.0 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-all rep=0: e2e=4140.1 produce=8979.8 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-1 rep=0: e2e=4927.0 produce=12713.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redpanda-acks-all rep=0: e2e=11833.2 produce=12472.2 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  sqs rep=1: e2e=3716.3 produce=6053.3 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redis-streams rep=1: e2e=11609.0 produce=15942.3 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  pg-poll-20ms rep=1: e2e=5786.1 produce=16171.5 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-all rep=1: e2e=3580.4 produce=5880.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-1 rep=1: e2e=3864.4 produce=6331.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redpanda-acks-all rep=1: e2e=8041.6 produce=8697.2 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  sqs rep=2: e2e=3350.8 produce=5072.3 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redis-streams rep=2: e2e=7079.4 produce=9025.1 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  pg-poll-20ms rep=2: e2e=3571.1 produce=7159.8 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-all rep=2: e2e=3048.1 produce=4339.5 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  kafka-acks-1 rep=2: e2e=4951.8 produce=12746.9 loss=0 dup=0 err=0 
+throughput[ladder] n=20000 size=512 P4C4b10  redpanda-acks-all rep=2: e2e=8182.1 produce=8342.0 loss=0 dup=0 err=0 
+backpressure rep=0 sqs: max_backlog=2913 caught_up_s=None loss=0 dup=0 
+backpressure rep=0 redis-streams: max_backlog=2899 caught_up_s=0.66 loss=0 dup=0 
+backpressure rep=0 pg-poll-20ms: max_backlog=2890 caught_up_s=1.42 loss=0 dup=0 
+backpressure rep=0 kafka-acks-all: max_backlog=3118 caught_up_s=None loss=0 dup=0 
+backpressure rep=0 redpanda-acks-all: max_backlog=2868 caught_up_s=0.63 loss=0 dup=0 
+backpressure rep=0 kafka-acks-all-async-commit: max_backlog=2960 caught_up_s=0.09 loss=0 dup=0 
+backpressure rep=1 sqs: max_backlog=3310 caught_up_s=None loss=0 dup=0 
+backpressure rep=1 redis-streams: max_backlog=2859 caught_up_s=1.39 loss=0 dup=0 
+backpressure rep=1 pg-poll-20ms: max_backlog=2970 caught_up_s=2.22 loss=0 dup=0 
+backpressure rep=1 kafka-acks-all: max_backlog=2970 caught_up_s=None loss=0 dup=0 
+backpressure rep=1 redpanda-acks-all: max_backlog=2969 caught_up_s=0.47 loss=0 dup=0 
+backpressure rep=1 kafka-acks-all-async-commit: max_backlog=3007 caught_up_s=0.26 loss=0 dup=0 
+backpressure rep=2 sqs: max_backlog=3053 caught_up_s=3.25 loss=0 dup=0 
+backpressure rep=2 redis-streams: max_backlog=2949 caught_up_s=0.45 loss=0 dup=0 
+backpressure rep=2 pg-poll-20ms: max_backlog=3010 caught_up_s=4.03 loss=0 dup=0 
+backpressure rep=2 kafka-acks-all: max_backlog=3040 caught_up_s=None loss=0 dup=0 
+backpressure rep=2 redpanda-acks-all: max_backlog=2990 caught_up_s=0.75 loss=0 dup=0 
+backpressure rep=2 kafka-acks-all-async-commit: max_backlog=2848 caught_up_s=0.1 loss=0 dup=0 
+ordering rep=0 sqs: key_inversions=223 global_inversions=4465 loss=0 
+ordering rep=0 redis-streams: key_inversions=70 global_inversions=1812 loss=0 
+ordering rep=0 pg-poll-20ms: key_inversions=816 global_inversions=14979 loss=0 
+ordering rep=0 kafka-acks-all: key_inversions=0 global_inversions=15943 loss=0 
+ordering rep=0 redpanda-acks-all: key_inversions=0 global_inversions=12399 loss=0 
+ordering rep=1 sqs: key_inversions=227 global_inversions=4143 loss=0 
+ordering rep=1 redis-streams: key_inversions=96 global_inversions=2244 loss=0 
+ordering rep=1 pg-poll-20ms: key_inversions=908 global_inversions=15016 loss=0 
+ordering rep=1 kafka-acks-all: key_inversions=0 global_inversions=12819 loss=0 
+ordering rep=1 redpanda-acks-all: key_inversions=0 global_inversions=12115 loss=0 
+ordering rep=2 sqs: key_inversions=253 global_inversions=3968 loss=0 
+ordering rep=2 redis-streams: key_inversions=166 global_inversions=2637 loss=0 
+ordering rep=2 pg-poll-20ms: key_inversions=1365 global_inversions=15304 loss=0 
+ordering rep=2 kafka-acks-all: key_inversions=0 global_inversions=13410 loss=0 
+ordering rep=2 redpanda-acks-all: key_inversions=0 global_inversions=12177 loss=0 
+replay rep=0 kafka-acks-all: [(1, 2.17, 20000), (4, 2.671, 20000)] 
+replay rep=0 redpanda-acks-all: [(1, 0.658, 20000), (4, 0.538, 20000)] 
+replay rep=0 redis-streams-retained: [(1, 2.741, 20000), (4, 1.521, 20000)] 
+replay rep=0 pg-poll-20ms-retained: [(1, 0.75, 20000)] 
+replay rep=1 kafka-acks-all: [(1, 2.786, 20000), (4, 1.019, 20000)] 
+replay rep=1 redpanda-acks-all: [(1, 1.069, 20000), (4, 1.325, 20000)] 
+replay rep=1 redis-streams-retained: [(1, 2.505, 20000), (4, 1.786, 20000)] 
+replay rep=1 pg-poll-20ms-retained: [(1, 1.14, 20000)] 
+replay rep=2 kafka-acks-all: [(1, 3.002, 20000), (4, 4.063, 20000)] 
+replay rep=2 redpanda-acks-all: [(1, 0.567, 20000), (4, 0.56, 20000)] 
+replay rep=2 redis-streams-retained: [(1, 1.607, 20000), (4, 1.026, 20000)] 
+replay rep=2 pg-poll-20ms-retained: [(1, 0.899, 20000)] 
+dedupe rep=0 kafka-acks-all: delivered=200 twice=100 
+dedupe rep=0 redpanda-acks-all: delivered=200 twice=100 
+dedupe rep=1 kafka-acks-all: delivered=200 twice=100 
+dedupe rep=1 redpanda-acks-all: delivered=200 twice=100 
+dedupe rep=2 kafka-acks-all: delivered=200 twice=100 
+dedupe rep=2 redpanda-acks-all: delivered=200 twice=100 
+jvm producer acks=all size=512: 1000000 records sent, 109517.0 records/sec (53.48 MB/sec), 505.98 ms avg latency, 1186.00 ms max latency, 460 ms 50th, 1070 ms 95th, 1141 ms 99th, 1163 ms 99.9th.
+jvm producer acks=all size=4096: 300000 records sent, 21456.2 records/sec (83.81 MB/sec), 324.38 ms avg latency, 780.00 ms max latency, 308 ms 50th, 616 ms 95th, 686 ms 99th, 755 ms 99.9th.
+jvm producer acks=1 size=512: 1000000 records sent, 78703.0 records/sec (38.43 MB/sec), 663.68 ms avg latency, 2030.00 ms max latency, 560 ms 50th, 1763 ms 95th, 1972 ms 99th, 2016 ms 99.9th.
+jvm producer acks=1 size=4096: 300000 records sent, 13688.6 records/sec (53.47 MB/sec), 503.88 ms avg latency, 2823.00 ms max latency, 391 ms 50th, 942 ms 95th, 2709 ms 99th, 2816 ms 99.9th.
+jvm consumer: 2026-12-11 00:29:12:073, 2026-12-11 00:29:17:509, 489.9873, 90.1375, 1000218, 183998.8962, 710, 4726, 103.6791, 211641.5573
+%3|1796948966.843|FAIL|rdkafka#producer-543| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 1ms in state CONNECT)
+%3|1796948966.905|FAIL|rdkafka#producer-536| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948966.959|FAIL|rdkafka#producer-536| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT, 1 identical error(s) suppressed)
+%3|1796948967.154|FAIL|rdkafka#producer-537| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.207|FAIL|rdkafka#producer-530| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.209|FAIL|rdkafka#producer-537| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.253|FAIL|rdkafka#producer-533| [thrd:127.0.0.1:19092/bootstrap]: 127.0.0.1:19092/bootstrap: Connect to ipv4#127.0.0.1:19092 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.264|FAIL|rdkafka#producer-530| [thrd:127.0.0.1:19094/bootstrap]: 127.0.0.1:19094/bootstrap: Connect to ipv4#127.0.0.1:19094 failed: Connection refused (after 0ms in state CONNECT, 1 identical error(s) suppressed)
+%3|1796948967.305|FAIL|rdkafka#producer-533| [thrd:127.0.0.1:19092/bootstrap]: 127.0.0.1:19092/bootstrap: Connect to ipv4#127.0.0.1:19092 failed: Connection refused (after 0ms in state CONNECT, 1 identical error(s) suppressed)
+%3|1796948967.309|FAIL|rdkafka#producer-539| [thrd:127.0.0.1:19092/bootstrap]: 127.0.0.1:19092/bootstrap: Connect to ipv4#127.0.0.1:19092 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.309|FAIL|rdkafka#producer-540| [thrd:127.0.0.1:19092/bootstrap]: 127.0.0.1:19092/bootstrap: Connect to ipv4#127.0.0.1:19092 failed: Connection refused (after 0ms in state CONNECT)
+%3|1796948967.365|FAIL|rdkafka#producer-540| [thrd:127.0.0.1:19092/bootstrap]: 127.0.0.1:19092/bootstrap: Connect to ipv4#127.0.0.1:19092 failed: Connection refused (after 0ms in state CONNECT)
+bench containers remaining after cleanup: []

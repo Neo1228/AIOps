@@ -9,4 +9,4 @@
 
 ## Trace
 
-![Tempo trace](docs/evidence/2026-12-08/trace.png)
+Tempo trace 화면: 파일 부재(이전 정리에서 제거)

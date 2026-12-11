@@ -1,0 +1,3 @@
+containers=26
+sum_mem_limit_bytes=13287555072
+sum_mem_limit_mib=12672.0

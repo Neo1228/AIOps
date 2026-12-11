@@ -1,0 +1,21 @@
+mode	event	queues	messages_visible	ssm_pool_size	ssm_history_versions	secs_to_healthy
+memory	after-init	2	0	10	1	20
+memory	after-writes	2	20	4	3	
+memory	after-graceful-restart	2	0	10	1	21
+memory	before-kill	2	5	5	2	
+memory	after-sigkill-restart	2	0	10	1	20
+hybrid	after-init	2	0	10	1	20
+hybrid	after-writes	2	20	4	3	
+hybrid	after-graceful-restart	2	20	4	3	2
+hybrid	before-kill	2	25	5	4	
+hybrid	after-sigkill-restart	2	25	5	4	2
+persistent	after-init	2	0	10	1	22
+persistent	after-writes	2	20	4	3	
+persistent	after-graceful-restart	2	20	4	3	1
+persistent	before-kill	2	25	5	4	
+persistent	after-sigkill-restart	2	25	5	4	1
+wal	after-init	2	0	10	1	13
+wal	after-writes	2	20	4	3	
+wal	after-graceful-restart	2	20	4	3	2
+wal	before-kill	2	25	5	4	
+wal	after-sigkill-restart	2	25	5	4	2

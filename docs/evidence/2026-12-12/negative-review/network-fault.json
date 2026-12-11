@@ -1,0 +1,96 @@
+[
+  {
+    "scenario": "direct-via-proxy-no-toxic",
+    "queries_ok": 60,
+    "error": null,
+    "error_after_s": null,
+    "connect_s": 0.019,
+    "latency_ms_p50": 0.37,
+    "latency_ms_p95": 0.7
+  },
+  {
+    "scenario": "direct-no-proxy",
+    "queries_ok": 60,
+    "error": null,
+    "error_after_s": null,
+    "connect_s": 0.007,
+    "latency_ms_p50": 0.43,
+    "latency_ms_p95": 0.75
+  },
+  {
+    "scenario": "toxiproxy:latency:{'latency': 100, 'jitter': 20}",
+    "queries_ok": 60,
+    "error": null,
+    "error_after_s": null,
+    "connect_s": 0.274,
+    "latency_ms_p50": 104.43,
+    "latency_ms_p95": 120.82
+  },
+  {
+    "scenario": "toxiproxy:bandwidth:{'rate': 8}",
+    "queries_ok": 1,
+    "error": "loop-deadline",
+    "error_after_s": null,
+    "connect_s": 0.087,
+    "latency_ms_p50": 25193.76,
+    "latency_ms_p95": 25193.76
+  },
+  {
+    "scenario": "toxiproxy:reset_peer:{'timeout': 300}",
+    "queries_ok": 0,
+    "error": "connect:OperationalError",
+    "error_after_s": 0.309
+  },
+  {
+    "scenario": "toxiproxy:limit_data:{'bytes': 200}",
+    "queries_ok": 0,
+    "error": "connect:OperationalError",
+    "error_after_s": 0.009
+  },
+  {
+    "scenario": "toxiproxy:slow_close:{'delay': 2000}",
+    "queries_ok": 60,
+    "error": null,
+    "error_after_s": null,
+    "connect_s": 0.008,
+    "latency_ms_p50": 0.35,
+    "latency_ms_p95": 0.82
+  },
+  {
+    "scenario": "toxiproxy:timeout:0(blackhole)",
+    "queries_ok": 0,
+    "error": "connect:ConnectionTimeout",
+    "error_after_s": 3.001
+  },
+  {
+    "scenario": "docker pause (server frozen), established connection",
+    "error": "no-response-within-10s",
+    "error_after_s": 10.002
+  },
+  {
+    "scenario": "docker pause, new connection (connect_timeout=3)",
+    "queries_ok": 0,
+    "error": "connect:ConnectionTimeout",
+    "error_after_s": 3.001
+  },
+  {
+    "scenario": "docker network disconnect (proxy→upstream path cut), new connection",
+    "queries_ok": 0,
+    "error": "connect:OperationalError",
+    "error_after_s": 0.139
+  },
+  {
+    "scenario": "tc netem sidecar (delay 100ms loss 5% on all eth*)",
+    "sidecar_exit": 0,
+    "sidecar_output": "netem-ok-eth0\nnetem-ok-eth1"
+  },
+  {
+    "scenario": "tc netem delay100ms+loss5%: via proxy path",
+    "queries_ok": 60,
+    "error": null,
+    "error_after_s": null,
+    "connect_s": 0.517,
+    "latency_ms_p50": 102.01,
+    "latency_ms_p95": 105.65
+  }
+]

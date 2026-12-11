@@ -131,3 +131,18 @@ curl -s -X POST http://127.0.0.1:8092/v1/captures \
 - 자동 재시도 0건
 - 민감정보 마스킹 0건
 - CI 실행 0건
+
+## 증거 보관 정책
+
+근거: ADR-0082. 목록: `docs/evidence/ARCHIVE-MANIFEST.md`.
+
+| 구분 | 위치 | 기준 |
+| --- | --- | --- |
+| 추적 | git | 요약(`summary.*`), 비교표, 작은 tsv(약 50KB 이하), 수집 스크립트, 실험당 대표 이미지 1장 |
+| 로컬 보관 | `~/.local/state/aiops/evidence-archive/<같은 상대 경로>` | 약 100KB 초과 파일, 표본 단위 시계열, docker events, Prometheus range JSON, 캡처 표본 폴더 |
+
+- 캡처 기본 출력(`<UTC 시각>-<trace 앞 8자>-...` 폴더)은 `.gitignore` 대상. 대표 1장만 `git add -f`
+- 보관 절차: 로컬 복사 → `shasum -a 256` 목록 대조 → 저장소 파일 삭제 → manifest 갱신
+- 보관 검증: `cd ~/.local/state/aiops/evidence-archive && shasum -a 256 -c SHA256SUMS`
+- 문서가 보관 파일을 인용할 때 "원시 데이터: 로컬 보관" 표기와 재현 명령 유지
+- 경로 참조 검사: `bash docs/evidence/2026-12-11/repo-hygiene/check-refs.sh`

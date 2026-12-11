@@ -8,7 +8,7 @@ global:
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: ["alertmanager-1:9093", "alertmanager-2:9093", "alertmanager-3:9093"]
+        - targets: ["alertmanager:9093"]
 
 rule_files:
   - /etc/prometheus/rules/*.yml
@@ -61,7 +61,7 @@ scrape_configs:
   - job_name: alertmanager
     metrics_path: /metrics
     static_configs:
-      - targets: ["alertmanager-1:9093", "alertmanager-2:9093", "alertmanager-3:9093"]
+      - targets: ["alertmanager:9093"]
   - job_name: grafana
     metrics_path: /metrics
     static_configs:

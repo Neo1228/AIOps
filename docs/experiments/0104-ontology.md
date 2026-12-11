@@ -126,8 +126,8 @@
 | 파일 | 내용 |
 | --- | --- |
 | `before-source-commit.txt` | 기준선 소스 커밋 |
-| `replay-before.json`, `replay-after.json`, `compare.txt` | 비회귀 재생 전후와 지표별 비교 |
-| `replay-path.json`, `replay-path-exclude-entry.json`, `compare-path.txt`, `compare-path-exclude-entry.txt` | 경로 가정 절제 (`path_replay.py`) |
+| `replay-before.json`, `replay-after.json`, `compare.txt` | 비회귀 재생 전후와 지표별 비교 (replay-*.json 로컬 보관, ADR-0082) |
+| `replay-path.json`, `replay-path-exclude-entry.json`, `compare-path.txt`, `compare-path-exclude-entry.txt` | 경로 가정 절제 (`path_replay.py`, replay-*.json 로컬 보관, ADR-0082) |
 | `consistency.txt` | 정합 검사 출력 |
 | `runbook-mutations.txt`, `runbook_mutations.py` | 변이 시험 결과와 스크립트 |
 | `microbench.txt`, `microbench.py`, `importtime.txt` | 비용 측정 |

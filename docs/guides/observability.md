@@ -103,7 +103,7 @@ Loki 조회 기본값은 60분·limit 100이다. trace_id·run_id는 라벨이 �
 | 항목 | 값 |
 | --- | --- |
 | 규칙 | `infra/prometheus/rules/target-system.yml` 6개 |
-| 라우팅 | Alertmanager 0.28.1 3-node, 127.0.0.1:19093·19094·19095 |
+| 라우팅 | Alertmanager 0.28.1 단일 인스턴스, 127.0.0.1:19093 (ADR-0081) |
 | 수신 | `alert-sink`, 127.0.0.1:18085 |
 | 그룹 | `alertname`·`service`, 10초 대기 |
 | 억제 | critical이 같은 service warning 억제 |
@@ -144,19 +144,16 @@ Alloy는 Promtail을 대체한다. Docker target·Loki push·라벨은 동등하
 
 DB 지표와 앱 Hikari 지표는 서로 다른 계층이다. 장애 분석 시 두 계층을 함께 비교한다.
 
-### Redis Sentinel
+### Redis
 
 | 항목 | 값 |
 | --- | --- |
-| master | `redis:6379` |
-| replica | `redis-replica` |
-| Sentinel | 3개, quorum 2 |
-| tool-runtime URI | `redis-sentinel://.../0#mymaster` |
-| 승격 | 7초 |
-| 확인 | `sentinel get-master-addr-by-name mymaster` |
-| 로그 | Sentinel `+switch-master` |
+| 구성 | 단일 인스턴스 `redis:6379`, AOF (ADR-0081) |
+| tool-runtime URI | `redis://redis:6379` |
+| 지표 | `redis-exporter` → job `redis` |
+| 확인 | `make redis-smoke`, `docker exec aiops-redis-1 redis-cli role` |
 
-Sentinel은 master 장애 시 replica를 승격한다. 비동기 복제이므로 승격 직전 쓰기 손실 가능성을 함께 본다.
+Redis 중단 중 툴 실행은 503 `UPSTREAM_UNAVAILABLE`이다. 자동 승격은 없다.
 
 ### Span metrics
 

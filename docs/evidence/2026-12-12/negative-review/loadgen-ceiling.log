@@ -1,0 +1,7 @@
+{"target_rps": 50, "scheduled": 500, "recorded": 500, "errors": 0, "wall_s": 9.98, "lag_ms_p50": 1.1, "lag_ms_p95": 2.2, "lag_ms_p99": 2.3, "lag_ms_max": 4.3, "latency_ms_p50": 1.1, "latency_ms_p95": 2.1}
+{"target_rps": 100, "scheduled": 1000, "recorded": 1000, "errors": 0, "wall_s": 9.99, "lag_ms_p50": 1.8, "lag_ms_p95": 2.1, "lag_ms_p99": 2.2, "lag_ms_max": 2.3, "latency_ms_p50": 0.9, "latency_ms_p95": 1.5}
+{"target_rps": 300, "scheduled": 3000, "recorded": 3000, "errors": 0, "wall_s": 10.0, "lag_ms_p50": 0.6, "lag_ms_p95": 0.7, "lag_ms_p99": 1.1, "lag_ms_max": 7.4, "latency_ms_p50": 0.8, "latency_ms_p95": 2.0}
+{"target_rps": 600, "scheduled": 6000, "recorded": 6000, "errors": 0, "wall_s": 10.5, "lag_ms_p50": 0.3, "lag_ms_p95": 10.8, "lag_ms_p99": 18.9, "lag_ms_max": 39.8, "latency_ms_p50": 1.0, "latency_ms_p95": 377.5}
+{"target_rps": 1000, "scheduled": 10000, "recorded": 10000, "errors": 0, "wall_s": 21.43, "lag_ms_p50": 435.25, "lag_ms_p95": 4095.3, "lag_ms_p99": 5128.5, "lag_ms_max": 5235.3, "latency_ms_p50": 8585.0, "latency_ms_p95": 11993.9}
+{"target_rps": 1500, "scheduled": 15000, "recorded": 15000, "errors": 5262, "wall_s": 59.35, "lag_ms_p50": 4246.9, "lag_ms_p95": 24381.2, "lag_ms_p99": 28679.7, "lag_ms_max": 29350.8, "latency_ms_p50": 39460.2, "latency_ms_p95": 46550.5}
+{"target_rps": 2000, "scheduled": 20000, "recorded": 20000, "errors": 3581, "wall_s": 56.0, "lag_ms_p50": 446.1, "lag_ms_p95": 11652.5, "lag_ms_p99": 15209.2, "lag_ms_max": 17675.9, "latency_ms_p50": 44774.3, "latency_ms_p95": 51453.5}

@@ -24,7 +24,7 @@ superseded_by: ADR-0064
 | 기존 Markdown | 이미지 1종만 렌더링 | `renderContent` |
 | 기존 증거 API | `latest` 1건, 시간 조건 0건 | `EvidenceController` |
 | 변경 후 UI | shadcn 토큰 16개, 컴포넌트 9종 | `static/index.html` |
-| 검증 화면 | `docs/evidence/2026-12-08/chat-ui-shadcn.png` | Chromium 캡처 |
+| 검증 화면 | `chat-ui-shadcn.png`(파일 부재: 이전 정리에서 제거, 경로 비참조) | Chromium 캡처 |
 | 증거 대화상자 | 시작·끝 범위 조회 | `chat-evidence-dialog.png` |
 
 ## 기존 방식

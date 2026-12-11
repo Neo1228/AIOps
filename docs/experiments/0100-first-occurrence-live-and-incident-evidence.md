@@ -71,7 +71,7 @@
 ## 원시 데이터
 
 - `docs/evidence/2026-12-09/first-occurrence-live/p29.json`, `chat-incident-evidence.json`
-- `docs/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/`
+- `docs/evidence/20261209T112000-f8ac1a62-1796815200000-aiops-target-system-4/` — 로컬 보관(ADR-0082)
 - `experiments/runs/p29/` (git 제외, 로그 `stdout.log`)
 
 ## 재현 명령

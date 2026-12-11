@@ -86,7 +86,7 @@ database = "usage"
 [[individual]]
 id = "datastore:redis"
 class = "Datastore"
-description = "툴 실행 멱등 기록 공유 (Sentinel 구성)"
+description = "툴 실행 멱등 기록 공유 (단일 인스턴스)"
 
 [[individual]]
 id = "datastore:prometheus"

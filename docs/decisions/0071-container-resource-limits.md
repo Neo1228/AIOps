@@ -34,11 +34,11 @@ supersedes:
 
 | 항목 | 결과 | 원시 경로 |
 | --- | --- | --- |
-| working set 분포(30개 컨테이너) | 표 아래 한도 표의 p50·p95·max | `summary-before-full.tsv`, `raw-before-full-working-set.json`, 수집기 `collect.py` |
+| working set 분포(30개 컨테이너) | 표 아래 한도 표의 p50·p95·max | `summary-before-full.tsv`, `raw-before-full-working-set.json`(로컬 보관, ADR-0082), 수집기 `collect.py` |
 | CPU | p95 최대 0.36 core(floci), 순간 최대 1.13 core(agent-orchestrator 기동 구간). 한도 없는 컨테이너라 throttling 비율은 정의상 0(`throttled_max_ratio` 전부 0.000)이고 CPU 한도 판단 근거로 미사용 | `summary-before-full.tsv` |
 | JVM(이력 약 25시간, 표본 6,039개 × 15초 환산, 결측 없다고 가정) | heap 사용 최대 83.7~147.4 MiB, 비힙 최대 155.5~180.3 MiB, GC 후 live data 최대 48.1~75.1 MiB. 75% 설정의 heap 상한 합계 556.8 MiB | `history-rss-before-change.txt` |
 | 프로세스 RSS(7일 중 존재 구간) 최대 | tempo 723.1 MiB, grafana 362.1, alloy 281.0, loki 172.6, alertmanager 45.0 | 같은 파일 |
-| Tempo 메모리 주기 | 약 30분 주기로 116 MiB → 617~723 MiB 급등 후 회귀 (05:31~05:36Z 636~723 MiB) | `raw-before-full-working-set.json` |
+| Tempo 메모리 주기 | 약 30분 주기로 116 MiB → 617~723 MiB 급등 후 회귀 (05:31~05:36Z 636~723 MiB) | `raw-before-full-working-set.json`(로컬 보관, ADR-0082) |
 | Docker 로그 파일(변경 전) | aiops 30개 합계 47,192 KiB, 최대 floci 16,416 KiB. intelligence-db 로그는 반복 경고 `collation version mismatch`가 대부분(세션 관측: 49,981줄 중 경고 16,642건 × 3줄, 원시 미보존) | `disk-before-change.txt`, `disk-after-change.txt`(전후 합계 비교) |
 | Docker 로그 회전 동작 | `--log-opt max-size=10m --log-opt max-file=3`에서 약 38 MB 출력 시 파일 3개(1.0 + 10.0 + 10.0 MB)만 유지, 보존 줄 137,641 / 400,000 | `log-rotation-probe.txt` |
 | VM 재기동 후 자동 복구 | `restart: unless-stopped` 적용 후 VM 시작 54초 시점 31개 전부 `Up`, 헬스체크 있는 26개 전부 `healthy` | `vm-restart-recovery.txt` |
@@ -68,7 +68,7 @@ supersedes:
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | 컨테이너 정적 자원 한도 1단계 부분 적용: Java 5개와 `evidence-capture`만 `mem_limit`, 알림은 한도 있는 컨테이너 한정 (ADR-0067) |
-| 하위 대안 1: 한도 없음 유지 + 알림만 | 기각: `ContainerMemoryNearLimit`이 한도 > 0 컨테이너만 평가해 24개 무감시. 한도 없는 Tempo는 723 MiB까지 급등(`raw-before-full-working-set.json`)하고 컨테이너별 최대의 합계(약 6.0 GiB)는 VM 7.74 GiB의 77%로 동시 최대 도달 시 여유 부족 |
+| 하위 대안 1: 한도 없음 유지 + 알림만 | 기각: `ContainerMemoryNearLimit`이 한도 > 0 컨테이너만 평가해 24개 무감시. 한도 없는 Tempo는 723 MiB까지 급등(`raw-before-full-working-set.json`(로컬 보관, ADR-0082))하고 컨테이너별 최대의 합계(약 6.0 GiB)는 VM 7.74 GiB의 77%로 동시 최대 도달 시 여유 부족 |
 | 하위 대안 2: Docker 데몬 전역 `log-opts`(`daemon.json`) | 기각: colima VM 설정은 저장소 밖이라 재현·리뷰 불가. 서비스별 `logging` 지정이 저장소에서 검증 가능 |
 | 동급 대체: Compose `deploy.resources.limits.memory` | 같은 효과이나 기존 코드(`mem_limit` 앵커)와 표기 이원화. 기각 |
 | 동급 대체: `mem_reservation`·cgroup `memory.high`(소프트 한도) | 기각: 초과 시 종료 대신 reclaim 지연만 발생해 알림 기준(`working set / 한도`)과 의미 불일치 |
@@ -103,7 +103,7 @@ OOM 감지는 상류 결함으로 `container_oom_events_total` 사용이 불가�
 |---|---|---|---|---|---|---|---|
 | tempo | 116.9 | 652.8 | 723.0 | 1280 MiB | 1.8배 | 무제한 | 30분 주기 flush 급등(116 → 723). `GOMEMLIMIT` 1000MiB |
 | evidence-capture | 46.1 | 58.2 | 654.2 | 2048 MiB | 3.1배 | 2g | 기존 2g 유지. 헤드리스 브라우저 캡처 시 급등 |
-| grafana | 337.4 | 479.2 | 663.1 | 1024 MiB | 1.5배 | 무제한 | 한도 적용 직전 구 컨테이너 663.1 MiB(`raw-after-full-working-set.json`)를 max로 사용. `GOMEMLIMIT` 800MiB |
+| grafana | 337.4 | 479.2 | 663.1 | 1024 MiB | 1.5배 | 무제한 | 한도 적용 직전 구 컨테이너 663.1 MiB(`raw-after-full-working-set.json`(로컬 보관, ADR-0082))를 max로 사용. `GOMEMLIMIT` 800MiB |
 | llm-gateway | 416.0 | 417.8 | 439.8 | 768 MiB | 1.7배 | 768m |  |
 | usage-service | 415.6 | 436.6 | 436.6 | 768 MiB | 1.8배 | 768m |  |
 | agent-orchestrator | 413.1 | 423.3 | 424.6 | 768 MiB | 1.8배 | 768m |  |

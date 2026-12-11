@@ -56,10 +56,10 @@
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
-| L0 **현재** | 미도입 (정합성은 조건부 UPDATE·unique 제약) | 쿼터 예약 원자 갱신, 이벤트 `event_id` 멱등 처리 | 같은 조회 반복(SSM 설정, 에이전트 정의)의 DB·SSM 호출량과 지연 |
+| L0 | 미도입 (정합성은 조건부 UPDATE·unique 제약) | 쿼터 예약 원자 갱신, 이벤트 `event_id` 멱등 처리 | 같은 조회 반복(SSM 설정, 에이전트 정의)의 DB·SSM 호출량과 지연 |
 | L1 | 프로세스 내 캐시 | 인스턴스 1개의 SSM 설정값·에이전트 정의 캐시 | 다중 인스턴스 간 일관성 요구, 무효화 지연 |
 | L2 | PostgreSQL advisory lock | 같은 워크스페이스 동시 예약 직렬화 (S04) | lock 대기 지연의 요구 초과, DB 밖 조정 대상 존재 |
-| L3 | Redis | 여러 DB에 걸친 분산 조정·공유 캐시 | — |
+| L3 **현재** | Redis 단일 인스턴스 (tool-runtime 멱등 키, ADR-0081로 Sentinel·replica 제거) | 여러 DB에 걸친 분산 조정·공유 캐시 | 장애 시 멱등 키 유실 영향 실측 후 복제 재검토 |
 
 ### 검색
 
@@ -67,18 +67,18 @@
 | --- | --- | --- | --- |
 | L0 | SQL `LIKE` / 메시지 정규화 | 과거 장애 정확 일치·정규화 일치 (A1, A2, Phase 1) | Recall@k, False Merge Rate |
 | L1 **현재** | PostgreSQL FTS | 오류 메시지 낱말 검색, 서비스 로그 문서 전문 검색 (a4, Phase 2, EXP-0008) | 순위 품질(Precision@k), 형태 변형 질의 실패율 |
-| L2 | BM25 엔진 | 로그 단위 대량 문서 순위 검색 | 같은 원인·다른 표현 장애의 Recall@k |
-| L3 | pgvector | 의미 유사 장애 검색 | 키워드 일치 질의의 정밀도 저하 |
-| L4 | Hybrid (BM25 + 벡터) | 키워드·의미 결합 검색 | 벡터 건수·질의 지연 p95의 PostgreSQL 한계 |
-| L5 | Milvus | 대규모 벡터 전용 검색 | — |
+| L2 | BM25 엔진 | 로그 단위 대량 문서 순위 검색 | 같은 원인·다른 표현 장애의 Recall@k. EXP-0109: OpenSearch BM25 문서 질의 R@10 0.722로 FTS 0.830 미만(ES 0.817은 R@50 수치였음), 상향 근거 0건 |
+| L3 **현재(ADR-0019)** | pgvector | 의미 유사 장애 검색 | 키워드 일치 질의의 정밀도 저하. EXP-0109: OpenAI 임베딩 R@10 0.827(FTS 0.830), 동점 처리 순서에 따라 0.760~0.827 |
+| L4 | Hybrid (BM25 + 벡터) | 키워드·의미 결합 검색 | 벡터 건수·질의 지연 p95의 PostgreSQL 한계. EXP-0109: HNSW 10,000건 p95 28.8 ms(ef 40), Qdrant와 R@10 동급(0.820 대 0.827) |
+| L5 | Milvus | 대규모 벡터 전용 검색 | HNSW 50,000건 이상 지연·메모리 한계 미측정 (EXP-0109 미완료) |
 
 ### 관계 탐색
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
 | L0 **현재** | 애플리케이션 BFS | 서비스 의존 그래프(노드 6개)의 원인 후보 탐색 | 그래프 노드·간선 수, 메모리 적재 비용 |
-| L1 | Recursive CTE | 변경 이력·의존 관계의 DB 내 다단계 탐색 (Phase 3) | 탐색 깊이별 질의 지연 p95, 질의 복잡도 |
-| L2 | Neo4j | 다중 관계 유형의 경로 질의 | — |
+| L1 | Recursive CTE | 변경 이력·의존 관계의 DB 내 다단계 탐색 (Phase 3) | 탐색 깊이별 질의 지연 p95. EXP-0109: 300,000 노드·깊이 6에서 CTE p95 2.28 ms, 메모리 BFS 0.30 ms |
+| L2 | Neo4j | 다중 관계 유형의 경로 질의 | CTE p95가 요구 지연 초과, 온톨로지 개체 57개(현재) 대비 규모 증가. 미측정(EXP-0109는 CTE까지) |
 
 ### Trace 저장
 
@@ -86,7 +86,7 @@
 | --- | --- | --- | --- |
 | L0 | Collector file exporter + 실행별 구간 추출(`experiments/runs/<run_id>/traces.jsonl.gz`, gzip) | 실행별 trace 파일 보관, 분석 Agent 입력 | trace 1건 조회 시간, 화면 조회 요구, 실행별 파일 적재 시간·메모리 (ADR-0014 재검토 수치) |
 | L1 | Jaeger | 실행 중 span 연결 확인 화면 | 지표·로그 연계 조회 요구, 보존량 |
-| L2 | Tempo | Grafana 기반 trace·지표·로그 연계 | — |
+| L2 **현재(ADR-0045)** | Tempo | Grafana 기반 trace·지표·로그 연계 | — |
 
 현재: L0 (ADR-0005 accepted, 실행별 추출 ADR-0014 accepted). L1 상향은 ADR-0005·ADR-0014 상향 조건 측정 뒤 새 ADR.
 
@@ -101,15 +101,15 @@
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
 | L0 **현재** | 컨테이너 로그 파일 (JSON 한 줄) | 실행별 `experiments/runs/<run_id>/` 수집 | 실행당 로그량, 서비스 간 `trace_id` 상관 조회 시간 |
-| L1 | Loki / OpenSearch | 다중 실행·서비스 횡단 로그 질의 | — |
+| L1 **현재(ADR-0047)** | Loki | 다중 실행·서비스 횡단 로그 질의 | — |
 
 ### 장애 주입
 
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
 | L0 **현재** | llm-provider 주입 API, 부하 생성기 입력 변경 | `provider.latency`, `provider.error-rate`, `provider.response-drop` (S06, S07), `request.invalid-payload` (S01) | 애플리케이션 수준 주입으로 재현 불가 장애 존재 |
-| L1 **현재** | 설정 변경 | `config.parameter`(SSM), `deploy.version`(이미지 태그) (S09, S10) | 네트워크 계층 장애(지연·단절·대역폭) 요구 |
-| L2 | Toxiproxy | usage-service ↔ PostgreSQL 연결 지연·단절 | 노드·컨테이너·클라우드 자원 장애 요구 |
+| L1 **현재** | 설정 변경 | `config.parameter`(SSM), `deploy.version`(이미지 태그) (S09, S10) | 네트워크 계층 장애(지연·단절·대역폭) 요구. 단 Floci `memory` 모드 재시작 시 SSM 변경값 소실(EXP-0109) |
+| L2 | 네트워크 수준 주입: `docker pause`·`tc netem` 사이드카(하위) → Toxiproxy | usage-service ↔ PostgreSQL 연결 지연·단절 | EXP-0109: 하위 수단이 지연·정지·단절 재현, Toxiproxy는 대역폭 제한·연결 리셋·바이트 한도 추가. 실서비스 경로 비교 미측정 |
 | L3 | Chaos Mesh / AWS FIS | Kubernetes 파드·노드 장애, AWS 자원 장애 (Phase 7–8) | — |
 
 ### 부하 생성
@@ -117,7 +117,7 @@
 | 단계 | 기술 | 시나리오 | 상향 조건 (측정 지표) |
 | --- | --- | --- | --- |
 | L0 **현재** | 열린 루프 Python 스크립트 (asyncio + httpx, `experiments/`) | 단일 호스트 수 RPS 고정 부하, 실행기와 같은 프로세스의 구간 경계 공유 | 목표 RPS에서 `lag_ms`(예약 대비 발사 지연) p95 증가, 발사 누락 |
-| L1 | k6 | 수백 RPS 이상 부하, 시나리오별 부하 모양(ramp) 요구 | — |
+| L1 | k6 | 수백 RPS 이상 부하, 시나리오별 부하 모양(ramp) 요구 | 자체 생성기 발사 지연 p95: 300 RPS 0.7 ms, 600 RPS 10.8 ms, 1,000 RPS 4,095 ms (EXP-0109, 단일 호스트·단일 프로세스 서버 공유). 채팅 수요는 1~3 RPS |
 
 ### 배포·실행
 

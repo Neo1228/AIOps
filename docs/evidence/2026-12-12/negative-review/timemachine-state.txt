@@ -1,0 +1,2 @@
+tmutil: No destinations configured.
+Snapshots for disk /:

@@ -1,24 +1,10 @@
 version = 1
 
-[services.alertmanager-1]
+[services.alertmanager]
 kind = "external"
 image_sha256 = "cca15b2020ee415a7487b3215c57c1d5dc89f6319cd348da9fee18a608a20640"
-purpose = "알림 라우팅·그룹화·억제 (1/3)"
-decision = "ADR-0053"
-remove_when = "알림 라우팅 방식 교체 시"
-
-[services.alertmanager-2]
-kind = "external"
-image_sha256 = "cca15b2020ee415a7487b3215c57c1d5dc89f6319cd348da9fee18a608a20640"
-purpose = "알림 라우팅·그룹화·억제 (2/3)"
-decision = "ADR-0053"
-remove_when = "알림 라우팅 방식 교체 시"
-
-[services.alertmanager-3]
-kind = "external"
-image_sha256 = "cca15b2020ee415a7487b3215c57c1d5dc89f6319cd348da9fee18a608a20640"
-purpose = "알림 라우팅·그룹화·억제 (3/3)"
-decision = "ADR-0053"
+purpose = "알림 라우팅·그룹화·억제 (단일 인스턴스)"
+decision = "ADR-0081"
 remove_when = "알림 라우팅 방식 교체 시"
 
 [services.alert-sink]
@@ -143,34 +129,6 @@ image_sha256 = "d272bed867cd34ed28659d5962376dcf210b0262b3d40ce7be4c193b0e9b2e2b
 purpose = "로그 저장·LogQL 조회"
 decision = "ADR-0047"
 remove_when = "로그 저장 방식 교체 시"
-
-[services.redis-replica]
-kind = "external"
-image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
-purpose = "Redis 복제본"
-decision = "ADR-0051"
-remove_when = "Redis HA 방식 교체 시"
-
-[services.redis-sentinel-1]
-kind = "external"
-image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
-purpose = "Redis Sentinel 1"
-decision = "ADR-0051"
-remove_when = "Redis HA 방식 교체 시"
-
-[services.redis-sentinel-2]
-kind = "external"
-image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
-purpose = "Redis Sentinel 2"
-decision = "ADR-0051"
-remove_when = "Redis HA 방식 교체 시"
-
-[services.redis-sentinel-3]
-kind = "external"
-image_sha256 = "5d304140d35a65e18bc395216ac5d1fbda8a6048023973cc1dd1a289423766b5"
-purpose = "Redis Sentinel 3"
-decision = "ADR-0051"
-remove_when = "Redis HA 방식 교체 시"
 
 [services.redis]
 kind = "external"

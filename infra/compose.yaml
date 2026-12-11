@@ -231,7 +231,6 @@ services:
       timeout: 3s
       retries: 20
 
-  # Redis 복제본 (ADR-0051). master 장애 시 sentinel이 승격
   redis-exporter:
     <<: *service-defaults
     mem_limit: 64m
@@ -243,86 +242,6 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-
-  redis-replica:
-    <<: *service-defaults
-    mem_limit: 128m
-    image: redis:7.4-alpine
-    command: ["redis-server", "--appendonly", "yes", "--replicaof", "redis", "6379"]
-    volumes:
-      - redis-replica-data:/data
-    depends_on:
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  # Redis Sentinel 3개 (quorum 2). 설정은 시작 시 /tmp로 복사
-  redis-sentinel-1:
-    <<: *service-defaults
-    mem_limit: 64m
-    image: redis:7.4-alpine
-    command:
-      - sh
-      - -c
-      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
-    volumes:
-      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
-    depends_on:
-      redis:
-        condition: service_healthy
-      redis-replica:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  redis-sentinel-2:
-    <<: *service-defaults
-    mem_limit: 64m
-    image: redis:7.4-alpine
-    command:
-      - sh
-      - -c
-      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
-    volumes:
-      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
-    depends_on:
-      redis:
-        condition: service_healthy
-      redis-replica:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
-  redis-sentinel-3:
-    <<: *service-defaults
-    mem_limit: 64m
-    image: redis:7.4-alpine
-    command:
-      - sh
-      - -c
-      - cp /etc/redis/sentinel.conf /tmp/sentinel.conf && exec redis-sentinel /tmp/sentinel.conf
-    volumes:
-      - ./redis/sentinel.conf:/etc/redis/sentinel.conf:ro
-    depends_on:
-      redis:
-        condition: service_healthy
-      redis-replica:
-        condition: service_started
-    healthcheck:
-      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
 
   floci:
     <<: *service-defaults
@@ -588,7 +507,7 @@ services:
       EVIDENCE_CAPTURE_BASE_URL: http://evidence-capture:8092
       EVIDENCE_CAPTURE_TOKEN: local-capture-token
       PROMETHEUS_BASE_URL: http://prometheus:9090
-      REDIS_URI: redis-sentinel://redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379/0#mymaster
+      REDIS_URI: redis://redis:6379
     # 외부 MCP 서버 설정은 실행 인자로 주입한다 (indexed list binding)
     command:
       - "--aiops.target.tool-runtime.mcp-clients[0].name=catalog"
@@ -724,9 +643,9 @@ services:
       # 9090·3000 기본값 대신 1xxxx: 호스트의 다른 Prometheus·Grafana와 충돌 회피
       - "127.0.0.1:19090:9090"
 
-  # 알림 라우팅·억제 (ADR-0048). Prometheus rule 평가 결과를 webhook으로 전달
-  # Alertmanager 3-node cluster (ADR-0053). gossip 9094, web 9093
-  alertmanager-1:
+  # 알림 라우팅·억제 (ADR-0048). Prometheus·Loki ruler 평가 결과를 webhook으로 전달
+  # 단일 인스턴스 (ADR-0081): 3-node cluster(ADR-0053)와 Sentinel(ADR-0051) 폐지
+  alertmanager:
     <<: *service-defaults
     mem_limit: 128m
     image: prom/alertmanager:v0.28.1
@@ -734,58 +653,11 @@ services:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
       - --web.external-url=http://127.0.0.1:19093
-      - --cluster.listen-address=0.0.0.0:9094
-      - --cluster.peer=alertmanager-2:9094
-      - --cluster.peer=alertmanager-3:9094
     volumes:
       - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager-data-1:/alertmanager
+      - alertmanager-data:/alertmanager
     ports:
       - "127.0.0.1:19093:9093"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
-      interval: 10s
-      timeout: 3s
-      retries: 20
-
-  alertmanager-2:
-    <<: *service-defaults
-    mem_limit: 128m
-    image: prom/alertmanager:v0.28.1
-    command:
-      - --config.file=/etc/alertmanager/alertmanager.yml
-      - --storage.path=/alertmanager
-      - --web.external-url=http://127.0.0.1:19094
-      - --cluster.listen-address=0.0.0.0:9094
-      - --cluster.peer=alertmanager-1:9094
-      - --cluster.peer=alertmanager-3:9094
-    volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager-data-2:/alertmanager
-    ports:
-      - "127.0.0.1:19094:9093"
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
-      interval: 10s
-      timeout: 3s
-      retries: 20
-
-  alertmanager-3:
-    <<: *service-defaults
-    mem_limit: 128m
-    image: prom/alertmanager:v0.28.1
-    command:
-      - --config.file=/etc/alertmanager/alertmanager.yml
-      - --storage.path=/alertmanager
-      - --web.external-url=http://127.0.0.1:19095
-      - --cluster.listen-address=0.0.0.0:9094
-      - --cluster.peer=alertmanager-1:9094
-      - --cluster.peer=alertmanager-2:9094
-    volumes:
-      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-      - alertmanager-data-3:/alertmanager
-    ports:
-      - "127.0.0.1:19095:9093"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9093/-/healthy"]
       interval: 10s
@@ -840,13 +712,12 @@ volumes:
   postgres-data:
   intelligence-db-data:
   prometheus-data:
-  alertmanager-data-1:
-  alertmanager-data-2:
-  alertmanager-data-3:
+  # 3-node 시절 노드 1의 볼륨 재사용(silence·notification 로그 유지). 노드 2·3 볼륨은 미참조: 수동 정리 대상 (ADR-0081)
+  alertmanager-data:
+    name: aiops_alertmanager-data-1
   alert-sink-data:
   tempo-data:
   redis-data:
-  redis-replica-data:
   loki-data:
   loki-rules-temp:
   alloy-data:

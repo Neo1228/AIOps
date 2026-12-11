@@ -13,6 +13,11 @@ spring:
       pool-name: chat-db
   flyway:
     locations: classpath:db/migration
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true # 정적 UI 재배포 후 오래된 index.html 재사용 방지 (ETag·Last-Modified로 재검증)
   jackson:
     deserialization:
       fail-on-unknown-properties: true # 계약 요청 스키마 additionalProperties: false

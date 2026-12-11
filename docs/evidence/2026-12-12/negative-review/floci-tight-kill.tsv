@@ -1,0 +1,9 @@
+hybrid	trial1	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=10	messages(sent 1)=0
+hybrid	trial2	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=10	messages(sent 1)=0
+hybrid	trial3	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=10	messages(sent 1)=0
+persistent	trial1	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1
+persistent	trial2	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1
+persistent	trial3	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1
+wal	trial1	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1
+wal	trial2	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1
+wal	trial3	write-then-immediate-SIGKILL	ssm_pool_size(written 7)=7	messages(sent 1)=1

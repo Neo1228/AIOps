@@ -1,11 +1,12 @@
 ---
 id: ADR-0051
 title: Redis Sentinel 고가용성 - 멱등 기록 단일 장애점 제거
-status: accepted
+status: superseded
 tech: ["redis"]
 date: 2026-12-08
 phase: Phase 16
 supersedes:
+superseded_by: ADR-0081
 ---
 
 ## 문제
@@ -335,4 +336,4 @@ docker exec aiops-redis-sentinel-1-1 redis-cli -p 26379 sentinel masters
 
 ## 상태
 
-- accepted
+- superseded: ADR-0081 (단일 Redis로 환원, 2026-12-12)

@@ -1,0 +1,8 @@
+## chat-api 메시지 1건 (대화 생성 -> 메시지)
+conversation: {"conversation_id":"d622037e-7674-4122-9e67-e23aed729a6b","workspace_id":"00000000-0000-4000-8000-000000000001","agent_id":"00000000-0000-4000-8000-000000000102","title":null,"created_at":"2026-12-10T21:49:02.637439Z"}
+http_status=201 time_total=2.272327
+## redis 멱등 스모크
+{"ok": true, "key": "redis-smoke-b116f521e6814a2d9fde5a1d3a905c63", "invocation_id": "d5a824e0-b029-4b67-98b0-1d92079ecee6", "output": {"expression": "6*7", "result": "42"}, "reused": true}
+## alert-smoke (Alertmanager -> sink)
+{"ok": false, "post_status": 200, "received": 20, "alertnames": ["DbPoolTimeoutIncreasing", "PostgresBackupStale", "TargetLatencyP95High"]}
+make: *** [alert-smoke] Error 1

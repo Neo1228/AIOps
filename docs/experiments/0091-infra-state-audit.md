@@ -18,7 +18,7 @@
 | Prometheus target | 17 up, 0 down | 같은 파일 `prometheus_targets` |
 | HTTP health | 8/8 200 | 같은 파일 `http_health` |
 | Redis 지표 | exporter 200, memory 2,864,176 bytes, clients 7 | `infra_metrics` 실행 |
-| Trace 캡처 | Grafana Trace panel 1080×493, span 4 | `docs/evidence/20261208T131700-.../trace.png` |
+| Trace 캡처 | Grafana Trace panel 1080×493, span 4 | `docs/evidence/20261208T131700-.../trace.png`(로컬 보관, ADR-0082) |
 | 로컬 라벨 | 채팅 UI에서 `로컬`·`assistant-basic` 제거 | `static` 삭제, React UI |
 
 ## 발견·교정
@@ -52,7 +52,7 @@ curl -s -X POST http://127.0.0.1:8084/v1/tool-executions \
 ## 원시 데이터
 
 - `docs/evidence/2026-12-08/infra-audit.json`
-- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png`
+- `docs/evidence/20261208T131700-cd782b1e-1796735820000-aiops-target-system-4/trace.png` — 로컬 보관(ADR-0082)
 
 ## 재현 명령
 

@@ -86,7 +86,7 @@ const Sidebar = React.forwardRef<
   if (isMobile) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-        <SheetContent side="left" className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground" style={{ "--sidebar-width": SIDEBAR_WIDTH } as React.CSSProperties}>
+        <SheetContent side="left" onOpenAutoFocus={(event) => event.preventDefault()} className="w-[--sidebar-width] bg-sidebar p-0 text-sidebar-foreground" style={{ "--sidebar-width": SIDEBAR_WIDTH } as React.CSSProperties}>
           <SheetHeader className="sr-only"><SheetTitle>사이드바</SheetTitle><SheetDescription>대화 목록과 탐색</SheetDescription></SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -143,7 +143,7 @@ const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.C
         {...props}
       >
         <PanelLeft />
-        <span className="sr-only">Toggle Sidebar</span>
+        <span className="sr-only">사이드바 열기·닫기</span>
       </Button>
     );
   },
@@ -156,10 +156,10 @@ const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"bu
     <button
       ref={ref}
       data-sidebar="rail"
-      aria-label="Toggle Sidebar"
+      aria-label="사이드바 열기·닫기"
       tabIndex={-1}
       onClick={toggleSidebar}
-      title="Toggle Sidebar"
+      title="사이드바 열기·닫기"
       className={cn(
         "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=left]:-right-4 group-data-[side=right]:left-0 sm:flex",
         "[[data-side=left]_&]:cursor-w-resize [[data-side=right]_&]:cursor-e-resize",
@@ -265,7 +265,7 @@ const SidebarMenuAction = React.forwardRef<
   React.ComponentProps<"button"> & { asChild?: boolean; showOnHover?: boolean }
 >(({ className, asChild = false, showOnHover = false, ...props }, ref) => {
   const Comp = "button";
-  return <Comp ref={ref} data-sidebar="menu-action" className={cn("absolute right-1 top-1.5 flex aspect-square w-5 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0", showOnHover && "opacity-0 group-hover/menu-item:opacity-100", className)} {...props} />;
+  return <Comp ref={ref} data-sidebar="menu-action" className={cn("absolute right-1 top-1.5 flex aspect-square w-6 items-center justify-center rounded-md p-0 text-sidebar-foreground outline-none ring-sidebar-ring transition-transform hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 peer-hover/menu-button:text-sidebar-accent-foreground [&>svg]:size-4 [&>svg]:shrink-0", showOnHover && "md:opacity-0 md:group-hover/menu-item:opacity-100 md:group-focus-within/menu-item:opacity-100", className)} {...props} />;
 });
 SidebarMenuAction.displayName = "SidebarMenuAction";
 
