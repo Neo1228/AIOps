@@ -99,7 +99,7 @@ make evidence-capture TRACE_ID=<id> FROM=<epoch_ms> TO=<epoch_ms> INTERVAL=1m OU
 ## 트레이드오프
 
 - shadcn React 컴포넌트의 상태·접근성 기능을 수동 구현
-- vanilla DOM 코드가 React 컴포넌트보다 길어짐
+- vanilla DOM 코드가 React 컴포넌트보다 길이 증가
 - Markdown 파서가 CommonMark 전체 미지원
 
 ## 남은 한계

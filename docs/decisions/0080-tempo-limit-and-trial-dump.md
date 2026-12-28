@@ -134,7 +134,7 @@ supersedes:
 ## 트레이드오프
 
 - Tempo 메모리 여유는 `GOMEMLIMIT` 의존. 한도 근처에서 GC가 잦아지는 위험은 CPU 평균(0.0259~0.0314 core)으로만 확인했고 최악 구간 CPU는 최대 0.127 core(V3)로 변경 전 0.057보다 큼. 원인 미분석
-- 급등 자체는 사라지지 않고 높이만 낮아짐. block 완료 시점 CPU·지연 영향은 별도 측정 0건
+- 급등 자체는 사라지지 않고 높이만 감소. block 완료 시점 CPU·지연 영향은 별도 측정 0건
 - 감지 시험이 종료 시 `pg_dump`를 실행해 종료가 수 초 늘고, 컨테이너 `aiops-intelligence-db-1` 이름에 의존(`remediation_trial.py`와 동일)
 
 ## 남은 한계

@@ -50,7 +50,7 @@
 | `metric_anomaly` | 서비스별 모든 지표의 로버스트 이탈 점수(경보 전 중앙값·IQR 기준 경보 뒤 최대 편차) 최대 순 (BARO 유형 기준선) |
 | `span_error`·`span_slowdown` | 경보 뒤 오류 span 수 / 경보 전 대비 평균 span 지속 시간 증가 배수가 큰 서비스 순 (trace 없음 = 보류) |
 | `current` | **현재 코드**: `Detector`(지연·오류율 표본) → `window_finding`(이상 trace의 원인 후보) → `members_of` → `ranked_signatures`(= 대표 선정 `choose_primary`가 쓰는 순위 전체). DB·큐 없는 도메인 수준 재생 |
-| `current_metric_fallback` | `current` + trace 근거가 없는 감지 알림의 서비스를 후보로 채움 (제안, 운영 코드 미변경) |
+| `current_metric_fallback` | `current` + trace 근거가 없는 감지 알림의 서비스를 후보로 기입 (제안, 운영 코드 미변경) |
 | `current_resource` | `current_metric_fallback` + 자원(cpu·mem·diskio·socket) 포화 감지 후보 추가 (제안 시제품). **IQR 배수 임계는 train 분리에서만 선택** (아래 스윕) |
 | `current+metric_anomaly`, `current_resource+metric_anomaly` | 앞 방식 순위 뒤에 `metric_anomaly`를 이어 붙인 결합. **사후 설계**(전체 결과를 본 뒤 정의, train·eval 모두 보고, 탐색적) |
 
@@ -73,7 +73,7 @@
 | current_resource + metric_anomaly | 1.00 | **0.380** (0.35~0.42) | 0.759 | **0.697** | **0.590** |
 
 - 현재 로직 Top-1 0.050은 무작위 0.046과 구분 불가(쌍 차이 +0.004, 구간 −0.018~+0.026). **Coverage 0.10**: 735건 중 약 90%에서 원인 후보 자체를 만들지 못하고 보류
-- 보류의 구조적 원인: 지표 전용 615건에는 trace 근거가 없어 `window_finding`이 후보를 못 만듦(Coverage 0.00), 감지 신호가 지연·오류율 2종뿐이라 자원 결함(cpu·mem·disk·socket)을 감지 못 함
+- 보류의 구조적 원인: 지표 전용 615건에는 trace 근거가 없어 `window_finding`이 후보를 못 만듦(Coverage 0.00), 감지 신호가 지연·오류율 2종뿐이라 자원 결함(cpu·mem·disk·socket)을 감지 불가
 - eval 분리에서 현재 로직의 Top-3(0.062)는 `metric_anomaly`(0.720)보다 쌍 차이 −0.658(구간 −0.708~−0.604) 하회
 
 ### 2. 분리별 (train 399, eval 336)
@@ -194,7 +194,7 @@ RCAEval 논문 Table 6 (RE2-TT 90건, 서비스 수준, 6 결함 평균): BARO A
 
 | 항목 | 내용 |
 | --- | --- |
-| 구조적으로 필요한 가장 강한 시나리오 | Train Ticket 다중 홉 전파: 호출자는 피호출자 이상의 증상이라는 규칙으로 후보 상위에서 증상 서비스를 뒤로 보냄. 다만 trace에서 복원한 TT 그래프는 **노드 26(trace에 등장한 서비스만), 간선 55**, OB는 노드 7·간선 9 |
+| 구조적으로 필요한 가장 강한 시나리오 | Train Ticket 다중 홉 전파: 호출자는 피호출자 이상의 증상이라는 규칙으로 후보 상위에서 증상 서비스를 뒤로 배치. 다만 trace에서 복원한 TT 그래프는 **노드 26(trace에 등장한 서비스만), 간선 55**, OB는 노드 7·간선 9 |
 | 정확도 (trace 120건, 후보 상위 8, 원시 `graph-report.json`) | `anomaly_top` Top-1 0.158/Top-3 0.808, `graph_direct` 0.158/0.767, `graph_transitive` 0.167/0.792. 쌍 차이 Top-1 +0.008(−0.025~+0.050), Top-3 −0.017(−0.092~+0.050). **정확도 이득 0** |
 | 질의 지연 (하위 호출 전체, 같은 결과 집합, 불일치 0, 원시 `neo4j.json`) | 실제 TT 26노드: 파이썬 BFS p50 0.0017 ms vs Neo4j 5.9 ms(p95 30.7 ms). 합성 4,928노드·10,500간선(평균 간선 2.1): BFS 2.2 ms vs Neo4j 339 ms(p95 1,654 ms). 적재 0.3~3.7 s(합성 4,928노드 2.0 s) |
 | 운영 비용 | 컨테이너 1개(이미지 999 MB, 시험 후 메모리 535 MiB / 한도 1 GiB, 힙 384 m). EXP-0109에서 BFS·재귀 CTE 30만 노드 p95 각 0.3·2.3 ms(합성, 동일 하네스 계열) |

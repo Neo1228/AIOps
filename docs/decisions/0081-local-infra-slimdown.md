@@ -106,7 +106,7 @@ supersedes: ADR-0051, ADR-0053
 
 ## 선정 이유
 
-- 호스트 1대에서 같은 VM 위의 복제본은 실패 모드를 줄이지 않고 구성만 늘림
+- 호스트 1대에서 같은 VM 위의 복제본은 실패 모드를 줄이지 않고 구성만 확대
 - 실측으로 단일 Redis 재시작(0.5초)이 Sentinel 승격(7초)보다 빠름
 - cluster 제거로 알림 전달 40초 → 10초, 서비스 이름 불일치로 끊겼던 Loki ruler 경로 복구
 - 폐지분 한도 −576 MiB로 VM 한도 초과 구독(102.4 %)을 97.9 %로 축소
@@ -143,7 +143,7 @@ supersedes: ADR-0051, ADR-0053
 - Redis 중단 구간의 툴 실행 오류율은 미측정: 재시작 0.5초는 임시 컨테이너 측정이고 tool-runtime Lettuce 재연결 시간 미포함
 - Alertmanager 중지 중 알림 유실량은 미측정 (ADR-0053도 0건)
 - `InfraMetricsTool`의 `alertmanager_cluster_members` preset은 항상 1을 반환하는 값. 별도 정리 후보(Java 서비스 소유 작업)
-- `LettuceRedisSentinelUriTests`는 Sentinel URI 해석 클라이언트 기능 시험이라 유지. 서비스 코드의 Sentinel 지원 자체는 제거 안 함
+- `LettuceRedisSentinelUriTests`는 Sentinel URI 해석 클라이언트 기능 시험이라 유지. 서비스 코드의 Sentinel 지원 자체는 제거 제외
 - `docs/experiments/0080-redis-sentinel-failover.md`, `0082-alertmanager-cluster.md`는 당시 측정의 이력 문서로 유지
 
 ## 재현 조건

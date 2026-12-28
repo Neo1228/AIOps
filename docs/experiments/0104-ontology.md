@@ -17,7 +17,7 @@
 | 항목 | 값 |
 | --- | --- |
 | 입력 | `experiments/runs/p*/` 기록 39개 trial (git 제외). 재생 도구 `experiments/tools/lead_replay.py` 기본 인자(`--exclude-trial` 미사용: 무효 시험 p19·p19b 포함, EXP-0095 보고와 같은 조건) |
-| 재생 범위 | 장애 63건(채점 대상), 계획이 있는 장애 52건. 증거 수집·조치 실행은 재생 안 함(EXP-0095 한계 그대로) |
+| 재생 범위 | 장애 63건(채점 대상), 계획이 있는 장애 52건. 증거 수집·조치 실행은 재생 미실시(EXP-0095 한계 그대로) |
 | 기준선 | 온톨로지 도입 전 소스 `a9e23dc` (`before-source-commit.txt`), 같은 입력 |
 | 비교 팔 | `after` = 온톨로지 도출 근거 등급. `ontology-path` = 경로 가정을 온톨로지 최단 호출 경로로 교체. `ontology-path-exclude-entry` = 같은 경로에서 진입 서비스 제외 |
 | 정합 대상 | `infra/compose.yaml`, `infra/aws/init/ready.d/01-aiops-target-resources.sh`, `docs/architecture/target-system.md` 포트 표, `monitoring.domain.detection`, `evidence.domain.metric`, `intelligence/runbooks/*.toml` |
