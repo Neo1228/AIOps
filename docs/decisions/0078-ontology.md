@@ -82,7 +82,7 @@ supersedes:
 | L2 상위 1: OWL 2 RL 추론 | `owlrl`(rdflib 위 전방 연쇄로 폐포 생성) | 불필요: 이행 폐포·역관계는 BFS로 구현·검증 완료. 추론 결과의 설명·감사 비용 추가 | 기각. 상향 조건: BFS로 표현 못 하는 규칙(예: 속성 연쇄, 제약 충돌 추론) 3개 이상 필요 |
 | L2 상위 2: OWL 2 DL 추론기 | Owlready2 + HermiT/Pellet | 불필요: 추론기가 Java 실행 환경을 요구(공식 문서). 분석 이미지에 JVM 추가 | 기각 |
 | L2 상위 3: 그래프 DB | Neo4j (게이트 기술 `neo4j`, accepted ADR 필요) | 불필요: 서버 프로세스·인벤토리 등재·ADR 필요, 개체 57개 | 기각. 상향 조건: 개체 수·질의 깊이가 BFS 적재 비용(측정 지표: 적재 중앙값, 경로 질의 p95) 초과 |
-| 대체(보완): 런타임 관측 토폴로지 | OTel `servicegraph` connector, Tempo 서비스 그래프 | 런타임 호출을 관측으로 갱신하나 정적 의미(자원·파라미터·완화책)는 표현 못 함. 정적 선언과 실측의 정합은 정합 검사로 대체 | 보완 후보. 상향 조건: 정적 토폴로지의 노후화(compose 변경을 정합 검사가 못 잡는 경우)가 실제 관측될 때 |
+| 대체(보완): 런타임 관측 토폴로지 | OTel `servicegraph` connector, Tempo 서비스 그래프 | 런타임 호출을 관측으로 갱신하나 정적 의미(자원·파라미터·완화책)는 표현 불가. 정적 선언과 실측의 정합은 정합 검사로 대체 | 보완 후보. 상향 조건: 정적 토폴로지의 노후화(compose 변경을 정합 검사가 못 잡는 경우)가 실제 관측될 때 |
 
 ## 기술 후보
 
@@ -121,7 +121,7 @@ supersedes:
 | # | 위치 | 변경 | 효과 |
 | --- | --- | --- | --- |
 | 1 | `monitoring/domain/fault_correlation.py` | `SATURATION_SIGNALS`·`LATENCY_ERROR_TYPE` 상수 삭제, `evidence_class`가 `EVIDENCE_RANKING`(온톨로지 신호 계열 `evidence_class` 속성·오류 유형)으로 판정 | 수동 동기 사본 2개 제거. 신호 5종 × 오류 유형 9종 + 후보 없음 경우 전부 기존 값과 동일(시험 45건 + 5건). 재생 지표 27개 전후 동일, 계획이 달라진 장애 0건. 호출 +약 30~45 ns |
-| 2 | `remediation/adapters/runbook_catalog.py`, `monitor_cli.py` | `runbook_claims`·`ontology_findings` 추가. `monitor_cli`는 기동 시 위반을 stderr 경고로 출력만 함(선택·실행 규칙 불변) | runbook 정의 변이 24건 중 18건을 추가 검출, 무해 변이 12건 오탐 0. 현재 저장소 runbook 5개 위반 0 |
+| 2 | `remediation/adapters/runbook_catalog.py`, `monitor_cli.py` | `runbook_claims`·`ontology_findings` 추가. `monitor_cli`는 기동 시 위반을 stderr 경고로 출력만 수행(선택·실행 규칙 불변) | runbook 정의 변이 24건 중 18건을 추가 검출, 무해 변이 12건 오탐 0. 현재 저장소 runbook 5개 위반 0 |
 
 ### 통합하지 않은 탐색
 

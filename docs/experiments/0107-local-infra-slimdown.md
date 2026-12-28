@@ -103,8 +103,8 @@ make loki-alert-smoke
 ## 한계
 
 - 반복 측정 1회. 전체 합 비교는 잡음 지배 (n≥3 반복 0건)
-- 변경 중 tool-runtime·Alertmanager 재기동 구간(약 20초)의 알림·툴 실행 오류는 관측만 하고 정량화 안 함
+- 변경 중 tool-runtime·Alertmanager 재기동 구간(약 20초)의 알림·툴 실행 오류는 관측만 하고 정량화 생략
 - `alert-latency.py`는 Alertmanager에 직접 주입. Prometheus 평가 지연(15초 주기, `for`) 미포함
 - 단일 Redis 재시작은 임시 컨테이너 측정. tool-runtime 재연결·오류율 미측정
-- 미참조 볼륨 `aiops_redis-replica-data`, `aiops_alertmanager-data-2`, `aiops_alertmanager-data-3` 삭제 안 함 (수동 정리 대상)
+- 미참조 볼륨 `aiops_redis-replica-data`, `aiops_alertmanager-data-2`, `aiops_alertmanager-data-3` 삭제 제외 (수동 정리 대상)
 - 실 LLM(OpenAI) 호출 경로 1건 사용. Ollama 미가동

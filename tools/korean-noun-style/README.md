@@ -4,28 +4,31 @@
 
 | 파일 | 내용 |
 | --- | --- |
-| `check.py` | 원본 검사기 사본. 수정 금지 |
-| `kns/` | 검사기 엔진(문맥·텍스트 계층). 수정 금지 |
+| `check.py` | 원본 검사기 진입점 사본. 수정 금지 |
+| `kns/` | 검사기 엔진(Markdown 해석, 끝말·문구·구조 규칙, 출력). 수정 금지 |
 | `allow.txt` | 저장소 전용 허용 목록(오탐 명사). 낱말마다 사유 주석 필수 |
 
 ## 원본
 
 | 항목 | 값 |
 | --- | --- |
-| 원본 위치 | `~/.claude/skills/korean-noun-style/scripts/check.py` |
-| 규칙 설명 | 원본 스킬의 `SKILL.md`, `references/01-principles.md` |
-| 사본 기준 SHA-256 | `3b5c7e829aeacbca2d179f4af6b881d7513d087914f449be9bcb39085ffefba3` |
+| 원본 위치 | `~/.claude/skills/korean-noun-style/scripts/` |
+| 원본 버전 | 3.2.0 |
+| 규칙 설명 | 원본 스킬의 `SKILL.md`, `references/01-principles.md`, 규칙 목록은 `python3 tools/korean-noun-style/check.py --list-rules` |
+| 사본 기준 SHA-256 | `5de031e4ec2751e8cd88aec244b261d1d86435224b2a8339142839a9748d30c6` |
 
 ## 원본 동기화
 
-1. 원본 복사
+1. 원본 복사(`check.py` 한 파일만 복사하면 import 오류)
 
    ```sh
-   cp ~/.claude/skills/korean-noun-style/scripts/check.py tools/korean-noun-style/check.py
-   shasum -a 256 tools/korean-noun-style/check.py
+   src=~/.claude/skills/korean-noun-style/scripts
+   cp "$src/check.py" tools/korean-noun-style/check.py
+   rsync -a --delete --exclude=__pycache__ "$src/kns/" tools/korean-noun-style/kns/
+   cat tools/korean-noun-style/check.py tools/korean-noun-style/kns/*.py | shasum -a 256
    ```
 
-2. 위 표의 SHA-256 갱신
+2. 위 표의 SHA-256과 원본 버전 갱신
 3. `make lint-docs` 실행, 새 오류는 문서 수정 또는 `allow.txt` 추가로 처리
 4. 검사 범위: 목록/표/제목/체크리스트. 설명 문단은 자연스러운 문장 허용
 

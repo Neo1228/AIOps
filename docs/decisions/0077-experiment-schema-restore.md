@@ -13,7 +13,7 @@ supersedes:
 - 2026-12-10 15:33:47 KST Colima VM의 Docker 상태 전체(컨테이너·이미지·볼륨)가 일괄 종료·삭제(`docs/evidence/2026-12-10/docker-wipe/`). 분석 DB(`aiops-intelligence-db-1`)의 실험 스키마와 같은 Docker 디스크의 백업 볼륨도 동시 소실
 - 소실 전 KPI(EXP-0094): 실험 스키마 46개 합계 Incident 569건, 자동 처리 17건, 호출 20건, 사람 개입 17건, MTTD 31.245 s, MTTR 101.317 s (`docs/evidence/2026-12-09/incident-bridge/make-kpi-all.json`)
 - 호스트에 시험 산출물(`experiments/runs/`, git 제외) 잔존. 이 중 DB로 재적재 가능한 형태와 적재 경로는 미확인
-- 스키마를 임의 값으로 채우면 KPI가 측정이 아닌 날조가 됨(AGENTS.md R3, R9). 내보내기 복원 범위와 실제 손실 미확인을 증거로 구분 필요
+- 스키마를 임의 값으로 채우면 KPI가 측정이 아닌 날조로 전락(AGENTS.md R3, R9). 내보내기 복원 범위와 실제 손실 미확인을 증거로 구분 필요
 
 ## 기존 방식
 
@@ -55,7 +55,7 @@ supersedes:
 | `alert_incident`, `remediation`, `remediation_transition`, TRIAGE `automation_decision` | 내보내기 열 전부 복원 (ID·시각 포함) | 복원 스키마에서 `monitor export`·`remediation export` 질의를 다시 실행해 열 단위 비교. 36개 스키마 전부 일치 |
 | `alert` | `alert_key`·`group_key`·`occurred_at`·`first_sent_at`·`received_at` | `fingerprint`는 빈 문자열(내보내기에 없음) |
 | 외래 키 부모 | `observation_run`·`event`·`alert_analysis`는 표지 행 (`restore-export` 접두어, `message`에 원본 미보존 명시) | 값은 내보내기에서만 유도. 본문·메시지·trace ID 0건 |
-| `alert_judgment`, DETECT 결정, `event_evidence`, `alert_group_job`, 분석 통계 | 복원 안 함 | 내보내기에 `judged_at`·알림별 지문 등이 부재해 NOT NULL 열을 채울 값 0건. API의 `root_cause`는 TRIAGE 결정 `detail`에 있는 경우만 노출 |
+| `alert_judgment`, DETECT 결정, `event_evidence`, `alert_group_job`, 분석 통계 | 복원 제외 | 내보내기에 `judged_at`·알림별 지문 등이 부재해 NOT NULL 열을 채울 값 0건. API의 `root_cause`는 TRIAGE 결정 `detail`에 있는 경우만 노출 |
 | `runbook_fingerprint` | `p8_p10`, `p8_p10b`, `p8_p11c`, `p8_p9` 4개는 NULL | 해당 내보내기가 V0013 이전 형식 (`columns_absent_in_export`) |
 
 ### KPI 재계산 (원시: `docs/evidence/2026-12-10/schema-restore/`)
@@ -98,7 +98,7 @@ supersedes:
 | 항목 | 내용 |
 | --- | --- |
 | 현재 단계 | 시험 종료 시 저장한 측정용 JSON 내보내기(`monitor export`·`remediation export`)를 평가 입력으로만 사용. DB 복원 경로 0건 |
-| 하위 대안 1: 복원 없이 소실 선언 | 기각: 내보내기 36쌍이 호스트에 있고 KPI·Incident API·에이전트 도구가 실험 스키마를 입력으로 씀. 복원 비용 최소(스크립트 1개) |
+| 하위 대안 1: 복원 없이 소실 선언 | 기각: 내보내기 36쌍이 호스트에 있고 KPI·Incident API·에이전트 도구가 실험 스키마를 입력으로 사용. 복원 비용 최소(스크립트 1개) |
 | 하위 대안 2: 내보내기 JSON을 DB 밖에서 직접 질의 | 보류: KPI 산식(`automation_kpi`)·API가 SQL 어댑터에 묶여 있어 같은 코드 경로 검증 불가. 재구현 시 산식 이중화 |
 | 동급 대체: 시험 재실행으로 스키마 재생성 | 기각: 장애 주입·LLM 호출이 필요하고(호스트 Ollama 사용), 결과 값이 달라져 같은 Incident ID·시각이 아님. 같은 조건 비교(R3) 불가 |
 | 동급 대체: 관측 디렉터리·로그에서 알림·Incident 재생성 | 기각: 알림이 소실된 Prometheus 질의 결과에서 생성되며 Incident ID가 무작위. 결정적 재현 불가(위 내보내기 부재 절) |
@@ -137,7 +137,7 @@ supersedes:
 
 - 복원 스키마의 `event.message` 등은 표지 문구. 이벤트 본문·판정 질의(`incident_detail`의 `root_cause`, trace 링크)가 필요한 분석은 복원 스키마로 불가
 - `alert.fingerprint` 빈 문자열은 NOT NULL 제약을 위한 값. 지문 기반 질의 결과가 원본과 다름
-- 복원 스키마는 시험 종료 시점 상태. 시험 종료 뒤 DB가 변경됐다면 반영 안 됨 (`p8_p25` 외에는 일치 검증 불가)
+- 복원 스키마는 시험 종료 시점 상태. 시험 종료 뒤 DB가 변경됐다면 미반영 (`p8_p25` 외에는 일치 검증 불가)
 
 ## 남은 한계
 

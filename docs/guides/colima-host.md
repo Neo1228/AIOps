@@ -37,7 +37,7 @@ colima stop && brew services start colima   # launchd 관리로 전환
 | 컨테이너별 한도 | 실측 working set 최대 × 1.5 이상의 다음 단계 (ADR-0071) | 적용 중 |
 | 한도 합계 / VM 메모리 | 1.25 이하를 목표. 현재 14,400 / 13,312 = 1.08 | 목표(가정). 초과 시 한도 낮추기보다 VM 메모리 또는 동거 스택 정리를 먼저 검토 |
 | 실측 working set 최대의 합 + 동거 스택 + page cache 하한 | VM 메모리의 85% 이하 | 목표(가정). `aiops` 최대 합 약 6.0 GiB (EXP-0096) |
-| 호스트 여유 | VM 메모리 + 호스트 앱이 물리 메모리를 넘지 않아야 함 | 현재 swap 5,674 / 6,144 MiB 사용 (19:41 KST `capacity-model.txt`). 메모리 상향은 호스트 swap을 키워 역효과 가능 |
+| 호스트 여유 | VM 메모리 + 호스트 앱이 물리 메모리 이내 | 현재 swap 5,674 / 6,144 MiB 사용 (19:41 KST `capacity-model.txt`). 메모리 상향은 호스트 swap을 키워 역효과 가능 |
 
 판단: VM 메모리를 13 GiB에서 더 올리는 안과 `mem_reservation` 지정은 근거 없음.
 

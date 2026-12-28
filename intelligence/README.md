@@ -119,7 +119,7 @@ PROJECT.md §6.2 A4(텍스트 검색)의 최하단 단계: PostgreSQL 전문 검
 
 | 단계 | 규칙 |
 | --- | --- |
-| Incident 묶기 | a2 지문과 같은 run 안 묶기(ATTACHED 동일). Incident 생성 판정만 run 전체를 본 뒤 결정 (run 경계 = 장애 종료 근사, Incident 시간 범위 = run 안 첫~마지막 Event) |
+| Incident 묶기 | a2 지문과 같은 run 안에서 그룹화(ATTACHED 동일). Incident 생성 판정만 run 전체를 본 뒤 결정 (run 경계 = 장애 종료 근사, Incident 시간 범위 = run 안 첫~마지막 Event) |
 | 문서 | Incident 시간 범위 ±1 s의 전 서비스 WARN·ERROR 로그 고유 줄 `svc_<서비스> <정규화 메시지>` (부하 결과·INFO 오류 코드 줄 제외) |
 | 점수 | sqrt(ts_rank_cd(과거 문서, 현재 질의, 2) × ts_rank_cd(현재 문서, 과거 질의, 2)), 질의 = 문서 고유 단어 OR, 구성 `simple` |
 | 판정 | 종료된 과거 a4 Incident 중 점수 1순위 ≥ 0.085 → REPEAT, 아니면 NEW. 점수는 판정 `match_score`에 기록 |

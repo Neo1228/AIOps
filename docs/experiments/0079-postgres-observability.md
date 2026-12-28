@@ -58,7 +58,7 @@ docker logs --tail 20 aiops-postgres-1
 
 - 애플리케이션 HikariCP 지표와 별도로 DB 서버 연결·DB 크기·tuple·cache hit를 시계열로 확보
 - `pg_stat_statements`로 DB별 상위 쿼리 순위 확인
-- auto_explain이 200ms 초과 쿼리의 실제 실행 계획을 로그에 남김
+- auto_explain이 200ms 초과 쿼리의 실제 실행 계획을 로그에 기록
 - `postgres_exporter`가 Prometheus·Grafana·Alertmanager에 연결
 - slow query 원인 분석 시 앱 timeout과 DB 실행 계획을 함께 비교 가능
 
